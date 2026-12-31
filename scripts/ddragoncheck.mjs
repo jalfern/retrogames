@@ -4274,8 +4274,10 @@ console.log('p2 pad seat (#2860)')
     const src = readFileSync(SIM, 'utf8')
     r.check('#8314 source pin: the air KICK press commits the spin kick with the flip flag',
         src.includes("p.state = 'spinkick'; p.stateT = 0; p.spinFlip = true"), 'air branch')
+    // #12691: "grounded" is now the fighter's own plane — baseZ(p), the roof's
+    // z is ROOF_Z — so the back-heel's grounded-only guarantee rides baseZ.
     r.check('#8314 source pin: the back-heel stays grounded-only — the guarantee by construction',
-        src.includes('if (p.z === 0 && near.length >= 2) {'), 'heel law')
+        src.includes('if (p.z === baseZ(p) && near.length >= 2) {'), 'heel law')
     r.check('#8314 source pin: the butt trigger spends the tap memory inside the window',
         src.includes('gs.tick - p.lastTapT <= CFG.closePlay.tapWindow'), 'tap window')
     r.check('#8314 source pin: the hash carries both tail states',
