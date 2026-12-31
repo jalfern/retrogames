@@ -21,23 +21,27 @@
 // row, same fixed-patrol idiom as the condors. The band lives in the OPEN
 // approach (cols 1-4) because that is the only ground a full jump (rise 2.1)
 // clears — under the massif the jump ceiling is 0.5 and a beast there would
-// be a wall, not a dodge. The band's left reach (min - 0.75) stays clear of
-// the spawn at 2.5, so an idle climber is never touched before the walk.
+// be a wall, not a dodge. The band's left reach (min - reach) stays clear of
+// the trailhead PAIR (#12825: P1 at 2.35, P2 at 2.9 — SPAWN_DX in sim.js),
+// so an idle climber is never touched before the walk: min fence 3.7 puts
+// both species' reach (0.75) at 2.95 — the pair clear of it by 0.05.
 //
-// Two species (#9962 scout round 2): FIRST FROST keeps the marching topi
-// (min 3.4, reach 0.75). CONDOR PASS and THE STACK walk the BEAR instead —
-// the original's charging animal — on a narrower fence (min 3.8; reach 0.85
-// at hw 0.55, same fence as the topi — reach 0.85 clears the spawn by 0.05,
-// the band law re-reads e.hw). The bear patrols the same wave and
-// then sweeps: a 24-tick crouch, a 40-tick fence-capped charge, 150 ticks of
-// calm. The sweep commits only with a GROUNDED climber inside the reach — a
+// Two species (#9962 scout round 2): FIRST FROST keeps the marching topi.
+// CONDOR PASS and THE STACK walk the BEAR instead — the original's charging
+// animal: taller (1.35), and it SWEEPS — a 24-tick crouch, a 40-tick
+// fence-capped charge at 0.11, 150 ticks of calm — where the topi only
+// marches. #12825 aligned the species on one body plan (march 0.025, reach
+// 0.75, hw 0.45) on the SAME min fence 3.7, so one quiet window hosts the
+// side-by-side pair on every mountain and the hop gate's proven phases
+// survive on all three. The sweep commits only with a
+// GROUNDED climber inside the reach — a
 // proven hop passes over it in air, a stun-walk passes a sleeping bear, the
 // hop gate's waiting body holds at the fence outside the zone — so the sweep
 // is the bear's and the planner's proof stays its own.
 //
 // The hammer (#9556): every mountain stocks one at the trailhead post, col 1
 // row 31 — one cell above the floor, west of the beast band's whole reach
-// (min fence 3.4 - 0.75 = 2.65), so grabbing it is a detour, never a gamble.
+// (min fence 3.7 - 0.75 = 2.95), so grabbing it is a detour, never a gamble.
 
 import { W, H, EMPTY, ICE, ROCK, PLAT } from './sim.js'
 
@@ -81,7 +85,7 @@ export const LEVELS = [
         // out onto the shelf, take the carrot. No hazard, one muscle.
         name: 'FIRST FROST',
         spawn: { x: 2.5, y: 32 }, carrot: [10, 5], hammer: [1, 31], veg: 'CARROT',
-        beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.025, dir: -1 }],
+        beasts: [{ x: 4.8, min: 3.7, max: 4.8, spd: 0.025, dir: -1 }],
         proves: ['dig'],
         build: () => mountain(),
     },
@@ -93,7 +97,7 @@ export const LEVELS = [
         name: 'CONDOR PASS',
         spawn: { x: 2.5, y: 32 }, carrot: [10, 5], hammer: [1, 31], veg: 'CORN',
         birds: [{ x: 12.6, y: 4.5, min: 8.9, max: 13.2, spd: 0.04, dir: -1 }],
-        beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.035, dir: -1, kind: 'bear' }],
+        beasts: [{ x: 4.8, min: 3.7, max: 4.8, spd: 0.025, dir: -1, kind: 'bear' }],
         proves: ['dig', 'dodge'],
         build: () => mountain({ spur: true }),
     },
@@ -106,7 +110,7 @@ export const LEVELS = [
         // a head (two cells up, short arm) cannot lean the last step.
         name: 'THE STACK',
         spawn: { x: 2.5, y: 32 }, carrot: [10, 1], hammer: [1, 31], veg: 'EGGPLANT',
-        beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.035, dir: -1, kind: 'bear' }],
+        beasts: [{ x: 4.8, min: 3.7, max: 4.8, spd: 0.025, dir: -1, kind: 'bear' }],
         proves: ['dig', 'shoulder'],
         build: () => mountain({ high: true, stack: true }),
     },

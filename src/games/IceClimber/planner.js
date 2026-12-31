@@ -16,7 +16,7 @@
 // the other's head and jumps twice — 1.5 + 2.1 ≥ 3, the only height in the
 // game that reaches the carrot shelf.
 
-import { CFG, step, makeGame, cloneGame, mkBeasts } from './sim.js'
+import { CFG, step, makeGame, cloneGame, mkBeasts, SPAWN_DX } from './sim.js'
 import { buildLevel } from './levels.js'
 
 const idle = () => ({ a: {}, b: {} })
@@ -73,9 +73,9 @@ function walkTo(g, out, who, tx) {
     // hits the ice, solidColsBlock parks the body at the face) and the drop
     // beside the band is phase-dependent. When the gap collapses under the
     // hop window the climber backs off; pinned at the west wall it holds the
-    // spawn fence — outside the whole band's reach (min fence 3.4 - 0.75 =
-    // 2.65) — and lets the patrol turn at its east fence, the one phase the
-    // flank stall always clears.
+    // spawn fence — outside the whole band's reach (min fence 3.7 - 0.75 =
+    // 2.95) — and lets the patrol turn at
+    // its east fence, the one phase the flank stall always clears.
     const GAP_LO = 1.9, GAP_HI = 2.5, FENCE = 2.6
     let hopCool = 0
     let mode = 'walk'          // walk | retreat | wait
@@ -248,8 +248,8 @@ export function nextMountain(g) {
     g.steal = null                 // #9940: the window is per-mountain; the tally is the run's
     g.veg = meta.veg || 'CARROT'   // #7294 scout r3: the condor's prize rotates with the peak
     g.timeLeft = CFG.stageTime     // #9940: every mountain gets its own clock
-    g.climbers.forEach(c => Object.assign(c, {
-        x: meta.spawn.x, y: meta.spawn.y, vy: 0, grounded: false, climbing: false,
+    g.climbers.forEach((c, i) => Object.assign(c, {
+        x: meta.spawn.x + SPAWN_DX[i], y: meta.spawn.y, vy: 0, grounded: false, climbing: false,
         punchT: 0, down: false, downT: 0, invuln: 0, onPartner: false, jumps: 0, prevJ: false,
     }))
     g.spawn = { x: meta.spawn.x, y: meta.spawn.y }
