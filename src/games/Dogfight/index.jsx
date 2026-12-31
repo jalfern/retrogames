@@ -729,10 +729,24 @@ function buildBiplane(faction, keep) {
     spinner.rotation.x = Math.PI / 2
     spinner.position.set(0, 0.05, 2.42)
     // Translucent prop-blur disc: the two-blade prop strobes to nothing at
-    // chase-cam frame rates; the disc keeps the arc read (#5732).
+    // chase-cam frame rates; the disc keeps the arc read (#5732). The wash is
+    // a radial alpha, not a flat coin (#12936): a uniform 14% disc has a hard
+    // circular rim, and from the chase cam the airframe cuts that rim, so the
+    // leftover arc read as a soft dark half-disc smudge under the belly — an
+    // artifact, not a prop. Hole at the spinner, soft band at mid radius,
+    // alpha to zero before the rim: no boundary left to read as a coin.
+    const blurTex = keep(texFrom(128, 128, (x, w) => {
+        const g = x.createRadialGradient(w / 2, w / 2, w * 0.1, w / 2, w / 2, w * 0.5)
+        g.addColorStop(0, 'rgba(36,28,18,0)')
+        g.addColorStop(0.45, 'rgba(36,28,18,0.6)')
+        g.addColorStop(0.78, 'rgba(36,28,18,0.32)')
+        g.addColorStop(1, 'rgba(36,28,18,0)')
+        x.fillStyle = g
+        x.fillRect(0, 0, w, w)
+    }))
     const blur = new THREE.Mesh(
         new THREE.CircleGeometry(1.28, 26),
-        new THREE.MeshBasicMaterial({ color: 0x241c12, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ map: blurTex, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }),
     )
     blur.position.set(0, 0.05, 2.38)
     g.add(fus, nose, coaming, glass, screen, helmet, wing(1.15, 1), wing(-0.5, 0.92), tail, rudder, firewall, prop, spinner, blur)
