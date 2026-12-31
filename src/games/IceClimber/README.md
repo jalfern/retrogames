@@ -78,7 +78,7 @@ and the audit pins it (`revive=false` must fail the forced-accident pin).
   bail was 60000). Entry-relative so a PROGNOSIS clone aged deep into a
   session still gets its full remaining budget; `icecheck` pins all three
   properties (trimmed value, scaling loop, aged-state resume).
-- `scripts/icecheck.mjs` — the Node audit (212 checks, 20 mutants — every
+- `scripts/icecheck.mjs` — the Node audit (212 checks, 16 mutants — every
   `--mutate` MUST die; a green one means a check stopped touching the code).
 - `scripts/iceplay.mjs` — the browser proof (18 checks): simultaneous keys,
   tiles deleted by real keystrokes, paint-follows-physics, a stack-jump win
