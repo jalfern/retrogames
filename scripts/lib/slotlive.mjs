@@ -114,7 +114,8 @@ import { readFileSync, statSync } from 'node:fs'
 // #7088: new lane worktrees live under ~/Dev/forge-worktrees/; this regex
 // matches any parent, so it keeps working at both locations as long as the
 // leaf names (retrogames-forge-* / retrogames-qa-*) are unchanged. If leaf
-// names ever change, update this AND the lanecheck.mjs G12 fixture together.
+// names ever change, update this AND the warden's lane_last_wt ERE twin
+// (#12794) AND the lanecheck.mjs G12/G23 fixtures together — three sites.
 const WT_RE = /(\/[^\s"'`)]*retrogames-(?:forge|qa)-[A-Za-z0-9][A-Za-z0-9_-]*)/g
 
 export function slotLive({ pat, log, stream, stampCapMin, logCapMin, streamCapMin }) {
