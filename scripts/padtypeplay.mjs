@@ -93,12 +93,42 @@ const clickLast = async (page, sel) => page.evaluate((s) => {
     return true
 }, sel)
 
+// SSX (#8155) boots attract -> character select: the first centre tap opens
+// select, but the generic ladder's centre tap then lands on a LOCKED rider
+// card — browse-only, it refuses — so the pad legs used to fail parked on
+// select. Ride past it the way #8046 documents: a tap on an UNLOCKED card is
+// browse + ride and confirms immediately. (Synthetic Space is not the way:
+// the ladder leaves selIdx on the locked card, and confirmSel refuses locked
+// picks; after a successful card tap Space would leak into play and fire a
+// trick.)
+async function passSelect(page) {
+    for (let i = 0; i < 8; i++) {
+        const onSel = await page.evaluate(() => !!document.querySelector('[data-screen="select"]'))
+        if (!onSel) return true
+        const box = await page.evaluate(() => {
+            const el = document.querySelector('[data-rider]:not([data-locked])')
+            if (!el) return null
+            el.scrollIntoView({ block: 'center' })
+            const rc = el.getBoundingClientRect()
+            return { x: rc.left + rc.width / 2, y: rc.top + rc.height / 2 }
+        })
+        if (!box) { await page.waitForTimeout(250); continue }
+        await page.touchscreen.tap(box.x, box.y)
+        await page.waitForTimeout(350)
+    }
+    return !(await page.evaluate(() => !!document.querySelector('[data-screen="select"]')))
+}
+
 // --- SSX: full pad by default ---
 {
     const { page, errors } = await mkPage('/ssx')
+    r.check('ssx: select passage (tap rides the pick)', await passSelect(page))
     const v = await vcs(page)
     r.check('ssx: full-pad cluster renders', v.includes('fixedstick') && v.includes('dpad') && v.includes('facediamond'), v.join(','))
-    r.check('ssx: shoulders + diamond labels', v.filter((x) => x === 'sh').length === 2 && await page.evaluate(() => [...document.querySelectorAll('[data-vc="sh"]')].map((e) => e.textContent.trim()).join('|')) === 'FLIP|FLIP', v.join(','))
+    // #8928 renamed the shoulder pair (B-FLIP/F-FLIP — verbOf strips the L1/R1
+    // tell) and #10689 put PUNCH on the L2 slot the pair left empty: three
+    // chips, in render order PUNCH first.
+    r.check('ssx: shoulders + diamond labels', v.filter((x) => x === 'sh').length === 3 && await page.evaluate(() => [...document.querySelectorAll('[data-vc="sh"]')].map((e) => e.textContent.trim()).join('|')) === 'PUNCH|B-FLIP|F-FLIP', v.join(','))
     r.check('ssx: diamond carries JUMP/BST/GRAB/INVERT', await page.evaluate(() => {
         const t = [...document.querySelectorAll('[data-vc="a"],[data-vc="b"],[data-vc="fx"]')].map((e) => e.textContent.trim()).sort().join(',')
         return t === 'BST,GRAB,INVERT,JUMP'
@@ -134,6 +164,7 @@ const clickLast = async (page, sel) => page.evaluate((s) => {
 // --- reload persistence for SSX full default ---
 {
     const { page } = await mkPage('/ssx')
+    r.check('ssx: select passage (persistence leg)', await passSelect(page))
     const v = await vcs(page)
     r.check('ssx: default restored after clear', v.includes('facediamond'))
     await page.screenshot({ path: 'qa-art/padtype-ssx-full.png' })
@@ -143,13 +174,16 @@ const clickLast = async (page, sel) => page.evaluate((s) => {
 // --- SSX: tilt (#3129 chrome audit — the game-side stick yields, lean drives) ---
 {
     const { page, errors } = await mkPage('/ssx?padtype=tilt')
+    r.check('ssx-tilt: select passage (tap rides the pick)', await passSelect(page))
     const v = await vcs(page)
     r.check('ssx-tilt: pill renders (no VC stick)', v.includes('tilt-enable') && !v.includes('fixedstick'), v.join(','))
     const c0 = await page.evaluate(() => ({
         stick: !!document.querySelector('[data-ssx-stick]'),
         tricks: document.querySelectorAll('[data-ssx-trick]').length,
     }))
-    r.check('ssx-tilt: game-side stick yields, trick row stays', !c0.stick && c0.tricks === 3, JSON.stringify(c0))
+    // the non-stick row maps four chips: GRAB/FLIP/INV/PUNCH (#10021; the
+    // "three-trick row" comment in the game predates PUNCH joining it)
+    r.check('ssx-tilt: game-side stick yields, trick row stays', !c0.stick && c0.tricks === 4, JSON.stringify(c0))
     await tapEl(page, '[data-vc="tilt-enable"]')
     await page.waitForTimeout(250)
     const v1 = await vcs(page)
@@ -256,13 +290,14 @@ const clickLast = async (page, sel) => page.evaluate((s) => {
         return T.step(90).hash
     })
     r.check('rush: RE-CENTER makes the held pose neutral', after === res.neutral, `after=${after} neutral=${res.neutral}`)
-    // pause -> CONTROLLER row offers all three granted types. (Marble Rush
-    // binds pause to Escape/Slash — a real '?' IS Shift+Slash, so the
-    // synthetic event must carry code 'Slash', not 'Question'.)
+    // pause -> CONTROLLER row offers all four granted types (#4323 sweep:
+    // marble-rush grants stick/tilt/dpad/full). (Marble Rush binds pause to
+    // Escape/Slash — a real '?' IS Shift+Slash, so the synthetic event must
+    // carry code 'Slash', not 'Question'.)
     await page.evaluate(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Slash', key: '?', bubbles: true })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Slash', bubbles: true })) })
     await page.waitForTimeout(400)
     const chips = await page.evaluate(() => [...document.querySelectorAll('[data-padtype]')].map((e) => e.getAttribute('data-padtype')))
-    r.check('rush: pause CONTROLLER row (STICK/TILT/D-PAD)', [...new Set(chips)].join(',') === 'stick,tilt,dpad', 'chips=' + chips.join(','))
+    r.check('rush: pause CONTROLLER row (STICK/TILT/D-PAD/FULL)', [...new Set(chips)].join(',') === 'stick,tilt,dpad,full', 'chips=' + chips.join(','))
     r.check('rush: zero page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
     await page.screenshot({ path: 'qa-art/padtype-marble-rush-tilt.png' })
     await page.evaluate(() => localStorage.removeItem('retrogames:padtype:/marble-rush'))
@@ -352,7 +387,7 @@ const clickLast = async (page, sel) => page.evaluate((s) => {
     await page.evaluate(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Question', key: '?', bubbles: true })) })
     await page.waitForTimeout(400)
     const chips = await page.evaluate(() => [...document.querySelectorAll('[data-padtype]')].map((e) => e.getAttribute('data-padtype')))
-    r.check('pacman: pause row (DPAD/STICK)', [...new Set(chips)].join(',') === 'dpad,stick', 'chips=' + chips.join(','))
+    r.check('pacman: pause row (DPAD/STICK/FULL)', [...new Set(chips)].join(',') === 'dpad,stick,full', 'chips=' + chips.join(','))
     await clickLast(page, '[data-padtype="stick"]')
     await page.evaluate(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Question', key: '?', bubbles: true })) })
     await page.waitForTimeout(500)
@@ -427,7 +462,7 @@ const clickLast = async (page, sel) => page.evaluate((s) => {
     await page.evaluate(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Question', key: '?', bubbles: true })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Question', bubbles: true })) })
     await page.waitForTimeout(400)
     const chips = await page.evaluate(() => [...document.querySelectorAll('[data-padtype]')].map((e) => e.getAttribute('data-padtype')))
-    r.check('mines: pause row offers D-PAD + POINTER', [...new Set(chips)].sort().join(',') === 'dpad,pointer', 'chips=' + chips.join(','))
+    r.check('mines: pause row offers D-PAD + POINTER + FULL', [...new Set(chips)].sort().join(',') === 'dpad,full,pointer', 'chips=' + chips.join(','))
     await clickLast(page, '[data-padtype="pointer"]')
     r.check('mines: POINTER choice persisted', await page.evaluate(() => localStorage.getItem('retrogames:padtype:/minesweeper')) === 'pointer')
     await page.evaluate(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Question', key: '?', bubbles: true })) })
