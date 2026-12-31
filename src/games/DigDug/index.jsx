@@ -90,6 +90,7 @@ const DigDugGame = () => {
                 else if (e.type === 'veggieGone') audioController.playSweep(520, 160, 0.22, 'sine', 0.05)
                 // pickup jingle: rising three, not one sweep
                 else if (e.type === 'veggie') { say(`VEGGIE +${e.pts}`); pop(e.col * CELL + 8, FIELD_Y0 + e.row * CELL + 8, `+${e.pts}`); audioController.playTone(660, 0.08, 'square', 0.07); audioController.playTone(880, 0.08, 'square', 0.07, 0.08); audioController.playTone(1100, 0.14, 'square', 0.07, 0.16) }
+                else if (e.type === 'tell') audioController.playSweep(150, 640, 0.34, 'sawtooth', 0.045)
                 else if (e.type === 'fire') audioController.playNoise(0.3, 0.05)
                 else if (e.type === 'flee') { say('LAST ONE RUNS!'); tintT = 60 }
                 else if (e.type === 'escaped') say('IT ESCAPED!')
@@ -543,7 +544,11 @@ const DigDugGame = () => {
                 // crest spikes + snout (#5851): a horned, snouted head so the
                 // Fygar never reads as the Pooka's ball in another colour; the
                 // snout also anchors the fire breath at its mouth
-                ctx.fillStyle = shade(body, 0.72)
+                // #12616: during the wind-up the crest spines flare in the
+                // fire palette — the tell the later cabinets gave before the
+                // exhale, drawn here in Fygar's own jet colours.
+                const telling = e.tellT > 0
+                ctx.fillStyle = telling ? ((gs.tick >> 2) % 2 === 0 ? '#ffd23f' : '#ff5d2f') : shade(body, 0.72)
                 ctx.fillRect(Math.round(e.x - 4), Math.round(e.y - r - 2), 2, 3)
                 ctx.fillRect(Math.round(e.x + 2), Math.round(e.y - r - 2), 2, 3)
                 const fd2 = e.fireDir >= 0 || gs.player.x >= e.x ? 1 : -1
@@ -551,6 +556,13 @@ const DigDugGame = () => {
                 ctx.fillRect(Math.round(e.x + (fd2 > 0 ? r - 3 : -r - 2)), Math.round(e.y - 2), 5, 4)
                 ctx.fillStyle = '#0b0b1c'
                 ctx.fillRect(Math.round(e.x + (fd2 > 0 ? r - 1 : -r - 2)), Math.round(e.y), 3, 1)
+                if (telling) {
+                    // the mouth glows hotter while the wind-up runs (#12616)
+                    ctx.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(gs.tick / 3))
+                    ctx.fillStyle = '#ffd23f'
+                    ctx.fillRect(Math.round(e.x + (fd2 > 0 ? r - 2 : -r - 2)), Math.round(e.y - 2), 4, 5)
+                    ctx.globalAlpha = 1
+                }
                 ctx.fillStyle = '#2c7d41'
                 ctx.beginPath(); ctx.arc(e.x - r * 0.4, e.y - r * 0.6, 3.4, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#fff'
