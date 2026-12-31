@@ -3872,6 +3872,9 @@ const TidalRushGame = () => {
                         gx: gt ? gt.x : 0, gz: gt ? gt.z : 0,
                         tx: gt ? gt.tangent.x : 0, tz: gt ? gt.tangent.z : 0,
                         side: gt ? gt.side : 0, judged: c.judged.join(''),
+                        // #12733: the levelled-thrust clock, read-only — the
+                        // rocket leg watches the window bite in the browser.
+                        rocket: c.rocket || 0,
                     }
                 },
                 // #6792 item 3: the hero's screen position in canvas px — the
