@@ -4210,6 +4210,16 @@ if (!SKIP_BROWSER) {
             // both off samples) is untouched: with the post chain dead
             // (--mutate-bloom) the on sample still reads at the off level and
             // this gate still reddens.
+            // #12920: freeze the world for the pixel witness. The loop latch
+            // skips sim AND camera (updateCamera rides the sim branch), so the
+            // scene turns pixel-static and the ONLY thing moving between
+            // samples is the bloom gain. The attract orbit swings the glow-sum
+            // by ±1500 across one cycle at 1-7 fps (probe: off 2292 -> 3875),
+            // which no +40 threshold can survive; frozen, the bloom delta is
+            // deterministic (probe: +764.7 over off samples agreeing to 0.67).
+            // The deaf event keeps its ears: --mutate-bloom (chain never
+            // builds) leaves setBloom reading nothing, on at the off level.
+            await page.evaluate(() => window.__game.step({ up: false }, 1))
             const bright = async () => {
                 const cdp = await page2.context().newCDPSession(page2)
                 const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' })
