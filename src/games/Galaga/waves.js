@@ -5,8 +5,16 @@
 export const COLS = 8
 export const ROWS = 4
 
-export const colX = (c) => 25 + c * 22
-export const rowY = (r) => 56 + r * 30
+// THE HIVE SPACING (#12702 residual 2): sprites are 7–9px wide, so the old
+// 22px pitch left ~15px of empty sky between neighbours and the settled rows
+// read sparse against the look page's "hive of banded insects marching in
+// formation". 18px pitch centers the grid on the player's lane (x = 112,
+// pStartX) with equal 45px margins; 26px row pitch tightens the march
+// vertically. Entry paths end on the slot (paths.js `end: 'slot'`), so the
+// choreography follows the grid automatically; the dive cap (capFor) is
+// roster-side and unaffected by spacing.
+export const colX = (c) => 49 + c * 18
+export const rowY = (r) => 56 + r * 26
 
 // captives park in the bottom row, in this column order
 export const CAPTIVE_COLS = [3, 4, 1, 6, 0, 7]

@@ -515,9 +515,11 @@ export function step(gs, input = {}) {
     // THE TRANSFORM (Namco 1981, #10768 item 2): from stage 4 the hive pulses
     // its front line out of formation into the three-ship bonus set. Once per
     // stage, at the first tick past CFG.transformAt where the trio is all
-    // HOLDING: the three row-0 bees nearest the field centre (ties by lower
-    // column — SWARM's front line is columns 2–5, so the trio is 3, 4, 5)
-    // commit to the pulse path, each transformed at the path's midpoint into
+    // HOLDING: the three row-0 bees nearest the field centre (the tightened
+    // grid ties cols 3/4 at 9px and cols 2/5 at 27px from centre; ties go to
+    // the higher column, so the trio is 3, 4, 5 — SWARM's front line is
+    // columns 2–5) commit to the pulse path, each transformed at the path's
+    // midpoint into
     // its set rung, left to right scorpion / stingray / galaxian. Apply-side
     // (the captor-pair idiom): decide()'s tree is untouched — the exception
     // lives in the hands, not the mind, and the TREE PINS survive by
@@ -525,7 +527,7 @@ export function step(gs, input = {}) {
     // scripts carry no bees — neither pulses.
     if (!gs.transformed && gs.phase === 'play' && !gs.challenge && gs.stage >= 4 && gs.pt >= CFG.transformAt) {
         const front = gs.enemies.filter((e) => e.kind === 'bee' && e.row === 0 && alive(e))
-        front.sort((a, b) => Math.abs(colX(a.col) - W / 2) - Math.abs(colX(b.col) - W / 2) || a.col - b.col)
+        front.sort((a, b) => Math.abs(colX(a.col) - W / 2) - Math.abs(colX(b.col) - W / 2) || b.col - a.col)
         const trio = front.slice(0, 3)
         if (trio.length === 3 && trio.every((e) => e.state === 'hold')) {
             gs.transformed = true
