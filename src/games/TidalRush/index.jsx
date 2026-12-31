@@ -4133,6 +4133,15 @@ const TidalRushGame = () => {
     useEffect(() => {
         if (!play) { setPadLift(0); return }
         const measure = () => {
+            // #12754 scout round 33: the lift IS the bug on a short viewport.
+            // The pad's top edge sits at hull height (y202 at 844x390, y132 at
+            // 568x320 — measured), so lifting the stack to the bar top lands
+            // the sprint bar ON the rider it describes (844) or on the
+            // gate/pop/count band (568). Short viewports keep the stack's
+            // class seat (bottom-28, w-36 — open water between hull and pad
+            // at 844, the stick/BRAKE/actzone gap at 568) instead: no lift,
+            // no inline override. Tall viewports lift exactly as before.
+            if (innerHeight <= 500) { setPadLift((prev) => (prev === 0 ? prev : 0)); return }
             // From the bar's TOP edge, not its height: the bar rides 8px off
             // the viewport bottom, so height+8 (Minesweeper's flush-bottom case)
             // would land the stack exactly ON the bar top. top-based gives a
@@ -4351,8 +4360,23 @@ const TidalRushGame = () => {
                     a line that wraps onto the legend; the legend is two
                     deliberate lines; the shared JALFERN.COM footer is opted
                     out of (registry `footer: 'none'`) so the chrome no longer
-                    stacks a fifth line under it. */}
-                <div ref={setHud('stack')} className="absolute bottom-24 left-1/2 -translate-x-1/2 w-64" style={padLift ? { bottom: `${padLift}px` } : undefined}>
+                    stacks a fifth line under it.
+                    #12754 scout round 33: on a SHORT viewport the padLift seat
+                    (#8775 item 4b) lifted this stack onto the rider — measured
+                    at 844x390 the bar (y182-194) crossed the hull (y202), and
+                    at 568x320 the lifted stack (y112-124) landed on the
+                    gate/pop/count band (y76-145). The stack now keeps a class
+                    seat instead of the lift there: bottom-28 + w-36 puts the
+                    bar in open water at 844 (y266-278 x350-494 — 44px under
+                    the hull, 14px over the pad's top edge, clear of BRAKE at
+                    x550) and in the stick/BRAKE/actzone gap at 568 (y196-208
+                    x212-356 — 10px under the hull, 20px over BRAKE, 14px left
+                    of the A/B zone). The padLift effect declines to lift at
+                    <=500px so no inline style overrides the seat. Tall
+                    viewports never fire the media query — byte-for-byte
+                    untouched. Render-only: the sim, the laws and the hash
+                    never see a className. */}
+                <div ref={setHud('stack')} className="absolute bottom-24 left-1/2 -translate-x-1/2 w-64 [@media(max-height:500px)]:bottom-28 [@media(max-height:500px)]:w-36" style={padLift ? { bottom: `${padLift}px` } : undefined}>
                     <div ref={setHud('pen')} className="mx-auto w-fit mb-1.5 px-3 py-1 border border-red-400/60 bg-black/70 rounded text-[10px] font-black tracking-widest text-red-300 transition-opacity duration-200" style={{ opacity: 0 }}>WRONG SIDE — CHOKED</div>
                     <div ref={setHud('boostwrap')} data-hud="boostwrap" className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
                         <div ref={setHud('boost')} className="h-full bg-gradient-to-r from-cyan-300 to-sky-500" style={{ width: '0%' }} />
