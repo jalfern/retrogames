@@ -1115,7 +1115,12 @@ const FourHallsGame = () => {
                     blur: 8 + p * (10 + Math.sin(gs.tick / 2) * 5), bloom: p,
                 })
             }
-            for (const it of gs.items) if (!it.taken) drawables.push({ n: it.t === 'gold' ? 'gold' : it.t, x: it.x, y: it.y, s: 0.42, g: it.t === 'key' ? '#ffe27a' : null })
+            // #12922: the look page's "bobbing pickups" — treasure and keys hover a
+            // breath above the flagstone instead of sitting glued to it. Each item
+            // carries its own phase hashed from the cell it lies in (seeded, no
+            // shimmer — the same law as the grain), so a hoard never bobs in lockstep.
+            // Render-only: collection is by world position, the shared engine untouched.
+            for (const it of gs.items) if (!it.taken) drawables.push({ n: it.t === 'gold' ? 'gold' : it.t, x: it.x, y: it.y, s: 0.42, g: it.t === 'key' ? '#ffe27a' : null, bob: (Math.floor(it.x) * 13 + Math.floor(it.y) * 29) * 0.7 })
             if (gs.partner && !gs.partner.down) drawables.push({ n: PORTRAITS[gs.partner.name.toLowerCase()] || 'valkyrie', x: gs.partner.x, y: gs.partner.y, s: 0.62 })
             for (const s of gs.shots) drawables.push({ n: s.kind === 'rock' ? 'gold' : null, x: s.x, y: s.y, s: 0.25, g: s.kind === 'fire' ? '#ff8a3f' : null, shot: s })
             drawables.sort((a, b) => {
@@ -1143,7 +1148,12 @@ const FourHallsGame = () => {
                     ctx.restore()
                     continue
                 }
-                drawSprite(d.n, d.x, d.y, d.s, 0.32, d.g, d.blur, d.bloom, d.hf)
+                // #12922: pickups hover — a slow sine around the grounding offset.
+                // yOff divides by depth, so a near coin swings wider on screen than a
+                // far one, the same perspective law every other sprite rides. Monsters,
+                // the generator and the partner keep d.bob undefined and stay grounded.
+                const bobY = d.bob === undefined ? 0.32 : 0.32 + Math.sin(gs.tick * 0.08 + d.bob) * 0.06
+                drawSprite(d.n, d.x, d.y, d.s, bobY, d.g, d.blur, d.bloom, d.hf)
             }
             drawWeapon()
             for (const p of parts) {
