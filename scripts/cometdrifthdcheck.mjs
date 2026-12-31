@@ -4219,7 +4219,7 @@ if (!SKIP_BROWSER) {
             // deterministic (probe: +764.7 over off samples agreeing to 0.67).
             // The deaf event keeps its ears: --mutate-bloom (chain never
             // builds) leaves setBloom reading nothing, on at the off level.
-            await page.evaluate(() => window.__game.step({ up: false }, 1))
+            await page2.evaluate(() => window.__game.step({ up: false }, 1))
             const bright = async () => {
                 const cdp = await page2.context().newCDPSession(page2)
                 const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' })
