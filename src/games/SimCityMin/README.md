@@ -31,6 +31,14 @@ with a fixed tax rate, starting funds, population target and deadline.
 - **Tools**: ROAD, PLANT, RES, COM, IND, PARK, FIRE, LEVEE, DOZE. A road must exist
   before any non-road tool can place on that cell — the corridor law.
 - **Power**: plants light their radius; unlit zones never grow (`lit` set).
+- **Smog** (#12812): industry poisons the land around it — every IND stack
+  within 3 tiles drags a resident lot's growth value (−0.15 a stack) and
+  every lot's tax income (−0.3 a stack). The map shows it: poisoned land
+  wears a seeded sulfur haze, three densities by stack count, on the
+  river's 24-tick breath. Derived state like the smolder (`smogSet(g)` —
+  a read-only walk, no grid field, `stateHash` untouched), and
+  `cellAt().smog` exposes the count. Parks read as the cleanser they are
+  (+0.15 growth value and +0.5 income an adjacent park pays back).
 - **Growth is block-by-block**: a lot rises a level only when RCI demand says
   up and its per-cell phase cooldown `(x*7 + y*13 + lvl*2) % 3` has elapsed.
   Demand is the original's jobs-vs-people balance: `jobF = J>P+6 ? 1.4 :
