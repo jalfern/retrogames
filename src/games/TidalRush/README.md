@@ -3504,7 +3504,44 @@ gameplay change; the census and the 11 rung-45 pins are unaffected.
   on the water, not as one thrown curtain. The 1280×720 storm leg shows the
   same fan across the bay. The pinned laws shape launch direction and sprite
   grain; what is missing is the read at distance — the particles never knit
-  into a coherent roost the way WR64's bow wake does.
+  into a coherent roost the way WR64's bow wake does.~~ **CLOSED by #12891
+  (slot d, this PR)** — the read at distance was never a grain problem: points
+  do not knit, because additive blending only accumulates where particles
+  overlap and a scattered 2–8 droplet fan does not overlap. WR64's bow wake
+  reads as one thrown sheet because it IS one surface. So the hull now throws
+  one: the ROOST CURTAIN — per craft a small pool of vertical triangle-strip
+  quads (the tail rope's #11917 family: additive, depthWrite false,
+  DoubleSide, vertex-level only, phone-cheap; LITE rides 10 sections vs 16,
+  the wake's own 30-vs-44 economy), pushed by the SAME three roost emission
+  sites that fire `roostSpawn` (sponson carve fan, transom roost, landing
+  nose sheet) with each burst's own launch direction and strength. A section's
+  base rides the stitch rail on the water (#8760's own root), its top throws
+  along the burst and leans further aft as the arc falls, and its brightness
+  fades tip-first on the wake's (1−t)² law (#3337) — consecutive sections
+  overlap along the hull's path into one continuous thrown sheet knitted to
+  the foam V, with the grain (#4569 column, #8760 stitch, #9884 fan, #8775
+  sheet alpha) riding ON TOP as texture, byte-identical. Two passes of feel
+  work are in the law: the first drawn the sheet in world space and the chase
+  cam saw a carve's plane edge-on (the rail spans fore-aft, the throw lateral
+  — the plane contains the view axis), so the width axis now billboards
+  around the vertical to face the lens (`curtainStep` takes the cam; the
+  camera-less Node fixtures keep the world plane), and each section wears the
+  droplet sprite's own soft radial falloff so overlapping sheets melt into one
+  mist instead of a fan of hard-edged quads. The storm tint rides the spray
+  pool's headroom law (#3368) so the sheet never saturates over whitecaps;
+  attract-solo hides a rival hull's curtain with the hull (#12276); both race
+  resets park every section beside `sprayClear` (#10005's law, the curtain's
+  twin). Renderer-side only: the sim, the laws, the hash, the spray pool's
+  spawn counts, census and eviction counters and every pinned source string
+  are untouched. Pinned by 6 tidalcheck legs (the root spans its rail; the
+  throw leans further aft with age; a dead section carries zero brightness —
+  the dissolve is light, not geometry; the section ring recycles bounded;
+  `curtainClear` parks every section; the cabinet drives exactly the three
+  emission sites, steps with the lens and clears at both resets) and one
+  mutant (`roostcurtain`, the throw dead — the sheet stands vertical) proven
+  red at 764/765. Gates: eslint + lint×3 clean, build ✓, tidalcheck 765/765;
+  the 390×844 phone leg and the 1280×720 storm leg on one seed both show one
+  thrown curtain instead of the tick field.
 - **The couch split reads the same sea as two different liquids.** At
   1280×720 in a 2P race the left eye paints the water pale teal and the
   right eye deep blue — same frame, same sea table, same weather (round 34's

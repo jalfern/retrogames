@@ -1569,6 +1569,146 @@ export function sprayTint(storm = 0) {
     return { r: 0.95 - 0.28 * s, g: 0.98 - 0.06 * s, b: 1.0, opacity: 0.9 * (1 - 0.38 * s) }
 }
 
+// ---- roost curtain (#12891) — the thrown sheet the grains ride on ----------------
+// #12891 — the gap's own words: at chase distance and at phone scale the roost's
+// grains never knit into a coherent curtain. 2–8 droplet bursts project to 1–3 px
+// ticks scattered across a 2–3 m fan, and additive blending only accumulates where
+// particles overlap — a scattered fan does not overlap, so the bay reads as
+// confetti beside a knitted wake ribbon. WR64's bow wake reads as ONE thrown
+// sheet because it IS one surface. The curtain is that surface: per hull a small
+// pool of vertical quads (the tail rope's #11917 family — additive, depthWrite
+// false, DoubleSide, vertex-level only, phone-cheap), pushed by the SAME roost
+// emission sites that fire roostSpawn (sponson carve fan, transom roost, landing
+// nose sheet). Each emission pushes one section: the base rides the stitch rail
+// on the water (#8760's own root), the top throws along the burst's launch
+// direction and leans further aft as the section ages (the arc falling), and the
+// brightness fades tip-first on the wake's own (1−t)² law (#3337). Consecutive
+// sections overlap along the hull's path into one continuous thrown sheet knitted
+// to the foam V — and the grain points (#4569 column, #8760 stitch, #9884 fan,
+// #8775 sheet alpha) ride ON TOP of it as texture, byte-identical. Pure
+// renderer-side: no vertex ever enters the lockstep stream; the spray pool, its
+// census, its eviction counters and every pinned law are untouched.
+export const ROOST_N = 16
+export const ROOST_LITE_N = 10
+// the sheet's own arc: a section lives about as long as the fan it textures
+export const ROOST_LIFE = 0.68
+
+export function makeRoostCurtain(n = ROOST_N) {
+    const pos = new Float32Array(n * 4 * 3)
+    const col = new Float32Array(n * 4 * 3)
+    const uv = new Float32Array(n * 4 * 2)
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    // the droplet sprite's own soft radial falloff on every section — the
+    // curtain's edges melt into the water the way the grain's do, so overlapping
+    // sheets read as one thrown mist instead of a fan of hard-edged quads
+    for (let k = 0; k < n; k++) {
+        const a = k * 8
+        uv[a] = 0; uv[a + 1] = 0
+        uv[a + 2] = 1; uv[a + 3] = 0
+        uv[a + 4] = 0; uv[a + 5] = 1
+        uv[a + 6] = 1; uv[a + 7] = 1
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+    const idx = []
+    for (let k = 0; k < n; k++) {
+        const a = k * 4
+        idx.push(a, a + 1, a + 2, a, a + 2, a + 3)
+    }
+    geo.setIndex(idx)
+    // additive like the wake (#3337): the curtain only adds light — a faded
+    // section is a black section the sea swallows, no sort fight with the foam
+    const mat = new THREE.MeshBasicMaterial({
+        map: spraySprite(), vertexColors: true, transparent: true, depthWrite: false,
+        opacity: 0.5, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    })
+    const mesh = new THREE.Mesh(geo, mat)
+    mesh.frustumCulled = false
+    mesh.renderOrder = 2
+    mesh.visible = false
+    const secs = Array.from({ length: n }, () => ({ x: 0, y: 0, z: 0, dx: 0, dz: -1, hw: 0.5, h: 0.8, shear: 1.4, life: ROOST_LIFE, age: 1e9, b: 0 }))
+    return { mesh, geo, mat, secs, n, cursor: 0 }
+}
+
+// One write per roost emission: the section's base sits on the water at the
+// burst's own stitch point, its rail perpendicular to the launch direction in XZ
+// (roostSpawn's own rail law), its top thrown along dir and risen by h. `b` is
+// the root brightness (0..1) — the burst's strength, so a hard carve throws a
+// hotter sheet than a soft rail and the nose sheet reads the slam.
+export function curtainPush(cu, x, y, z, dirX, dirZ, b, opts = {}) {
+    const s = cu.secs[cu.cursor]
+    cu.cursor = (cu.cursor + 1) % cu.n
+    s.x = x; s.y = y; s.z = z
+    const dl = Math.hypot(dirX, dirZ) || 1
+    s.dx = dirX / dl; s.dz = dirZ / dl
+    s.hw = opts.hw ?? 0.7
+    s.h = opts.h ?? 0.8
+    s.shear = opts.shear ?? 1.4
+    s.life = opts.life ?? ROOST_LIFE
+    s.age = 0
+    s.b = Math.min(1, Math.max(0, b))
+}
+
+// One write per frame: age every section, lean the throw further aft as the arc
+// falls, fade the brightness tip-first. A dead section keeps its bytes but
+// carries zero color — additive black adds no light, so the dissolve needs no
+// draw-range surgery.
+//
+// The width axis is CAMERA-FACING when the lens is there (#12891, second pass):
+// a world-space sheet spanned by the stitch rail and the throw contains the
+// chase cam's own view axis for a carve (rail fore-aft, throw lateral), so from
+// behind it reads edge-on — a thin streak, not a curtain. The billboarding is
+// around the vertical only: the section still stands on its own water point at
+// its own height with its own throw, only its width turns to face the lens, the
+// way every roost sheet in the genre is drawn. Camera-less callers (the Node
+// fixtures) keep the world plane: width = the throw's own perpendicular.
+export function curtainStep(cu, dt, cam) {
+    const pos = cu.geo.attributes.position.array
+    const col = cu.geo.attributes.color.array
+    for (let k = 0; k < cu.n; k++) {
+        const s = cu.secs[k]
+        if (s.age < s.life) s.age += dt
+        const t = Math.min(1, s.age / s.life)
+        const fade = (1 - t) * (1 - t)
+        const br = s.b * fade * 1.7
+        let wx, wz, cx = 0, cz = 0
+        if (cam) {
+            cx = cam.x - s.x; cz = cam.z - s.z
+            const cl = Math.hypot(cx, cz) || 1
+            cx /= cl; cz /= cl
+            wx = cz; wz = -cx // horizontal, perpendicular to the view — the width axis
+        } else {
+            wx = -s.dz; wz = s.dx // the throw's own perpendicular (the world plane)
+        }
+        const throwD = s.shear * (0.3 + 0.7 * t)
+        const h = s.h * (1 - 0.3 * t)
+        // the top leans half its throw along the burst's own direction and half
+        // toward the lens — the arc falling aft, the face turned to the eye
+        const ox = s.dx * throwD * 0.55 + cx * throwD * 0.45
+        const oz = s.dz * throwD * 0.55 + cz * throwD * 0.45
+        const a = k * 12
+        // base pair on the water, then the thrown top pair
+        pos[a] = s.x - wx * s.hw; pos[a + 1] = s.y; pos[a + 2] = s.z - wz * s.hw
+        pos[a + 3] = s.x + wx * s.hw; pos[a + 4] = s.y; pos[a + 5] = s.z + wz * s.hw
+        pos[a + 6] = s.x - wx * s.hw + ox; pos[a + 7] = s.y + h; pos[a + 8] = s.z - wz * s.hw + oz
+        pos[a + 9] = s.x + wx * s.hw + ox; pos[a + 10] = s.y + h; pos[a + 11] = s.z + wz * s.hw + oz
+        col[a] = br; col[a + 1] = br; col[a + 2] = br
+        col[a + 3] = br; col[a + 4] = br; col[a + 5] = br
+        col[a + 6] = br * 0.55; col[a + 7] = br * 0.55; col[a + 8] = br * 0.55
+        col[a + 9] = br * 0.55; col[a + 10] = br * 0.55; col[a + 11] = br * 0.55
+    }
+    cu.geo.attributes.position.needsUpdate = true
+    cu.geo.attributes.color.needsUpdate = true
+}
+
+// Race reset: park every section dead beside sprayClear, so the next race's
+// first curtain is its first curtain (#10005's pool law, the curtain's twin).
+export function curtainClear(cu) {
+    for (const s of cu.secs) { s.age = 1e9; s.b = 0 }
+    cu.cursor = 0
+}
+
 // ---- ribbon wake: the WR64 signature streak -------------------------------------
 // Not dots — a stitched white ribbon that trails each hull: a ring buffer of
 // stern points turned into a triangle strip that widens and fades as it ages.

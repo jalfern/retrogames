@@ -26,7 +26,7 @@ import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
 import { SEATS, PAD_DELAY, HASH_EVERY, HOLD_MS, WATCH_CAP, RIDE_NAMES, toWire, fromWire, assembleSeatPads, hostSeed, createEvidence, podiumRows, podWire, podRows, createHist, inflateSh } from './net.js'
 import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, recordRows, standingsTable, champion, seriesDone, theCut } from './series.js'
-import { makeSea, makeSky, makeBuoy, buoyDim, makeFinishGate, makeSki, makeSpray, spraySpawn, sprayClear, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeTail, tailFrame, TAIL_SEG, makeRain, rainSpawn, rainStep, rainClear, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT, makeStuntRing, setLandSun } from './art.js'
+import { makeSea, makeSky, makeBuoy, buoyDim, makeFinishGate, makeSki, makeSpray, spraySpawn, sprayClear, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeTail, tailFrame, TAIL_SEG, makeRoostCurtain, curtainPush, curtainStep, curtainClear, ROOST_N, ROOST_LITE_N, makeRain, rainSpawn, rainStep, rainClear, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT, makeStuntRing, setLandSun } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
 
@@ -556,6 +556,20 @@ const TidalRushGame = () => {
             const t = makeTail()
             scene.add(t.mesh)
             return t
+        })
+        // #12891 — the ROOST CURTAIN: one thrown sheet per hull under the grain.
+        // The roost's four render laws are pinned and correct, but points do not
+        // knit at chase distance: 2–8 droplet bursts project to 1–3 px ticks and
+        // additive only accumulates where particles overlap. The curtain is the
+        // surface WR64's bow wake actually is — one sheet per emission, overlapped
+        // along the hull's path into a continuous throw knitted to the foam V,
+        // with the grain (#4569/#8760/#9884) riding on top as texture. LITE rides
+        // fewer sections (the wake's own 30-vs-44 economy); phone-cheap like the
+        // ribbon and the tail.
+        const curtains = gs.crafts.map(() => {
+            const cu = makeRoostCurtain(LITE ? ROOST_LITE_N : ROOST_N)
+            scene.add(cu.mesh)
+            return cu
         })
         // #3280: pooled rings for the handstand landing flash
         const rings = makeSplashRings(LITE ? 2 : 3)
@@ -1776,6 +1790,10 @@ const TidalRushGame = () => {
                         roostSpawn(spray, c.x + nbx * 1.6, c.y + 0.16, c.z + nbz * 1.6, nbx, nbz,
                             { count: Math.round(4 + 6 * slam), speed: 4 + 3 * slam,
                               lift: 3.4 + 1.8 * slam, cone: 0.45, life: 0.6, event: true })
+                        // #12891: the nose sheet's own curtain — the send's thrown
+                        // wall reads the slam, the grains ride on top of it.
+                        curtainPush(curtains[c.id], c.x + nbx * 1.6, c.y + 0.02, c.z + nbz * 1.6, nbx, nbz,
+                            0.45 + 0.55 * slam, { hw: 1.0, h: 0.9 + 0.8 * slam, shear: 1.5 + 1.3 * slam, life: 0.62 })
                         // census: the read must VARY across sends and rise with
                         // impact — a constant sheet (the rung-29 disease) or an
                         // inverted mapping turns the leg red.
@@ -1946,6 +1964,11 @@ const TidalRushGame = () => {
                         lx * 0.9 - bx * 0.4, lz * 0.9 - bz * 0.4,
                         { count: 3 + Math.round(5 * hard), speed: 3.5 + 2.5 * hard + c.speed * 0.05,
                           lift: 2.6 + 1.6 * hard, cone: 0.5, life: 0.55, line: 1.0 })
+                    // #12891: the carve's curtain — the sponson's thrown sheet,
+                    // hot with steer depth, the stitch rail's own width.
+                    curtainPush(curtains[c.id], sideX, c.y + 0.02, sideZ,
+                        lx * 0.9 - bx * 0.4, lz * 0.9 - bz * 0.4,
+                        0.3 + 0.7 * hard, { hw: 0.8, h: 0.65 + 0.55 * hard, shear: 1.2 + hard, life: 0.6 })
                 }
                 // #6882: the settle-grab receipt — when the rung-42 law nudged
                 // this hull back onto the line, the lean side leaks a spray
@@ -2024,6 +2047,10 @@ const TidalRushGame = () => {
                     roostSpawn(spray, sternX, c.y + 0.18, sternZ, -bx * 0.8, -bz * 0.8,
                         { count: 3 + Math.round(4 * Math.min(1, t)), speed: 3 + 2.5 * Math.min(1, t),
                           lift: 2.2 + 1.4 * Math.min(1, t), cone: 0.7, life: 0.6, line: 1.2 })
+                    // #12891: the transom's curtain — the trailing sheet knitted
+                    // straight onto the foam V's head at the stern.
+                    curtainPush(curtains[c.id], sternX, c.y + 0.02, sternZ, -bx * 0.8, -bz * 0.8,
+                        0.25 + 0.5 * t, { hw: 0.85, h: 0.55 + 0.5 * t, shear: 1.0 + 0.9 * t, life: 0.66 })
                 }
                 // #10005: the boost puff leaves AFT with the transom roost —
                 // one thrown stream, not two isotropic ticks at the stern.
@@ -2499,6 +2526,15 @@ const TidalRushGame = () => {
                 w.mesh.visible = vis
                 w.glowMesh.visible = vis
                 wakeStep(w, DT, stormBlend, wakeBudgets[i], wakeCtx)
+            })
+            // #12891 — the curtain steps with the ribbon: age, lean the throw
+            // aft, fade tip-first. The storm tint rides the spray pool's own
+            // headroom law (#3368) so the sheet never saturates over whitecaps.
+            curtains.forEach((cu, i) => {
+                cu.mesh.visible = attractSolo ? i === mySeat() : true
+                cu.mat.color.setRGB(tint.r, tint.g, tint.b)
+                cu.mat.opacity = 0.8 * tint.opacity
+                curtainStep(cu, DT, camera.position)
             })
 
             // chase-cam: sit behind and low over the water, FOV rides speed.
@@ -3216,6 +3252,7 @@ const TidalRushGame = () => {
             // dotted with stale ticks from the attract drive or the last race.
             sprayClear(spray)
             rainClear(rain)
+            curtains.forEach(curtainClear)
             trickPop = ''
             // #6861 item 2: a fresh run owns its split ledger
             runSplitsRef.current = []
@@ -4057,6 +4094,7 @@ const TidalRushGame = () => {
                     // leg must open on clean water like a natural race does.
                     sprayClear(spray)
                     rainClear(rain)
+                    curtains.forEach(curtainClear)
                     airT = gs.crafts.map(() => 0)
                     popPrev = gs.crafts.map(() => 0)
                     absorbPrev = gs.crafts.map(() => 0)
