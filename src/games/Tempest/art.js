@@ -176,20 +176,43 @@ export function drawTube(ctx, g, tick, opts = {}) {
     // pulse floor keeps the vanishing point lit — at the old trough (0.10) the
     // mouth read as a black hole exactly where the receding read should burn.
     const pulse = 0.72 + 0.28 * Math.sin(tick * 0.06)
-    const grad = ctx.createRadialGradient(CX, CY, 2, CX, CY, RF * 0.92)
-    grad.addColorStop(0, colA(0, 0.34 * pulse * a))
-    grad.addColorStop(0.5, colA(0.15, 0.14 * pulse * a))
-    grad.addColorStop(1, colA(0, 0))
+    // #12720 round 6 — the burn-out. The look page promises the bands "march
+    // down the tube toward you and burn out at the far ring", and the cabinet's
+    // colorizer carried that burn at the center; the old two passes topped out
+    // at 0.34 alpha of the band hue, so at play exposure the far ring's inside
+    // read as a dark disc in a bright ring — a hole, not a fire. The wash now
+    // climbs to WHITE-HOT at the vanishing point: lightness carries the heat
+    // (phosphor burns brighter, never denser), the bloom reaches the ring so
+    // the burn touches its edge, and a glowing pinpoint seeds the flame. All
+    // three are fog-wash gradients — volume, never a solid fill — and the
+    // hex-override path (wave-clear cross-fade) keeps its static hue.
+    const burn = (w, alpha) => (cycling
+        ? `hsla(${cyc(0).toFixed(1)}, ${asat}%, ${Math.round(52 + 45 * w)}%, ${alpha})`
+        : `rgba(${[fr, fg, fb].map(v => Math.round(v + (255 - v) * w)).join(',')},${alpha})`)
+    const grad = ctx.createRadialGradient(CX, CY, 2, CX, CY, RF * 0.98)
+    grad.addColorStop(0, burn(0.55, 0.5 * pulse * a))
+    grad.addColorStop(0.45, burn(0.25, 0.24 * pulse * a))
+    grad.addColorStop(1, burn(0, 0))
     ctx.fillStyle = grad
-    ctx.beginPath(); ctx.arc(CX, CY, RF * 0.92, 0, Math.PI * 2); ctx.fill()
+    ctx.beginPath(); ctx.arc(CX, CY, RF * 0.98, 0, Math.PI * 2); ctx.fill()
 
     // hot core at the vanishing point — the burn-out the look page promises
-    // (#8847): a small lit disc so the far end converges into light, not a hole
-    const core = ctx.createRadialGradient(CX, CY, 0, CX, CY, RF * 0.3)
-    core.addColorStop(0, colA(0, 0.3 * pulse * a))
-    core.addColorStop(1, colA(0, 0))
+    // (#8847): white-hot now, so the far end converges into light, not a hole
+    const core = ctx.createRadialGradient(CX, CY, 0, CX, CY, RF * 0.42)
+    core.addColorStop(0, burn(1, 0.8 * pulse * a))
+    core.addColorStop(0.55, burn(0.7, 0.4 * pulse * a))
+    core.addColorStop(1, burn(0.3, 0))
     ctx.fillStyle = core
-    ctx.beginPath(); ctx.arc(CX, CY, RF * 0.3, 0, Math.PI * 2); ctx.fill()
+    ctx.beginPath(); ctx.arc(CX, CY, RF * 0.42, 0, Math.PI * 2); ctx.fill()
+
+    // the pinpoint: a white-hot seed at the exact vanishing point, shadow-glow
+    // ed so the burn reads as the tube's light source, not paint on a disc
+    ctx.save()
+    ctx.shadowColor = burn(0.8, 0.9 * a)
+    ctx.shadowBlur = 14 * a
+    ctx.fillStyle = burn(1, 0.85 * pulse * a)
+    ctx.beginPath(); ctx.arc(CX, CY, 2.6, 0, Math.PI * 2); ctx.fill()
+    ctx.restore()
 
     // far ring, powered — burns with the rim pulse: a wide halo pass under the
     // core pass so the burn-out reads as phosphor, not a hairline circle (#8847)
@@ -423,18 +446,36 @@ export function drawEnemies(ctx, g, tick) {
 
 export function drawBullets(ctx, g) {
     for (const b of g.bullets) {
-        const len = b.super ? 0.18 : 0.1
+        // #12720 round 6 — the tracer read. At play exposure (1280x720 @1x) the
+        // old 0.1-deep streak was a white dash: the tail alphas (0.55/0.28) and
+        // the 2.2 head fell under the ring glow, so the fired lane showed
+        // nothing. The streak now runs 0.22 deep with lifted tail alphas and a
+        // thin wide-blur bloom pass under the whole streak — a burn down the
+        // tube, the same light language as the rim. The bloom carries the read
+        // with shadowBlur, never stroke width: the ART gate (#298) keeps normal
+        // darts thin strokes (<3px) so super's double-wide rake stays singular.
+        // Super's rake grows to 0.36 so it still out-runs the normal streak.
+        const len = b.super ? 0.36 : 0.22
         ctx.save()
         ctx.strokeStyle = b.super ? '#fff2a0' : '#a0eaff'
         ctx.shadowColor = ctx.strokeStyle
-        ctx.shadowBlur = b.super ? 14 : 9
+        ctx.shadowBlur = b.super ? 14 : 12
         const pts = []
         for (let k = 0; k < 4; k++) pts.push(posAt(g, b.A, Math.min(1, b.t + len * (k / 3))))
         ctx.lineWidth = b.super ? 3 : 2.2
         ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[1].x, pts[1].y); ctx.stroke()
-        ctx.globalAlpha = 0.55
+        if (!b.super) {
+            // bloom pass: the streak's own glow along its full length, so the
+            // trail separates from the spoke it rides even at mid-tube scale
+            ctx.shadowBlur = 16
+            ctx.globalAlpha = 0.35
+            ctx.lineWidth = 2.6
+            ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[3].x, pts[3].y); ctx.stroke()
+            ctx.shadowBlur = 12
+        }
+        ctx.globalAlpha = 0.72
         ctx.beginPath(); ctx.moveTo(pts[1].x, pts[1].y); ctx.lineTo(pts[2].x, pts[2].y); ctx.stroke()
-        ctx.globalAlpha = 0.28
+        ctx.globalAlpha = 0.45
         ctx.beginPath(); ctx.moveTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y); ctx.stroke()
         if (b.super) {
             ctx.globalAlpha = 0.4
