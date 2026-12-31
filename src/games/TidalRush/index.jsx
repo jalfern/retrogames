@@ -2126,6 +2126,11 @@ const TidalRushGame = () => {
             sea.mat.uniforms.uT.value = t
             sea.mat.uniforms.uCam.value.copy(camera.position)
             sky.position.copy(camera.position)
+            // #12921 couch split — both chase eyes sample the same world-space
+            // foam patch field metres apart, and the sheet read as two liquids
+            // across the seam. uCouch damps the sheet (face foam + streaks) in
+            // the split only; solo frames keep the full read (mix t=0 exact).
+            sea.mat.uniforms.uCouch.value = couchSplitNow() ? 1 : 0
 
             // THE BRIDGE: this frame's ridden seas + live front → shader slots
             // (pushSea maps A/B/front) — drawn sea ≡ ridden sea, wave for wave

@@ -185,6 +185,12 @@ export function makeSea() {
         uDeep: { value: SEA_COLOR_DEEP },
         uShallow: { value: SEA_COLOR_SHALLOW },
         uFoam: { value: FOAM_COLOR },
+        // #12921 couch split — 0 everywhere except an offline 2P race split,
+        // where it damps the sheet foam (face foam + whitecap streaks) so the
+        // two chase eyes, metres apart on the same world-space patch field,
+        // read as one sea instead of two liquids. mix(t=0) is exact, so every
+        // single-player frame and the crest-summit kicker law are untouched.
+        uCouch: { value: 0 },
         uSun: { value: SUN_DIR },
         uSunCol: { value: new THREE.Color(0xfff2cf) },
         uCam: { value: new THREE.Vector3() },
@@ -246,7 +252,7 @@ void main() {
         fragmentShader: `
 precision highp float;
 uniform vec3 uDeep, uShallow, uFoam, uSun, uSunCol, uCam, uFogCol;
-uniform float uT, uStorm, uFlash;
+uniform float uT, uStorm, uFlash, uCouch;
 uniform sampler2D uRefl;
 uniform mat4 uReflMat;
 uniform float uReflStr, uReflDistort;
@@ -463,7 +469,20 @@ void main() {
   // the summit band rides the SAME protection as crestK so the kicker top
   // never dims. Skirt-only asymmetry: the ridge reads as a volume, not a tube.
   float leanK = mix(clamp(0.24 + 0.76 * smoothstep(-0.30, 0.30, -dot(n.xz, cwD)), 0.0, 1.0), 1.0, smoothstep(1.15, 1.90, vH));
-  float foam = clamp(crest * 0.85 * crestK * leanK + face * (0.22 + uStorm * 0.08) * (0.25 + 0.75 * patchK), 0.0, 1.0);
+  // #12921 couch split — probes 10-12: the wash band died only under foam
+  // black, and probe 12's red-weight A/B proved every damper INERT in the
+  // band: uCouch=1 read back live, one sea material, gates in the served
+  // source, yet the foam weight was pixel-identical at uCouch 0/1. The face
+  // and cap dampers are ungated and also did not move it, so the band's foam
+  // is 100% crest, and the old distance gate (smoothstep 25-90 m) sat in its
+  // protected zone — the low chase cam puts the wash band 25-60 m ahead, not
+  // past 90. The law is about HEIGHT, not distance: gate the skirt step-back
+  // with the SAME summit protection crestK uses (smoothstep 1.15-1.90 vH), so
+  // in couch every skirt below the kicker band reads 0.30 at any range while
+  // the summit top keeps its full white. uCouch=0 stays byte-identical.
+  float summitK = smoothstep(1.15, 1.90, vH);
+  float skirtK = mix(1.0, 0.30, uCouch * (1.0 - summitK));
+  float foam = clamp(crest * 0.85 * crestK * leanK * skirtK + face * (0.22 + uStorm * 0.08) * (0.25 + 0.75 * patchK) * mix(1.0, 0.10, uCouch), 0.0, 1.0);
   // #6016 — wind-ripple whitecaps: thin streaks where a chop crest rides a
   // rising swell face, so the mid-field carries surface texture instead of
   // waiting for the tallest summits to foam. Crest-only (the swell slope is
@@ -505,13 +524,26 @@ void main() {
   // foam law (the kicker read) is byte-identical — mix() returns 1.0 at uStorm=1.
   // The pinned cap line above is untouched (tidalcheck's capoff mutant owns it).
   cap *= mix(1.0, 0.62, 1.0 - uStorm);
+  // #12921 couch split — the streaks carry as much of the sheet read as the
+  // face term does (probe 9: the far-band milky wash died ONLY under foam
+  // black), so they step back with it; the sunny gate above and the storm law
+  // stay byte-identical outside couch (uCouch=0).
+  cap *= mix(1.0, 0.12, uCouch);
   foam = clamp(foam + cap, 0.0, 1.0);
   float tw = 0.85 + 0.15 * sin(vWorld.x * 7.3 + vWorld.z * 5.1 + uT * 9.0);
   // #3329 — BEAT cue: where the two crossing seas stack ABOVE both swells a
   // real sea breaks white there. Mark exactly those constructive crests extra
   // hard so the beat reads as moving foam lines at phone resolution. vBeat is
   // 0 outside the band and always 0 on sunny water — nothing else changes.
-  float beatFoam = smoothstep(0.10, 0.70, vBeat) * (0.55 + uStorm * 0.25);
+  // #12921 couch split — probe 11: with the crest/face/cap dampers live the
+  // far band did NOT move, yet uFoam=black still converged it. uFoam enters
+  // only at the final mix, and beatFoam is the one foam-family term no damper
+  // touches — the beat stripe is normal play (crossing swells), and the far
+  // band's per-eye parallax drops one eye's ray onto the stripe and the other
+  // beside it: one bay milky, one deep. In couch the stripe steps back beyond
+  // ~90 m with the same gate as the crest skirt; the near beat the player has
+  // to read keeps its full white. uCouch=0 stays byte-identical.
+  float beatFoam = smoothstep(0.10, 0.70, vBeat) * (0.55 + uStorm * 0.25) * mix(1.0, 0.30, uCouch);
   // #6168 rung 9 — the hull reflection. The mirrored camera's RT holds sky,
   // headlands, buoys and the other hulls; sample it at the NOMINAL plane
   // point (the displaced y would double the ray-direction error at crests).
