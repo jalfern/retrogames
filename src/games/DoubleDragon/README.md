@@ -934,15 +934,20 @@ of nightly 44762398189).
   right edge at fighter height on the sim's own window (mode play, wave
   down, next wave in the table) — **STRUCK — built this session (#12682)**.
   The big one is recorded open below. Found: 1.**
-- **OPEN — stage 1's billboard fight is single-plane. The 1987 cabinet gives
-  Stage 1 vertical space: a billboard sign with a climbable ladder and a
-  two-level fight, where the bat-wielding Williams climbs after the player
-  (GameFAQs arcade guide). This game has no ladder, no climb, no platform
-  state anywhere in sim or art — a player who knows the arcade looks for the
-  two-level fight and finds one flat street. The build is engine-level
-  (layer state, climb input, AI that answers the climb, depth sort across
-  levels), so round 45 recorded it instead of half-building it (#10816
-  allows the split); #12691 owns the build.**
+- **STRUCK — built this session (#12691, slot a). Stage 1's billboard fight
+  was single-plane; the 1987 cabinet gives Stage 1 vertical space: a
+  billboard sign with a climbable ladder and a two-level fight, where the
+  bat-wielding Williams climbs after the player (GameFAQs arcade guide). The
+  wood now stands: the WALNUTS facade at 158, the ladder at 566, the lift at
+  44, the footprint 560..760 solid street ground. The grab locks the seat to
+  the wood, the ride is a commitment (the top steps off at lift 44, the
+  bottom at the street), the bat answers any climb and only the bat does —
+  the twin on the same street without the bat never takes the wood — a blow
+  on the wood drops the rider to the asphalt, and the roof fight bites at
+  the seat's own level while a swing never crosses the planes. The honest
+  autopilot never climbs and the stage still clears (wave 3's bat waits on
+  the street). Pinned by ddragoncheck legs A–G, 677/677, with the
+  climb-blind mutant as the witness.**
 
 - **Round 44 (2026-12-27, slot c, played as a player, MECHANICS/FELT
   lens) — no new player-visible delta; the kick's gap is a phantom. Found: 0.**
