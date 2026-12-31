@@ -15,7 +15,16 @@
   again in #11671 round 2: the #10661 step still landed in the bottom third,
   so the grade's midpoint rose to 0.42 and the zenith opened a step brighter —
   the step now crosses mid-screen, and the five top-band stars lifted one step
-  to match. Light reads from ABOVE on the steel (lit flange edge over shadowed web over deep bottom
+  to match. Revised once more in the #12792 art pass: the raised grade still
+  read as one navy field above the mid girders at play scale (the zenith-to-mid
+  delta sat under the upscale's flattening), so the zenith opens two notches
+  (#151d31 → #1b2745) and the mid stop deepens one (#0b101d → #090e1a) — the
+  steep part of the grade is a visible band, still under the sodium pool's own
+  floor heat so the girders and ladders keep every bit of their contrast — and
+  the top-band stars lift one step with the brighter zenith (#11671 round 2's
+  law). The same pass seated the cabinet-scale footer: the site floor is the
+  game's own band, so the registry opts the shell footer out (#12792, the
+  Centipede #5163 shape). Light reads from ABOVE on the steel (lit flange edge over shadowed web over deep bottom
   flange) and from the LEFT on the ladders.
   The ape himself is BROWN, not neon orange (#11671 pass): deeper fur base,
   tucked chest corners, stepped angry brow, knuckle-shaded fists — the
