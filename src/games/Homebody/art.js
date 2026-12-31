@@ -7,7 +7,7 @@
 // layers at module load — pure drawing, nothing here touches the sim.
 
 import {
-    W, H, TILE, COLS, ROWS, LOT_Y, PANEL_X, MAP, relLevel,
+    W, H, TILE, COLS, ROWS, LOT_Y, PANEL_X, MAP, relLevel, cellChar,   // #12844: cellChar reads the neighbour cells the bake lights
     tileX, tileY, CATALOG, DEF, NEEDS, WIN_CONTENT, RED_AT, wingGeom,   // #2689: wing geometry for the bake, the ghost and the glow
     CAT_TABS, tabCards,   // #2222: the catalog's category shelves
     SPEED_MULT,   // #2227: the speed dial
@@ -228,6 +228,45 @@ const bakeWallTile = (g, x, y, r = 0, c = 0) => {
     g.fillRect(x, y + TILE - 3, TILE, 3)                   // baseboard
 }
 
+// #12844 art pass — interior light. The lot's light language never reached the
+// rooms: lawn carries mown stripes and the house's cast, solids wear contact
+// shadows, night tints — but the day interior sat at one even exposure, so the
+// rooms read as paper cutouts and the wall/floor seam had no depth cue beyond
+// the baseboard. Three static-bake moves, all in the declared palette: a window
+// glyph on the house's exterior walls (the wing's own idiom, one light
+// language), a warm daylight pool cast onto the plank floor inside each
+// window, and a one-step ambient-occlusion darkening where a floor edge meets
+// a wall, so every room reads as a lit framed space at play scale.
+// Draw-only: nothing here touches the sim, the controls or the night pass.
+const HOUSE_WINDOWS = new Set(['1,3', '1,8', '3,11', '6,11'])
+const bakeWindow = (g, x, y) => {
+    g.fillStyle = '#5f3c22'; g.fillRect(x + 4, y + 8, 20, 14)
+    g.fillStyle = '#a8d4ee'; g.fillRect(x + 6, y + 10, 16, 10)
+    g.fillStyle = '#5f3c22'
+    g.fillRect(x + 13, y + 10, 2, 10); g.fillRect(x + 6, y + 14, 16, 2)
+    g.fillStyle = '#96653f'; g.fillRect(x + 3, y + 22, 22, 2)
+    g.fillStyle = 'rgba(255,240,170,0.35)'; g.fillRect(x + 7, y + 11, 5, 2)
+}
+// the pool a window casts inward (dir = the side the wall stands on): two warm
+// steps from the sill into the room, a shade of the wing-glow hue family
+const bakePool = (g, x, y, dir) => {
+    const a = 'rgba(255,238,180,0.17)', b = 'rgba(255,246,205,0.20)'
+    if (dir === 'n') { g.fillStyle = a; g.fillRect(x + 2, y + 3, TILE - 4, 17); g.fillStyle = b; g.fillRect(x + 6, y + 3, TILE - 12, 9) }
+    else if (dir === 's') { g.fillStyle = a; g.fillRect(x + 2, y + TILE - 20, TILE - 4, 17); g.fillStyle = b; g.fillRect(x + 6, y + TILE - 12, TILE - 12, 9) }
+    else if (dir === 'e') { g.fillStyle = a; g.fillRect(x + 3, y + 2, 17, TILE - 4); g.fillStyle = b; g.fillRect(x + 3, y + 6, 9, TILE - 12) }
+    else { g.fillStyle = a; g.fillRect(x + TILE - 20, y + 2, 17, TILE - 4); g.fillStyle = b; g.fillRect(x + TILE - 12, y + 6, 9, TILE - 12) }
+}
+// ambient occlusion: one step of dark where a floor edge meets a wall
+const bakeAO = (g, x, y, dir) => {
+    g.fillStyle = 'rgba(64,42,20,0.22)'
+    if (dir === 'n') g.fillRect(x, y, TILE, 2)
+    else if (dir === 's') g.fillRect(x, y + TILE - 2, TILE, 2)
+    else if (dir === 'e') g.fillRect(x + TILE - 2, y, 2, TILE)
+    else g.fillRect(x, y, 2, TILE)
+}
+// the four neighbours of a cell as [dr, dc, side-the-neighbour-stands-on]
+const NEIGH = [[-1, 0, 'n'], [1, 0, 's'], [0, -1, 'e'], [0, 1, 'w']]
+
 let groundLayer = null
 export function groundCanvas() {
     if (groundLayer) return groundLayer
@@ -258,9 +297,20 @@ export function groundCanvas() {
             } else if (ch === 'F' || ch === 'D') {
                 g.fillStyle = P.floor; g.fillRect(x, y, TILE, TILE)
                 plankGrain(g, x, y, r, c)   // #9370: the courses carry the seams now
+                // #12844: the room gets its frame and its light — AO where the
+                // floor meets a wall, then the window's pool over it (#12844)
+                for (const [dr, dc, dir] of NEIGH) {
+                    const key = `${r + dr},${c + dc}`
+                    if (cellChar(r + dr, c + dc) === '#') {
+                        bakeAO(g, x, y, dir)
+                        if (HOUSE_WINDOWS.has(key)) bakePool(g, x, y, dir)
+                    }
+                }
             } else {
                 // wall: papered face between trim and baseboard (#8252 pass)
                 bakeWallTile(g, x, y, r, c)
+                // #12844: the house's own windows on its exterior walls
+                if (HOUSE_WINDOWS.has(`${r},${c}`)) bakeWindow(g, x, y)
             }
         }
     }
@@ -294,6 +344,13 @@ function wingCanvas(geom) {
     }
     for (const [r, c] of geom.walls) bakeWallTile(g, tileX(c), tileY(r), r, c)
     for (const [r, c] of geom.floor) bakeFloor(tileX(c), tileY(r), r, c)
+    // #12844: the same seam frame the house rooms wear, so a new wing reads native
+    for (const [r, c] of geom.floor) {
+        const x = tileX(c), y = tileY(r)
+        for (const [dr, dc, dir] of NEIGH) {
+            if (geom.walls.some(([wr, wc]) => wr === r + dr && wc === c + dc)) bakeAO(g, x, y, dir)
+        }
+    }
     // doorway in the shared wall: planked threshold, slab swung into the room
     {
         const [dr, dc] = geom.door
