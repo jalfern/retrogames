@@ -2876,7 +2876,23 @@ for (const [name, f] of Object.entries(B4_SRC)) {
         const src = readFileSync(f, 'utf8')
         rep.check(`${name}: imports the shared blips and logs`,
             /utils\/watch'/.test(src) && /playWatchStart/.test(src) && /playWatchStop/.test(src) && /watchSfx: watchSfxLog/.test(src))
-        rep.check(`${name}: attract screen shows the WATCH hint`, (src.match(/WATCH_ATTRACT_HINT/g) || []).length >= 2)
+        if (name === 'LODERUNNER') {
+            // #12830 re-cut: #12597 (#12618) moved the watch hint off a static
+            // span in index.jsx and onto the marquee cycle — attract.js imports
+            // WATCH_ATTRACT_HINT into MESSAGES and the shell draws the cycle —
+            // and attractcheck's stack pin now FORBIDS the token re-stacking in
+            // index.jsx, so the old >=2-in-index.jsx count contradicted it and
+            // went red on every smoke (pre-existing on main, not any PR's diff).
+            // The pin follows the hint to where the attract screen draws it now:
+            // the cycle carries it, the shell imports the cycle, the cycle renders.
+            const att = readFileSync('src/games/LodeRunnerLite/attract.js', 'utf8')
+            rep.check(`${name}: attract screen shows the WATCH hint`,
+                (att.match(/WATCH_ATTRACT_HINT/g) || []).length >= 2
+                && /import \{[^}]*\bMESSAGES\b[^}]*\} from '\.\/attract\.js'/.test(src)
+                && /messages=\{MESSAGES\}/.test(src))
+        } else {
+            rep.check(`${name}: attract screen shows the WATCH hint`, (src.match(/WATCH_ATTRACT_HINT/g) || []).length >= 2)
+        }
     }
     const lrSrc = readFileSync(B5_SRC.LODERUNNER, 'utf8')
     rep.check('LODERUNNER: the watcher seats planStep — the solver route never digs (held keys bypassed)',
