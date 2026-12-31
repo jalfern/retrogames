@@ -50,7 +50,8 @@ contradiction, so the map is keyed to the live word:
 
 ## Synonyms share one shape
 
-The tap mark serves the action family (ACT, DO, USE, ITEM, AGAIN); the
+The tap mark serves the action family (ACT, DO, USE, ITEM, AGAIN, and POST
+— #12766, the colony's commit tap: the face that posts the selected job); the
 check serves the promise (✓, CONFIRM); the loop arrow serves both spellings
 of turning (ROT, ROTATE); the projectile serves both spellings of throwing
 (THROW, TOSS); the speed chevrons serve the accelerate family (BOOST,

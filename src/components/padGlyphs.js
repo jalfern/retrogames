@@ -193,6 +193,10 @@ export const VERB_GLYPH_PATHS = {
     USE: TAP,
     ITEM: TAP,
     AGAIN: TAP,
+    // #12766 scout r2 (OUTPOST): the face that commits the selected job —
+    // the colony's one action verb, an abstract commit tap like ACT/DO, never
+    // a fire it does not have.
+    POST: TAP,
 
     // — the promise verbs —
     '✓': CHECK,
