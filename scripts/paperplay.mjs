@@ -334,6 +334,25 @@ r.check('any key starts the route', s.screen === 'play', `screen=${s.screen}`)
     await ensureSetup({ s: p1.stageLen - 24 })
     const win = await waitEv((e) => e.type === 'win', 200)
     r.check('the last stage delivers into a win', !!win, win ? 'win event seen' : 'no win event')
+    // #12724: the final stageclear hands the boy to the training course — the
+    // win's close belongs to the course's clear now (winClose fires there).
+    const mid = await probe()
+    r.check('the final stageclear hands the route to the course', !!mid.course,
+        mid.course ? `course riding, timeLeft ${mid.course.timeLeft}` : 'no course')
+    // seat the fresh course (start line, inside grace) and ride the witness
+    // line to its clear — tick 1600, ~27 s of world time
+    await page.keyboard.press('KeyY')
+    await wait(300)
+    const seated = await page.evaluate(() => window.__paperTest.watching())
+    r.check('Y seats the fresh course at the start line', seated)
+    let ended = null
+    for (let i = 0; i < 240 && !ended; i++) {
+        const p = await probe()
+        if (!p.course || p.screen === 'over') ended = p
+        await wait(150)
+    }
+    r.check('the seat clears the course into the win', !!ended && ended.screen === 'over',
+        ended ? `screen=${ended.screen} score=${ended.score}` : 'course never ended')
     // the carry window (~550ms): the bed is held, the wind swells to its own
     // max — gain AND brightness, setLoopWind's law. The swell only exists
     // inside the close; the old code could not produce it.
