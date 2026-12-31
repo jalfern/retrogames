@@ -37,6 +37,8 @@ export const CFG = {
     BUSH_FOOD: 3,
     FARM_FOOD: 2,
     MAX_DEPTH: 3,
+    BLOCK_YIELD: 2,       // blocked step attempts before a dwarf re-routes around the crowd
+    BLOCK_PASS: 6,        // ...and before a dead-end squeeze pushes through — no deadlock (#12770)
 }
 
 const idx = (x, y) => y * W + x
@@ -48,8 +50,10 @@ const walkable = (gs, i) => gs.cave.t[i] !== ROCK
 // -------------------------------------------------------------------- A* ----
 // Manhattan heuristic over the 4-dir walk graph, unit costs — the honest
 // pin (outpostcheck): path length == BFS distance. Unreachable returns
-// null; a path is never a lie.
-export function astar(gs, start, goal) {
+// null; a path is never a lie. `avoid` (optional): a Set of tiles treated
+// as walls — the body-blocking re-route walks around the crowd, and the
+// pin still holds against the constrained graph (#12770).
+export function astar(gs, start, goal, avoid = null) {
     const si = idx(start[0], start[1]), gi = idx(goal[0], goal[1])
     if (!walkable(gs, si) || !walkable(gs, gi)) return null
     if (si === gi) return []
@@ -72,7 +76,7 @@ export function astar(gs, start, goal) {
             const nx = x + dx, ny = y + dy
             if (!inB(nx, ny)) continue
             const ni = idx(nx, ny)
-            if (!walkable(gs, ni) || closed.has(ni)) continue
+            if (!walkable(gs, ni) || (avoid && avoid.has(ni)) || closed.has(ni)) continue
             const ng = g.get(i) + 1
             if (g.has(ni) && g.get(ni) <= ng) continue
             g.set(ni, ng)
@@ -174,7 +178,7 @@ function spawnDwarves(gs) {
     for (let k = 0; k < gs.dwarfCap; k++) {
         const prev = gs.dwarves.find((d) => d.id === k)
         const body = prev || { id: k, hunger: 0, starve: 0, alive: true, carryFood: 0, carryOre: 0 }
-        Object.assign(body, { x: sx, y: sy, jobId: null, path: null, dwell: 0, moveIn: 0, act: 'idle', workKind: null, tX: sx, tY: sy })
+        Object.assign(body, { x: sx, y: sy, jobId: null, path: null, dwell: 0, moveIn: 0, blocked: 0, act: 'idle', workKind: null, tX: sx, tY: sy })
         body.carryFood = 0
         if (!prev) gs.dwarves.push(body)
     }
@@ -355,14 +359,29 @@ function resolve(gs, d) {
 
 const DWELL = { dig: CFG.DIG, farm: CFG.FARMWORK, pick: CFG.PICK, eat: CFG.EAT, haul: CFG.HAUL, rally: 1, forge: CFG.FORGEWORK }
 
-function dwarfTick(gs, d) {
+// One ledger step: leave the old tile, claim the new one. The count keeps
+// the push-through valve honest — a squeezed tile holds two for a tick and
+// the ledger still says who stands where (#12770).
+function stepOnto(gs, d, nx, ny, occ) {
+    const oi = idx(d.x, d.y)
+    const ni = idx(nx, ny)
+    d.path.shift()
+    const oc = occ.get(oi) || 0
+    if (oc <= 1) occ.delete(oi); else occ.set(oi, oc - 1)
+    d.x = nx; d.y = ny
+    occ.set(ni, (occ.get(ni) || 0) + 1)
+    d.blocked = 0
+    if (!d.path.length) startWork(gs, d, d.workKind)
+}
+
+function dwarfTick(gs, d, occ) {
     if (!d.alive) return
     if (gs.tick % CFG.HUNGER_TICK === 0) d.hunger++
     if (d.hunger >= CFG.HUNGER_MAX && d.workKind !== 'eat') {
         if (gs.food > 0) {
             returnJob(gs, d)                        // the meal outranks the
             const p = astar(gs, [d.x, d.y], gs.cave.depot)  // queue: the JOB
-            if (p) { d.act = 'walk'; d.path = p; d.workKind = 'eat'; if (!p.length) startWork(gs, d, 'eat') }  // survives the bite
+            if (p) { d.act = 'walk'; d.path = p; d.workKind = 'eat'; d.blocked = 0; if (!p.length) startWork(gs, d, 'eat') }  // survives the bite
             return
         }
         d.starve++
@@ -381,6 +400,7 @@ function dwarfTick(gs, d) {
         } else { d.tX = job.x; d.tY = job.y }
         d.workKind = job.kind
         d.path = job.path
+        d.blocked = 0
         if (!job.path.length) startWork(gs, d, job.kind)
         else { d.act = 'walk'; d.moveIn = 0 }
         return
@@ -390,18 +410,49 @@ function dwarfTick(gs, d) {
         if (d.moveIn < CFG.MOVE) return
         d.moveIn = 0
         if (!d.path || !d.path.length) { startWork(gs, d, d.workKind); return }
-        const [nx, ny] = d.path.shift()
-        if (!walkable(gs, idx(nx, ny))) {
+        const [nx, ny] = d.path[0]
+        const ni = idx(nx, ny)
+        if (!walkable(gs, ni)) {
             const goal = d.workKind === 'eat' || d.workKind === 'haul'
                 ? gs.cave.depot : [d.tX, d.tY]
             const p = astar(gs, [d.x, d.y], goal)
             if (!p) { release(gs, d); d.act = 'idle'; d.workKind = null; return }
             d.path = p
+            d.blocked = 0
             if (!p.length) startWork(gs, d, d.workKind)
             return
         }
-        d.x = nx; d.y = ny
-        if (!d.path.length) startWork(gs, d, d.workKind)
+        // Body blocking (#12770 bullet 5): a dwarf never steps onto a tile
+        // another dwarf holds — corridors queue instead of merging into one
+        // mass. Rooms stay open: the beacon and the depot are where the
+        // colony gathers, so they never block. Blocked: wait, then re-route
+        // around the crowd; a dead-end squeeze finally pushes through (onto
+        // a tile held by exactly one), so nothing can deadlock.
+        const room = gs.cave.t[ni] === STAIRS || ni === idx(gs.cave.depot[0], gs.cave.depot[1])
+        if (occ.has(ni) && !room) {
+            d.blocked = (d.blocked || 0) + 1
+            if (d.blocked >= CFG.BLOCK_PASS && occ.get(ni) === 1) {
+                d.blocked = 0
+                stepOnto(gs, d, nx, ny, occ)
+                return
+            }
+            if (d.blocked >= CFG.BLOCK_YIELD) {
+                const goal = d.workKind === 'eat' || d.workKind === 'haul'
+                    ? gs.cave.depot : [d.tX, d.tY]
+                const avoid = new Set(occ.keys())
+                avoid.delete(idx(d.x, d.y))
+                avoid.delete(idx(goal[0], goal[1]))
+                const p = astar(gs, [d.x, d.y], goal, avoid)
+                if (p) {
+                    d.path = p
+                    if (!p.length) { startWork(gs, d, d.workKind); return }
+                    if (!occ.has(idx(p[0][0], p[0][1]))) d.blocked = 0
+                    return
+                }
+            }
+            return
+        }
+        stepOnto(gs, d, nx, ny, occ)
         return
     }
     if (d.act === 'work') {
@@ -454,7 +505,15 @@ export function step(gs, input = {}) {
     gs.depthTick++
     if (input.designate) designate(gs, input.tool, input.designate[0], input.designate[1])
 
-    for (const d of gs.dwarves) dwarfTick(gs, d)
+    // Body blocking (#12770 bullet 5): one occupancy ledger per tick, kept
+    // current as dwarves step, so two dwarves never claim one tile in the
+    // same tick. Rooms (beacon, depot) never block — the colony gathers there.
+    const occ = new Map()
+    for (const d of gs.dwarves) if (d.alive) {
+        const i = idx(d.x, d.y)
+        occ.set(i, (occ.get(i) || 0) + 1)
+    }
+    for (const d of gs.dwarves) dwarfTick(gs, d, occ)
 
     for (let i = 0; i < W * H; i++) {
         if (gs.farm[i] === 1) {
