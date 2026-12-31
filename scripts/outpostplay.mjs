@@ -14,6 +14,8 @@
 //   5. THE LEDGER TELLS THE TRUTH IN THE PAGE — eaten/harvested/food
 //      balance while a driven colony works; a carrying dwarf paints gold.
 //   6. ONE KEY LEAVES AND ONE KEY RETURNS — win screen, key, attract.
+//   7. THE PHONE PAD — the A face POSTs a job (nothing fires), and in
+//      landscape the legend column clears the pad clusters (#12766).
 import { launch, requireDevServer, Report, relayNoise } from './lib/harness.mjs'
 
 const URL = process.env.OP_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/outpost`
@@ -316,6 +318,35 @@ await wait(1300)
 await page.keyboard.press('Space')
 await wait(400)
 r.check('one key returns to attract after the end screen', (await probe()).screen === 'attract')
+
+// 7 — the phone pad's two faces (#12766 scout round 2): the A button posts
+// the selected job and nothing ever fires, so its face must read POST, not
+// faceLayout's FIRE default; and in landscape the legend column must stay
+// clear of the pad clusters or the glyph map hides behind the buttons.
+console.log('\nTHE PHONE PAD — the A face POSTs, and the landscape legend clears the pad')
+const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true })
+phone.setDefaultTimeout(60000)
+phone.on('pageerror', (e) => errors.push(`[phone pageerror] ${e.message}`))
+await phone.goto(URL, { waitUntil: 'domcontentloaded' })
+await phone.waitForFunction(() => !!window.__opTest, null, { timeout: 15000 })
+await phone.touchscreen.tap(195, 300)
+await phone.waitForFunction(() => window.__opTest.probe().screen === 'play', null, { timeout: 10000 })
+const face = await phone.evaluate(() => {
+    const a = document.querySelector('[data-vc="a"]')
+    return a ? a.textContent.trim() : null
+})
+r.check(`the A face reads the posting verb, not FIRE (got "${face}")`, face === 'POST')
+await phone.setViewportSize({ width: 844, height: 390 })
+await wait(600)
+const geo = await phone.evaluate(() => {
+    const rect = (sel) => { const el = document.querySelector(sel); if (!el) return null; const b = el.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom) } }
+    return { legend: rect('[data-op-legend]'), dpad: rect('[data-vc="dpad"]'), t: rect('[data-key="KeyT"]'), a: rect('[data-vc="a"]') }
+})
+const overlaps = (x, y) => !!x && !!y && x.l < y.r && y.l < x.r && x.t < y.b && y.t < x.b
+r.check(`landscape: the legend column clears the d-pad (legend ${JSON.stringify(geo.legend)} vs dpad ${JSON.stringify(geo.dpad)})`, !overlaps(geo.legend, geo.dpad))
+r.check('landscape: the legend column clears the T face', !overlaps(geo.legend, geo.t))
+r.check('landscape: the legend column clears the A face', !overlaps(geo.legend, geo.a))
+await phone.close()
 
 await wait(600)
 const clean = errors.filter((e) => !/favicon|Download the React DevTools/i.test(e))

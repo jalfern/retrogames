@@ -88,7 +88,7 @@ npm run dev                       # another terminal
 npm run outpostplay               # Chrome, real keys, pixels vs state
 ```
 
-## Known, honest gaps
+## Honest gaps
 
 - Bush density is generous: the autopilot never faces a famine, so
   starvation is only visible via losses, the DebugKit, or the harness.
@@ -97,8 +97,8 @@ npm run outpostplay               # Chrome, real keys, pixels vs state
   the muscles; a tech tree is its own issue).
 - The autopilot's tunnel is shortest-first, not prettiest-first; you will
   see it drill straight through a seam instead of around a room.
-- **Phone portrait: the ledger row and the glyph legend sit under the
-  cabinet's own chrome.** At 390x844 the HUD chip row (DEPTH / @ / FOOD /
+- **CLOSED (#11003): phone portrait — the ledger row and the glyph legend sat
+  under the cabinet's own chrome.** At 390x844 the HUD chip row (DEPTH / @ / FOOD /
   ORE / JOBS) is one un-wrapping line that runs out under the WATCH pill —
   JOBS is the chip that gets clipped — and the bottom legend (`bottom-2`)
   lands inside the 212px pad band, so the D-pad and the T / FIRE chips cover
@@ -106,12 +106,34 @@ npm run outpostplay               # Chrome, real keys, pixels vs state
   legend mid-run. **Built in this PR:** the row wraps instead of clipping and
   the legend lifts above `--vcpad-h` (#8920's published pad band) on portrait;
   desktop is byte-identical.
-- **The phone's only action verb is mislabelled.** The pad's A face reads
-  FIRE, but its verb is "post the selected job on the cursor" — nothing ever
-  fires. A phone player presses FIRE expecting a shot and designates instead;
-  the T (tool-cycle) face is the only correctly-worded button on the pad.
+- **CLOSED (#12766): the phone's only action verb was mislabelled.** The pad's
+  A face read FIRE, but its verb is "post the selected job on the cursor" —
+  nothing ever fires: a phone player pressed FIRE expecting a shot and
+  designated instead, and the T (tool-cycle) face was the only correctly-
+  worded button on the pad. The registry pad now declares `aLabel: 'POST'`
+  (the #11970/#12060 face-label family) and outpostplay pins the face on a
+  real touch page.
 - **A designation cannot be taken back.** dig / farm / pick / rally are
   permanent once posted: a mis-tapped RALLY walks the whole colony toward the
   beacon with no cancel, and a mis-dug tile stays claimed on the queue until
   it resolves. The colony sims this one is modelled on let the foreman remove
   a designation; here the first tap is the last word.
+- **CLOSED (#12766): landscape hid half the glyph legend.** At 844x390 the
+  one-line legend ran under the d-pad's right arm and the T / A buttons —
+  "@ dwarf" at the head and "x dig" at the tail were the glyphs a landscape
+  player could not read, and the legend is the only map from tints to
+  meaning. Below `lg` the legend is now a centered column narrow enough to
+  sit in the free middle band between the pad clusters; portrait (legend
+  above the pad) and desktop (no pad) are untouched. outpostplay's landscape
+  leg pins it clear of the d-pad, T and A.
+- **Hunger has no readable ramp.** The legend sells a red `@` ("hungry"), but
+  the tint fires only at hunger 100 — the exact tick a dwarf either eats or
+  starts its 40-tick (~0.7 s) starvation countdown. For the whole 800-tick
+  climb the dwarf is white `@`: a player cannot see famine coming, only the
+  cliff at the end of it. A warning tint below the peak (or a hunger pip on
+  the chip row) is the missing signal.
+- **A FARM designation leaves no mark on the map.** DIG posts an `x` on the
+  rock while it waits in the queue; FARM posts nothing on the soil until a
+  dwarf plants it, and RALLY posts nothing but a toast — the JOBS count chip
+  is the only evidence a farm plot exists. The queue is this game's
+  interface and two of its three verbs are invisible on the field.
