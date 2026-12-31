@@ -15,7 +15,8 @@
 //   - after two rocks drop in a round, veggies sprout at their spots.
 //   - when only ONE enemy is left alive it flees: pumped state resets, the
 //     harpoon pops off, and it heads for the nearest top corner to exit and
-//     re-enter.
+//     re-enter — and the escape docks the points its kill would have paid
+//     (#12615, the forfeited potential, floored at 0).
 //   - death: touched by an enemy — the 1982 cabinet kills on contact even in
 //     eyes-only form (#12614) — caught in Fygar fire (the jet runs down the
 //     row and PENETRATES dirt — the original's documented rule; only leaving
@@ -339,10 +340,16 @@ function updateEnemies(gs) {
             e.repathT = 24
         }
         if (e.flee && er <= AIR_TOP && (ec <= 0 || ec >= COLS - 1)) {
-            // exits the corner: re-enters a lap later near the OTHER side
+            // exits the corner: re-enters a lap later near the OTHER side.
+            // #12615: the cabinet docks the points the kill would have paid —
+            // forfeit the kill potential (air row pays half of layer 0),
+            // floored at 0 so the score never goes negative and the ledger
+            // stays "score == sum of score events".
+            const forfeit = Math.min(pumpKillPoints(e), gs.score)
+            if (forfeit > 0) addScore(gs, -forfeit, { kind: 'escapePenalty', id: e.id })
             e.state = 'gone'
             e.exitCol = ec
-            gs.events.push({ type: 'escaped', id: e.id })
+            gs.events.push({ type: 'escaped', id: e.id, pts: forfeit, x: e.x, y: e.y })
             gs.escapeT = 90
             continue
         }
