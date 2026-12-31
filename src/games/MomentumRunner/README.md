@@ -272,15 +272,15 @@ legs. Held against Sonic the Hedgehog (Sonic Team, 1991) and `docs/ART.md`.
 - **The score read as speed.** The big HUD number carried no label of its own
   and sat hard against the VELOCITY meter, so the frame read "VELOCITY 00400"
   — the reward signal misread as the engine gauge, on a game where the two
-  are the whole economy. BUILT: a SCORE caption in the chips' own language
-  (8px cyan, same tracking) rides above the number; the portrait row stack
-  (#10785) is untouched.
+  are the whole economy. BUILT (#12913): a SCORE caption in the chips' own
+  language (8px cyan, same tracking) rides above the number; the portrait row
+  stack (#10785) is untouched.
 - **The pause reference buried the verbs you work.** The pager packs greedily,
   so page 1 — the page a mid-run player actually opens — held only Build
   speed and Brake, while Jump (every pit) and Roll (every drone) sat behind a
-  swipe. BUILT: the registry's control order now leads with the operated
-  verbs — run, jump, roll — and demotes Brake, the safety valve, to third;
-  page 1 shows run + jump, the rules pages keep their place after.
+  swipe. BUILT (#12913): the registry's control order now leads with the
+  operated verbs — run, jump, roll — and demotes Brake, the safety valve, to
+  third; page 1 shows run + jump, the rules pages keep their place after.
 - **OPEN — the portrait playfield is a letterboxed strip.** At 390×844 the
   rendered world is a ~220px band mid-screen: playable (drag, jump and the
   pad all verify) but small enough that ring spacing and drone tells are a
