@@ -469,11 +469,12 @@
     ]
   },
   "Sonar": {
-    "last": "2026-12-24T11:05:00Z",
-    "found": 4,
-    "note": "scout (SCOUT SONAR ABYSS round 1, #10708, slot e — first round for this title): played as a player — desktop 1280x720 attract dwell (demo live, copy cycles, ping ring + hot mark on screen), a 45 s honest real-keys run (22 pings, feel-in-the-dark direction cycling, one honest hit), a 150 s blind-wander death phase, a trailEel-rigged 3-hit death leg to the over card (TAKEN IN THE DARK, DEEP LOG, E-replay swims the same seed acaeddd0), a WATCH fast-forward leg through the depth curve, and phone 390x844 + 844x390 on trusted CDP touch (tap-to-start both, stick drag swims — portrait collected a pearl mid-drag, PING chip fires on both, pad present in both layouts); zero pageerrors on every leg. Found 4 — TOP built same session: the descent wrapped at MAX_DEPTH=4: a carried run (score+lives riding) returned to depth 1s two slow eels after depth 4s fast patrols, the HUD counting backwards, the next-darker-depth promise inverting into an easier depth at the top — fixed: nextDepth climbs forever and eelPressure compounds (count min(1+depth,6), step max(3,8-depth)) to the map fair ceiling, never reset; sonarcheck DESCENT LAW pins no-wrap/monotone/ceiling/curve-read + 10 clean deep crossings (prove-red: floor 4 reddens the escalation pin), browser proof DEPTH 7 at 122250 pts. Remaining 3 open: phone-portrait HUD wraps mid-label at 390px; the all-pearls +150 bonus fires silent (no event/sound/toast); a zero-point first death renders DEEP LOG as an empty framed box. Ruled out by play, not filed: the portrait letterbox dead space (house scaling law), landscape HUD over the board (readable on the dark water), ping-cooldown silence (the HUD bar carries it), blind-wander survivability (eel patrols are fixed routes by design).",
+    "last": "2026-12-31T11:40:00Z",
+    "found": 2,
+    "note": "scout (SCOUT SONAR ABYSS round 2, #12819, slot c): played as a player — desktop 1280x720 attract dwell (copy cycles, proven-route demo live), a 14 s blind new-player leg (12 real-key strokes + hunch pings: 4 eel contacts heard, vent known, score 0 — the reveal loop teaches itself), an 845-step planner run to DEPTH 3 / 7800 pts (two descents, one hit, zero pageerrors), phone 390x844 + 844x390 trusted touch (tap-to-start, water-tap ping, PING button, portrait HUD one line); found 2 — both about invisible loss: the bite has no visual signal (no flash/shake/invuln blink, diver swims on unchanged, ART.md bar 5) and the death is a hard cut to the over card with no beat; TOP built same session.",
     "issues": [
-      "#10708"
+      "#10708",
+      "#12819"
     ]
   },
   "Tidebell": {

@@ -159,6 +159,16 @@ curve, and ten clean planner crossings at depths 5-6 (prove-red: floor 4
 instead of 3 reddens the escalation pin).
 
 ## Honest gaps
+- **OPEN (scout round 2, slot c, #12819):** the bite is invisible — a hit rings
+  its sound and a phone buzz and nothing else: no flash, no screen shake, no
+  invulnerability blink, and the diver keeps swimming the exact same sprite in
+  place while the eel that ate him is still on top of him. On a muted device
+  losing a life is only a heart glyph changing; ART.md bar 5 asks for flashes,
+  shake on impact and a death animation.
+- **OPEN (scout round 2, slot c, #12819):** the run ends on a hard cut — `die`
+  rings its sound and the over card is up on the same frame, so the death has no
+  beat at all (no sinking diver, no rising bubbles, no dim); the last thing a
+  player sees before TAKEN IN THE DARK is the frame they died on.
 - **CLOSED by #10708 (scout round 1, slot e):** the descent wrapped at
   DEPTH 4 — a carried run returned to depth 1's two slow eels while the HUD
   counted BACKWARDS and the score rode on; the "next, darker depth" promise

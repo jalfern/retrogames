@@ -200,7 +200,10 @@ for (let i = 0; i < 900; i++) {
             await wait(60)
         }
     }
-    const o = await probe()
+    // #12819: the death beat holds the tableau ~700 ms before the card — poll
+    // for it instead of probing the instant the last heart lands.
+    let o = await probe()
+    for (let i = 0; i < 30 && o.screen !== 'over'; i++) { await wait(60); o = await probe() }
     r.check('a real run dies to eels and shows the ledger', o.screen === 'over', `screen=${o.screen}`)
     // #2383 haptics: the hits on the way down must have rung the long pulse.
     {
@@ -729,7 +732,7 @@ for (let i = 0; i < 900; i++) {
 
     // E on the over screen replays the run's own seed.
     await page.evaluate(() => window.__sonarTest.forceOver())
-    await wait(1100)
+    await wait(1900)   // #12819: the death beat delays the card 700 ms; the 900 ms over-grace ends after it
     r.check('rig: the live loop ends the dive onto the over screen', (await probe()).screen === 'over')
     await tap('KeyE')
     await wait(350)
@@ -739,7 +742,7 @@ for (let i = 0; i < 900; i++) {
     // touch path: hold the water ≥600 ms to repeat, short before it, tap stays
     // any-tap-to-attract (exercised at the end of the section).
     await page.evaluate(() => window.__sonarTest.forceOver())
-    await wait(1100)
+    await wait(1900)   // #12819: the death beat delays the card 700 ms; the 900 ms over-grace ends after it
     const box = await page.evaluate(() => {
         const c = document.querySelector('canvas[data-sonar-stage]')
         const b = c.getBoundingClientRect()
@@ -756,7 +759,7 @@ for (let i = 0; i < 900; i++) {
     // U pulls the pin: it un-pins WITHOUT starting (any key on attract starts),
     // and the dive after it is random again.
     await page.evaluate(() => window.__sonarTest.forceOver())
-    await wait(1100)
+    await wait(1900)   // #12819: the death beat delays the card 700 ms; the 900 ms over-grace ends after it
     await tap('Enter')                       // any other key still leaves for attract
     await wait(300)
     r.check('a plain key on the over screen still goes to attract', (await probe()).screen === 'attract')
