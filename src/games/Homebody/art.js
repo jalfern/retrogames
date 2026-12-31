@@ -1311,6 +1311,18 @@ export function nightTint(ctx, hour, ext, wings = null, sleepers = null) {
             ctx.fillStyle = `rgba(120,86,34,${(a * 0.5).toFixed(3)})`
             ctx.fillRect(x + 15, y + 12, 2, 14)
         }
+        // #12847: the house's own four windows join the lot's one night
+        // language — same dusk curve, same pane recipe as the wings' (#1814):
+        // warm glass over the baked sky-blue, the same mullions. One source,
+        // two passes; draw-only, the sim never hears of it.
+        for (const key of HOUSE_WINDOWS) {
+            const [wr, wc] = key.split(',').map(Number)
+            const x = tileX(wc), y = tileY(wr)
+            ctx.fillStyle = `rgba(255,224,138,${(a * 0.9).toFixed(3)})`
+            ctx.fillRect(x + 6, y + 10, 16, 10)
+            ctx.fillStyle = `rgba(120,86,34,${(a * 0.5).toFixed(3)})`
+            ctx.fillRect(x + 13, y + 10, 2, 10); ctx.fillRect(x + 6, y + 14, 16, 2)
+        }
         // #1814: the wing glows too once it stands — warm panes over the
         // baked sky-blue glass, same mullions, selling "someone moved in".
         // #2689: every standing wing glows, east or garden.
