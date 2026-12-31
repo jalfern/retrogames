@@ -1140,6 +1140,20 @@ const PILOTS = [
             await key(page, 'KeyY')                       // mid-stage: the honest decline
             await page.waitForTimeout(300)
             rep.check('paperboy: mid-stage re-seat says no guide (never a fake route)', !(await watching()))
+            // #12724 slice 4: the course seat — the junction is the start line
+            const forced = await page.evaluate((h) => window[h].forceCourse(), H)
+            rep.check('paperboy: the course is reachable (forceCourse)', forced)
+            await page.waitForTimeout(300)
+            await key(page, 'KeyY')
+            rep.check('paperboy: Y seats the course at the start line', await watching())
+            await page.waitForTimeout(8000)
+            const c = await probe()
+            rep.check('paperboy: the seat rides the witness line (targets fall)',
+                !!(c.course && c.course.delivered > 0),
+                c.course ? `delivered ${c.course.delivered}, s ${c.s}` : 'course ended early')
+            await page.keyboard.down('ArrowLeft')
+            rep.check('paperboy: steer key takes over on the course', !(await watching()))
+            await page.keyboard.up('ArrowLeft')
         },
     },
     {
