@@ -199,9 +199,9 @@
     ]
   },
   "GrindCity": {
-    "last": "2026-12-30T21:35:00Z",
+    "last": "2026-12-31T03:20:00Z",
     "found": 0,
-    "note": "scout (SCOUT grind-city round 24, slot d - the rotation #12660's fate unblocked): played as a player - cold attract, full 2:00 RUNs on THE YARDS and THE AMPHITHEATRE on real keys with a per-park coast probe, phone 390x844 trusted touch; zero pageerrors on every leg. Found 0: the ridden line closes round 17's open-loop yards/amphi stall-and-bail note as an artifact (YARDS speedMean 10.9, coast 11.02->10.25 over 6 s, full pump recovery in 4 s, 1 stall window, 0 bails, score 15010; AMPHI 10.9 mean, 0 stalls, 0 bails, 10460; both drop-ins open on their own line), and the phone probes refuted the dead-verb read (A tap -> air=true in 300 ms; PUMP = the pad's B-face at 82x82; the score-0 leg was the driver's wrong pump selector plus ollie-only taps on flat, which reach no air tier under the settled economy). Moment faces (padVerbsFor), the economy honesty (#12672) and the grind-line bar (#11390/#12653/#12657) all verified shipped by read. The README round-24 entry carries the numbers.",
+    "note": "scout (SQUADSCOUT round 25, slot c — the dry-shelf kick on the squad's own game): played as a player — cold attract + lobby DOM (20 cards / 13 parks, reachability on-screen: TAP A CARD TO PICK IT), a won 2:00 witness run (19530, 5/5 letters, 0 bails, 0 stall windows, speedMean 8.3), a 35 s real-key segment, pinCam close-ups behind/side/front/air, and a 390x844 fresh-store phone leg (tap-to-start; pad faces OLLIE/PUMP grounded, GRAB/FLIP in the air; zero pageerrors on every leg). Feel re-measured with gcstall: held-B stall-to-10.9 in 2.33 s, 0/7 closed-loop stall endings, witness 6/6 won, line cost 31% witness / 57% searcher vs the 55-60% band, 20-frame landing grace = the reference idea. The board axis got the forensic read: filed #12804 on a chase-distance slab read, then the live rig inventory + builder code closed it (steel trucks #bcc3cb, #f7d948 urethane, ply-sleeve maple bands, worn-grip canvas, ink panel and underside brand all ship; the slab was the jacket in sunlight at 40 px) — #12804 closed not planned. found: 0 — nothing player-visible is furthest from Jon's words (#7803), the frozen reference set, or the README list; the rotation moves on.",
     "issues": []
   },
   "SSX": {
