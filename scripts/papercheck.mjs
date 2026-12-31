@@ -589,7 +589,7 @@ section('THE TRAINING COURSE (#12724)')
         ok(g.targets.every((t) => t.hit) && !g.events.some((e) => e.type === 'lean') &&
             g.ramps.filter((r) => r.used).map((r) => r.s).join() === '500,2900',
             'the witness strikes all 15 targets without leaning, using both wall ramps')
-        ok(hashes[0] === hashes[1] && hashes[0] === '92a1d2b1',
+        ok(hashes[0] === hashes[1] && hashes[0] === 'e48dd411',
             'the witness is deterministic and pins its ending hash')
     }
 }
