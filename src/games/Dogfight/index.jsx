@@ -661,11 +661,15 @@ function buildBiplane(faction, keep) {
         fusSide, fusSide, mat(shadeHex(body, 12), { shin: 16, emi: 0.32 }), mat(shadeHex(body, -32), { shin: 8, emi: 0.2 }),
         mat(shadeHex(body, -6), { emi: 0.28 }), mat(shadeHex(body, -6), { emi: 0.28 }),
     ])
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.7, 0.7), mat(0x3a3a3a, { shin: 46, spec: 0x4a4a4a }))
+    // The dark cluster wears the dawn floor too (#12874 gap 2): #10051 lit the
+    // wings and fuselage skins, but the nose block, firewall, coaming, helmet
+    // and prop blades kept their void albedo — at chase distance the middle of
+    // the airframe read as a black mass inside an otherwise dawn-lit frame.
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.7, 0.7), mat(0x3a3a3a, { shin: 46, spec: 0x4a4a4a, emi: 0.2 }))
     nose.position.set(0, 0.05, 1.9)
     // Cockpit: coaming, glass canopy, windscreen, pilot helmet — no more black
     // lump on the spine.
-    const coaming = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.16, 0.66), mat(shadeHex(body, -40), { shin: 10 }))
+    const coaming = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.16, 0.66), mat(shadeHex(body, -40), { shin: 10, emi: 0.22 }))
     coaming.position.set(0, 0.4, -0.2)
     const glass = new THREE.Mesh(
         new THREE.SphereGeometry(0.24, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -676,7 +680,7 @@ function buildBiplane(faction, keep) {
     const screen = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.02, 0.2), mat(0xcfe0ea, { shin: 90, spec: 0xe8f4fa }))
     screen.rotation.x = -0.55
     screen.position.set(0, 0.5, 0.14)
-    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), mat(0x4a3220, { shin: 20 }))
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), mat(0x4a3220, { shin: 20, emi: 0.25 }))
     helmet.position.set(0, 0.48, -0.26)
     const wing = (y, s) => {
         const w = new THREE.Mesh(planform(4 * s, 0.775 * s, 0.14), [wingTop, wingSide])
@@ -690,11 +694,11 @@ function buildBiplane(faction, keep) {
     const rudder = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.85, 0.95), mat(trim, { shin: 20, emi: 0.3 }))
     rudder.position.set(0, 0.34, -1.78)
     // Dark engine firewall plate behind the nose block (was misnamed 'stab').
-    const firewall = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.72, 0.7), mat(0x3a3a3a, { shin: 30 }))
+    const firewall = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.72, 0.7), mat(0x3a3a3a, { shin: 30, emi: 0.2 }))
     firewall.position.set(0, 0.05, 1.75)
     const prop = new THREE.Group()
     for (const sgn of [1, -1]) {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.4, 0.06), mat(wood, { shin: 22, spec: 0x241a0e }))
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.4, 0.06), mat(wood, { shin: 22, spec: 0x241a0e, emi: 0.2 }))
         b.rotation.z = sgn * Math.PI / 2
         prop.add(b)
     }
@@ -804,7 +808,17 @@ const DogfightGame = () => {
         // 67° to screen-right — outside the fov — so the promised sun never
         // appeared and the aircraft read flat against its own dawn sky.
         sun.position.set(220, 104, 320)
-        scene.add(sun, new THREE.HemisphereLight(0x9db4d4, 0x514634, 0.5))
+        // Horizon bounce (#12874 gap 2): the key rakes the front-left, but the
+        // chase cam sees the plane's REAR and left flank — faces the 15° key
+        // gives ~0 N·L — so the airframe that should carry the dawn read as a
+        // grey-brown mass. The look page's gold horizon fog is a light source
+        // too: a weak gold bounce off the left-rear horizon puts dawn on every
+        // chase-visible face without touching the key's modeling. Ground,
+        // clouds and sky are unlit (Basic materials / sprites), so only the
+        // airframes answer it.
+        const bounce = new THREE.DirectionalLight(0xf5c88f, 1.05)
+        bounce.position.set(150, 26, -210)
+        scene.add(sun, bounce, new THREE.HemisphereLight(0x9db4d4, 0x514634, 0.5))
 
         const disposables = []
         const keep = (o) => { disposables.push(o); return o }
