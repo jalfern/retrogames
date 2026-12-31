@@ -567,7 +567,29 @@ section('THE ROUTE MAP (#12807) — the day\'s plan, read from the ride\'s own d
         ok(g.bundles.length === m.bundles.length && g.bundles.every((b, i) => b.s === m.bundles[i].s && b.x === m.bundles[i].side * CFG.bundleX),
             `day ${d}: the fresh ride stands the map's bundles (${g.bundles.length})`)
     }
-    console.log(`  ..    the map: ${CFG.weekDays} days named off the week, the doors/wants/bundles witnessed against makeGame`)
+    // 4. the JSX-resident rules (the source-regex idiom): the sheet has
+    //    exactly TWO doors — the week's opening and a mid-week course end —
+    //    and every door is gated so the demo never sees paper.
+    const srcMap = readFileSync(join(HERE, '../src/games/Paperboy/index.jsx'), 'utf8')
+    ok((srcMap.match(/setMode\('map'\)/g) || []).length === 2,
+        `exactly two doors onto the map — startPlay and the course end (found ${(srcMap.match(/setMode\('map'\)/g) || []).length})`)
+    ok(/courseThen === 'resume' && screenRef\.current === 'play'[\s\S]{0,400}setMode\('map'\)/.test(srcMap),
+        'the day boundary: a mid-week course end on the player screen folds into the next day\'s map (Sunday and the demo never)')
+    ok(/const rideFromMap = \(\) => \{[\s\S]{0,400}setMode\('play'\)[\s\S]{0,200}from === 'start'[\s\S]{0,200}say\(/.test(srcMap),
+        'the fold hands the street back — and the Monday toast rides the fold, not the opening sweep')
+    ok(/if \(sc === 'map'\) \{[\s\S]{0,300}rideFromMap\(\)/.test(srcMap),
+        'the map owns its keys — Space/Enter/Z fold the sheet (onDown)')
+    ok(/if \(sc === 'map'\) \{ rideFromMap\(\); return \}/.test(srcMap),
+        'a tap folds the sheet too (onPointer — the phone law)')
+    ok(/sc === 'over' \|\| sc === 'choose' \|\| sc === 'map'\) return/.test(srcMap),
+        'the sheet rides quiet air — the wind bed stands down under it (wind)')
+    ok(/screenRef\.current === 'map'\) \{ paintMap\(\); return \}/.test(srcMap),
+        'the sheet replaces the street entirely (paint branch)')
+    ok(/const m = routeMapFor\(mapDay\)/.test(srcMap),
+        'the painter reads the map\'s data through routeMapFor — one source of truth at the paint site')
+    ok(/map: screenRef\.current === 'map' \? \{ day: mapDay/.test(srcMap),
+        'the probe exposes the sheet\'s vitals (day, from, note) — the harness can prove the boundary')
+    console.log(`  ..    the map: ${CFG.weekDays} days named off the week, the doors/wants/bundles witnessed against makeGame, the JSX doors pinned`)
 }
 
 // ------------------------------------------------------------------ determinism ----

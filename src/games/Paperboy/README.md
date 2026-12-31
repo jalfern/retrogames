@@ -15,6 +15,13 @@
 - **Palette and light:** day suburban light — one grass green carries the
   field, warm wall tones carry the houses, the sun rides high-right as a
   Bayer-dithered halo; dusk and night themes take the later stages.
+- **The route map (#12807):** the day's sheet is the banner's paper voice
+  widened to a full page — newsprint stock, ink rules and fold ticks, a
+  monospace masthead — with the street flattened into the theme's light:
+  walk/kerb/road bands, rect houses with yard signs on the want doors,
+  bundles, wrecks, crossing carts and dog lines at their own `s`. Every
+  glyph a rect (#186 law); every number read from the ride's own data, so
+  the sheet cannot lie about the route.
 - **The one thing that gets real care:** the doorstep moment — the lean, the
   tumbling paper, the mailbox flag rising, the burst — the signature beat.
 - **Must not look like:** FROGGER (top-down lane-crossing puzzle) and RALLY
@@ -226,7 +233,8 @@ player would miss in the first two minutes:
   card name it, and the default stays ×1 so every witness and pin is
   byte-identical. papercheck's STREET CHOICE section replays the proven run at
   ×1 and ×3 — identical event sequence, every priced event tripled — and the
-  `payMult=false` mutant dies for it. Still open: the daily route map.
+  `payMult=false` mutant dies for it. ~~Still open: the daily route map~~
+  SHIPPED (#12807) — the daily street-overview map below.
 - ~~No week structure~~ — the week frame SHIPPED (#12798, slice 2): the run
   IS the original's week — seven days MON→SUN (`WEEK = [0,1,2,0,1,2,0]` in
   levels.js, the three streets cycling day % 3), one paper round a day, the
@@ -252,8 +260,23 @@ player would miss in the first two minutes:
   run, and the timeline itself; the `weekDays=6` and `paperSpdSun=PAPERSPD`
   mutants die for it (and the `wwin` mutant's old catcher was the phase bug,
   not the window law — its probe now pins the window's VALUE through the
-  slack rule's own 12px boundary). Still open: the daily street-overview map
-  between deliveries.
+  slack rule's own 12px boundary). ~~Still open: the daily street-overview map
+  between deliveries~~ SHIPPED (#12807): the original's between-deliveries
+  street overview is now the game's day boundary — the week opens on MON's
+  sheet, and a mid-week course end folds into the NEXT day's map instead of
+  straight onto the street (Sunday's win close and the demo never see paper).
+  The sheet is a pure derivation (`routeMap.js` reads levels.js — the same
+  doors, wants, bundles, crossings, dogs and the same `houseCount + 6` deal
+  `loadStage` hands), drawn as the banner's paper voice widened to a page:
+  the route flattened left-to-right with the yard signs, resupply, wrecks,
+  carts and dog lines at their own `s`, the day's plan (PAPERS · WANTS ·
+  SMASH, ×n when the street pays more), a legend, and the course outcome as
+  the note. One fold action (Space/Enter/Z or a tap) rides the street; the
+  sim never steps under the sheet, so nothing is spent reading it, and the
+  map is shell state only — `stateHash` and every witness stay byte-identical
+  (#2863's law). papercheck's ROUTE MAP section witnesses the data link per
+  day against `makeGame`, pins the JSX doors, and the `sparePapers=0` mutant
+  dies for the lie.
 - The hazard roster is thin — the original fields cars, dogs, skateboarders,
   breakdancers, construction workers, rolling tires, lawnmowers, drunkards and
   a tornado (Wikipedia; MobyGames). Ours has three families — dogs, crossing
@@ -296,6 +319,11 @@ precedent).
   1989 manual's opening rule. And `DAYS`/`WEEK` (#12798): the seven-day
   frame — MON..SUN, the streets cycling day % 3, Sunday the morning paper
   round back on MAPLE.
+- `routeMap.js` — the daily route map's data layer (#12807): `routeMapFor(day)`
+  reads the week's own schedule and that day's street (houseList, wants,
+  bundles, crossings, dogs, crates, the `houseCount + CFG.sparePapers` deal) —
+  a pure derivation, so the sheet the player reads before the ride IS the
+  ride's plan. No state, no drawing; index.jsx paints it.
 - `witness.js` — the course witness line (#12724): `COURSE_PLAN` (15 throws,
   in RELEASE order), `COURSE_LANES` and `makeCoursePolicy()` — the
   deterministic MID-pedal policy that clears the course 15/15. Slice 4: one
@@ -319,11 +347,16 @@ precedent).
   the seat, the witness-line mutant), the street choice (#12774: the proven
   run replayed at ×1 and ×3 — identical event sequence, every priced event
   tripled — plus the tip/target/time-bonus sites and the scene's JSX laws),
-  the proven run, the slack ladder, determinism, thirteen mutants.
+  the proven run, the slack ladder, determinism, the route map (#12807: the
+  data link witnessed per day against `makeGame`, the +6 deal pinned to the
+  shipped contract, the JSX doors pinned), sixteen mutants.
   `scripts/paperplay.mjs` — Chrome, real keys only:
   timed throws, lean gate, crash ledger, death, restart, the street choice
   (#12774: button + C open it, arrows ride, Space confirms ×3 — and any key
-  from attract still lands on ×1 play), pixels vs physics, the route's bed (#10840) —
+  from attract opens the week on the day's map, the fold riding ×1 play,
+  #12807), the day boundary (#12807: MON's clear folds into Tuesday's sheet —
+  day, note, the world frozen under the paper, the Tuesday street back),
+  pixels vs physics, the route's bed (#10840) —
    and the look of 1989, graded in pixels (#186): a column of fully-opaque
    road/grass pixels must stay flat — 3+ luminance edges (Δ≥5) or a 10th–90th
    percentile spread above 5 is the old two-tone banding (its steps are 6.1
