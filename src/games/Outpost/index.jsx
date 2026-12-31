@@ -409,7 +409,18 @@ const OutpostGame = () => {
             ctx.fillStyle = '#8f96a8'
             for (const j of gs.jobs) {
                 if (j.kind === 'dig') { ctx.fillStyle = '#ff7d5d66'; ctx.fillText('x', j.x * CW + CW / 2, j.y * CH + CH - 7) }
-                else if (j.kind === 'farm') { ctx.fillStyle = '#7ddc5d88'; ctx.fillText('"', j.x * CW + CW / 2, j.y * CH + CH - 7) }
+                else if (j.kind === 'farm') {
+                    // #12770 bullet 2: a designation must read on the map before
+                    // a dwarf plants it. The old `"` at 53% alpha vanished at
+                    // play scale, so the plot now gets a tilled-soil wash (the
+                    // seedling green, dimmed) under a full-alpha `"` — plot
+                    // square = designated, quote = farm pending. Green family
+                    // stays the farm's; gold is still workers/ore/beacon only.
+                    ctx.fillStyle = 'rgba(61, 122, 61, 0.4)'
+                    ctx.fillRect(j.x * CW + 1, j.y * CH + 1, CW - 2, CH - 2)
+                    ctx.fillStyle = '#7ddc5d'
+                    ctx.fillText('"', j.x * CW + CW / 2, j.y * CH + CH - 7)
+                }
             }
             const byTile = new Map()
             for (const d of gs.dwarves) {
@@ -753,7 +764,7 @@ const OutpostGame = () => {
                     the free middle band; portrait (above the pad) and desktop
                     (no pad) are untouched. */}
                 <div data-op-legend="1" className="absolute inset-x-0 bottom-2 portrait:[bottom:calc(0.5rem+var(--vcpad-h,0px))] max-lg:landscape:mx-auto max-lg:landscape:max-w-[25rem] text-center font-mono text-[11px] leading-4 text-white/70" style={{ textShadow: '0 1px 0 #000, 0 0 6px #000' }}>
-                    <span style={{ color: '#f2f5ff' }}>@</span> dwarf · <span style={{ color: '#ffd23e' }}>@</span> haul · <span style={{ color: '#ff9e4a' }}>@</span> warming · <span style={{ color: '#ff5d5d' }}>@</span> hungry · <span style={{ color: '#7ddc5d' }}>o</span> crop · <span style={{ color: '#ffd23e' }}>&gt;</span> beacon · <span style={{ color: '#2f9e44' }}>*</span> bush · <span style={{ color: '#d8b23e' }}>%</span> ore · <span style={{ color: '#4ad7ff' }}>&amp;</span> depot · <span style={{ color: '#ff7d5d' }}>x</span> dig
+                    <span style={{ color: '#f2f5ff' }}>@</span> dwarf · <span style={{ color: '#ffd23e' }}>@</span> haul · <span style={{ color: '#ff9e4a' }}>@</span> warming · <span style={{ color: '#ff5d5d' }}>@</span> hungry · <span style={{ color: '#7ddc5d' }}>o</span> crop · <span style={{ color: '#ffd23e' }}>&gt;</span> beacon · <span style={{ color: '#2f9e44' }}>*</span> bush · <span style={{ color: '#d8b23e' }}>%</span> ore · <span style={{ color: '#4ad7ff' }}>&amp;</span> depot · <span style={{ color: '#ff7d5d' }}>x</span> dig · <span style={{ color: '#7ddc5d' }}>&quot;</span> farm
                 </div>
             </div>
 
