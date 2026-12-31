@@ -441,6 +441,20 @@ const ArenaArcheryGame = () => {
                 bgx.fillStyle = '#39426a'
                 bgx.fillRect(cx, horizon - th + 5, tw, 1)
                 for (let tx = cx + 3; tx < cx + tw - 5; tx += 7) bgx.fillRect(tx, horizon - th + 1, 4, 1)
+                // #12918 art pass — the rim lit the top but the mass below was
+                // still a flat slab: at play scale the NEAR ridge read as a
+                // hole, not architecture. Masonry body: a lifted course under
+                // the rim cut by darker joints, then hashed brick faces below
+                // it, so the mass reads as laid stone. New tones stay under the
+                // FAR ridge's body tone, so depth holds.
+                bgx.fillStyle = '#232b4a'
+                bgx.fillRect(cx + 1, horizon - th + 6, tw - 2, 1)
+                bgx.fillStyle = '#10142a'
+                for (let tx = cx + 3; tx < cx + tw - 5; tx += 7) bgx.fillRect(tx, horizon - th + 6, 1, 2)
+                bgx.fillStyle = '#1d2440'
+                for (let tx = cx + 2; tx < cx + tw - 6; tx += 9) {
+                    if (hash2(ti, 59 + tx) > 0.4) bgx.fillRect(tx, horizon - th + 8, 5, 2)
+                }
                 if (hash2(ti, 53) > 0.4) {
                     bgx.fillStyle = '#1d2440'
                     bgx.fillRect(cx + 2, horizon - th + 8, tw - 4, 3)
