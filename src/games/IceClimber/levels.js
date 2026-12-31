@@ -106,11 +106,32 @@ export const LEVELS = [
         // column at 7 — the pocket — and the whole mountain is the dash from
         // pocket to carrot while its back is turned. The audit waits for the
         // bird at the far fence rather than gambling on luck.
+        //
+        // The nitpickers debut here (#12901 item 2), and only here and on
+        // THE STACK: FIRST FROST teaches one muscle and introduces no new
+        // hazard — the same doctrine the icicles rode. Two swoopers over the
+        // beast band, ONE CLOCK (phase 0 both) and SINGLE-FILE 0.8 apart.
+        // The clock is the counterplay and it splits the corridor in halves:
+        // at the DIP (y≈31.9) the bird body [31.65,32.15] overlaps a
+        // standing/walking body [30.5,32] — the dip kills walkers; at the
+        // APEX (y≈28.5) it overlaps a hop's body [28.48,29.98] — the apex
+        // kills jumpers. Only the thread survives: launch on the dip family,
+        // ride the flight while the birds stay low under the sliding body,
+        // land while both birds are still WEST of the landing reach (their
+        // dip body would graze the landing feet), then walk out east — the
+        // climber outruns the patrol 0.062 to 0.022. Single-file is what
+        // makes "both west" possible: a mirror-symmetric pair (x₀+x₁ fixed)
+        // is a wall, not a hazard — one bird is always inside the landing
+        // reach when the other is west, and no launch ever comes up clean.
         name: 'CONDOR PASS',
         spawn: { x: 2.5, y: 32 }, carrot: [10, 5], hammer: [1, 31], veg: 'CORN',
         birds: [{ x: 12.6, y: 4.5, min: 8.9, max: 13.2, spd: 0.04, dir: -1 }],
         beasts: [{ x: 4.8, min: 3.7, max: 4.8, spd: 0.025, dir: -1, kind: 'bear' }],
         icicles: [{ col: 6 }, { col: 9 }],   // #12901: cols 6+9 flank the taught bore column 8
+        nitpickers: [
+            { x: 3.6, min: 3.6, max: 5.2, spd: 0.022, dir: 1, phase: 0 },
+            { x: 4.4, min: 3.6, max: 5.2, spd: 0.022, dir: 1, phase: 0 },
+        ],
         proves: ['dig', 'dodge'],
         build: () => mountain({ spur: true }),
     },
@@ -121,10 +142,14 @@ export const LEVELS = [
         // shoulder rule and this mountain is a poster, not a level. The
         // carrot sits at the FAR end of that shelf so even a climber riding
         // a head (two cells up, short arm) cannot lean the last step.
+        // One nitpicker, quarter-phase off CONDOR PASS's first: the same
+        // law on a different clock — the shoulder stack is the new muscle,
+        // the corridor read is the one the climber already earned.
         name: 'THE STACK',
         spawn: { x: 2.5, y: 32 }, carrot: [10, 1], hammer: [1, 31], veg: 'EGGPLANT',
         beasts: [{ x: 4.8, min: 3.7, max: 4.8, spd: 0.025, dir: -1, kind: 'bear' }],
         icicles: [{ col: 6 }, { col: 9 }],   // #12901: the stack lives on the shelf, 24 cells above the trigger law
+        nitpickers: [{ x: 4.4, min: 3.6, max: 5.2, spd: 0.022, dir: 1, phase: Math.PI / 2 }],
         proves: ['dig', 'shoulder'],
         build: () => mountain({ high: true, stack: true }),
     },

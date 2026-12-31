@@ -16,7 +16,7 @@
 // the other's head and jumps twice — 1.5 + 2.1 ≥ 3, the only height in the
 // game that reaches the carrot shelf.
 
-import { CFG, step, makeGame, cloneGame, mkBeasts, mkIcicles, SPAWN_DX } from './sim.js'
+import { CFG, step, makeGame, cloneGame, mkBeasts, mkIcicles, mkNitpickers, SPAWN_DX } from './sim.js'
 import { buildLevel } from './levels.js'
 
 const idle = () => ({ a: {}, b: {} })
@@ -83,10 +83,23 @@ function walkTo(g, out, who, tx) {
     const hopSafe = (d) => {
         const t = cloneGame(g)
         const tap = mk(d > 0 ? { r: 1, j: 1 } : { l: 1, j: 1 })
+        // The revive law runs at the END of step(), the same tick the body
+        // drops: a partner in reach clears `down` before the end-state check
+        // ever sees it, laundering a lethal hop into a safe one (#12901
+        // nitpickers proved it — the sine-swooper killed mid-hop, the idle
+        // partner revived the body in the dry-run clone, the gate committed).
+        // So the gate reads EVENTS, not the flag: any down of the HOPPING
+        // climber in the window rejects the hop, revives notwithstanding.
+        // (A down of the idle partner is the dry-run's own approximation, not
+        // a property of the hop — the real partner is scripted; the original
+        // gate ignored it and the baseline route was clean under that.)
+        const sawDown = () => t.events.some(e => e.type === 'down' && e.who === who)
         step(t, who === 0 ? { a: tap, b: {} } : { a: {}, b: tap })
+        if (sawDown()) return false
         for (let i = 0; i < 74 && !t.end; i++) {
             const hold = mk(d > 0 ? { r: 1 } : { l: 1 })
             step(t, who === 0 ? { a: hold, b: {} } : { a: {}, b: hold })
+            if (sawDown()) return false
         }
         return !t.climbers[who].down
     }
@@ -241,6 +254,7 @@ export function nextMountain(g) {
     g.birds = (meta.birds || []).map((b, i) => ({ id: i, ...b, dir: b.dir || 1 }))
     g.beasts = mkBeasts(meta)
     g.icicles = mkIcicles(meta)     // #12901: the ceiling is per-mountain, like the bands
+    g.nitpickers = mkNitpickers(meta)
     g.hammer = meta.hammer ? [...meta.hammer] : null
     g.hammerTaken = false
     g.hammerWho = -1

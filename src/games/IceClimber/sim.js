@@ -57,6 +57,18 @@
 // one. No RNG anywhere: the same body in the same column always gets the
 // same shake, so a route can be timed against it exactly like the condors
 // and the beast bands.
+//
+// The nitpickers (#12901, deep-gap bundle item 2): the original's swooping
+// small bird, and the first hazard that owns the AIR over the corridor
+// instead of a shelf. The law is the condor's patrol widened into a SINE:
+// x rides the same fixed triangle wave over the beast band, y rides one slow
+// sine over the corridor — at its high phase it meets the hop arc's apex, at
+// its low phase it kisses a standing head. No RNG, no state machine: y is a
+// pure function of the tick clock, so a route can be timed against it exactly
+// like the condors and the beast bands — and the hop gate's dry-run clones
+// the whole world, so every proven hop is already dive-aware. The cry is
+// declared by the sim at the apex's commit (the blizzard's own pattern): the
+// shell speaks it.
 
 export const W = 15
 export const H = 34
@@ -101,6 +113,7 @@ export const CFG = {
     icicleTrig: 0.6,           // half-width of the trigger column under a hanging icicle
     icicleHit: 0.55,           // half-width of the FALLING icicle's hit column (the condor's own)
     icicleLen: 0.6,            // the spike's length in cells — hangs at head height in the 2-cell corridor
+    nitpickers: true,          // #12901 the swooping nitpickers: the corridor's sine-swoop hazard
     hammer: true,              // #9556 the hammer power-up
     steal: true,               // #9940 the thief condor: the carrot is CARGO until its dive resolves
     cornLife: true,            // #7294 scout r3: the original's corn buys a climber back (lives carry)
@@ -165,6 +178,23 @@ export const mkIcicles = (level) =>
         state: 'hang', t: 0, vy: 0,
     }))
 
+// The swooper's birth (#12901): level data in, live entity out. The defaults
+// ARE the design, measured against the world's own geometry: baseY 30.2 with
+// amp 1.7 puts the dip's low end at 31.9 — inside a standing body's span
+// (feet 32, head 30.5) — and the sine's high end at 28.5, inside the hop
+// arc's apex span. Period 320 (5⅓ s) against the x sweep's ~136-tick round
+// trip means every pass over the band crosses at a different height: the
+// dive is a clock to read, never a coin flip. Both makeGame and the
+// planner's nextMountain call this, so a mountain change can never leave a
+// stale swooper behind.
+export const NITPICKER_HW = 0.3
+export const mkNitpickers = (level) =>
+    (level.nitpickers || []).map((b, i) => ({
+        id: i, ...b, dir: b.dir || 1, hw: NITPICKER_HW, t: 0,
+        baseY: b.baseY ?? 30.2, amp: b.amp ?? 1.7, period: b.period ?? 320, phase: b.phase ?? 0,
+        y: (b.baseY ?? 30.2) + (b.amp ?? 1.7) * Math.sin(b.phase ?? 0),
+    }))
+
 export function cellAt(g, cx, cy) {
     if (cx < 0 || cx >= W || cy < 0 || cy >= H) return ROCK   // world edges are rock
     return g.grid[idx(cx, cy)]
@@ -187,6 +217,7 @@ export function stateHash(g) {
     for (const b of g.birds) s += `|b${b.x.toFixed(4)},${b.dir}`
     for (const e of g.beasts) s += `|e${e.x.toFixed(4)},${e.dir},${e.stun},${e.tell},${e.charge}`
     for (const ic of g.icicles || []) s += `|i${ic.col},${ic.y.toFixed(3)},${ic.state},${ic.t}`
+    for (const b of g.nitpickers) s += `|n${b.x.toFixed(4)},${b.y.toFixed(4)},${b.dir}`
     s += `|h${g.hammerTaken ? 1 : 0},${g.hammerWho},${g.hammerT},${g.swingT}`
     s += '|' + (g.carrot ? g.carrot.join(',') : '-') + (g.carrotTaken ? '!' : '')
     s += `|v${g.vegTally || 0}`
@@ -204,6 +235,7 @@ export function cloneGame(g) {
         birds: g.birds.map(b => ({ ...b })),
         beasts: g.beasts.map(e => ({ ...e })),
         icicles: (g.icicles || []).map(i => ({ ...i })),
+        nitpickers: g.nitpickers.map(b => ({ ...b })),
         carrot: g.carrot ? [...g.carrot] : null,
         hammer: g.hammer ? [...g.hammer] : null,
         steal: g.steal ? { ...g.steal } : null,
@@ -552,6 +584,22 @@ function stepClimber(g, c, inp, partner) {
                 }
             }
         }
+        // ---- the nitpickers (#12901): the dive IS the law — no tell state,
+        // no charge, no commit. A body at the dip's low end (31.9) is inside
+        // the swoop's reach; the same body under the sine's high end is
+        // under open sky. The hop gate's dry-run clones this exact check, so
+        // every proven hop is dive-aware by construction: the dodge is a
+        // read of the clock, not a lottery. The hammer does not sleep it —
+        // the swooper is the clock's hazard, and the clock is the counterplay.
+        if (CFG.nitpickers) {
+            for (const b of g.nitpickers) {
+                if (Math.abs(c.x - b.x) < CFG.hw + b.hw &&
+                    c.y > b.y - 0.25 && c.y - CFG.h < b.y + 0.25) {
+                    goDown(g, c, 'nitpicker')
+                    return
+                }
+            }
+        }
     }
     // ---- the hammer waits at its post (#9556): first body to reach it
     // carries it, and it swings on its own clock from the next tick ----
@@ -621,6 +669,24 @@ export function step(g, inputs = { a: {}, b: {} }) {
         b.x += b.dir * b.spd
         if (b.x >= b.max) { b.x = b.max; b.dir = -1 }
         if (b.x <= b.min) { b.x = b.min; b.dir = 1 }
+    }
+    // ---- the nitpickers (#12901): the corridor's sine-swoop. x rides the
+    // condor's triangle wave; y rides one slow sine — a pure function of the
+    // tick clock, so the hash, the clone and the hop gate's dry-run all see
+    // the same bird. The cry is declared at the APEX's commit (the crossing
+    // of −0.95 on the way OUT of the top — the bird leaving its highest point
+    // is the moment the swoop starts, and the cry is the player's read): the
+    // shell speaks it, the sim owns the clock.
+    for (const b of g.nitpickers) {
+        b.x += b.dir * b.spd
+        if (b.x >= b.max) { b.x = b.max; b.dir = -1 }
+        if (b.x <= b.min) { b.x = b.min; b.dir = 1 }
+        b.t++
+        const ang = (2 * Math.PI * b.t) / b.period + b.phase
+        b.y = b.baseY + b.amp * Math.sin(ang)
+        if (Math.sin(ang) >= -0.95 && Math.sin(ang - (2 * Math.PI) / b.period) < -0.95) {
+            g.events.push({ type: 'nitpick', who: b.id, x: b.x, y: b.y })
+        }
     }
     for (const e of g.beasts) {
         if (e.stun > 0) { e.stun--; continue }   // a stunned beast sleeps — and cannot be touched
@@ -816,6 +882,7 @@ export function makeGame(level) {
         birds: (level.birds || []).map((b, i) => ({ id: i, ...b, dir: b.dir || 1 })),
         beasts: mkBeasts(level),
         icicles: mkIcicles(level),
+        nitpickers: mkNitpickers(level),
         hammer: level.hammer ? [...level.hammer] : null,
         hammerTaken: false,
         hammerWho: -1,
