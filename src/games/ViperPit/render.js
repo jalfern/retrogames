@@ -179,10 +179,20 @@ export function buildFighter(def) {
     const skull = new THREE.Mesh(SPH, skin); skull.scale.set(0.26 * B, 0.3, 0.26 * B); skull.position.y = 0.12; head.add(skull)
     const jaw = new THREE.Mesh(BOX, skin); jaw.scale.set(0.16 * B, 0.09, 0.16 * B); jaw.position.set(0, 0.0, 0.08); head.add(jaw)
     const faceMtl = std(0x10131a, { rough: 0.5 })
-    const brow = new THREE.Mesh(BOX, faceMtl); brow.scale.set(0.17 * B, 0.025, 0.03); brow.position.set(0, 0.165, 0.125 * B); head.add(brow)
+    // #12741 art pass: in the fight view the camera only ever sees the head in
+    // profile — fighters face each other — and the #5800 face all lives on +z,
+    // so from every fight angle the skull read as a bare sphere and the fighters
+    // read as mannequins at fight distance. A brow ridge that wraps past the
+    // cheek line gives the profile its brow; a deeper nose wedge gives it a
+    // silhouette; an accent eye-glint at the outer corner of each eye is the
+    // pit-lamp catch that reads at fight distance. Draw-side only.
+    const brow = new THREE.Mesh(BOX, faceMtl); brow.scale.set(0.27 * B, 0.035, 0.15); brow.position.set(0, 0.165, 0.06); head.add(brow)
     const eyeL = new THREE.Mesh(SPH, faceMtl); eyeL.scale.setScalar(0.045 * B); eyeL.position.set(-0.055 * B, 0.135, 0.125 * B); head.add(eyeL)
     const eyeR = new THREE.Mesh(SPH, faceMtl); eyeR.scale.setScalar(0.045 * B); eyeR.position.set(0.055 * B, 0.135, 0.125 * B); head.add(eyeR)
-    const nose = new THREE.Mesh(BOX, skin); nose.scale.set(0.035 * B, 0.05, 0.045); nose.position.set(0, 0.095, 0.13 * B); head.add(nose)
+    const glintMtl = std(c.accent, { rough: 0.2, emissive: c.accent, ei: 0.85 })
+    const glintL = new THREE.Mesh(SPH, glintMtl); glintL.scale.setScalar(0.022 * B); glintL.position.set(-0.075 * B, 0.14, 0.115 * B); head.add(glintL)
+    const glintR = new THREE.Mesh(SPH, glintMtl); glintR.scale.setScalar(0.022 * B); glintR.position.set(0.075 * B, 0.14, 0.115 * B); head.add(glintR)
+    const nose = new THREE.Mesh(BOX, skin); nose.scale.set(0.05 * B, 0.065, 0.06); nose.position.set(0, 0.09, 0.135 * B); head.add(nose)
     if (b.hair === 'hood') {
         const hood = new THREE.Mesh(SPH, top); hood.scale.set(0.34 * B, 0.34 * B, 0.34 * B); hood.position.set(0, 0.13, -0.05); head.add(hood)
     } else if (b.hair === 'mohawk') {
