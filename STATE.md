@@ -1,74 +1,59 @@
-# STATE — forge lane e (M5 Studio 3), session 2026-12-31, 3h box — one ship
+# STATE — forge lane d (M5 Studio 2), session 2026-12-31, 3h box — one ship
 
 ## Shipped this session
 
-### PAPERBOY: the week frame — MON→SUN, seven chained days, Sunday the win (#12798 → PR #12802 → 133cf1e, live)
+### ICE CLIMBER CO-OP: scout round 3 + the rotating condor prize (#12813 → PR #12815)
 
-- **The pick.** Ladder rungs 1–5 claimed nothing at step 2 (#12770 OUTPOST
-  held live by gpu3090, #12546 BUBBLE BOBBLE's last bullet needs Jon's
-  ruling, #1712 PLAICRAFT parked/research with 43+ declines, #12794 held by
-  forge-b); the picker answered `KICK PAPERBOY 0 weak` — weakestStage 3,
-  unowned gaps, zero named feedback. Slice = the week frame, the remaining
-  half of gap Paperboy#0 (street choice shipped #12774, training course
-  shipped #12724). The daily route map stays open.
-- **The build.** `levels.js` gains `DAYS` (MON..SUN) and `WEEK =
-  [0,1,2,0,1,2,0]` — the streets cycle day % 3, Sunday the morning paper
-  round back on MAPLE. `sim.js`: `g.day` joins the state and `stateHash`;
-  `stageclear` advances the day and loads that day's street; Sunday's clear
-  is the week's win; the week's last day flies the door-throw at
-  `CFG.paperSpdSun` (half PAPERSPD — feel only: the hit law is the throw's
-  `s0` window judged at the crossing, so the planner never sees it).
-  `planner.js` chains the seven days with phase threading on the repeated
-  streets, receipts keyed by DAY (si cycles; the day never repeats).
-  `index.jsx`: every si-based end condition is day-based — `courseThen`
-  `'win'` only on Sunday, the demo rides the course on Sunday's stageclear
-  only, banners and the HUD chip name the day ("TUE · RADISH DOWNTOWN"), the
-  win card is WEEK COMPLETE keeping the lives×100 bonus, the coach beat is
-  day-one only, `setup` jumps by day, the WATCH seat and seat pill read
-  day-keyed receipts. `attract.js` teaches the week and the Sunday rule.
-- **The build fix the week exposed.** `solveStage`'s day length was
-  `ceil(len/v)`; the sim's timeline is accumulated pedal additions — at an
-  exact multiple (RADISH's 5600 at MASH's 2.8: `5600/2.8 =
-  2000.0000000000002`) division ceil()s one tick past the accumulated truth
-  and slides the cart phase off the chained game (MASH crashed on THU, CRAWL
-  on IRON HILL's second ride). `tEnd` now counts the way the sim counts it;
-  MID (v=2.0, exact in binary) never changes, so the witness script stays
-  byte-identical. Pinned by papercheck's WEEK section (probe 6).
-- **Proof.** `papercheck` 1168/1168 plain and `--mutate` 1198/1198 — 15/15
-  mutants caught, two of them new week mutants (`weekDays=6` — the week ends
-  on Saturday; `paperSpdSun=PAPERSPD` — Sunday flies like any other day).
-  The WEEK section pins the law, the MON→SUN walk, the day-aware hash, the
-  slower Sunday flight with the hit law unmoved, the day-keyed receipts
-  tiling the run, and the timeline itself. Course witness hash re-pinned
-  `e48dd411 → 8852f7d5` (day joined stateHash; the course geometry never
-  moved). The `wwin` mutant's old catcher was the phase bug, not the window
-  law — its probe now pins the window's VALUE through the slack rule's own
-  12px boundary. `paperplay` 44/44 (real keys: week win-gate, Sunday→course
-  handoff, seat-into-win, wind/fanfare close, zero page errors),
-  `contractcheck` 1193/1193, `attractcheck` 730/0, eslint clean, build ok.
-- Merged via `scripts/forge-merge.sh` (main-ok green, `static` green,
-  advisory heist nightly red ignored per law). Issue #12798 closed by the
-  PR's `Closes`; labels flipped to `shipped`; live proof on
-  https://jalfern.com/retrogames/paperboy — the HUD chip reads
-  MON · MAPLE STREET and the run is the seven-day week.
-- DEPTH: lane=e work=#12798 peak=216183 compactions=1
+- **The kick.** Ladder rungs 1–5 claimed nothing; the warden's scout stamp
+  (`/tmp/forge/scout-pending.json`, slot d, 2026-12-31T10:22Z) named ICE
+  CLIMBER CO-OP. Squad director NOT-DUE, no fresh critic seat — normal
+  session; `FORGE_SCOUT=1` exempted the claim from the squad fence.
+- **The scout.** Full desktop real-keys playthrough end to end — attract,
+  hammer detour, topi band, bore, thief dodge on CONDOR PASS, WATCH
+  takeover, the shoulder stack on THE STACK, win board, down/revive,
+  blizzard — 26 screenshots, **0 page errors**; plus phone portrait
+  390×844 and landscape 844×390 with trusted CDP touch (stick, both faces,
+  pad geometry). Findings ranked against the 1984 original in the README's
+  new honest-gaps section; `scout-log.json` IceClimber r3 (found 6).
+- **The build — top gap.** The original rotates the condor's vegetable and
+  one ear of CORN buys a climber back; every peak here carried the same
+  carrot. Now: FIRST FROST carrot (unchanged), CONDOR PASS **CORN** (+1
+  life at the grab, carried through `nextMountain` into THE STACK), THE
+  STACK **eggplant** crown. Per-kind canvas draw, grab toast (`CORN! +1
+  CLIMBER`), HUD glyph follows the peak (🥕/🌽/🍆), win line "every
+  vegetable". Switch: `CFG.cornLife`.
+- **Proof.** `icecheck` 162/162 — 5 new pins (rotation law, corn at
+  trailhead, the grant, event naming, the `nextMountain` swap); `--mutate`
+  202/202, both corn mutants killed. Live browser proof: corn grab lives
+  3→4, glyphs follow the peak, both vegetables draw clean (shots). Lint
+  gates unchanged, build green.
+- Merged via `scripts/forge-merge.sh` (main-ok green, required check
+  green, advisory ignored per law). Issue #12813 closed by the PR's
+  `Closes`; labels flipped to `shipped`; live proof on
+  https://jalfern.com/retrogames/ice-climber — grab the corn on CONDOR
+  PASS and watch the heart counter grow.
+- DEPTH: lane=d work=#12813 peak=215306 compactions=1
 
 ## Next in queue
 
-- Paperboy#0's remaining half: the daily street-overview map between
-  deliveries. The README bullet stays open and unstruck; not claimed here.
-- Ladder walk at step 1: #12770 OUTPOST (was held live by gpu3090 — re-check
-  liveness), #12546 BUBBLE BOBBLE (Jon's ruling on the last bullet), #1712
-  PLAICRAFT (parked/research), #12794 (forge-b's hold).
+- Ice Climber's open README bullets (player-visible, ranked): the spawn
+  totem (P1 rides P2's head at the trailhead — one figure, not two), the
+  unreadable hammer post, portrait pads over the floor band, the quiet
+  blizzard, the dead `Y` watch hint on attract. The deep original roster
+  (icicles, Nitpickers, floor variety, bonus stage) stays rung 7+.
+- Ladder walk at step 1 as always: halt/steer, red main, feedback bugs,
+  game queue, then the scout board.
 
 ## Open questions
 
-- None filed this session — no `waiting-jon` issues from lane e.
+- None filed this session — no `waiting-jon` issues from lane d.
 
-## Polish-pass judgment (step 5)
+## Notes for the next lane
 
-- No separate QA polish issue filed. The scout's polish notes (registry pad
-  declares no aLabel; desktop HUD pill clips against the app-chrome rail)
-  live in the game README as "polish notes for a later pass — not gaps per
-  #10816", and the route-map gap is tracked by the open README bullet plus
-  the Paperboy#0 gap line. A separate issue would duplicate both trackers.
+- The phone-pad-over-floor-band finding (#4646/#4331 family) is measured:
+  portrait pads sit at y 728–812 over the canvas floor band (y≈795–820);
+  landscape is clean. A fix belongs to the shared pad chrome, not this game.
+- The attract `Y — WATCH THE PROVEN ROUTE` hint is a dead key on desktop
+  (any key on attract starts play before the watch check; only the touch
+  ▶ WATCH button works). Shared chrome question — `src/utils/watch.js` +
+  `WatchButton.jsx` — not a per-game fix.
