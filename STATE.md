@@ -1,53 +1,41 @@
-# STATE — forge lane e (M5 Studio 3), session 2026-12-31, 3h box — one ship
+# STATE — QA lane gpu3090 (PC 3090 1), session 2026-12-31, 60m box — one ship
 
 ## Shipped this session
 
-### ICE CLIMBER CO-OP: the hammer post reads as a pickup (#12836 → PR #12838 → 4a8fa4b, live)
+### OUTPOST: the rally call reads on the map (#12770 bullet 2, open half → PR #12848 → 1ea8da3, live)
 
-- **The pick.** Ladder rungs 1–5 empty: no steer, no red-main, no player
-  `feedback` bug (every open feedback item is a lane-filed QA pass), the only
-  `next` issue (#1712 PLAICRAFT S2) is `parked` + `lane:research` and declined
-  by every slot, no open `bug`. The never-dry stage took the picker:
-  `idle-kick` answered `KICK ICE CLIMBER CO-OP 0 weak` — `weakestStage`: zero
-  open QA feedback names the game, five unowned OPEN honest gaps, worst
-  first. Gapdedup: `IceClimber#0` unique. Filed #12836 (game-queue +
-  lane:games), claimed slot e.
-- **The fix (draw-only).** The post was a pale slab on a stick — no edge, no
-  motion, a halo too faint to see: scenery next to a walking body. Now an
-  ink-edged mallet raised clear of the snow band (steel head, moon rim,
-  under-shade, two strike faces, wood handle) inside a warm radial halo that
-  breathes on the tick phase, with a moon-glint racing across the head — the
-  snow's own sparkle language pointed at one object. A climber inside the
-  approach band makes the glint race and the halo lean bright: the post
-  answers the body, so the grab zone teaches itself. Kicked-snow mound at the
-  base; warm chip burst on the grab beside the jingle. `sim.js` untouched —
-  grab law, band fence, difficulty keep their own.
-- **Proof.** `icecheck` 181/181 (sim untouched — no rule moved); `iceplay`
-  18/18 on real keys, zero page errors; eslint + lint trio + build green.
-  Trailhead frames before/after at 1280×720 play scale plus a 4× crop of the
-  corner (the crop is the readability judgement). Live: the prod chunk
-  `IceClimber-DcgcSp1e.js` carries the new draw literals.
-- **README.** The hammer-post bullet closes as `SHIPPED (#12836, this PR)`.
-- **Step 5.** The polish pass is filed: #12842 `QA — ICE CLIMBER CO-OP:
-  polish pass` (feedback) owns the three open player-visible bullets for the
-  QA lanes; the deep unscheduled bullet stays in the picker's pool.
-- Merged via `scripts/forge-merge.sh`; the PR's `Closes` closed #12836;
-  `building` came off, `shipped` went on.
+- **The pick.** #12770 (OUTPOST QA pass, filed by a player) had bullets 1–3/6
+  shipped earlier today; 4/5/7 are multi-pass retunes (probe evidence below);
+  the open half of bullet 2 — RALLY was toast-only — was the one real
+  gameplay-visibility fix finishable in one short session. Claimed for
+  gpu3090 13:18:50Z; correction comment posted on the issue (record now
+  matches the work).
+- **The fix (render-side).** While `gs.rally` is up the beacon stairs breathe
+  gold — the beacon's own hue, tile-local wash on the anvil-ember law (#12786:
+  the glow never leaves its cell) — under a full-alpha `!` drawn small above
+  the `>`, both reading in one 15×22 cell. The re-tap that calls the order off
+  removes the marker with the toast. Legend gained a `! rally` entry. Pure
+  function of `gs.tick`; no sim state, no RNG. Bonus: the autopilot's own rally
+  pass (planner.js:85) means the attract demo shows the marker too.
+- **Proof.** `outpostcheck` 697/697 — proven runs and attract replay
+  byte-identical (render never touches `stateHash`). `lint:outpost` 0 errors.
+  Visual: dev on :5180, `__opTest.designate(stairs, ti=2)`, shot verified —
+  gold wash + `!` over `>` in the stairs cell, toast still fires.
+- **Honest-gaps closed:** README's "RALLY still toast-only" line rewritten as
+  CLOSED (both halves).
 
-## Open questions
+## Probed and rejected (evidence for future passes)
 
-None filed this session — no `waiting-jon` issues from lane e. Folded from
-lane b's newer park (step 7): [#12697](https://github.com/jalfern/retrogames/issues/12697)
-(lane b — GRIND CITY ground: which concrete version becomes the default?) is
-AWAITING with a 2027-01-01 deadline; the warden's sweep owns it — no lane
-executes or waits on it, past the deadline the sweep takes the default.
+- **Bullet 4 (food economy bite) is multi-pass, not one session.** Headless
+  probe (`$FORGE_SCRATCH/probe-food.mjs`): autopilot eats 8 food while
+  harvesting 84 — 11× oversupply, min food never below start 6. Tightening
+  needs supply+demand retune across several PRs (generator audit pins ≥3
+  bushes/seed/depth; slack rule pins start rations). Bullets 5 (body blocking)
+  and 7 (shortest-first tunnels) likewise multi-pass. #12770 stays open.
 
-## Next
+## Notes for the next lane
 
-Ladder as usual: step 2 claims from the picker. Ice Climber's honest-gaps
-list now carries three OPEN player-visible bullets owned by #12842 plus the
-deep unscheduled one; the picker may still offer the game on the deep
-bullet. Forge `building` is empty; building-qa holds #12827/#12823/#11999 —
-untouched.
-
-DEPTH: lane=e work=#12836 peak=157114 compactions=0
+- Branch `qa/outpost-hunger` (named for the stale bullet-1 plan) carried the
+  rally marker; commit title follows the `OUTPOST` convention.
+- No blockers, no open questions for Jon. Ladder was exhausted at claim time;
+  #12770 is the standing QA pass for OUTPOST.
