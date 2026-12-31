@@ -862,12 +862,23 @@ const GauntletGame = () => {
             for (const m of mons) {
                 const big = m.kind === 'death' ? 15 : m.kind === 'demon' ? 13 : 11
                 if (m.kind === 'death') { ctx.save(); ctx.shadowColor = '#8fff9f'; ctx.shadowBlur = 8 }
+                // #12814 art pass: a monster wears the torch like the stone does.
+                // Past the pool the sprite used to stay at full saturation over
+                // ambient-dark floor — two lighting models in one frame, and the
+                // actors read as stickers pasted on a void. Same torch field as
+                // the walls (#6984 reach); a 0.45 floor keeps threats readable
+                // screen-wide, the pool still burns them to full colour.
+                ctx.globalAlpha = 0.45 + 0.55 * torch(m.x - gx, m.y - gy, poolReach(gs))
                 sprite(m.kind, sx(m.x), sy(m.y), big)
+                ctx.globalAlpha = 1
                 if (m.kind === 'death') ctx.restore()
             }
             const other = otherEnt()
             if (other && !other.down) {
+                // #12814: the partner is flesh like every actor — same torch field
+                ctx.globalAlpha = 0.45 + 0.55 * torch(other.x - gx, other.y - gy, poolReach(gs))
                 sprite(other.name.toLowerCase(), sx(other.x), sy(other.y), 11)
+                ctx.globalAlpha = 1
                 // #1636: the trained net wears a face — a faint cyan veil rim
                 // and a BC-1 tag, so players know who they are riding with.
                 if (gs.partnerMode === 'model' && !modelP2 && gs.partnerOn) {
