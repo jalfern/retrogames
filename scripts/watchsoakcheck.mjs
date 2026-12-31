@@ -123,7 +123,11 @@ for (const seed of [0, 1, 2]) {
     rep.check('outpost: same seed, same trajectory (determinism)', r1.hash === r2.hash && r1.tick === r2.tick, `tick ${r1.tick}`)
     rep.check('outpost: seeds vary the colony (diversity)',
         outpost(1).hash !== r1.hash && outpost(2).hash !== outpost(1).hash)
-    rep.check('outpost: colony runs 2000+ ticks without a stall (soak length)', r1.tick >= 2000 && r1.end === 'win',
+    // #12878's famine economy (thin scatter, one-ration bushes) shifted seed 0's
+    // beacon win to tick 1939 (seeds 1/2 still 3210/2114); the floor banks the
+    // new pace with margin. Stall detection rides `end === 'win'` — a stalled
+    // colony never wins and fails here regardless of the floor (#12898).
+    rep.check('outpost: colony runs 1500+ ticks without a stall (soak length)', r1.tick >= 1500 && r1.end === 'win',
         `win at tick ${r1.tick}`)
 }
 
