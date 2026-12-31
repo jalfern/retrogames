@@ -28,6 +28,12 @@ import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, 
 const SIM_MS = 1000 * FIXED_DT
 const PAD_TOP = 72 // px of fixed chrome band above the board (ARCADE / FEEDBACK)
 const HUD_H = 32 // px reserved for the mine-count/timer bar riding above the board
+// #12775: the HUD's real stack — its height plus the mb-1.5 (6px) margin below
+// it. resize() used to reserve HUD_H alone, a 6px underestimate that stayed
+// invisible while the board was letterboxed; once the landscape side layout
+// (#10073) releases the pad band and the board fills its budget, the slack
+// would push the last clue row under the pad's bottom edge.
+const HUD_STACK = HUD_H + 6
 const CUR = {
     l: ['ArrowLeft', 'KeyA'], r: ['ArrowRight', 'KeyD'],
     u: ['ArrowUp', 'KeyW'], d: ['ArrowDown', 'KeyS'],
@@ -293,7 +299,7 @@ const MinesweeperGame = () => {
         let toast = 0, toastMsg = ''
         let plantPending = null
         let overDelay = 0
-        let lastPadEl = null, lastPadH = 0
+        let lastPadEl = null, lastPadH = 0, lastPadBand = -1
         const say = (m) => { toastMsg = m; toast = 100 }
         // #3026 hall of fame: this board's verdict (the DEV probe reads it),
         // and the pending-record flag the over-screen reveal rings the jingle
@@ -908,10 +914,15 @@ const MinesweeperGame = () => {
             if (toast > 0 && !pausedRef.current) toast--
             // the pad mounts/unmounts on keyboard-vs-touch use without firing a
             // resize — watch its presence so the board refits the moment the
-            // band appears or clears (#1353)
+            // band appears or clears (#1353). #12775: the published band
+            // (--vcpad-h) lands ~1 rAF AFTER the pad mounts (#9218/#12648), so
+            // the watch reads it too — a landscape rotation whose publish says
+            // 0 over the side layout would otherwise keep the raw-measured
+            // reserve for the whole session (#10367's stale-stage trap).
             const pe = document.querySelector('[data-vc="1"]')
             const ph = pe ? Math.round(pe.getBoundingClientRect().height) : 0
-            if (pe !== lastPadEl || ph !== lastPadH) { lastPadEl = pe; lastPadH = ph; resize() }
+            const pb = pe ? publishedBand() : -1
+            if (pe !== lastPadEl || ph !== lastPadH || pb !== lastPadBand) { lastPadEl = pe; lastPadH = ph; lastPadBand = pb; resize() }
         }
 
         const frame = (ts) => {
@@ -1190,17 +1201,55 @@ const MinesweeperGame = () => {
         const onPointerCancel = () => { clearLongPress(); clearPress() } // #3032
         window.addEventListener('pointercancel', onPointerCancel)
 
+        // #12775: the pad band the shell publishes (#8920) as --vcpad-h —
+        // portrait phones publish the pad's height, the landscape SIDE layout
+        // (#10073) publishes 0 over the dead centre the clusters leave between
+        // them. -1 means "not published (yet)" or "not drawn": the property
+        // leaves with the bar, and a fresh mount publishes ~1 rAF late
+        // (#9218/#12648), so the caller falls back to the raw measurement and
+        // the frame watch re-fits when the publish lands.
+        const publishedBand = () => {
+            const v = getComputedStyle(document.documentElement).getPropertyValue('--vcpad-h').trim()
+            if (v === '') return -1
+            const n = parseFloat(v)
+            return Number.isFinite(n) ? Math.round(n) : -1
+        }
         const resize = () => {
             if (!canvas) return
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
             // #1353: keep the board clear of everything that overlays it — the
             // corner chrome up top (ARCADE / PAUSE / FEEDBACK) and the touch
-            // pad's bottom band whenever the pad is actually mounted.
+            // pad's band whenever the pad is actually mounted. #12775: the
+            // band is the shell's to publish (#8920), not the pad element's
+            // raw height — in the landscape side layout the clusters pin the
+            // margins and the published band is 0; measuring the raw element
+            // reserved a band the side pad never sits under and collapsed
+            // GENERAL's field to ~7.5px cells at 844x390 (the scout's stamp).
             const padEl = document.querySelector('[data-vc="1"]')
-            const padBand = padEl ? Math.round(padEl.getBoundingClientRect().height) + 8 : 72
+            const pub = padEl ? publishedBand() : -1
+            const padBand = pub >= 0 ? pub : (padEl ? Math.round(padEl.getBoundingClientRect().height) + 8 : 72)
             if (wrap.style.paddingBottom !== `${padBand}px`) wrap.style.paddingBottom = `${padBand}px`
-            const s = Math.min((r.width - 8) / canvas.width, (r.height - PAD_TOP - HUD_H - padBand) / canvas.height)
+            // #12775: over a released band the board owns the dead centre —
+            // clamp its width to the gap between the edge clusters (the same
+            // chains #10073's release law measures) so even GENERAL's field
+            // never sits under the d-pad or the faces. The board centres on
+            // the wrap, so the binding side is the nearer cluster, doubled;
+            // unreadable chains (pad structure changed) simply drop the clamp.
+            let sideW = 0
+            if (padEl && padBand === 0 && window.innerWidth > window.innerHeight) {
+                const kids = Array.from(padEl.children).filter((k) => getComputedStyle(k).position !== 'fixed')
+                const chains = (kids.length === 1 ? Array.from(kids[0].children) : kids)
+                    .filter((k) => getComputedStyle(k).position !== 'fixed')
+                if (chains.length >= 2) {
+                    const cx = r.left + r.width / 2
+                    const a = chains[0].getBoundingClientRect()
+                    const b = chains[chains.length - 1].getBoundingClientRect()
+                    sideW = Math.max(0, 2 * Math.min(cx - a.right, b.left - cx) - 8)
+                }
+            }
+            const availW = sideW > 0 ? Math.min(r.width - 8, sideW) : r.width - 8
+            const s = Math.min(availW / canvas.width, (r.height - PAD_TOP - HUD_STACK - padBand) / canvas.height)
             canvas.style.width = `${Math.max(1, Math.floor(canvas.width * s))}px`
             canvas.style.height = `${Math.max(1, Math.floor(canvas.height * s))}px`
             const bar = hudRef.current.bar
