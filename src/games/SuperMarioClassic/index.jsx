@@ -355,18 +355,17 @@ const STAR_W = 12, STAR_H = 14
 const STAR_WALK = 1.1           // it leaves the block walking, mushroom-style
 const STAR_HOP = -5.4           // the hop, but only on ground-level solids
 const STAR_GRAV = 0.35
-// The window's music: one fast pentatonic run (up-cell, down-cell), a note
-// every STAR_MUSIC_STEP ticks — the era's drive, synthesized, no assets.
-const STAR_MUSIC = [523, 587, 659, 784, 880, 1047, 1175, 1319,
-                    1319, 1047, 880, 784, 659, 587, 523, 440]
-const STAR_MUSIC_STEP = 5
+// The window's music (#12890) rides the house `star` bed — the sibling's
+// pattern: startMusic('star') swaps the room's bed out on the grab, and the
+// room's bed returns when the window runs out. The old 16-note pentatonic
+// scheduler is gone with it — one bed, no parallel voice.
 
 // The pipe descent (#10405): the cart's exit moment, in four beats — a
 // scripted hop onto the pipe's lip, a sink at a constant crawl (draw() clips
 // Mario at the rim while he is under it, so the pipe's own tiles occlude him
 // exactly as the cart's pipe entry does), a beat hanging in the pipe, then
-// the coda loads. This build's 1-2 carries no level music, so the descent
-// runs on one low sweep and silence.
+// the coda loads. The bed stops for the descent (#12890): it runs on one
+// low sweep and silence, and the coda's overworld bed starts on load.
 const STEP_TICKS = 20          // the hop onto the lip, frames at 60Hz
 const STEP_ARC = 10            // px of extra lift at the hop's midpoint
 const SINK_SPEED = 1.4         // px/frame inside the pipe
@@ -426,7 +425,6 @@ const SuperMarioGame = () => {
         let shrooms = []
         let flowers = []
         let stars = []
-        let starNote = 0
         // #10394: spent star slots — the same persistence as the grid's own
         // mutations (a bumped block stays bumped across lives), so a star
         // taken is a star taken for the run.
@@ -454,6 +452,12 @@ const SuperMarioGame = () => {
             facing: 1, invuln: 0, anim: 0, dead: false, jumpPressed: false,
             stompChain: 0, fire: false, star: 0,
         })
+
+        // #12890: the room's bed — the house MUSIC table rides the sibling's
+        // way (never a transcription): underground levels the minor bed, the
+        // rest the overworld's. startMusic no-ops when the same bed already
+        // plays, and resets the step when a different one starts.
+        const levelBed = () => audioController.startMusic(level.bg === 'under' ? 'underground' : 'overworld')
 
         const loadLevel = (idx, fresh = false) => {
             levelIndex = idx
@@ -518,6 +522,7 @@ const SuperMarioGame = () => {
             particles = []
             popups = []
             state = 'play'
+            levelBed()   // #12890: the room's bed — 1-1 overworld, 1-2 underground
         }
 
         const resetGame = () => {
@@ -672,18 +677,13 @@ const SuperMarioGame = () => {
         }
 
         // #10394: the cart's window — 600 ticks of enemy immunity with its
-        // own music. The scheduler rides the play path of update(), so death,
-        // clear and pause stop it for free; nothing outlives the window.
+        // own bed (#12890): the house `star` bed replaces the room's for the
+        // window; death and clear stop the music outright, and expiry hands
+        // the room's bed back on the play path below.
         const takeStar = () => {
             mario.star = STAR_TICKS
             addScore(1000, mario.x, mario.y - 10, '')
-            starNote = 1
-            audioController.playTone(STAR_MUSIC[0], 0.06, 'square', 0.09)
-        }
-        const starMusicStep = () => {
-            if (tick % STAR_MUSIC_STEP !== 0) return
-            audioController.playTone(STAR_MUSIC[starNote % STAR_MUSIC.length], 0.055, 'square', 0.075)
-            starNote++
+            audioController.startMusic('star')
         }
 
         const hurt = () => {
@@ -714,6 +714,7 @@ const SuperMarioGame = () => {
             state = 'dying'
             transitionTimer = 120
             mario.vy = -7; mario.vx = 0
+            audioController.stopMusic()   // #12890: the bed dies with Mario
             audioController.playSweep(700, 80, 0.9, 'square', 0.18)
         }
 
@@ -722,6 +723,7 @@ const SuperMarioGame = () => {
             state = 'levelclear'
             transitionTimer = 150
             addScore(Math.floor(timer) * 10, mario.x, mario.y - 10, '')
+            audioController.stopMusic()   // #12890: the clear jingle rides silence
             audioController.playSweep(523, 1047, 0.9, 'square', 0.16)
         }
 
@@ -748,6 +750,7 @@ const SuperMarioGame = () => {
             mario.onGround = false
             // the descent's cue: one low sweep — the era's enter-pipe
             // stand-in (no assets; AudioController only)
+            audioController.stopMusic()   // #12890: the bed steps aside for the descent
             audioController.playSweep(392, 98, 0.4, 'square', 0.14)
         }
 
@@ -789,6 +792,7 @@ const SuperMarioGame = () => {
             lifts = []   // #10428: the coda has no lifts — the gap is behind
             exitPhase = 'none'
             state = 'play'
+            levelBed()   // #12890: the coda is sky — the overworld bed returns
         }
 
         // ---- collision vs grid ----
@@ -1117,12 +1121,11 @@ const SuperMarioGame = () => {
             fireballs = fireballs.filter(f => !f.dead)
 
             // ---- Starman (#10394) ----
-            // The window ticks down here; the music scheduler rides the same
-            // branch, so every state change away from play stops it.
-            if (mario.star > 0) {
-                mario.star--
-                if (mario.star > 0) starMusicStep()
-            }
+            // The window ticks down here, and with it the star bed: when it
+            // runs out the room's own bed returns (#12890, the sibling's
+            // seam). Death and clear stop the music outright, so nothing
+            // outlives the window.
+            if (mario.star > 0 && --mario.star === 0) levelBed()
             for (const st of stars) {
                 if (st.emerging > 0) { st.emerging--; st.y -= 1; continue }
                 st.vy = Math.min(st.vy + STAR_GRAV, 7)
@@ -2199,6 +2202,19 @@ const SuperMarioGame = () => {
                         // the moment the level loads, not after a timed fall.
                         if (typeof y === 'number') { mario.y = y; mario.vy = 0 }
                     }
+                },
+                // #12890: the bed's live state — a proof can read the room's
+                // bed (overworld/underground), the star window's swap, and
+                // the stops (death/clear/descend) straight off the hook.
+                musicState: () => audioController._musicState(),
+                // #12890: dropStar plants a star entity right in front of
+                // Mario (feet on the ground, vx 0) so the music proof reads
+                // the bed swap off musicState without a blind chase past the
+                // level's goombas — the same law as warp above: a DEV route
+                // to a late-level moment, no full playthrough. The
+                // brick→star path is #10394's, pinned by its own telemetry.
+                dropStar: (dx = 8) => {
+                    if (mario) stars.push({ x: mario.x + dx, y: mario.y + mario.h - STAR_H, w: STAR_W, h: STAR_H, emerging: 0, vy: 0, vx: 0, taken: false })
                 },
             }
         }

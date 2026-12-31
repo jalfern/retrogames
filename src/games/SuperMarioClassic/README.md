@@ -217,13 +217,19 @@ and RUN faces); zero page errors on every leg. Variable jump measured live
    (grid restored, `starTaken` reopened, Mario small). Proof: `npm run
    smccheck`'s `[death]` section — nine pins from the mushroom chase to the
    game-over restart, proved able to fail by dropping `fresh` (three red).
-2. **No level music — the levels are sfx-only.** The cart's levels carry their
-   themes (overworld, underground, the Starman's); the sibling title synthesizes
-   all three beds through the house `audioController.startMusic`, and the MUSIC
-   table is house-original work (its header law: never a transcription). This
-   build never calls `startMusic` — every second of play is action sfx. OPEN:
-   the fix would ride the house beds the sibling's way, not transcribe the
-   cart's melodies.
+2. **No level music — the levels are sfx-only — SHIPPED (#12890).** The cart's
+   levels carry their themes (overworld, underground, the Starman's); the sibling
+   title synthesizes all three beds through the house `audioController.startMusic`,
+   and the MUSIC table is house-original work (its header law: never a
+   transcription). This build never called `startMusic` — every second of play
+   was action sfx. Shipped the sibling's way: `loadLevel`/`loadCoda` start the
+   room's bed (1-1 overworld, 1-2 underground, the sky coda overworld), the
+   Starman window swaps in the house `star` bed and hands the room's bed back
+   on expiry (the old 16-note pentatonic scheduler is gone — one bed, no
+   parallel voice), and death / flag clear / the pipe descent stop the music so
+   their jingles ride silence. No cart melody was transcribed. Proof: `npm run
+   smccheck`'s `[music]` section reads `__smcTest.musicState()` through a real
+   run — bed on load, underground in 1-2, the star swap, and the stops.
 3. **Flat stomp/shell scoring — no cart chain.** The cart escalates consecutive
    kills without a landing (100 → 200 → 400 → 800 → … → 1-UP, shells chaining
    the same). Here every stomp pays a flat 100 and every shell 200 — #9811's
@@ -235,7 +241,8 @@ and RUN faces); zero page errors on every leg. Variable jump measured live
    OPEN.
 
 (Round 1's five gaps stand shipped as marked above; this round found four new
-bullets and shipped the top one. Ruled out by play, not filed: the goomba
+bullets and the top two have shipped (#12861, #12890). Ruled out by play, not
+filed: the goomba
 deaths during blind chase legs (goombas bounce off the col-128 pipe and walk
 right at 0.6 px/t — the cart's law, driver error), the power-up mechanics
 (mushroom → big, flower → fire for small Mario, the star — all live in code
