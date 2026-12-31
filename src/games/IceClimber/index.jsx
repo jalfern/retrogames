@@ -262,7 +262,7 @@ const IceGame = () => {
                 else if (e.type === 'grab') audioController.playTone(300, 0.05, 'square', 0.04)
                 else if (e.type === 'jump') audioController.playSweep(320, 560, 0.12, 'square', 0.05)
                 else if (e.type === 'land') audioController.playNoise(0.05, 0.04)
-                else if (e.type === 'down') { audioController.playSweep(500, 90, 0.4, 'sawtooth', 0.09); audioController.playDeath(); shake = 9; say(e.cause === 'condor' ? 'CLIMBER DOWN!' : e.cause === 'icicle' ? 'CRUNCHED!' : 'LOST!') }
+                else if (e.type === 'down') { audioController.playSweep(500, 90, 0.4, 'sawtooth', 0.09); audioController.playDeath(); shake = 9; say(e.cause === 'condor' ? 'CLIMBER DOWN!' : e.cause === 'icicle' ? 'CRUNCHED!' : e.cause === 'nitpicker' ? 'NITPICKED!' : 'LOST!') }
                 else if (e.type === 'revive') { audioController.playTone(660, 0.1, 'sine', 0.06); audioController.playTone(990, 0.16, 'sine', 0.05); say('REVIVED — STAY TOGETHER') }
                 // #9983 the get-up kick answers with a scuff and snow at the
                 // feet — the stagger itself is the read; the revive toast owns
@@ -278,6 +278,11 @@ const IceGame = () => {
                 // #9940 the thief answers: the swoop whistle at the grab, the
                 // banked-veg jingle or the theft screech at the landing.
                 else if (e.type === 'steal') { audioController.playSweep(1400, 300, 0.5, 'sawtooth', 0.06); say('THIEF INBOUND — MOVE!') }
+                // #12901 the nitpicker answers at the apex: a rising chirp as
+                // the climb ends and the dive commits — the clock speaks before
+                // the clock bites. In phase on CONDOR PASS the pair cries on
+                // the same tick; the layering IS the formation.
+                else if (e.type === 'nitpick') { audioController.playSweep(1500, 2350, 0.09, 'square', 0.05) }
                 else if (e.type === 'vegSaved') { audioController.playTone(660, 0.09, 'square', 0.07); audioController.playTone(880, 0.14, 'square', 0.06); say('VEGETABLE BANKED! +1000') }
                 else if (e.type === 'vegStolen') { audioController.playSweep(900, 180, 0.35, 'sawtooth', 0.08); say('STOLEN!') }
                 // #9556 the hammer answers: a grab jingle, the swing's thock
@@ -845,6 +850,37 @@ const IceGame = () => {
                 ctx.fillStyle = '#8a9cc9'
                 ctx.beginPath(); ctx.ellipse(px, py + 2.5, 5, 1.5, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#ffcf3f'; ctx.fillRect(px + (b.dir > 0 ? 6 : -9), py - 2, 3, 2)
+            }
+            // ---- the nitpickers (#12901): the corridor's small swoopers. The
+            // condor is the mountain's royalty — wide, moonlit, unhurried. The
+            // nitpicker is the hallway wasp: half the wingspan, and the only
+            // EMBER rim in a cold sky — the hazard reads by temperature before
+            // silhouette. The wings answer the clock, not a separate timer:
+            // swept back and pulled in through the dive (the y law's descent
+            // half), spread and flapping through the climb. The body IS the
+            // law; the draw just lets you read it early.
+            for (const b of gs.nitpickers) {
+                const px = b.x * CELL, py = b.y * CELL
+                const dive = Math.cos((2 * Math.PI * b.t) / b.period + b.phase) > 0   // dy/dt of the sine: descending
+                const flap = Math.floor(gs.tick / 5) % 2
+                const wy = dive ? -6 : (flap ? -4 : 4)
+                const wx = dive ? 7 : 9
+                ctx.strokeStyle = '#f0a35e'; ctx.lineWidth = 4
+                ctx.beginPath()
+                ctx.moveTo(px - 4, py); ctx.lineTo(px - wx, py + wy)
+                ctx.moveTo(px + 4, py); ctx.lineTo(px + wx, py + wy)
+                ctx.stroke()
+                ctx.fillStyle = '#f0a35e'
+                ctx.beginPath(); ctx.ellipse(px, py - 1, 6, 3, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = '#301f28'
+                ctx.beginPath(); ctx.ellipse(px, py, 5, 2.5, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.strokeStyle = '#301f28'; ctx.lineWidth = 2.5
+                ctx.beginPath()
+                ctx.moveTo(px - 4, py); ctx.lineTo(px - wx, py + wy)
+                ctx.moveTo(px + 4, py); ctx.lineTo(px + wx, py + wy)
+                ctx.stroke()
+                // the peck: a pale bill pixel pointed the way it flies
+                ctx.fillStyle = '#ffe9c4'; ctx.fillRect(px + (b.dir > 0 ? 4 : -6), py - 1, 2, 2)
             }
             // ---- the thief itself (#9940): while the window is open the condor
             // circles over its committed column and a shadow grows in that
