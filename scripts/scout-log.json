@@ -491,11 +491,12 @@
     ]
   },
   "MomentumRunner": {
-    "last": "2026-12-24T15:56:00Z",
+    "last": "2026-12-31T20:33:08Z",
     "found": 4,
-    "note": "scout round 1 (#10785, slot e): played as a player - attract dwell over the living demo, desktop organic runs on real keys (ring stagger off the patrol, ringless spike death, valley-loop takes at 1000+ px/s, drone stomp +200, checkpoint totem), both phone legs on CDP touch (tap-to-start both orientations, floating-stick hold-walk 40->534, JUMP chip and stick-up jump both actuate), zero pageerrors. Found 4: the run has no clock anywhere (HUD, goal card, run log) though the gate bonus is scored on ticks and the attract sells fast sectors - BUILT (HUD TIME chip + goal-card time + run-log time column); the portrait HUD chip groups overlapped mid-screen at 390px (ring count under the velocity meter, pre-existing, the clock chip worsened it) - FIXED in the same PR (right group + WATCH + watch toast stack in rows below sm; desktop/landscape byte-identical); roll is taught only by a cycling attract message while the pause controls list omits the only grounded drone-kill verb - OPEN; all three sectors reuse the same patrol+hover drone pair - OPEN.",
+    "note": "scout round 2 (#12913, slot a): played as a player - desktop attract dwell + organic run on real keys, sector skips to all three goals via the setup-only teleport, end card + local board, both phone legs on CDP touch with a real stick DRAG (touchStart at the zone anchor, touchMove right, hold, probed mid-hold) and a mid-air JUMP probe, the pause chord (Shift+/ - a bare press('?') sends Slash unshifted and proves nothing about this game's mapping), the pad-type cycle pill; zero pageerrors on every leg. Found 4: the phone stick zone painted nothing at rest so the steering verb had no anchor on a 'hold right' game (#11129 shape) - BUILT (opt into the shared stick well, #11144; disc floors at the thumb's rest anchor, verified on both legs); the unlabeled big score number sat hard against the VELOCITY meter so the HUD read 'VELOCITY 00400' - BUILT (SCORE caption in the chips' own language above the number, portrait row stack untouched); pause CONTROLS page 1 held only run + brake with jump/roll behind a swipe - BUILT (registry control order now leads with the operated verbs - run, jump, roll - brake demoted to the safety-valve slot); portrait playfield is a ~220px letterboxed strip at 390x844 - OPEN (canvas fit + fixed-timestep floor are load-bearing shell plumbing; the honest fix is a rotation cue or a portrait camera zoom, its own session).",
     "issues": [
-      "#10785"
+      "#10785",
+      "#12913"
     ]
   },
   "IronKeep": {

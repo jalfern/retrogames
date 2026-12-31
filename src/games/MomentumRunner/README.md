@@ -250,4 +250,43 @@ chip and stick-up jump), zero page errors. Held against Sonic the Hedgehog
   chirp per approach. The roll also got its voice — a rising sweep in, a
   falling one out.
 
+## Honest gaps (scout round 2 — #12913, slot a, 2026-12-31)
+
+Played as a player again: desktop attract dwell + organic run on real keys,
+sector skips to all three goals via the setup-only teleport, the end card and
+the local board, both phone legs on CDP touch — a real stick DRAG (touchStart
+at the zone anchor → touchMove right → hold, probed mid-hold) and a mid-air
+JUMP probe, the pause chord (`Shift+/` — `press('?')` sends Slash without the
+shift this game's mapping requires, so a bare `?` press is NOT evidence the
+pause is broken), and the pad-type cycle pill. Zero page errors across all
+legs. Held against Sonic the Hedgehog (Sonic Team, 1991) and `docs/ART.md`.
+
+- **The phone's steering verb had no anchor.** The float stick's zone is the
+  invisible left half of the screen: it drives, but at rest it paints nothing,
+  so a thumb on a phone has no place to live on a game whose whole contract is
+  "hold right" — the #11129 shape the shelf already answered for steering
+  games. BUILT this session: the game now opts into the shared stick well
+  (#11144) — the zone floors at the thumb's rest anchor (left-half centre,
+  76% height), portrait and landscape alike. Verified: a drag from the anchor
+  builds speed on both legs, and the disc is on screen before the first touch.
+- **The score read as speed.** The big HUD number carried no label of its own
+  and sat hard against the VELOCITY meter, so the frame read "VELOCITY 00400"
+  — the reward signal misread as the engine gauge, on a game where the two
+  are the whole economy. BUILT: a SCORE caption in the chips' own language
+  (8px cyan, same tracking) rides above the number; the portrait row stack
+  (#10785) is untouched.
+- **The pause reference buried the verbs you work.** The pager packs greedily,
+  so page 1 — the page a mid-run player actually opens — held only Build
+  speed and Brake, while Jump (every pit) and Roll (every drone) sat behind a
+  swipe. BUILT: the registry's control order now leads with the operated
+  verbs — run, jump, roll — and demotes Brake, the safety valve, to third;
+  page 1 shows run + jump, the rules pages keep their place after.
+- **OPEN — the portrait playfield is a letterboxed strip.** At 390×844 the
+  rendered world is a ~220px band mid-screen: playable (drag, jump and the
+  pad all verify) but small enough that ring spacing and drone tells are a
+  squint. Not built this session: the canvas fit and the fixed-timestep floor
+  are load-bearing shell plumbing, and landscape is the intended orientation
+  for a slope-runner — the honest fix is a rotation cue or a portrait camera
+  zoom, which wants its own session.
+
 
