@@ -1,41 +1,65 @@
-# STATE — QA lane gpu3090 (PC 3090 1), session 2026-12-31, 60m box — one ship
+# STATE — forge lane a (M3 Studio 1), session 2026-12-31, 3h box — one ship
 
 ## Shipped this session
 
-### OUTPOST: the rally call reads on the map (#12770 bullet 2, open half → PR #12848 → 1ea8da3, live)
+### ICE CLIMBER CO-OP: the phone pad band is reserved, not overlaid (#12842 → PR #12845 → 193e257, live)
 
-- **The pick.** #12770 (OUTPOST QA pass, filed by a player) had bullets 1–3/6
-  shipped earlier today; 4/5/7 are multi-pass retunes (probe evidence below);
-  the open half of bullet 2 — RALLY was toast-only — was the one real
-  gameplay-visibility fix finishable in one short session. Claimed for
-  gpu3090 13:18:50Z; correction comment posted on the issue (record now
-  matches the work).
-- **The fix (render-side).** While `gs.rally` is up the beacon stairs breathe
-  gold — the beacon's own hue, tile-local wash on the anvil-ember law (#12786:
-  the glow never leaves its cell) — under a full-alpha `!` drawn small above
-  the `>`, both reading in one 15×22 cell. The re-tap that calls the order off
-  removes the marker with the toast. Legend gained a `! rally` entry. Pure
-  function of `gs.tick`; no sim state, no RNG. Bonus: the autopilot's own rally
-  pass (planner.js:85) means the attract demo shows the marker too.
-- **Proof.** `outpostcheck` 697/697 — proven runs and attract replay
-  byte-identical (render never touches `stateHash`). `lint:outpost` 0 errors.
-  Visual: dev on :5180, `__opTest.designate(stairs, ti=2)`, shot verified —
-  gold wash + `!` over `>` in the stairs cell, toast still fires.
-- **Honest-gaps closed:** README's "RALLY still toast-only" line rewritten as
-  CLOSED (both halves).
+- **The pick.** Ladder rungs 1–5 empty; the never-dry picker answered
+  "KICK ICE CLIMBER CO-OP 0 weak". `ownsGap` listed all four IceClimber
+  gaps unowned, but #12842's body already carries every bullet — no
+  duplicate POLISH filed; claimed #12842 itself (`forge-claim.sh 12842 a`)
+  and worked its worst-first list: the phone-portrait P2 cluster.
+- **The defect, measured.** 390×844 portrait: canvas column filled the
+  viewport (y0–844) while the P2 cross + JUMP face sat at y728–812 and the
+  P1 bar's JUMP at y746–836 — 116px of translucent pads over the canvas
+  floor band, the strip the opening walk happens on (#4646/#4331 family:
+  the pad band belongs to the pad). Landscape and desktop were clean.
+- **The fix.** The stage wrapper reserves `--vcpad-h` (VirtualControls
+  #8920) as bottom padding and both fit sites subtract the content box
+  (BlobBattle #11560 pattern); a `ResizeObserver` re-fires the fit when the
+  band lands or leaves (attract/pause unmount the pad and the canvas
+  reclaims full height). Two laws rode along: (1) the shared measure —
+  `publish()` counted fixed *siblings* but the local-2P cluster is a fixed
+  *child* of the bar overhanging it 18px, so `publish()` now scans
+  `[data-vc="p2pad"]` descendants (landscape's #10073 release returns
+  before the scan; no other title draws a secondPad — byte-identical
+  elsewhere). (2) the narrowed column wrapped the HUD chip row inside its
+  chips; `applyColumn` keeps the single-line need (`max-content`) centered
+  on the column, falling back to column width (wrap, never clip) when even
+  the viewport cannot hold it (320×568).
+- **Proof.** Probe at 390×844 / 375×667 / 320×568: canvas bottom == P2
+  cluster top, HUD one line and on-screen; 844×390 + desktop byte-identical
+  (`--vcpad-h` unset/released). Before/after screenshots in the issue
+  thread. `icecheck` 181/181, `iceplay` 18/18, `padfitcheck` (the shared-VC
+  sweep) green, eslint on both files clean, lint:mario/fps/ai 0 errors
+  (warnings pre-existing in DosShell.jsx), build green. README bullet
+  closed with engine notes.
+- **Tracker honesty.** The PR carried "Closes #12842", but only the
+  worst-first bullet shipped — #12842 was REOPENED after the merge with a
+  comment naming what shipped and what stays (blizzard announce, dead
+  Y-WATCH hint, deep originals content), so the remaining bullets keep a
+  live tracker instead of evaporating with the issue.
+- **Harness bites (recorded).** `outcap.mjs` without `--` runs in STDIN mode
+  and exits 0 over empty input — the first check sweep of this session was
+  six fake greens; the `--` form is the only real one, all six re-ran. And
+  a backgrounded `outcap -- cmd > log` produced a 0-byte log twice (the
+  child's output never reached the redirect); foreground runs were clean —
+  read a backgrounded cap run's result from the foreground re-run, not the
+  log.
 
-## Probed and rejected (evidence for future passes)
+## Open questions
 
-- **Bullet 4 (food economy bite) is multi-pass, not one session.** Headless
-  probe (`$FORGE_SCRATCH/probe-food.mjs`): autopilot eats 8 food while
-  harvesting 84 — 11× oversupply, min food never below start 6. Tightening
-  needs supply+demand retune across several PRs (generator audit pins ≥3
-  bushes/seed/depth; slack rule pins start rations). Bullets 5 (body blocking)
-  and 7 (shortest-first tunnels) likewise multi-pass. #12770 stays open.
+- None filed this session. (Lane-owned questions stay in their issues;
+  STATE links, never carries, #605.)
 
-## Notes for the next lane
+## Next
 
-- Branch `qa/outpost-hunger` (named for the stale bullet-1 plan) carried the
-  rally marker; commit title follows the `OUTPOST` convention.
-- No blockers, no open questions for Jon. Ladder was exhausted at claim time;
-  #12770 is the standing QA pass for OUTPOST.
+- Ladder as usual. Ice Climber's honest-gaps list still holds three OPEN
+  bullets worst-first: the blizzard's quiet last-quarter announce, the dead
+  desktop "Y — WATCH" attract hint, and the deep unscheduled originals
+  content (rung 7+, not this round). A fresh scout on the title would re-
+  grade them.
+- Held elsewhere, untouched: #12827/#12823/#11999 (never touch per
+  lane rules). #12842's remaining bullets are lane a's to pick next.
+
+DEPTH: lane=a work=#12842 peak=82163 compactions=2
