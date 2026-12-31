@@ -94,11 +94,15 @@ idle colonists claim work off a priority queue and A-star to it.
 ## The run the harness proves
 
 `plan(seed)` is the autopilot: farms first (2+depth plots), then the
-tunnel — the rock front with the lowest 0-1-BFS-through-stone distance to
-the beacon — then rally. Its proven run IS the attract demo, tick for
-tick, and the SLACK RULE re-runs every seed with `dwarfCut: 1, foodCut: 1`
-(one fewer dwarf, one fewer ration): still wins, every seed, or the build
-fails.
+tunnel — ONE path, prettiest-first (#12770 bullet 7): the 0-1-BFS says how
+far the front is, but once a bore exists it is extended (never paralleled),
+must beat the bore's frontier, and grazes the ore seams it passes; then the
+hunger-gated rally — the foreman holds it while any living dwarf runs hunger
+>= 90 (the breach is done; the colony forages and eats first) so the colony
+never assembles hungry and starves the round trip. Its proven run IS the
+attract demo, tick for tick, and the SLACK RULE re-runs every seed with
+`dwarfCut: 1, foodCut: 1` (one fewer dwarf, one fewer ration): still wins,
+every seed, or the build fails.
 
 ## Verify
 
@@ -144,8 +148,20 @@ npm run outpostplay               # Chrome, real keys, pixels vs state
   `ORE 6 · 8 FORGED`, and `outpostcheck` proves the gate, the spend and the
   sharpness. Autopilot never forges — the proven runs are untouched. A tech
   tree stays its own issue.
-- The autopilot's tunnel is shortest-first, not prettiest-first; you will
-  see it drill straight through a seam instead of around a room.
+- **CLOSED (#12770 bullet 7): the autopilot's tunnel was shortest-first, not
+  prettiest-first.** It drilled scattered warrens (seed 3: a 16-cell race
+  along row 0, the map edge), parallel bores with the stone between them
+  never touched (seed 1: rows 7 AND 9), and cut perpendicular through ore
+  seams without ever mining one (`minedOre=0` on every proven seed). The
+  tunnel is now one intentional path: a bore is extended, never paralleled;
+  a front must beat the bore's frontier; among equals it grazes the seams.
+  The fast bore also exposed what the old slow dig accidentally hid: a
+  colony that rallied hungry ate the larder dry off the stairs and starved
+  the round trip (seed 5). The rally is now hunger-gated — held while any
+  living dwarf runs hunger >= 90, so the colony forages and eats before it
+  assembles. 8/8 seeds win proven + slack, zero casualties; the famine pin
+  recalibrated with the hold (the leanest proven dip is now <=5, below
+  FOOD0 — fail-once re-proved with BUSH_FOOD=3).
 - **CLOSED (#11003): phone portrait — the ledger row and the glyph legend sat
   under the cabinet's own chrome.** At 390x844 the HUD chip row (DEPTH / @ / FOOD /
   ORE / JOBS) is one un-wrapping line that runs out under the WATCH pill —
