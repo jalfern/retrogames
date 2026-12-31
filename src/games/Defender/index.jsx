@@ -837,9 +837,14 @@ const DefenderGame = () => {
                 // Strata: contours parallel to the surface, fainter with depth.
                 // #6275: alphas raised from 0.10/0.07 — below the perceptual
                 // floor on the dark mass, the geology only read as the rim line.
-                ctx.lineWidth = 1
+                // #12810: still below the floor at 1x — measured contour delta
+                // ~+13 RGB over the mass, 1 px lines average out. The contours
+                // now carry the ridge's own 2 px width at alphas a 1x capture
+                // measures (+25/+16 RGB): ART.md bar 3 wants grain in the
+                // ground, and the crust is Defender's signature body.
+                ctx.lineWidth = 2
                 for (let k = 1; k <= 3; k++) {
-                    ctx.strokeStyle = k === 1 ? 'rgba(88,120,170,0.20)' : 'rgba(52,74,110,0.13)'
+                    ctx.strokeStyle = k === 1 ? 'rgba(88,120,170,0.34)' : 'rgba(52,74,110,0.22)'
                     ctx.beginPath()
                     for (let i = 0; i <= nPts; i++) {
                         const x = i * 10 + off
@@ -849,7 +854,9 @@ const DefenderGame = () => {
                     ctx.stroke()
                 }
                 // Rim bounce: the ridge light spills a few px into the rock.
-                ctx.strokeStyle = 'rgba(130,170,230,0.13)'
+                // #12810: 0.13 measured invisible at 1x against the mass; one
+                // step up so the spill reads as rock, not haze.
+                ctx.strokeStyle = 'rgba(130,170,230,0.18)'
                 ctx.lineWidth = 2
                 ctx.beginPath()
                 for (let i = 0; i <= nPts; i++) {
@@ -861,11 +868,12 @@ const DefenderGame = () => {
                 // #6275 band echo: each coloured band mirrors its ridge ~6px
                 // down into the rock at low alpha, so the crust reads as a
                 // layered cross-section under the rim light, not a void.
+                // #12810: 0.10 measured under the 1x floor; one step up.
                 ctx.lineWidth = 1.5
                 for (let k = 0; k < bandRuns.length; k++) {
                     const r = bandRuns[k]
                     if (r.s * 10 + off > camR + 12 || r.e * 10 + off < cameraX - 12) continue
-                    ctx.globalAlpha = 0.10
+                    ctx.globalAlpha = 0.20
                     ctx.strokeStyle = TERRAIN_BANDS[k % TERRAIN_BANDS.length]
                     ctx.beginPath()
                     for (let i = r.s; i <= r.e; i++) {
@@ -878,16 +886,19 @@ const DefenderGame = () => {
                 }
                 ctx.globalAlpha = 1
                 // Speckle grain, culled to the camera window like the stars.
-                for (let i = 0; i < 320; i++) {
+                // #12810: 320 chips of 1.5 px at alpha 0.10-0.24 measured under
+                // the 1x floor; denser 2 px chips at a measured-floor alpha so
+                // the grain survives display scaling (ART.md bar 3).
+                for (let i = 0; i < 520; i++) {
                     const ti = (i * 7) % (nPts + 1)
                     const x = ti * 10 + off + ((i * 37) % 9)
                     if (x < cameraX - 3 || x > camR + 3) continue
                     const top = sim.terrain[ti] + 6
                     const depth = Math.max(8, viewHeight - top - 6)
                     const y = top + ((i * 53) % depth)
-                    ctx.globalAlpha = 0.10 + ((i * 29) % 10) / 70 // #6275: visible grain
+                    ctx.globalAlpha = 0.16 + ((i * 29) % 10) / 45
                     ctx.fillStyle = i % 5 === 0 ? '#020409' : '#2a3c5e'
-                    ctx.fillRect(x, y, 1.5, 1.5)
+                    ctx.fillRect(x, y, 2, 2)
                 }
                 ctx.globalAlpha = 1
                 ctx.restore()
