@@ -1879,14 +1879,21 @@ const PaperboyGame = () => {
             // #5542 art pass: pin the progress track to the canvas box (centered
             // column) so it rides the bottom edge of the playfield instead of
             // reading as a dark seam across the sky.
+            const margin = Math.max(0, (r.width - W * sc) / 2)
             const track = hudRef.current.progTrack
             if (track) {
-                const margin = Math.max(0, (r.width - W * sc) / 2)
                 const cr = canvas.getBoundingClientRect()
                 track.style.left = `${margin + 10}px`
                 track.style.right = `${margin + 10}px`
                 track.style.bottom = `${Math.max(0, r.bottom - cr.bottom + 10)}px`
             }
+            // #12827 gap 3: the full-height wood chrome rail (~8rem) ate the
+            // stage chip at 1280×720 — the week's day·street name is the
+            // palette-swap readout and it must read. Pin the row's left edge
+            // to the canvas column like the track; on phones the canvas spans
+            // the viewport so margin ~ 0 and nothing moves.
+            const row = hudRef.current.hudRow
+            if (row) row.style.left = `${Math.max(12, margin + 8)}px`
         }
         window.addEventListener('resize', resize)
         resize()
@@ -2073,7 +2080,7 @@ const PaperboyGame = () => {
                     PAUSE/PADS right sit at 0.75-4.75rem) — at top-2 the MAPLE STREET pill landed on
                     ARCADE and the score printed over PAUSE. Score rides the left cluster as well;
                     the right corner belongs to the WATCH dock (#1656). */}
-                <div className="absolute left-3 right-3 flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
+                <div ref={setHud('hudRow')} className="absolute left-3 right-3 flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
                     <span ref={setHud('stage')} className="border border-lime-300/60 text-lime-200 px-2 py-0.5 rounded bg-black/40">MAPLE STREET</span>
                     <span ref={setHud('route')} className="border border-amber-300/60 text-amber-200 px-2 py-0.5 rounded bg-black/40">EASY ×1</span>
                     <span className="text-amber-200">PAPERS <b ref={setHud('papers')}>29</b></span>
