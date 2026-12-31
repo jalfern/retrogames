@@ -19,6 +19,7 @@ import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameCon
 import { W, H, CFG, PEDAL, G, makeGame, makeCourse, step, stateHash, houseList } from './sim.js'
 import { STAGES, COURSE, PALETTES, STREETS, DAYS, WEEK } from './levels.js'
 import { solveGame } from './planner.js'
+import { routeMapFor } from './routeMap.js'
 import { makeCoursePolicy, COURSE_PLAN } from './witness.js'
 import { isWatchKey, isTakeoverKey, NO_GUIDE, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -140,6 +141,12 @@ const PaperboyGame = () => {
         // Shell state only, never enters gs (#2863); all three reset with
         // every fresh route (startPlay / the contract reset).
         let cg = null, routeG = null, courseThen = null
+        // #12807 the daily route map: the original's between-deliveries street
+        // overview. mapDay is the day the sheet names, mapFrom says how the
+        // player got here ('start' — the week's Monday; 'day' — a course end
+        // mid-week), mapNote carries the course outcome onto the sheet. Shell
+        // state only, never enters gs (#2863's law: stateHash byte-stable).
+        let mapDay = -1, mapFrom = null, mapNote = ''
         // #12724 slice 4: the course's two riders. coursePolicy is the witness
         // line (witness.js) — non-null exactly when cg rides under it: the demo
         // handoff makes one at tick 0, a WATCH seat makes a fresh one. Both live
@@ -230,7 +237,7 @@ const PaperboyGame = () => {
         let wasStunned = false
         const wind = () => {
             const sc = screenRef.current
-            if (sc === 'over' || sc === 'choose') return // the sweeps own the beat; the choose menu rides quiet air
+            if (sc === 'over' || sc === 'choose' || sc === 'map') return // the sweeps own the beat; the choose menu and the route sheet (#12807) ride quiet air
             if (!audioController.hasWindBed() && !audioController.startLoopWind(0.05)) return
             const w = WIND[gs.pedal] || WIND[1]
             let g = sc === 'attract' ? w.g * 0.5 : w.g
@@ -432,7 +439,19 @@ const PaperboyGame = () => {
                             // routeG.end ('win') in doSim's check this same tick
                             if (courseThen === 'win' && cleared) winClose = 33
                             gs = routeG || gs
-                            if (bannerNext) { bannerHead = ''; bannerName = bannerNext.name; bannerFoot = bannerNext.foot; banner = BANNER_LIFE; bannerNext = null }
+                            // #12807: the day boundary — a mid-week course end
+                            // hands the boy to the NEXT DAY's route map (the
+                            // original's between-deliveries street overview)
+                            // instead of straight onto the street. The sheet IS
+                            // the reveal: bannerNext is consumed by it, and the
+                            // course outcome rides as the sheet's note. Sunday
+                            // ('win') and the demo never take this branch.
+                            if (courseThen === 'resume' && screenRef.current === 'play') {
+                                mapDay = gs.day; mapFrom = 'day'
+                                mapNote = cleared ? 'TRAINING COURSE CLEAR' : e.why === 'crash' ? 'WIPEOUT — ON TO THE NEXT DAY' : 'TIME UP — ON TO THE NEXT DAY'
+                                bannerNext = null
+                                setMode('map')
+                            } else if (bannerNext) { bannerHead = ''; bannerName = bannerNext.name; bannerFoot = bannerNext.foot; banner = BANNER_LIFE; bannerNext = null }
                             cg = null; courseThen = null; routeG = null; coursePolicy = null; courseDrove = false // #12724 slice 4: the riders leave with the course
                         }
                     }
@@ -572,6 +591,10 @@ const PaperboyGame = () => {
         }
 
         const paint = () => {
+            // #12807: the route map is its own page — the sheet replaces the
+            // street entirely (the banner's paper voice, widened to a full
+            // route sheet). Nothing below runs while the sheet is up.
+            if (screenRef.current === 'map') { paintMap(); return }
             // #12724: the course shares the street's paint — sky, road, trees
             // and all — on its own palette (COURSE.theme) and its own props.
             // gs.si is -1 on the course, so the STAGES read must not run.
@@ -1306,6 +1329,169 @@ const PaperboyGame = () => {
             ctx.restore()
         }
 
+        // #12807: the daily route map — the original's between-deliveries
+        // street overview, drawn as the game's own paper voice widened to a
+        // full sheet: newsprint stock, ink rules, fold ticks, monospace
+        // masthead — and the day's street in the theme's light. Every glyph
+        // is a rect (the #186 law), every number is read from routeMapFor —
+        // the ride's own data — so the sheet cannot lie about the route. The
+        // legend names the glyphs the street already draws: the yard sign,
+        // the walk bundle, the wreck, the crossing cart, the dog.
+        const paintMap = () => {
+            const m = routeMapFor(mapDay)
+            const P = PALETTES[m.theme]
+            const ink = '#1a1a1a', faded = '#4a463c', stock = '#f5f2e8'
+            ctx.save()
+            // --- the sheet: stock, border rules, fold ticks ---
+            ctx.fillStyle = stock; ctx.fillRect(0, 0, W, H)
+            ctx.fillStyle = ink
+            ctx.fillRect(0, 0, W, 2); ctx.fillRect(0, H - 2, W, 2)
+            ctx.fillRect(0, 0, 2, H); ctx.fillRect(W - 2, 0, 2, H)
+            ctx.fillStyle = 'rgba(26,26,26,0.3)'
+            ctx.fillRect(7, 8, 1, H - 16); ctx.fillRect(W - 8, 8, 1, H - 16)
+            // --- masthead: the day chip the HUD already names ---
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+            ctx.fillStyle = ink
+            ctx.font = 'bold 13px monospace'
+            ctx.fillText(`${m.dayName} · ${m.street}`, W / 2, 15)
+            ctx.fillStyle = faded
+            ctx.font = 'bold 7px monospace'
+            ctx.fillText(`THE DAILY ROUTE · DAY ${m.day + 1} OF ${m.weekDays}`, W / 2, 27)
+            ctx.fillStyle = 'rgba(26,26,26,0.45)'
+            ctx.fillRect(14, 33, W - 28, 1)
+            // --- the route strip: s runs left (the junction) to right (the end) ---
+            const x0 = 14, span = W - 28
+            const X = (s) => x0 + (s / m.len) * span
+            const roadY = 71, roadH = 24, midY = roadY + roadH / 2
+            // the world's own bands, flattened: house, walk, kerb, road
+            ctx.fillStyle = P.walk
+            ctx.fillRect(x0, 63, span, 6)
+            ctx.fillRect(x0, 98, span, 6)
+            ctx.fillStyle = P.kerb
+            ctx.fillRect(x0, 69, span, 2)
+            ctx.fillRect(x0, 96, span, 2)
+            // road, edge lines, dashed centre stripe
+            ctx.fillStyle = P.road; ctx.fillRect(x0, roadY, span, roadH)
+            ctx.fillStyle = P.edge
+            ctx.fillRect(x0, roadY, span, 1); ctx.fillRect(x0, roadY + roadH - 1, span, 1)
+            ctx.fillStyle = P.stripe
+            for (let dx = 0; dx < span - 6; dx += 10) ctx.fillRect(x0 + dx, midY - 1, 6, 2)
+            // junction + end ticks
+            ctx.fillStyle = ink
+            ctx.fillRect(x0 - 1, roadY - 5, 2, roadH + 10)
+            ctx.fillRect(x0 + span - 1, roadY - 5, 2, roadH + 10)
+            // crossings: zebra bars across the road + the cart's entry tick on its side
+            for (const c of m.crossings) {
+                const cx = Math.round(X(c.s))
+                ctx.fillStyle = P.edge
+                ctx.fillRect(cx - 3, roadY + 2, 1, roadH - 4)
+                ctx.fillRect(cx, roadY + 2, 1, roadH - 4)
+                ctx.fillRect(cx + 3, roadY + 2, 1, roadH - 4)
+                ctx.fillStyle = P.cart
+                ctx.fillRect(cx - 2, c.from < 0 ? 67 : 96, 5, 3)
+            }
+            // wrecks on the road at their own lateral offset
+            for (const c of m.crates) {
+                const cx = Math.round(X(c.s))
+                const cy = Math.round(midY + (c.x / 54) * 9)
+                ctx.fillStyle = '#8a8f98'; ctx.fillRect(cx - 1, cy - 2, 3, 3)
+                ctx.fillStyle = '#5a5f68'; ctx.fillRect(cx - 1, cy + 1, 3, 1)
+            }
+            // houses: roof on the outer edge, door facing the road; the want
+            // houses carry the yard sign in the ride's own colours
+            for (const h of m.houses) {
+                const hx = Math.round(X(h.s))
+                const left = h.side < 0
+                ctx.fillStyle = P.wall[h.i % P.wall.length]
+                ctx.fillRect(hx - 3, left ? 54 : 107, 6, 5)
+                ctx.fillStyle = P.roof
+                ctx.fillRect(hx - 3, left ? 52 : 112, 6, 2)
+                ctx.fillStyle = P.door
+                ctx.fillRect(hx - 1, left ? 59 : 105, 2, 2)
+                if (h.want) {
+                    // the board gets an ink frame — on the street it stands
+                    // against grass; on the sheet paper-on-paper needs an edge
+                    if (left) {
+                        ctx.fillStyle = ink; ctx.fillRect(hx - 3, 44, 7, 5)
+                        ctx.fillStyle = '#f2ead8'; ctx.fillRect(hx - 2, 45, 5, 3)
+                        ctx.fillStyle = '#d43a2f'; ctx.fillRect(hx - 1, 46, 3, 1)
+                        ctx.fillStyle = '#4a3222'; ctx.fillRect(hx, 48, 1, 3)
+                    } else {
+                        ctx.fillStyle = '#4a3222'; ctx.fillRect(hx, 115, 1, 3)
+                        ctx.fillStyle = ink; ctx.fillRect(hx - 3, 117, 7, 5)
+                        ctx.fillStyle = '#f2ead8'; ctx.fillRect(hx - 2, 118, 5, 3)
+                        ctx.fillStyle = '#d43a2f'; ctx.fillRect(hx - 1, 119, 3, 1)
+                    }
+                }
+            }
+            // resupply bundles on the walks — cream sheets, shaded bottom, red strap
+            for (const b of m.bundles) {
+                const bx = Math.round(X(b.s))
+                const by = b.side < 0 ? 64 : 99
+                ctx.fillStyle = '#f2ead8'; ctx.fillRect(bx - 2, by, 4, 2)
+                ctx.fillStyle = '#c9c2ae'; ctx.fillRect(bx - 2, by + 2, 4, 1)
+                ctx.fillStyle = '#b03a30'; ctx.fillRect(bx, by - 1, 1, 4)
+            }
+            // dog lines waiting at their kerb side
+            for (const d of m.dogs) {
+                const dx = Math.round(X(d.s0))
+                const dy = d.side < 0 ? 65 : 100
+                ctx.fillStyle = '#a8712e'; ctx.fillRect(dx - 2, dy, 5, 2)
+                ctx.fillStyle = '#6b4519'; ctx.fillRect(dx + (d.side < 0 ? 2 : -3), dy - 1, 2, 2)
+            }
+            // distance ticks + the START label under the strip
+            ctx.font = 'bold 6px monospace'
+            ctx.fillStyle = 'rgba(26,26,26,0.55)'
+            for (let s = 1000; s < m.len; s += 1000) {
+                const tx = Math.round(X(s))
+                ctx.fillRect(tx, 126, 1, 3)
+                ctx.fillText(`${s / 1000}k`, tx, 133)
+            }
+            ctx.fillStyle = ink
+            ctx.fillText('START', x0 + 11, 133)
+            // --- the day's plan: the stack read against the wants ---
+            ctx.fillStyle = 'rgba(26,26,26,0.45)'
+            ctx.fillRect(14, 140, W - 28, 1)
+            ctx.fillStyle = ink
+            ctx.font = 'bold 8px monospace'
+            ctx.fillText(`PAPERS ${m.papers} · WANTS ${m.wantCount} · SMASH ${m.smashCount}${gs.mult > 1 ? ` · ×${gs.mult} POINTS` : ''}`, W / 2, 150)
+            // legend: the glyphs above, named
+            ctx.font = 'bold 7px monospace'
+            ctx.textAlign = 'left'
+            ctx.fillStyle = ink; ctx.fillRect(29, 158, 7, 5)
+            ctx.fillStyle = '#f2ead8'; ctx.fillRect(30, 159, 5, 3)
+            ctx.fillStyle = '#d43a2f'; ctx.fillRect(31, 160, 3, 1)
+            ctx.fillStyle = '#4a3222'; ctx.fillRect(32, 162, 1, 2)
+            ctx.fillStyle = faded; ctx.fillText('SIGNED', 38, 161)
+            ctx.fillStyle = '#f2ead8'; ctx.fillRect(96, 160, 4, 2)
+            ctx.fillStyle = '#c9c2ae'; ctx.fillRect(96, 162, 4, 1)
+            ctx.fillStyle = 'rgba(26,26,26,0.5)'; ctx.fillRect(96, 163, 4, 1)
+            ctx.fillStyle = '#b03a30'; ctx.fillRect(98, 159, 1, 4)
+            ctx.fillStyle = faded; ctx.fillText('RESUPPLY', 103, 161)
+            ctx.fillStyle = '#8a8f98'; ctx.fillRect(170, 160, 4, 3)
+            ctx.fillStyle = '#5a5f68'; ctx.fillRect(170, 163, 4, 1)
+            ctx.fillStyle = faded; ctx.fillText('WRECK', 177, 161)
+            ctx.fillStyle = P.cart; ctx.fillRect(62, 169, 5, 3)
+            ctx.fillStyle = faded; ctx.fillText('CROSSING', 70, 171)
+            ctx.fillStyle = '#a8712e'; ctx.fillRect(136, 170, 5, 2)
+            ctx.fillStyle = '#6b4519'; ctx.fillRect(139, 169, 2, 2)
+            ctx.fillStyle = faded; ctx.fillText('DOG', 144, 171)
+            ctx.textAlign = 'center'
+            // the course outcome, when the sheet came off a course end
+            if (mapNote) {
+                ctx.fillStyle = faded
+                ctx.font = 'bold 7px monospace'
+                ctx.fillText(mapNote, W / 2, 182)
+            }
+            // the fold prompt — blinking, the attract's own pulse
+            ctx.globalAlpha = Math.floor(performance.now() / 480) % 2 === 0 ? 1 : 0.35
+            ctx.fillStyle = ink
+            ctx.font = 'bold 9px monospace'
+            ctx.fillText('SPACE · TAP — RIDE', W / 2, 200)
+            ctx.globalAlpha = 1
+            ctx.restore()
+        }
+
         // The original rides from BEHIND: one wheel, the rider's back, the
         // handlebars hidden behind him. The profile view was the "bike is
         // sideways" bug (#186). Lean tilts the whole figure; the rider bobs
@@ -1501,9 +1687,22 @@ const PaperboyGame = () => {
             throwQ = null; lastDir = -1; coachDone = false // #10841: a fresh route brings the coach back
             watchingRef.current = false; setWatching(false); stageStartRef.current = 0; lastSiRef.current = 0; droveRef.current = false // #1637 a new route starts with the bars in your hands
             canSeatRef.current = true; setCanSeat(true) // #1650 fresh route = seat available at the line
-            setMode('play')
-            say(`${DAYS[0]} · ${STAGES[0].name.toUpperCase()}`) // #12798: the week starts — MON on MAPLE STREET
+            // #12807: the week opens on MON's map — the original's daily
+            // street overview leads with the first day's sheet. The Monday
+            // toast waits for the fold (rideFromMap), so the announcement
+            // lands on the street, not under the paper.
+            mapDay = 0; mapFrom = 'start'; mapNote = ''
+            setMode('map')
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
+        }
+        // #12807: the map's fold — one action and the sheet is gone, the boy
+        // is on the street. The sim never stepped while the sheet was up
+        // (doFrameSim steps only 'play'), so nothing is spent reading it.
+        const rideFromMap = () => {
+            const from = mapFrom
+            mapFrom = null; mapNote = ''
+            setMode('play')
+            if (from === 'start') say(`${DAYS[0]} · ${STAGES[0].name.toUpperCase()}`) // #12798: the week starts — MON on MAPLE STREET
         }
 
         // #12774: the street choice — the original's opening rule (Easy Street
@@ -1548,6 +1747,15 @@ const PaperboyGame = () => {
                 if (code === 'ArrowDown') { moveStreet(1); return }
                 if (code === 'Space' || code === 'Enter' || code === 'KeyZ') { confirmStreet(); return }
                 if (code === 'Escape') { setMode('attract'); return }
+                return
+            }
+            // #12807: the map owns its keys — one fold action and the boy is
+            // riding; everything else is inert on a static sheet (no pause
+            // spam over paper, no Escape that would abandon the week).
+            if (sc === 'map') {
+                if (e.code === 'Space') e.preventDefault()
+                if (e.repeat) return
+                if (code === 'Space' || code === 'Enter' || code === 'KeyZ') rideFromMap()
                 return
             }
             if (code === 'Question') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current); return }
@@ -1603,6 +1811,7 @@ const PaperboyGame = () => {
         const onPointer = () => {
             const sc = screenRef.current
             if (sc === 'attract') { startPlay(); return }
+            if (sc === 'map') { rideFromMap(); return } // #12807: a tap folds the sheet
             if (sc === 'over') { if (performance.now() - overAtRef.current > 900) setMode('attract'); return }
         }
         window.addEventListener('keydown', onDown)
@@ -1648,6 +1857,9 @@ const PaperboyGame = () => {
                 },
                 probe: () => ({
                     screen: screenRef.current, tick: gs.tick, si: gs.si, s: +gs.s.toFixed(2), x: +gs.x.toFixed(2),
+                    // #12807: the route map's own vitals — which day the sheet
+                    // names and how the player got there ('start' | 'day')
+                    map: screenRef.current === 'map' ? { day: mapDay, from: mapFrom, note: mapNote } : null,
                     stageLen: cg ? COURSE.len : STAGES[gs.si].len, stages: STAGES.length, // #10856 gap 2: the harness can walk to the last stage's end
                     day: gs.day, weekDays: CFG.weekDays, // #12798: the week — the harness can jump to the final day
                     // #12724: the course's own vitals, null on the route

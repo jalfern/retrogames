@@ -1125,7 +1125,9 @@ const PILOTS = [
             const H = '__paperTest'
             const watching = () => page.evaluate((h) => window[h].watching(), H)
             const probe = () => page.evaluate((h) => window[h].probe(), H)
-            await key(page, 'Space')                       // attract -> play (fresh street)
+            await key(page, 'Space')                       // attract -> the day's map (the week opens on paper, #12807)
+            await page.waitForTimeout(300)
+            await key(page, 'KeyZ')                        // the fold -> play (fresh street)
             await page.waitForTimeout(600)
             await key(page, 'KeyY')
             rep.check('paperboy: Y seats the route at the stage junction', await watching())

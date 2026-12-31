@@ -227,8 +227,9 @@ await wait(900)
         await wait(250)
     }
     // the key path: C opens, Escape steps back — and the paperplay law is
-    // untouched: ANY key from attract lands directly on play, at the default
-    // street (×1), with the choose scene never in that path
+    // untouched: ANY key from attract opens the week (#12807: on the day's
+    // map — the fold is the second press), at the default street (×1), with
+    // the choose scene never in that path
     await page.keyboard.press('KeyC')
     await wait(250)
     let s = await probe()
@@ -240,7 +241,12 @@ await wait(900)
     await page.keyboard.press('KeyZ')
     await wait(250)
     s = await probe()
-    r.check('any key starts the route at the default street', s.screen === 'play' && s.mult === 1, `screen=${s.screen} mult=${s.mult}`)
+    r.check('any key opens the week on the day\'s map', s.screen === 'map' && !!s.map && s.map.day === 0 && s.map.from === 'start' && s.mult === 1,
+        `screen=${s.screen} map=${JSON.stringify(s.map)} mult=${s.mult}`)
+    await page.keyboard.press('KeyZ')
+    await wait(250)
+    s = await probe()
+    r.check('the fold rides the route at the default street', s.screen === 'play' && s.mult === 1, `screen=${s.screen} mult=${s.mult}`)
 }
 
 // #10840: the route's bed — full level, the sequencer advances, and the
@@ -363,8 +369,13 @@ await wait(900)
     r.check('two presses ride the highlight to HARD WAY', hard, 'HARD WAY row highlighted')
     await page.keyboard.press('Space')
     await wait(300)
+    const sheet = await probe()
+    r.check('Space opens the week on the map at the chosen street', sheet.screen === 'map' && sheet.mult === 3 && !!sheet.map && sheet.map.day === 0,
+        `screen=${sheet.screen} mult=${sheet.mult} map=${JSON.stringify(sheet.map)}`)
+    await page.keyboard.press('KeyZ')
+    await wait(250)
     const fresh = await probe()
-    r.check('Space rides the chosen street into play at ×3', fresh.screen === 'play' && fresh.mult === 3 && fresh.lives === 3,
+    r.check('the fold rides the chosen street at ×3', fresh.screen === 'play' && fresh.mult === 3 && fresh.lives === 3,
         `screen=${fresh.screen} mult=${fresh.mult} lives=${fresh.lives}`)
 }
 
@@ -416,13 +427,53 @@ await wait(900)
     await wait(1400)
     const after = await page.evaluate(() => ({ m: window.__paperTest.musicState(), w: window.__paperTest.loopState() }))
     r.check('the fanfare lands and the over screen goes silent', !after.m.playing && !after.w.wind, `playing=${after.m.playing} wind=${after.w.wind ? after.w.wind.gain : null}`)
-    // one press back to a fresh route for the next block
+    // back to a fresh route for the next block: over→attract, attract→the
+    // week's map, the fold→the route (#12807: three presses, not one)
     await page.keyboard.press('KeyZ')
     await wait(1100)
     await page.keyboard.press('KeyZ')
+    await wait(250)
+    await page.keyboard.press('KeyZ')
     await wait(300)
     const back = await probe()
-    r.check('one press back to the route', back.screen === 'play' && back.lives === 3, `screen=${back.screen} lives=${back.lives}`)
+    r.check('three presses back to the route', back.screen === 'play' && back.lives === 3, `screen=${back.screen} lives=${back.lives}`)
+}
+
+// ---- #12807: the day boundary — a mid-week course clear folds into the next day's map ----
+{
+    // the real flow, not the DEV hook: roll MON into its clear (the jump
+    // parks the boy at the street's end), the course takes the reveal, the
+    // witness line rides it to the clear — and the clear is the boundary.
+    await ensureSetup({ day: 0 })
+    const p1 = await probe()
+    await ensureSetup({ s: p1.stageLen - 24 })
+    const clear = await waitEv((e) => e.type === 'stageclear', 200)
+    r.check('MON rolls into its stage clear', !!clear, clear ? `day ${clear.day} cleared` : 'no stageclear')
+    const mid = await probe()
+    r.check('the clear hands the route to the course', !!mid.course, mid.course ? 'course riding' : 'no course')
+    await page.keyboard.press('KeyY') // seat the fresh course at the start line
+    await wait(300)
+    const seated = await page.evaluate(() => window.__paperTest.watching())
+    r.check('Y seats the fresh course', seated)
+    let sheet = null
+    for (let i = 0; i < 300 && !sheet; i++) {
+        const p = await probe()
+        if (p.screen === 'map') sheet = p
+        await wait(150)
+    }
+    r.check('the course clear folds into the next day\'s map', !!sheet && !!sheet.map && sheet.map.day === 1 && sheet.map.from === 'day',
+        sheet ? `screen=${sheet.screen} map=${JSON.stringify(sheet.map)}` : 'the map never came')
+    r.check('the sheet carries the course outcome', !!sheet && !!sheet.map && sheet.map.note === 'TRAINING COURSE CLEAR',
+        sheet && sheet.map ? sheet.map.note : 'no sheet')
+    const t1 = sheet ? sheet.tick : 0
+    await wait(600)
+    const t2 = (await probe()).tick
+    r.check('the route waits under the sheet — the world does not spend while reading', t1 === t2, `tick ${t1} -> ${t2}`)
+    await page.keyboard.press('KeyZ')
+    await wait(300)
+    const rode = await probe()
+    r.check('the fold hands the Tuesday street back', rode.screen === 'play' && rode.day === 1 && rode.si === 1,
+        `screen=${rode.screen} day=${rode.day} si=${rode.si}`)
 }
 
 // ---- ? pauses and hands the handlebars back ----

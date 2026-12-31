@@ -25,6 +25,7 @@ import { CFG, XMAX, PEDAL, PAPERSPD, makeGame, makeCourse, step, stateHash, cart
 import { STAGES, COURSE, STREETS, DAYS, WEEK } from '../src/games/Paperboy/levels.js'
 import { makeCoursePolicy, COURSE_PLAN } from '../src/games/Paperboy/witness.js'
 import { solveGame, solveStage } from '../src/games/Paperboy/planner.js'
+import { routeMapFor } from '../src/games/Paperboy/routeMap.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const MUT = process.argv.includes('--mutate')
@@ -49,7 +50,7 @@ const drive = (g, sTick, input) => {
 
 // ---------------------------------------------------------------- math is banned ----
 section('MATH.RANDOM IS A SIM CRIME')
-for (const f of ['sim.js', 'levels.js', 'planner.js']) {
+for (const f of ['sim.js', 'levels.js', 'planner.js', 'routeMap.js']) {
     const raw = readFileSync(join(HERE, '../src/games/Paperboy', f), 'utf8')
     const src = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
     ok(!/Math\s*\.\s*random/.test(src), `${f} contains Math.random — nothing here may be luck`)
@@ -518,6 +519,77 @@ section('THE WEEK (#12798) — seven days MON→SUN, the streets cycling, Sunday
     ok(solveStage(1, { v: PEDAL[2], t0: 0 }).tEnd === 2000,
         `RADISH at MASH ends at tick 2000 — the accumulated truth, not ceil(5600/2.8) = ${Math.ceil(5600 / PEDAL[2])}`)
     console.log(`  ..    the week: ${proven.script.length} ticks, ${rec.length} days, ${proven.delivered}/${proven.wantTotal} subs, Sunday-only win`)
+}
+
+// ------------------------------------------------------------- the route map ----
+section('THE ROUTE MAP (#12807) — the day\'s plan, read from the ride\'s own data')
+{
+    // 1. the data link: every day's map IS that day's street — the week's own
+    //    schedule, the same doors, the same wants, the same resupply. A map
+    //    that disagrees with the ride is a lie the player pays for at speed.
+    for (let d = 0; d < CFG.weekDays; d++) {
+        const m = routeMapFor(d)
+        const st = STAGES[WEEK[d]]
+        ok(m.dayName === DAYS[d] && m.si === WEEK[d] && m.street === st.name && m.len === st.len && m.theme === st.theme,
+            `day ${d} names its street (${m.dayName} · ${m.street})`)
+        const hl = houseList(st)
+        ok(m.houses.length === hl.length && m.houses.every((h, i) => h.i === hl[i].i && h.s === hl[i].s && h.side === hl[i].side && h.want === hl[i].want),
+            `day ${d}: the map's doors are the ride's doors (s, side, want — all ${hl.length})`)
+        ok(m.wantCount === st.wantCount && m.houseCount === st.houseCount,
+            `day ${d}: the map's counts are the street's (${m.wantCount} wants of ${m.houseCount} doors)`)
+        ok(m.bundles.length === st.bundles.length && m.bundles.every((b, i) => b.s === st.bundles[i].s && b.side === st.bundles[i].side),
+            `day ${d}: the map's resupply is the route's (${m.bundles.length} bundles)`)
+        ok(m.crossings.length === st.crossings.length && m.crossings.every((c, i) => c.s === st.crossings[i].s && c.from === st.crossings[i].from),
+            `day ${d}: the map's crossings are the route's (${m.crossings.length})`)
+        ok(m.dogs.length === st.dogs.length && m.dogs.every((g2, i) => g2.s0 === st.dogs[i].s0 && g2.side === st.dogs[i].side),
+            `day ${d}: the map's dog lines are the route's (${m.dogs.length})`)
+        ok(m.crates.length === st.crates.length && m.crates.every((c, i) => c.s === st.crates[i].s && c.x === st.crates[i].x),
+            `day ${d}: the map's wrecks are the route's (${m.crates.length})`)
+        ok(m.weekDays === CFG.weekDays, `day ${d}: the map carries the week's own length`)
+    }
+    // 2. the deal: the map's PAPERS line is the sim's own deal — the shipped
+    //    contract (+6 spare, the README's "houseCount + 6"), read from the
+    //    same CFG key loadStage deals with. The contract number is the pin;
+    //    the CFG key is the link (the sparePapers=0 mutant dies on it).
+    ok(CFG.sparePapers === 6, `the shipped deal is houseCount + 6 (CFG.sparePapers=${CFG.sparePapers})`)
+    ok(routeMapFor(0).papers === STAGES[0].houseCount + 6 && routeMapFor(1).papers === STAGES[1].houseCount + 6 && routeMapFor(2).papers === STAGES[2].houseCount + 6,
+        `the map's PAPERS line is the deal the sim hands (${routeMapFor(0).papers}/${routeMapFor(1).papers}/${routeMapFor(2).papers})`)
+    ok(routeMapFor(0).smashCount === STAGES[0].houseCount - STAGES[0].wantCount,
+        `the map's SMASH line is the non-want doors (${routeMapFor(0).smashCount})`)
+    // 3. the live agreement: a fresh makeGame on each day deals the SAME
+    //    papers, wants and bundles the map prints — map and ride cannot
+    //    drift, because neither owns its numbers.
+    for (let d = 0; d < CFG.weekDays; d++) {
+        const m = routeMapFor(d)
+        const g = makeGame(WEEK[d], 1, d)
+        ok(g.papers === m.papers && g.houses.length === m.houses.length && g.houses.every((h, i) => h.want === m.houses[i].want && h.side === m.houses[i].side),
+            `day ${d}: the fresh ride deals what the map prints (papers ${g.papers}/${m.papers}, every want aligned)`)
+        ok(g.bundles.length === m.bundles.length && g.bundles.every((b, i) => b.s === m.bundles[i].s && b.x === m.bundles[i].side * CFG.bundleX),
+            `day ${d}: the fresh ride stands the map's bundles (${g.bundles.length})`)
+    }
+    // 4. the JSX-resident rules (the source-regex idiom): the sheet has
+    //    exactly TWO doors — the week's opening and a mid-week course end —
+    //    and every door is gated so the demo never sees paper.
+    const srcMap = readFileSync(join(HERE, '../src/games/Paperboy/index.jsx'), 'utf8')
+    ok((srcMap.match(/setMode\('map'\)/g) || []).length === 2,
+        `exactly two doors onto the map — startPlay and the course end (found ${(srcMap.match(/setMode\('map'\)/g) || []).length})`)
+    ok(/courseThen === 'resume' && screenRef\.current === 'play'[\s\S]{0,400}setMode\('map'\)/.test(srcMap),
+        'the day boundary: a mid-week course end on the player screen folds into the next day\'s map (Sunday and the demo never)')
+    ok(/const rideFromMap = \(\) => \{[\s\S]{0,400}setMode\('play'\)[\s\S]{0,200}from === 'start'[\s\S]{0,200}say\(/.test(srcMap),
+        'the fold hands the street back — and the Monday toast rides the fold, not the opening sweep')
+    ok(/if \(sc === 'map'\) \{[\s\S]{0,300}rideFromMap\(\)/.test(srcMap),
+        'the map owns its keys — Space/Enter/Z fold the sheet (onDown)')
+    ok(/if \(sc === 'map'\) \{ rideFromMap\(\); return \}/.test(srcMap),
+        'a tap folds the sheet too (onPointer — the phone law)')
+    ok(/sc === 'over' \|\| sc === 'choose' \|\| sc === 'map'\) return/.test(srcMap),
+        'the sheet rides quiet air — the wind bed stands down under it (wind)')
+    ok(/screenRef\.current === 'map'\) \{ paintMap\(\); return \}/.test(srcMap),
+        'the sheet replaces the street entirely (paint branch)')
+    ok(/const m = routeMapFor\(mapDay\)/.test(srcMap),
+        'the painter reads the map\'s data through routeMapFor — one source of truth at the paint site')
+    ok(/map: screenRef\.current === 'map' \? \{ day: mapDay/.test(srcMap),
+        'the probe exposes the sheet\'s vitals (day, from, note) — the harness can prove the boundary')
+    console.log(`  ..    the map: ${CFG.weekDays} days named off the week, the doors/wants/bundles witnessed against makeGame, the JSX doors pinned`)
 }
 
 // ------------------------------------------------------------------ determinism ----
@@ -1124,6 +1196,13 @@ if (MUT) {
             return n
         }
         return flight(6) > flight(0)
+    })
+
+    // 16. #12807: the map's PAPERS line lies about the stack — the deal's
+    //     spare zeroed while the sheet still promises the shipped +6. The
+    //     pin reads CFG live and keeps the contract number: red.
+    mut('sparePapers=0 (the map lies about the stack)', { sparePapers: 0 }, () => {
+        return routeMapFor(0).papers === STAGES[0].houseCount + 6
     })
 }
 
