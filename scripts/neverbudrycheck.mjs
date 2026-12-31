@@ -605,8 +605,23 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
         '#9718: the shipped flea-motion bullet (#9554) declines — its em-dash re-mark matches the by-less CLOSED law and must not phantom-kick the never-dry stage')
     ok(!gaps.some((g) => /UNVERIFIED — on-screen shot cap/.test(g)),
         '#9762: the shot-cap bullet declines too — #9728 shipped the one-dart law and the bullet is closed per notation law, so it must not phantom-kick the never-dry stage')
-    ok(gaps.length === 0,
-        '#9762: Centipede owes no open gap — the flea re-mark AND the shot-cap closure removed the phantoms and nothing else; an empty list is the honest state, not a regression')
+    // #12904 (2026-12-31): the world moved again. Scout round 2 played the
+    // garden as a player and wrote four honest bullets into the README; the
+    // top one (the zapper's death — heard but never seen) is BUILT by the
+    // same PR and re-marked `CLOSED (#12904)` per the notation law (#3813's
+    // by-less twin — one phrase at the head, the prose stays as history).
+    // The emptiness assertion was a calibration of the state at #9762, not a
+    // law that Centipede can never owe a gap again: the honest state is now
+    // exactly the three remaining scout-r2 bullets (ragged column entry,
+    // missing HIGH SCORE, no two-player mode) — open work the picker should
+    // see, with both historical phantoms still declined above. Harness-only
+    // calibration, no game-behaviour change (AGENTS rule 5a).
+    ok(gaps.length === 3 &&
+        /column enters ragged/.test(gaps[0]) &&
+        /HIGH SCORE/.test(gaps[1]) &&
+        /two-player/.test(gaps[2]) &&
+        !gaps.some((g) => /zapper's death is heard/.test(g)),
+        '#9762+#12904: the flea re-mark AND the shot-cap closure removed the phantoms; the death bullet is closed by its own build (#12904), and the open list is exactly the three honest scout round 2 bullets — not a phantom, not empty')
 }
 // ---- #10035: the CLAIM-COLON form and the scout receipt -------------------
 // Two phantom sources fired lane c's 2026-12-22 fire at shipped/owned work.

@@ -332,7 +332,7 @@ bites), staged spider / scorpion / crawl-floor legs, and phone 390x844 +
 844x390 on touch (tap-to-start, floating stick, FIRE face). Zero page errors
 on every leg. Four player-visible bullets:
 
-- **The zapper's death is heard but never seen.** Every other kill in the
+- **CLOSED (#12904) — The zapper's death is heard but never seen.** Every other kill in the
   garden pops debris and digits (#3620, #3736, #3749), but the player's own
   death — the game's loudest moment — leaves the pad empty for the whole
   second of darkness: no shards, no flash, no ring, just sound and a blank
