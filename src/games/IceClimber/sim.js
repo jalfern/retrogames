@@ -83,7 +83,7 @@ export const CFG = {
     bearTell: 24,              // the crouch before the sweep: the player's 0.4 s read
     bearCharge: 40,            // ticks of sweep; the fence caps it, so a waiting body is never reached
     bearCool: 150,             // ticks of calm after a sweep before the next commit
-    bearSpd: 0.11,             // sweep speed — the march is 0.02-0.035, so the sweep reads as a sweep
+    bearSpd: 0.11,             // sweep speed — the march is 0.025, so the sweep reads as a sweep
     hammer: true,              // #9556 the hammer power-up
     steal: true,               // #9940 the thief condor: the carrot is CARGO until its dive resolves
     cornLife: true,            // #7294 scout r3: the original's corn buys a climber back (lives carry)
@@ -115,9 +115,13 @@ export const BEAST_HW = 0.45
 // INSIDE the band's reach: a proven hop passes over it in air, a stun-walk
 // passes a sleeping bear, the hop gate's waiting body holds outside the fence
 // — so the sweep is the bear's and the planner's proof stays its own.
+// The bear keeps its height (1.35) and its sweep; its reach joins the topi's
+// (#12825: hw 0.45, reach 0.75) so ONE quiet window — min fence 3.7 minus
+// 0.75 — hosts the side-by-side trailhead pair on every mountain. The sweep
+// (0.11) still reads against the 0.025 march it did against the 0.035.
 export const BEAST_KINDS = {
     topi: { h: 1.0, hw: 0.45 },
-    bear: { h: 1.35, hw: 0.55 },
+    bear: { h: 1.35, hw: 0.45 },
 }
 
 // The one place a beast is born: level data in, live entity out, feet default
@@ -251,6 +255,17 @@ function newClimber(x, y, id) {
         down: false, invuln: 0, onPartner: false, jumps: 0, digs: 0, prevJ: false,
         prevD: false, pushT: 0, downT: 0, kickT: 0, kickTo: 0 }
 }
+
+// The trailhead hosts TWO bodies side by side (#12825 — the original's
+// start): one point reads as one figure, and the first frame of every run
+// (and of the attract demo) must show two climbers. The quiet window is the
+// hammer post's grab-zone edge (post col 1, zone reaches 2.3) to the beast
+// band's reach (min fence 3.7; both species' 0.75 reach ends at 2.95) — each
+// body sits 0.05 clear of both laws: P1 west at 2.35, P2 east at 2.9, 0.55
+// apart, bodies nearly touching. An idle member of the pair is never touched
+// and never auto-grabs the post; the gate's retreat still walks the band's
+// dance west of the post exactly as it always did.
+export const SPAWN_DX = [-0.15, 0.4]
 
 function goDown(g, c, cause) {
     if (c.down) return
@@ -704,7 +719,10 @@ export function makeGame(level) {
         carrot: level.carrot ? [...level.carrot] : null,
         veg: level.veg || 'CARROT',
         carrotTaken: false,
-        climbers: [newClimber(level.spawn.x, level.spawn.y, 0), newClimber(level.spawn.x, level.spawn.y, 1)],
+        climbers: [
+            newClimber(level.spawn.x + SPAWN_DX[0], level.spawn.y, 0),
+            newClimber(level.spawn.x + SPAWN_DX[1], level.spawn.y, 1),
+        ],
         birds: (level.birds || []).map((b, i) => ({ id: i, ...b, dir: b.dir || 1 })),
         beasts: mkBeasts(level),
         hammer: level.hammer ? [...level.hammer] : null,

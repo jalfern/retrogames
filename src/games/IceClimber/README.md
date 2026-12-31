@@ -307,7 +307,7 @@ plus phone portrait 390×844 and landscape 844×390 with trusted CDP touch
 (tap-to-start, stick, both face buttons). Against the NES original
 (Ice Climber, 1984), worst first:
 
-- **SHIPPED (this PR).** Every mountain's prize was the same orange carrot.
+- **SHIPPED (#12815).** Every mountain's prize was the same orange carrot.
   The original rotates the condor's vegetable — ten of them — and one ear of
   CORN buys a climber back, the run's only life source. **Built this round:**
   the rotation, three kinds. FIRST FROST keeps the trailhead carrot, CONDOR
@@ -317,10 +317,22 @@ plus phone portrait 390×844 and landscape 844×390 with trusted CDP touch
   toast (`CORN! +1 CLIMBER`), the HUD glyph and the win line follow the kind.
   `icecheck` pins the rotation law, the corn grant, the event naming and the
   `nextMountain` swap; both mutants (`lives++` off, rotation forgotten) die.
-- **OPEN.** The trailhead spawn is a totem: P1 starts ON P2's head, so the
-  first frame of every run — and of the attract demo — shows one figure, not
-  two climbers (shots 04/05; it resolves on the first input). The original
-  starts both bodies side by side.
+- **SHIPPED (#12825, this PR).** The trailhead spawn was a totem: both
+  climbers on the exact point (2.5, 32), so the first frame of every run —
+  and of the attract demo — showed one figure, not two climbers. The
+  original starts both bodies side by side. The pair now seats P1 west at
+  2.35 and P2 east at 2.9 (`SPAWN_DX` in sim.js, applied by `makeGame` and
+  `nextMountain` — every start path), inside the quiet window the beast
+  band leaves: the hammer post's grab-zone edge (2.3) to the band's reach.
+  The band fence moved to min 3.7 on all three mountains and the species
+  aligned on one body plan (march 0.025, reach 0.75 — the bear keeps its
+  height and its sweep), so one window [2.3, 2.95) hosts the pair on every
+  mountain with 0.05 margins. The hop gate keeps its proof: at the old
+  fence no beast phase left the falling hop climber (pinned at the flank
+  face) clear of the reach; at 3.7 the safe phase window reopens and
+  `hopSafe`'s dry-run finds it exactly. `icecheck` pins the pair on every
+  mountain — order, side-by-side floor row, quiet window, re-seat through
+  the mountain change, and the 600-tick idle law.
 - **OPEN.** The hammer post is hard to read at a glance: a small pedestal
   with the head half-buried reads as scenery, not pickup, next to a body
   that walks past it (shot 05).

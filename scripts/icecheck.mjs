@@ -277,6 +277,42 @@ section('BEASTS (#9465: the animal owns the floor row)')
     ok(c.jumps >= 1, 'the crossing never jumped — the policy walked through the animal')
     ok(!c.down, 'the timed hop still ate the beast — the rise of 2.1 does not clear 1.0')
 }
+// ------------------------------------------------- the trailhead pair ----
+section('THE TRAILHEAD PAIR (#12825: two bodies side by side, like the original)')
+{
+    // The totem: both climbers on ONE point read as one figure — the first
+    // frame of every run and of the attract demo must show TWO climbers,
+    // side by side on the floor row, P1 west (the original's order).
+    for (let i = 0; i < LEVELS.length; i++) {
+        const meta = buildLevel(i)
+        const g = sim.makeGame(meta)
+        const [a, b] = g.climbers
+        ok(a.x !== b.x, `${meta.name}: the spawn is a totem — both climbers on one point`)
+        ok(a.x < b.x, `${meta.name}: P1 does not start west of P2`)
+        ok(Math.abs(a.y - meta.spawn.y) < 1e-9 && Math.abs(b.y - meta.spawn.y) < 1e-9,
+            `${meta.name}: the pair is not side by side on the floor row`)
+        // the quiet window: east of the post's grab zone, west of the band's
+        // reach — an idle member is never touched and never auto-grabs
+        const e = g.beasts[0]
+        const reach = sim.CFG.hw + e.hw
+        const zone = meta.hammer[0] + 1.3
+        ok(a.x > zone && b.x < e.min - reach,
+            `${meta.name}: the pair (${a.x.toFixed(2)}/${b.x.toFixed(2)}) sits outside the quiet window [${zone.toFixed(2)}, ${(e.min - reach).toFixed(2)}]`)
+    }
+    // the mountain change re-seats the pair — never the totem
+    const seated = sim.makeGame(buildLevel(0))
+    nextMountain(seated)
+    ok(seated.climbers[0].x !== seated.climbers[1].x && seated.climbers[0].x < seated.climbers[1].x,
+        'nextMountain re-seated the totem — the pair must survive the mountain change')
+    // and the idle law holds from the PAIR's own spots: a run with no input
+    // never downs either body and never takes the hammer off the post
+    for (let i = 0; i < LEVELS.length; i++) {
+        const idle = sim.makeGame(buildLevel(i))
+        for (let t = 0; t < 600 && !idle.end; t++) sim.step(idle, {})
+        ok(!idle.climbers.some(c => c.down), `${LEVELS[i].name}: an idle pair was touched — the quiet window is a lie`)
+        ok(!idle.hammerTaken, `${LEVELS[i].name}: an idle body auto-grabbed the hammer — the detour is gone`)
+    }
+}
 // --------------------------------------------------------------- the hammer ----
 section('THE HAMMER (#9556: the floor has counterplay)')
 {
@@ -291,7 +327,7 @@ section('THE HAMMER (#9556: the floor has counterplay)')
             `${meta.name}: the hammer post's grab zone touches the beast band — grabbing it is a gamble, not a detour`)
     }
     const g = sim.makeGame(buildLevel(0))
-    g.climbers[0].x = 1.5   // inside the post's grab zone; the partner at 2.5 is outside it
+    g.climbers[0].x = 1.5   // inside the post's grab zone; the partner at the trailhead's east spot is outside it
     sim.step(g, {})
     ok(g.events.some(e => e.type === 'hammer') && g.hammerWho === 0 && g.hammerT === sim.CFG.hammerTime,
         'the post did not hand over the hammer (or handed it to the wrong body)')
@@ -346,9 +382,11 @@ section('THE HAMMER (#9556: the floor has counterplay)')
     // is the counterplay, not a cosmetic.
     const run = (withHammer) => {
         const g = sim.makeGame(buildLevel(0))
-        g.beasts[0].x = 3.4; g.beasts[0].dir = -1   // walking INTO the climber
+        g.beasts[0].x = 4.2; g.beasts[0].dir = -1   // inside the fence [3.7, 4.8], walking INTO the climber
         if (withHammer) { g.hammerTaken = true; g.hammerWho = 0; g.hammerT = 60; g.swingT = 999 }
-        g.climbers[0].x = 2.8
+        g.climbers[0].x = 3.0   // INSIDE the band's reach (edge 2.95) — the shield
+                                // test is about the contact, and the quiet-window
+                                // law keeps a beast off any body clear of the fence
         g.climbers[1].x = 12.5   // away from the body — the revive touch cannot mask the down
         const evs = []
         for (let t = 0; t < 40; t++) { sim.step(g, {}); evs.push(...g.events) }
