@@ -240,9 +240,14 @@ rep.section && rep.section('paperboy')
     rep.check('paperboy: every street signs every subscription it planted (exact per stage)',
         w.ok && w.receipts.every((r) => r.delivered === pbSTAGES[r.si].wantCount),
         w.ok ? w.receipts.map((r) => `s${r.si}:${r.delivered}/${pbSTAGES[r.si].wantCount}`).join(' ') : '')
-    rep.check('paperboy: the whole round signs all subscriptions and smashes the rest (soak scale)',
-        total === w.wantTotal && total + w.broken === 77,
-        `delivered ${total}+${w.broken} smashed across ${w.receipts?.length} streets`)
+    // #12798 moved the scale to THE WEEK: seven days, the three streets cycling
+    // (WEEK = [0,1,2,0,1,2,0]), receipts day-keyed. The old flat law (one round,
+    // 77 papers) predates the week frame; the shipped law is per-day wantCount
+    // signed and every non-want house smashed — so the week's delivered equals
+    // wantTotal and the smash equals the houses left over.
+    rep.check('paperboy: the whole week signs every subscription and smashes the rest (soak scale)',
+        total === w.wantTotal && w.broken === w.total - w.wantTotal,
+        `delivered ${total}/${w.wantTotal} want, smashed ${w.broken} of ${w.total} houses across ${w.receipts?.length} days`)
     const w2 = pbSolve({})
     rep.check('paperboy: witness receipts are reproducible (determinism)',
         JSON.stringify(w.receipts) === JSON.stringify(w2.receipts), `total ${total}`)
@@ -282,7 +287,11 @@ const PINS = [
     ['MissileBattle', 'src/games/MissileBattle/index.jsx', /watchingRef\.current[\s\S]{0,80}doSim\(decide\(gs, watchHeldRef\.current\)\)/],
     ['SmashTV', 'src/games/SmashTV/index.jsx', /watchingRef\.current \? padToInp\(decidePad\(gs, 0\)\)/],
     ['MarioKart', 'src/games/MarioKart/index.jsx', /st\.plan[\s\S]{0,40}inp = decide\(g\)/],
-    ['Paperboy', 'src/games/Paperboy/index.jsx', /provenRun\(\)[\s\S]{0,320}doSim\(run\.script\[idx\]\)/],
+    // #12798: the watching branch's junction is day-keyed (run.receipts[gs.day]
+    // then script[idx]) — the comment between provenRun() and the doSim rides
+    // ~330 chars, so the window widened with the law, not past it: the pin still
+    // dies if the watching branch stops riding provenRun()'s script by index.
+    ['Paperboy', 'src/games/Paperboy/index.jsx', /provenRun\(\)[\s\S]{0,420}doSim\(run\.script\[idx\]\)/],
     ['IceClimber', 'src/games/IceClimber/index.jsx', /plan\(cloneGame\(gs\)\)/],
 ]
 for (const [name, file, re] of PINS) {
