@@ -5,7 +5,8 @@
 //
 // Sections: Math.random is banned at import · generator audit (every seed:
 // the beacon room IS sealed, every bush is actionable, the walker's world is
-// one component) · A* optimality == BFS · the deny matrix · job-queue
+// one component) · A* optimality == BFS · the deny matrix · the forge (ore
+// gate, exact spend, the sharpened dig) · job-queue
 // integrity DURING a live run (claims unique, claims belong to working
 // dwarves, resolved jobs leave the queue, a death RETURNS its claim) ·
 // the food ledger to the unit every tick · starvation really kills inside
@@ -16,7 +17,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
-import { CFG, newRun, step, stateHash, astar, W, H, ROCK, FLOOR, STAIRS } from '../src/games/Outpost/sim.js'
+import { CFG, newRun, newDepth, step, stateHash, astar, W, H, ROCK, FLOOR, STAIRS } from '../src/games/Outpost/sim.js'
 import { gen, flood } from '../src/games/Outpost/cave.js'
 import { plan, autopilot, rockDist } from '../src/games/Outpost/planner.js'
 
@@ -179,6 +180,116 @@ section('THE DENY MATRIX — every wrong click answered by the SIM')
     ok(!gs.events.find((e) => e.type === 'deny' && e.why === 'TOOL'), 'a legal farm tool was rejected')
 }
 
+// ------------------------------------------------------------------ forge ----
+// The dig-span helper lives above the section so the mutant probes below can
+// share it: identical cave, identical designation, one anvil apart. The
+// optional module parameter lets the structural dig-dwell mutant run the
+// SAME probe against an edited copy of the sim.
+const forgeDigSpan = (withAnvil, mod) => {
+    const M = mod || { newRun, step }
+    const gs4 = M.newRun(0)
+    const open = flood(gs4.cave.t, gs4.cave.spawn)
+    let rock = null
+    for (let y = 1; y < H - 1 && !rock; y++) for (let x = 1; x < W - 1; x++) {
+        if (gs4.cave.t[idx(x, y)] === ROCK && N4.some(([dx, dy]) => open.has(idx(x + dx, y + dy)))) { rock = [x, y]; break }
+    }
+    if (!rock) return -1
+    if (withAnvil) { gs4.forge[idx(gs4.cave.spawn[0], gs4.cave.spawn[1])] = 1; gs4.forgeN = 1 }
+    M.step(gs4, { tool: 'dig', designate: rock })
+    let workStart = -1, dugAt = -1
+    for (let t = 0; t < 800 && dugAt < 0; t++) {
+        M.step(gs4, {})
+        if (workStart < 0 && gs4.dwarves.some((d) => d.alive && d.act === 'work' && d.workKind === 'dig')) workStart = t
+        if (gs4.cave.t[idx(rock[0], rock[1])] === FLOOR) dugAt = t
+    }
+    return dugAt - workStart
+}
+
+section('THE FORGE — ore buys an anvil, and the anvil sharpens the pick (#12786)')
+{
+    // 1. validity: an anvil stands on dug ground only — floor, clear of
+    //    bush/crop/anvil, never the depot, never the beacon stairs.
+    const gs = newRun(0)
+    const deny = (tool, x, y) => { step(gs, { tool, designate: [x, y] }); const e = gs.events.find((ev) => ev.type === 'deny'); return e ? e.why : null }
+    const [sx, sy] = gs.cave.spawn
+    ok(deny('forge', sx, sy) === null, 'a forge on dug floor was refused')
+    ok(deny('forge', sx, sy) === 'DUP', 'the same ground was forged twice without a DUP')
+    ok(deny('forge', gs.cave.depot[0], gs.cave.depot[1]) === 'DEPOT', 'an anvil was accepted on the depot')
+    ok(deny('forge', gs.cave.stairs[0], gs.cave.stairs[1]) === 'NOTGROUND', 'an anvil was accepted on the beacon stairs')
+    let rockCell = null
+    for (let y = 1; y < H - 1 && !rockCell; y++) for (let x = 1; x < W - 1; x++) {
+        if (gs.cave.t[idx(x, y)] === ROCK && N4.some(([dx, dy]) => gs.cave.t[idx(x + dx, y + dy)] !== ROCK)) { rockCell = [x, y]; break }
+    }
+    ok(!!rockCell && deny('forge', ...rockCell) === 'NOTGROUND', 'an anvil was accepted on stone')
+
+    // 2. the gate and the exact spend: with an empty depot the job WAITS
+    //    unclaimed (no wasted trips); with ore in the depot a dwarf raises
+    //    the anvil and the ledger takes the cost to the unit.
+    const gs2 = newRun(0)
+    const f = [gs2.cave.spawn[0] + 1, gs2.cave.spawn[1]]
+    const fi = idx(f[0], f[1])
+    gs2.cave.t[fi] = FLOOR          // force a workable plot beside the spawn
+    gs2.cave.bush[fi] = 0
+    step(gs2, { tool: 'forge', designate: f })
+    ok(!gs2.events.some((e) => e.type === 'deny'), 'seed 0: a legal forge designation was denied')
+    for (let t = 0; t < 200; t++) step(gs2, {})
+    const jf = gs2.jobs.find((j) => j.kind === 'forge')
+    ok(!!jf && jf.claim === null, 'a forge job was claimed with an empty depot — the ore gate leaked')
+    ok(gs2.spent === 0 && gs2.forgeN === 0 && gs2.ore === 0, 'ore moved with no depot ore')
+    gs2.ore = 8; gs2.minedOre = 8   // a seam is hauled in: the ledger stays honest
+    let forgedAt = -1, sawEvent = false
+    for (let t = 0; t < 400 && forgedAt < 0; t++) {
+        step(gs2, {})
+        if (gs2.events.some((e) => e.type === 'forge')) sawEvent = true
+        if (gs2.forgeN === 1) forgedAt = t
+    }
+    ok(forgedAt >= 0, 'the anvil never rose in 400 ticks with ore in the depot')
+    ok(sawEvent, 'the anvil rose without a forge event — the shell has nothing to celebrate')
+    ok(gs2.ore === 8 - CFG.FORGE_COST, `ore after the build: ${gs2.ore}, want ${8 - CFG.FORGE_COST}`)
+    ok(gs2.spent === CFG.FORGE_COST, `the spent ledger took ${gs2.spent}, want ${CFG.FORGE_COST}`)
+    const carried = gs2.dwarves.reduce((n, d) => n + (d.alive ? d.carryOre : 0), 0)
+    ok(gs2.minedOre === gs2.ore + carried + gs2.spent, 'the ore ledger broke at the anvil: mined != ore + carried + spent')
+    ok(!gs2.jobs.some((j) => j.kind === 'forge'), 'the resolved forge job stayed in the queue — release leaked')
+
+    // 3. the anvil holds its ground: no second anvil, no crop beneath it.
+    const deny2 = (tool, x, y) => { step(gs2, { tool, designate: [x, y] }); const e = gs2.events.find((ev) => ev.type === 'deny'); return e ? e.why : null }
+    ok(deny2('forge', f[0], f[1]) === 'BUILT', 'a second anvil was accepted on the same ground')
+    ok(deny2('farm', f[0], f[1]) === 'NOTGROUND', 'a farm was accepted on an anvil')
+
+    // 4. the anvil belongs to its depth: the descent rebuilds the world —
+    //    but the spent ledger is a lifetime counter, not a room.
+    newDepth(gs2, 2)
+    ok(gs2.forgeN === 0 && gs2.forge.every((v) => v === 0), 'the anvil survived the descent — structures reset per depth')
+    ok(gs2.spent === CFG.FORGE_COST, 'the lifetime spent counter reset with the depth — it is a ledger, not a room')
+
+    // 5. the same-tick race: the claim passed the gate, a rival haul drains
+    //    the depot mid-walk — the hammer falls on nothing: a SEEN refusal,
+    //    the claim returns, the designation WAITS for ore that may yet come.
+    const gs3 = newRun(1)
+    const f3 = [gs3.cave.spawn[0] + 1, gs3.cave.spawn[1]]
+    const fi3 = idx(f3[0], f3[1])
+    gs3.cave.t[fi3] = FLOOR; gs3.cave.bush[fi3] = 0
+    step(gs3, { tool: 'forge', designate: f3 })
+    gs3.ore = CFG.FORGE_COST; gs3.minedOre = CFG.FORGE_COST
+    let claimed = false
+    for (let t = 0; t < 300 && !claimed; t++) { step(gs3, {}); claimed = gs3.jobs.some((j) => j.kind === 'forge' && j.claim !== null) }
+    ok(claimed, 'the forge job was never claimed with ore in the depot — the gate blocks even the rich')
+    gs3.ore = 0; gs3.minedOre = 0    // the rival haul: drained between claim and resolve
+    let sawNoore = false
+    for (let t = 0; t < 300 && !sawNoore; t++) { step(gs3, {}); sawNoore = gs3.events.some((e) => e.type === 'deny' && e.why === 'NOORE') }
+    ok(sawNoore, 'the same-tick drain was silent — the hammer fell on nothing with no SEEN refusal')
+    const j3 = gs3.jobs.find((j) => j.kind === 'forge')
+    ok(!!j3 && j3.claim === null, 'the refused designation did not return to the queue')
+    ok(gs3.forgeN === 0 && gs3.spent === 0, 'ore moved on a refused forge')
+
+    // 6. the bite: the same tunnel, one anvil apart — the dig resolves in
+    //    DIG_FORGED ticks with the anvil standing, DIG without. The queue
+    //    rhythm IS the feedback; the proof is the exact span.
+    const plain = forgeDigSpan(false), shod = forgeDigSpan(true)
+    ok(plain === CFG.DIG, `the unshod dig took ${plain} ticks, want ${CFG.DIG}`)
+    ok(shod === CFG.DIG_FORGED, `the shod dig took ${shod} ticks, want ${CFG.DIG_FORGED}`)
+}
+
 // ------------------------------------------------ job integrity (LIVE run) ----
 section('JOB QUEUE INTEGRITY DURING A PROVEN RUN')
 {
@@ -225,7 +336,7 @@ section('THE FOOD LEDGER BALANCES TO EVERY UNIT, EVERY TICK')
             const carry = gs.dwarves.reduce((n, d) => n + (d.alive ? d.carryFood : 0), 0)
             if (gs.food + carry + gs.eaten + gs.rotten !== gs.food0 + gs.harvested) breaks++
             const cOre = gs.dwarves.reduce((n, d) => n + (d.alive ? d.carryOre : 0), 0)
-            if (gs.minedOre !== gs.ore + cOre) breaks++
+            if (gs.minedOre !== gs.ore + cOre + gs.spent) breaks++
         }
         ok(breaks === 0, `seed ${seed}: the ledger broke on ${breaks} of 1400 ticks`)
     }
@@ -597,6 +708,31 @@ if (MUT) {
             const whyless = gs.events.find((e) => e.type === 'deny' && !e.why)
             console.log(`  mut structural deny-without-reason: ${whyless ? 'caught by the audit' : 'SURVIVED (BAD)'}`)
             ok(!!whyless, 'a reasonless deny survived — the matrix never proves the reason arrives')
+        }
+    }
+
+    // 9. the anvil is free: the ore gate opens with an empty depot and the
+    //    currency becomes a lie (#12786)
+    tryMut('FORGE_COST 4 -> 0 (the anvil is free)', { FORGE_COST: 0 }, () => {
+        const gs = newRun(0)
+        const f = [gs.cave.spawn[0] + 1, gs.cave.spawn[1]]
+        gs.cave.t[idx(f[0], f[1])] = FLOOR
+        gs.cave.bush[idx(f[0], f[1])] = 0
+        step(gs, { tool: 'forge', designate: f })
+        for (let t = 0; t < 200; t++) step(gs, {})
+        return gs.forgeN === 0 && gs.spent === 0   // honest code: nothing rises for free
+    })
+
+    // 10. the anvil sharpens nothing: the dig dwell ignores the standing forge
+    //     (#12786) — the same span probe the section runs, against a copy
+    {
+        const mod = await mutSim(
+            "const need = d.workKind === 'dig' && gs.forgeN > 0 ? CFG.DIG_FORGED : (DWELL[d.workKind] || 1)",
+            'const need = DWELL[d.workKind] || 1')
+        if (mod) {
+            const span = forgeDigSpan(true, mod)
+            console.log(`  mut structural dig-dwell-ignores-forge: ${span === CFG.DIG_FORGED ? 'SURVIVED (BAD)' : 'caught by the audit'}`)
+            ok(span !== CFG.DIG_FORGED, 'the dig dwell ignored the anvil — the sharpened-pick proof never proved it')
         }
     }
 }

@@ -29,8 +29,8 @@ const CW = 15, CH = 22
 const PXW = W * CW
 const PXH = H * CH
 
-const TOOLS = ['dig', 'farm', 'rally']
-const TOOLCOL = { dig: '#ff7d5d', farm: '#7ddc5d', rally: '#ffd23e' }
+const TOOLS = ['dig', 'farm', 'rally', 'forge']
+const TOOLCOL = { dig: '#ff7d5d', farm: '#7ddc5d', rally: '#ffd23e', forge: '#b8c6ff' }
 
 // Two-frame work poses over the shoulder (#7274 art pass): the pick swing and
 // the sowing flicker read at a glance in the game's own glyph language; haul
@@ -40,6 +40,7 @@ const POSE = {
     farm: { frames: [',', "'"], col: '#7ddc5d' },
     pick: { frames: [',', "'"], col: '#7ddc5d' },
     eat: { frames: ['.', ','], col: '#ffd23e' },
+    forge: { frames: ['=', '-'], col: '#b8c6ff' },   // the hammer stroke (#12786)
 }
 
 // Hunger ramp (#12770): the climb to starvation used to be invisible — the
@@ -244,6 +245,7 @@ const OutpostGame = () => {
             NOTROCK: 'NOT ROCK', DUP: 'ALREADY MARKED', SEALED: 'NO OPEN SIDE TO SWING',
             OFFMAP: 'OFF THE MAP', NOTGROUND: 'NOT GROUND', DEPOT: 'THAT IS THE DEPOT',
             NOTSTAIRS: 'RALLY ON THE BEACON >', TOOL: 'BAD TOOL',
+            BUILT: 'AN ANVIL ALREADY STANDS', NOORE: 'THE DEPOT HAS NO ORE',
         }
 
         const say = (m) => { toastMsg = m; toast = 160 }
@@ -265,6 +267,13 @@ const OutpostGame = () => {
                 else if (e.type === 'farm') { bgDirty = true; audioController.playTone(320, 0.05, 'triangle', 0.04) }
                 else if (e.type === 'pick') audioController.playTone(520, 0.04, 'square', 0.035)
                 else if (e.type === 'ore') { say('ORE HAULED'); audioController.playTone(880, 0.07, 'square', 0.05) }
+                // The anvil rises (#12786): a spark burst on the cell, the forge
+                // cries, and the cached layer repaints with the new structure.
+                else if (e.type === 'forge') {
+                    bgDirty = true; say('THE FORGE BURNS'); audioController.playSweep(160, 520, 0.25, 'square', 0.055)
+                    digs.push({ x: e.x, y: e.y, ttl: 45 })
+                    if (digs.length > 8) digs.splice(0, digs.length - 8)
+                }
                 else if (e.type === 'eat') audioController.playTone(240, 0.04, 'triangle', 0.03)
                 else if (e.type === 'rally') { say('ALL TO THE BEACON'); audioController.playSweep(300, 700, 0.4, 'square', 0.06) }
                 else if (e.type === 'descend') { bgDirty = true; demoSeed = gs.baseSeed; audioController.playSweep(600, 120, 0.8, 'sawtooth', 0.08) }
@@ -387,6 +396,15 @@ const OutpostGame = () => {
                     }
                     if (gs.cave.bush[i]) { bgx.fillStyle = '#2f9e44'; bgx.fillText('*', px + CW / 2, py + CH - 7) }
                     if (gs.farm[i] === 1) { bgx.fillStyle = '#3d7a3d'; bgx.fillText(',', px + CW / 2, py + CH - 7) }
+                    // The anvil (#12786): steel H over a tile-local ember wash —
+                    // the glow NEVER leaves its own cell, so the cool-rock /
+                    // warm-zero pixel pins on neighbouring rock hold.
+                    if (gs.forge[i]) {
+                        bgx.fillStyle = 'rgba(255,120,40,0.15)'
+                        bgx.fillRect(px + 1, py + 1, CW - 2, CH - 2)
+                        bgx.fillStyle = '#b8c6ff'
+                        bgx.fillText('H', px + CW / 2, py + CH - 7)
+                    }
                     // Ripe crop (#10494 gap 2): farm green, not ore gold. The look
                     // page puts gold on workers, ore and the beacon ONLY — a gold
                     // `o` inside a dug room read as ore at play scale, so the crop
@@ -420,6 +438,18 @@ const OutpostGame = () => {
                     ctx.fillRect(j.x * CW + 1, j.y * CH + 1, CW - 2, CH - 2)
                     ctx.fillStyle = '#7ddc5d'
                     ctx.fillText('"', j.x * CW + CW / 2, j.y * CH + CH - 7)
+                }
+                else if (j.kind === 'forge') { ctx.fillStyle = '#b8c6ff88'; ctx.fillText('+', j.x * CW + CW / 2, j.y * CH + CH - 7) }
+            }
+            // The forge breathes (#12786): one ember pulse per anvil, a pure
+            // function of tick and cell — no RNG, same cave, same fire.
+            if (gs.forgeN > 0) {
+                for (let i = 0; i < W * H; i++) {
+                    if (!gs.forge[i]) continue
+                    const x = i % W, y = (i - x) / W
+                    const a = 0.30 + 0.20 * Math.sin(gs.tick * 0.15 + i * 1.7)
+                    ctx.fillStyle = `rgba(255,140,60,${a.toFixed(3)})`
+                    ctx.fillRect(x * CW + CW / 2 - 1, y * CH + CH - 5, 2, 2)
                 }
             }
             const byTile = new Map()
@@ -539,7 +569,7 @@ const OutpostGame = () => {
             if (h.depth) h.depth.textContent = `DEPTH ${gs.depth}/${CFG.MAX_DEPTH}`
             if (h.dwarves) h.dwarves.textContent = `@${gs.dwarves.filter((d) => d.alive).length}/${gs.dwarfCap}`
             if (h.food) h.food.textContent = `FOOD ${gs.food}`
-            if (h.ore) h.ore.textContent = `ORE ${gs.ore}`
+            if (h.ore) h.ore.textContent = gs.spent > 0 ? `ORE ${gs.ore} · ${gs.spent} FORGED` : `ORE ${gs.ore}`
             if (h.queue) h.queue.textContent = `JOBS ${gs.jobs.length}`
             if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
             if (toast > 0 && !pausedRef.current) toast--
@@ -636,12 +666,12 @@ const OutpostGame = () => {
             window.__opTest = {
                 probe: () => ({
                     screen: screenRef.current, tick: gs.tick, depth: gs.depth, seed: gs.baseSeed,
-                    dwarves: gs.dwarves.map((d) => ({ id: d.id, x: d.x, y: d.y, act: d.act, kind: d.workKind, hunger: d.hunger, alive: d.alive, carryFood: d.carryFood })),
-                    food: gs.food, eaten: gs.eaten, harvested: gs.harvested, rotten: gs.rotten, ore: gs.ore, minedOre: gs.minedOre, dug: gs.dug,
+                    dwarves: gs.dwarves.map((d) => ({ id: d.id, x: d.x, y: d.y, act: d.act, kind: d.workKind, hunger: d.hunger, alive: d.alive, carryFood: d.carryFood, carryOre: d.carryOre })),
+                    food: gs.food, eaten: gs.eaten, harvested: gs.harvested, rotten: gs.rotten, ore: gs.ore, minedOre: gs.minedOre, spent: gs.spent, forgeN: gs.forgeN, dug: gs.dug,
                     jobs: gs.jobs.map((j) => ({ id: j.id, kind: j.kind, x: j.x, y: j.y, claim: j.claim })),
                     rally: gs.rally, end: gs.end, why: gs.endWhy, tool: TOOLS[toolIdx], cursor: { ...cursor },
                     flash: denyFlash ? { ...denyFlash } : null,
-                    cellAt: (x, y) => { const i = y * W + x; return gs.cave ? { t: gs.cave.t[i], bush: gs.cave.bush[i], ore: gs.cave.ore[i], farm: gs.farm[i] } : null },
+                    cellAt: (x, y) => { const i = y * W + x; return gs.cave ? { t: gs.cave.t[i], bush: gs.cave.bush[i], ore: gs.cave.ore[i], farm: gs.farm[i], forge: gs.forge ? gs.forge[i] : 0 } : null },
                     spawn: gs.cave.spawn, stairs: gs.cave.stairs, depot: gs.cave.depot,
                     evLog: evLog.slice(-140),
                 }),
@@ -764,7 +794,7 @@ const OutpostGame = () => {
                     the free middle band; portrait (above the pad) and desktop
                     (no pad) are untouched. */}
                 <div data-op-legend="1" className="absolute inset-x-0 bottom-2 portrait:[bottom:calc(0.5rem+var(--vcpad-h,0px))] max-lg:landscape:mx-auto max-lg:landscape:max-w-[25rem] text-center font-mono text-[11px] leading-4 text-white/70" style={{ textShadow: '0 1px 0 #000, 0 0 6px #000' }}>
-                    <span style={{ color: '#f2f5ff' }}>@</span> dwarf · <span style={{ color: '#ffd23e' }}>@</span> haul · <span style={{ color: '#ff9e4a' }}>@</span> warming · <span style={{ color: '#ff5d5d' }}>@</span> hungry · <span style={{ color: '#7ddc5d' }}>o</span> crop · <span style={{ color: '#ffd23e' }}>&gt;</span> beacon · <span style={{ color: '#2f9e44' }}>*</span> bush · <span style={{ color: '#d8b23e' }}>%</span> ore · <span style={{ color: '#4ad7ff' }}>&amp;</span> depot · <span style={{ color: '#ff7d5d' }}>x</span> dig · <span style={{ color: '#7ddc5d' }}>&quot;</span> farm
+                    <span style={{ color: '#f2f5ff' }}>@</span> dwarf · <span style={{ color: '#ffd23e' }}>@</span> haul · <span style={{ color: '#ff9e4a' }}>@</span> warming · <span style={{ color: '#ff5d5d' }}>@</span> hungry · <span style={{ color: '#7ddc5d' }}>o</span> crop · <span style={{ color: '#ffd23e' }}>&gt;</span> beacon · <span style={{ color: '#2f9e44' }}>*</span> bush · <span style={{ color: '#d8b23e' }}>%</span> ore · <span style={{ color: '#b8c6ff' }}>H</span> anvil · <span style={{ color: '#4ad7ff' }}>&amp;</span> depot · <span style={{ color: '#ff7d5d' }}>x</span> dig · <span style={{ color: '#7ddc5d' }}>&quot;</span> farm
                 </div>
             </div>
 
