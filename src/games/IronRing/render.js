@@ -338,20 +338,64 @@ function groundTexture(stage) {
             for (const y of [8, S / 2 - 6, S / 2 + 6, S - 8]) { g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill() }
         }
     } else {
-        for (let i = 0; i < 900; i++) {
-            const s = 1 + h(i * 7 + 3) * 2.5
+        // #12758: magnification-proof concrete — at fight scale the old 2px
+        // seams and 1–3px specks vanished and the floor read as a dead tan
+        // void. The wear now lives at stage scale: 3×3 slab tonal shifts,
+        // wide worn expansion joints with chipped shoulders, big oil stains
+        // and drag-scuff arcs. Deterministic hash noise, render-only like
+        // #11414; the sim never reads this texture.
+        const N = 3, cell = S / N
+        for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
+            const t = h(px * 19 + py * 7 + 5) - 0.5
+            g.fillStyle = t > 0 ? `rgba(255,244,214,${t * 0.13})` : `rgba(0,0,0,${-t * 0.15})`
+            g.fillRect(px * cell, py * cell, cell, cell)
+        }
+        // joints at the thirds; the 0-edge wraps with the neighbouring tile,
+        // so only 0 / ⅓ / ⅔ are drawn (never both edges — that would double).
+        for (const j of [S / 3, 2 * S / 3]) {
+            g.strokeStyle = 'rgba(0,0,0,0.09)'; g.lineWidth = 8
+            g.beginPath(); g.moveTo(j, 0); g.lineTo(j, S); g.stroke()
+            g.beginPath(); g.moveTo(0, j); g.lineTo(S, j); g.stroke()
+            g.strokeStyle = seam; g.globalAlpha = 0.8; g.lineWidth = 3.5
+            g.beginPath(); g.moveTo(j, 0); g.lineTo(j, S); g.stroke()
+            g.beginPath(); g.moveTo(0, j); g.lineTo(S, j); g.stroke()
+            g.globalAlpha = 1
+            g.strokeStyle = 'rgba(255,255,255,0.09)'; g.lineWidth = 1.5
+            g.beginPath(); g.moveTo(j + 2.5, 0); g.lineTo(j + 2.5, S); g.stroke()
+            g.beginPath(); g.moveTo(0, j + 2.5); g.lineTo(S, j + 2.5); g.stroke()
+        }
+        // chipped aggregate along the joint lines
+        for (let i = 0; i < 72; i++) {
+            const vert = h(i * 41) > 0.5
+            const along = h(i * 47) * S
+            const off = (h(i * 53) - 0.5) * 16
+            const x = vert ? Math.floor(h(i * 59) * 3) * (S / 3) + off : along
+            const y = vert ? along : Math.floor(h(i * 59) * 3) * (S / 3) + off
+            const s = 1.5 + h(i * 61) * 3
+            g.fillStyle = h(i * 67) > 0.5 ? 'rgba(255,255,255,0.11)' : 'rgba(0,0,0,0.13)'
+            g.fillRect(x, y, s, s * 0.75)
+        }
+        // big oil stains — stage scale, not texture scale
+        for (let i = 0; i < 4; i++) {
+            g.fillStyle = `rgba(10,8,6,${0.09 + h(i * 17) * 0.08})`
+            g.beginPath()
+            g.ellipse(h(i * 23) * S, h(i * 29) * S, 34 + h(i * 31) * 44, 20 + h(i * 37) * 28, h(i) * 3, 0, 7)
+            g.fill()
+        }
+        // drag-scuff arcs (crescents, like feet dragged across the slab)
+        for (let i = 0; i < 6; i++) {
+            const cx = h(i * 71 + 2) * S, cy = h(i * 73 + 3) * S
+            const r = 24 + h(i * 79) * 46
+            const a0 = h(i * 83) * 6.28
+            g.strokeStyle = `rgba(0,0,0,${0.05 + h(i * 89) * 0.06})`
+            g.lineWidth = 2.5 + h(i * 97) * 4
+            g.beginPath(); g.arc(cx, cy, r, a0, a0 + 0.8 + h(i * 101) * 0.9); g.stroke()
+        }
+        // fine grain kept for close range, thinned so the big marks carry
+        for (let i = 0; i < 380; i++) {
+            const s = 1 + h(i * 7 + 3) * 2
             g.fillStyle = h(i) > 0.5 ? `rgba(255,255,255,${0.02 + h(i * 11) * 0.03})` : `rgba(0,0,0,${0.03 + h(i * 13) * 0.04})`
             g.fillRect(h(i * 3 + 1) * S, h(i * 5 + 2) * S, s, s)
-        }
-        g.strokeStyle = seam; g.lineWidth = 2; g.globalAlpha = 0.7
-        g.beginPath()
-        g.moveTo(S / 3, 0); g.lineTo(S / 3 + 5, S)
-        g.moveTo(2 * S / 3, 0); g.lineTo(2 * S / 3 - 4, S)
-        g.moveTo(0, S / 2); g.lineTo(S, S / 2 + 4)
-        g.stroke(); g.globalAlpha = 1
-        for (let i = 0; i < 5; i++) {
-            g.fillStyle = `rgba(0,0,0,${0.05 + h(i * 17) * 0.05})`
-            g.beginPath(); g.ellipse(h(i * 23) * S, h(i * 29) * S, 18 + h(i * 31) * 26, 10 + h(i * 37) * 16, h(i) * 3, 0, 7); g.fill()
         }
     }
     const tex = new THREE.CanvasTexture(cv)
