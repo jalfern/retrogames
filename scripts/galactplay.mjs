@@ -53,14 +53,24 @@ await wait(800)
     r.check('opens in attract mode', a.screen === 'attract', `screen=${a.screen}`)
     let kills = 0, tickGrew = false
     const t0 = a.tick
-    for (let i = 0; i < 25; i++) {
+    // #12934: the proven run's first kill lands at sim tick 257 (offline replay:
+    // 6615 inputs, kill at tick 257, score 3245 at script end). A fixed 25×160 ms
+    // window samples ~240-255 ticks and closes BEFORE the first kill — kills=0 on
+    // any box whose probe latency is cheap (the #12912 pair moved the volley
+    // economy later; this window was sized before that). Poll until the first kill
+    // lands or a tick budget expires: the window grows with the machine, the claim
+    // stays. A frozen sim still fails both checks — the tick never grows and the
+    // kill never lands.
+    const KILL_BUDGET = 1200 // ticks ≈ 20 s of sim at 60 Hz — 4.7× the first kill's tick
+    for (let i = 0; i < 150; i++) {
         const s = await probe()
         tickGrew = tickGrew || s.tick > t0 + 60
         kills = Math.max(kills, s.evLog.filter((e) => e.type === 'kill').length)
+        if (kills > 0 || s.tick > t0 + KILL_BUDGET) break
         await wait(160)
     }
     r.check('attract sim is live (the proven run replays)', tickGrew, `tick ${t0} -> ${(await probe()).tick}`)
-    r.check('the autopilot demo is actually KILLING bees', kills > 0, `kills=${kills}`)
+    r.check('the autopilot demo is actually KILLING bees', kills > 0, `kills=${kills} inside a ${KILL_BUDGET}-tick window`)
 }
 
 // ---- a real key starts a fresh run ----
