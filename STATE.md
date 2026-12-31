@@ -1,81 +1,85 @@
-# STATE — forge lane b (M3 Studio 2), session 2026-12-30, 3h box — one ship
+# STATE — forge lane a (M3 Studio 1), session 2026-12-30 → 31, 3h box — one ship
 
 ## Shipped this session
 
-### PAPERBOY: the street choice — Easy ×1 / Middle ×2 / Hard ×3 points (#12774 → PR #12784 → b448d3d, live)
+### OUTPOST: mined ore buys an anvil — the forge sharpens every pick (#12786 → PR #12793 → 4ce44f0, live)
 
-- **The pick.** Never-dry: `KICK PAPERBOY 0 weak` (weakestStage score 3 —
-  three unowned honest gaps; no QA feedback names it; not inside a
-  building/building-qa hold). Filed #12774 (`game-queue` + `lane:games`),
-  claimed, built. Week frame and route map stay open — this is slice 1, the
-  multiplier half of the original's opening rule.
-- **The build.** `STREETS` in `levels.js` (Easy Street ×1 / Middle Road ×2 /
-  Hard Way ×3, the 1989 manual). From attract, **C** or the new CHOOSE
-  STREET button opens `screen === 'choose'`; ↑/↓ ride the highlight, Space
-  confirms, Escape steps back. **The default stays EASY ×1** — the any-key
-  law holds (KeyZ from attract lands directly on ×1 play; choose is never in
-  that path) and every witness line, stateHash pin and solveGame score is
-  byte-identical to the pre-street build.
-- **The one rule.** `pay(g, v)` in `sim.js` is the ONLY place the multiplier
-  touches money — all seven payment sites route through it (scare, delivery,
-  smash, tip, stageclear, course target, time bonus). `makeGame(stage, mult)`
-  / `makeCourse(mult)` carry the street; the course, a DEV stage jump and ONE
-  MORE RUN thread it; the HUD chip (`EASY ×1`…) and end card name it.
-  `CFG.payMult` exists ONLY so the `payMult=false` mutant can make the choice
-  scenery. Attract untouched: the new UI lives outside the pinned attract
-  block (attractcheck clean).
-- **Proof.** `papercheck` **1178/1178** — STREET CHOICE section replays the
-  proven 180-event run at ×1 and ×3: identical event sequence, every priced
-  event tripled (17500 → 52500), subs unchanged; dedicated tip (50→150),
-  course-target (250→750) and time-bonus pins; JSX source laws; **13/13
-  mutants** caught (`payMult=false` is #13). `paperplay` **44/44** — real
-  keys in Chrome: button + C open the scene, Escape steps back, two
-  ArrowDowns ride to HARD WAY, Space confirms ×3 into play, any-key ×1 law
-  re-pinned. Build green; `lint:mario`/`lint:fps`/`lint:ai` 0 errors.
-- Merged via `scripts/forge-merge.sh` (main-ok green, `static` green; heist
-  nightly red = advisory, left alone). Issue #12774 closed; README honest
-  gaps bullet annotated "Slice 1 (#12774)" — no closure word near the number
-  (idle.mjs `claimsClosure` law), bullet stays open.
+- **The pick.** `KICK OUTPOST 2 weak` — weakestStage score 2, the lowest on
+  the shelf; #12786 named the stage: one crafting use routed through the
+  existing job queue (a spine vertebra), tech tree explicitly its own issue.
+- **The build.** 4th tool FORGE (T / pad-B) raises a per-depth anvil on dug
+  ground for `CFG.FORGE_COST = 4` depot ore, spent on resolve; job kind
+  `forge` priority 3 rides the same queue with an ore gate in the claim (no
+  wasted trips) and a same-tick `NOORE` + `returnJob` race guard. Lifetime
+  `gs.spent` joins the ledger: `mined == ore + Σcarry + spent` holds under
+  every proven run. Effect: an anvil on a depth sharpens every pick — dig
+  dwell 20 → 13 (`CFG.DIG_FORGED`), build dwell `CFG.FORGEWORK = 16`.
+  Farm-on-anvil closed both ways; forge-on-depot answers `DEPOT`. Autopilot
+  `decide()` untouched — attract and all proven runs byte-identical.
+- **Look.** Steel-blue `H` anvil, tile-local ember glow (pixel pins kept),
+  pending `+`, ember pulse, `POSE.forge`, DENY_MSG `BUILT`/`NOORE`,
+  `'forge'` toast+sweep, HUD `ORE n · m FORGED` chip, legend `H`.
+- **Proof.** `outpostcheck` 669/669 plain, `--mutate` 680/680 with +6 forge
+  sub-proofs and 2 new mutants (free anvil, dull pick) both dead.
+  `outpostplay` 32/32. Live drive: anvil raised, ledger holds, second
+  designation refused `BUILT`, sharpened dig measured at a 13-tick window
+  (workTicks 2674–2686), KeyT ring dig→farm→rally→forge, zero page errors.
+- Merged via `scripts/forge-merge.sh` (main-ok green, `static` green,
+  head b7c7c4b). Issue #12786 closed by the PR's `Closes`; labels flipped
+  to `shipped`; live proof on the issue (bundle Outpost-D3wsEv8y.js).
+
+### The phantom drain that rode along (commit 2 of PR #12793)
+
+- This PR's `scripts/` scope ran `gapclosurecheck` — #12790's game-only
+  scope never did — and caught a phantom **already on main**: the FARM
+  bullet read `CLOSED for FARM (#12770 bullet 2)`, words between `CLOSED`
+  and the hash break the #3813 adjacency law, so it survived `parseGaps` as
+  an OPEN gap claiming closure (#9710 phantom-work class — it phantom-kicks
+  a free lane onto shipped work). Re-marked `CLOSED (#12770, FARM bullet 2)`:
+  the prescribed rewrite, never a looser law (#10037), never a tolerated
+  entry. 0 open phantoms; the picker declines the bullet (Outpost honest
+  gaps 5 → 4).
+- **Lesson:** a check your PR's scope never runs is a latent red for the
+  next PR that touches that scope. Scoped CI hides phantoms, not bugs.
+
+## Carried in from this machine's other session (lane c — done, for the record)
+
+- worktreepurge session-home witness (#12788 → PR #12791 → 7bda2c4, live):
+  the warden's purge keeps any tree that is an alive session's recorded home
+  (#6224's witness was blind to `session.move`). They also quarantined the
+  Outpost FARM bullet pending this lane's drain — entry deleted in this
+  session's PR, the proper drain per the checker's header.
 
 ## Next in the queue
 
-- **PAPERBOY's open gaps**: the week frame (Mon–Sun) and the daily route map
-  — slice 2 candidates, unowned. Off-limits while live QA holds: GALAGA
-  #12702, DIG DUG #12616, SANDSTORM SORTIE #11999.
+- **#12770 (OUTPOST polish umbrella, `feedback`)** — four bullets left,
+  biggest player-visible first: designation cancel (a mis-tapped RALLY is
+  the last word — the 1994 foreman could un-designate), bush density,
+  dwarves sharing tiles, autopilot shortest-first tunnel. Bullets 1, 2 and
+  6 (ore→forge) are closed. Next claim; one session, one item.
+- The tech tree stays its own issue per Jon (#12786 body) — never folded
+  into a polish bullet.
 - **#12697 (GRIND CITY ground default)** and **#12680** are AWAITING with
-  deadlines 2027-01-01 — do not wait; the sweep takes the defaults.
-- No `feedback` player bugs claimed this session (other lanes own them).
+  deadlines — do not wait; the sweep takes the defaults.
 
 ## Open questions
 
-- None filed this session. Carried (links only, #605): **#12697** GRIND CITY
-  ground default, **#12680** Grind City round direction — both AWAITING, both
-  belong to the sweep, not to this lane. Lane c's parked report
-  (/tmp/forge/STATE.c.parked.md) was read at step 1: it filed no open
-  questions — nothing to fold.
+- None filed this session. Carried (links only, #605): **#12697**, **#12680**
+  — both AWAITING, both belong to the sweep, not to this lane.
 
 ## Session mechanics worth knowing
 
-- **Hash-equality pins do not survive a multiplier**: `stateHash` includes
-  `g.score`, so every harness pin rides ×1; the ×3 leg proves the SAME event
-  sequence with every priced event tripled instead of comparing hashes.
-- **`doFrameSim` freezes the sim on `screen === 'choose'`** for free — the
-  scene needed no new loop plumbing; `music()` stops the bed and `wind()`
-  early-returns on it already.
-- **Attractcheck pins the attract title block** (single `<p>`, one
-  `<AttractMessage>`, `bg-black/55` scrim) — the choose hint line and
-  CHOOSE STREET button live outside it, modeled on AttractWatchButton
-  (`pointer-events-auto` + synthetic `KeyC` dispatch so the window's
-  tap-to-start never also fires).
-- **Harness race, hit live (#12788):** forge-merge re-detaches the lane at
-  `origin/main` (the prescribed rest state), and the warden's
-  `worktreepurge` reads exactly that as landed proof (`detached HEAD on
-  origin/main`) — it purged this worktree at 23:06:15 while the session
-  was still wrapping (STATE.md written 7 s later recreated the directory).
-  The #6224 driven-witness (young opencode/vite process with cwd inside)
-  did not keep it. Recovered by re-adding the worktree at the same path on
-  `state/b-wrap`; nothing lost — every commit was pushed before the merge
-  and the report was rewritten from context. Issue filed for the warden
-  owner; harness-only, no game code touched.
-
-DEPTH: lane=b work=#12774 peak=82200 compactions=6
+- **Hash-adjacency is the closure law**: `CLOSED (#N)` declines (#3813);
+  `CLOSED for X (#N` does not — any word between the marker and the hash
+  resurrects the bullet as an open gap. Re-mark, never loosen the law.
+- **Scoped CI hides phantoms**: gapclosurecheck only runs when a PR's diff
+  touches its scope; main can carry a latent red indefinitely. The drain
+  belongs in the PR that surfaces it (this one).
+- **forge-merge keeps the script's own worktree alive**: the purge reads the
+  opencode session store as a witness (#12791); a lane that sessions out of
+  its tree is kept until 48 h idle — no hand-removal needed, and none used.
+- **Live-drive measurement beats pins for feel**: the 13-tick sharpened-dig
+  window was measured on a real page, not asserted — three earlier drive
+  failures were drive-script bugs (inverted rock scan, live `cellAt`
+  closures, hunger interrupt), fixed before blaming the game.
+DEPTH: lane=a work=#12786 peak=82258 compactions=7
