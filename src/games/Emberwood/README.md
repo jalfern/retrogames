@@ -2467,3 +2467,68 @@ evaluate-heavy driver can freeze the frame it is reading — the attempt-1 "worl
 freeze" (king `charging=21` constant ~4 s) was the driver's own artifact, the
 tick ledger showed the world stepping healthily the whole time; correlate a
 freeze with the hero-death window and never chase it.
+
+## Scout notes (SCOUT EMBERWOOD rotation #48, #12779, slot d, 2026-12-31): found: 0
+
+Played as a player. Desktop 1280x720 real keys: the attract dwell over the live
+demo (tick 0 -> 251, seven teaching lines cycling), a fresh journey in town and
+the town walk with the pause pager; then the three boss duels end to end on real
+keys with a prepared kit — the Maw's open-window bites (8 -> 6 -> 4 in the first
+eight seconds, then the closed charge punishes standing in it), the Wyrm's
+arrow-while-open stagger chain ("THE WYRM STAGGERS — ITS CORE IS BARE!" and
+blade biting the bare core 6 -> 4), and the Cinderhawk dead at 24.7 s / 7
+slashes with the hero at 2/3 on the perch window plus the step-off-the-line
+dodge; the act-two overworld ASHFELL ASCENT and HOLLOW SPIRE I walked on real
+keys; the save/continue flow (autosave on screen change, reload, KeyL resumes
+the last live save); the win cards (the ember-heart card carries the tappable
+CLIMB ASHFELL button and the plain "PRESS N TO CLIMB — ANY OTHER KEY ENDS THE
+TALE" line, the dawn card answers a tap); and phone 390x844 + 844x390 trusted
+CDP touch (tap-to-start, the fixed-stick drag walk x 136 -> 218, the BOMB chip
+tap 3 -> 2, the ACT hold locking the draw ring to fill 1.00 and the release
+spending an arrow three runs straight); and dungeon 1 on foot — the vale warp
+into BRAMBLE HOLLOW I, the chest key at (9,2) read from its own seat, the key
+door at (7,0) unlocked and stepped through into BRAMBLE HOLLOW II, where the
+plate ring, the bomb crack and the push block all read at a glance (the push
+line itself — up 1, east 8 on row 5 around the (7-8,6) rock, down 1 onto the
+plate — ended in a driver death to the room's bats, a contact-law flaw of the
+blind walker, not of the puzzle). Zero pageerrors on every leg.
+**found: 0** — every thread this round pulled ended in a shipped law or a
+driver flaw:
+
+Ruled out for round 49 (new, not on rounds 45-47's lists):
+
+1. The phone bow release as a dead verb — a leg read showed arrows 5 -> 5 after
+   a locked draw; a three-run probe spent an arrow on every release (9 -> 8 -> 7
+   -> 6) on both the ACT chip and desktop Space. The leg read was the driver's
+   (the kit landed after the hold began), not the game's.
+2. Continue resuming the wrong screen — the mismatch is the death stop: the sim
+   does not step while the death card is up, so a screen change during death
+   writes no save and KeyL resumes the last LIVE save. A player who closes the
+   browser on the death card retries the fight with full hearts; kind, not a bug.
+3. The win card wording — it branches on winKind: the ember-heart card says the
+   Wyrm is ash and the north gate stands open, with the CLIMB ASHFELL button and
+   the N hint; the dawn card is the DAWN OVER EMBERWOOD copy. No misdisplay.
+4. ASHFELL's lethality to a sword-only hero — act two is heart-gated; a player
+   arrives with the vale's mid kit. Four spore foes killing a blind sword-only
+   walk is the gate working, not a feel problem.
+5. The Maw's bite gap and the Wyrm/Hawk contact deaths — driver skill: the
+   reflex loop stood in contact range (the staggered Wyrm does not move but
+   still hurts on touch; the Hawk stoop is a one-axis charge the lock picks from
+   the dominant axis, and a 260 ms step off the minor axis dodges it — proved by
+   the kill). The Maw window (#17), the hawk laws (#1623) and the king chain
+   (rounds 46-47) stand.
+
+Driver lessons for round 49: (1) leave attract with a real key press BEFORE any
+hook goto — a goto under the attract overlay runs behind it and the first key
+press (startPlay) wipes the sim, so the duel legs fight the attract bot;
+(2) goto does not revive — a dead hero carries into the next room, so reset
+between duel legs; (3) the duel set is now proven player-side (Maw window, Wyrm
+stagger chain, Hawk perch + dodge, King chain), so re-fight them only with a new
+reason; (4) probe a dead verb before filing it — the 900 ms ACT hold locks the
+ring and the release spends on touch, 3/3; (5) the landscape and portrait pads
+sit clear of the HUD and the legend (no OUTPOST-style overlap), and the stick
+zone answers a drag walk in both orientations; (6) the blind BFS walker walks
+into trash foes on its route — seat the A press only after a live-state check,
+reset before a beat after any death, and hold the door-step direction ~400 ms
+(a 150 ms hold lets the hero slide back off the trigger tile before the step
+fires).
