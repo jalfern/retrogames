@@ -333,9 +333,18 @@ plus phone portrait 390×844 and landscape 844×390 with trusted CDP touch
   `hopSafe`'s dry-run finds it exactly. `icecheck` pins the pair on every
   mountain — order, side-by-side floor row, quiet window, re-seat through
   the mountain change, and the 600-tick idle law.
-- **OPEN.** The hammer post is hard to read at a glance: a small pedestal
-  with the head half-buried reads as scenery, not pickup, next to a body
-  that walks past it (shot 05).
+- **SHIPPED (#12836, this PR).** The hammer post was hard to read at a
+  glance: a small pedestal with the head half-buried read as scenery, not
+  pickup, next to a body that walks past it. **Built this round:** the post
+  is now an ink-edged mallet raised clear of the snow band — steel head with
+  a moon rim, under-shade and two strike faces over a wood handle — inside a
+  warm radial halo that breathes on the tick phase, with a moon-glint racing
+  across the head (the snow's own sparkle language, pointed at one object).
+  A climber inside the approach band makes the glint race and the halo lean
+  bright: the post answers the body, so the grab zone teaches itself. The
+  grab lands with a warm chip burst beside the jingle. Draw-only: `sim.js`'s
+  grab law, band fence and difficulty are untouched; `icecheck` passes
+  181/181 on the new draw code.
 - **OPEN (phone, portrait).** The P2 cross + JUMP face (y 728–812) sit on
   top of the canvas floor band where the opening walk happens — translucent
   pads over the action the pads exist to control (#4646/#4331 family;
