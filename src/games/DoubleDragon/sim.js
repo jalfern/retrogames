@@ -351,6 +351,7 @@ export function endIntro(gs) {
         p.y = INTRO.walkY
         p.face = 1; p.z = 0; p.zv = 0
         p.state = 'idle'; p.stateT = 0; p.anim = 0
+        p.lvl = 0; p.onLadder = false; p.climb = 0   // #12691: the stage starts on the street
         p.inv = CFG.respawnIFrames
         p.grabFrom = null; p.guard = 0; p.relief = 0; p.flourish = 0
     }
@@ -824,7 +825,7 @@ export function spawnEnemy(gs, kind, side, stick) {
         // table's `bat` flag makes THIS Williams the only climber on the
         // street. Enemies have no fall physics: the wood snaps them, it never
         // drops them.
-        hasBat: false, lvl: 0, onLadder: false, climb: 0, z: 0,
+        hasBat: false, lvl: 0, onLadder: false, climb: 0, climbDest: 0, z: 0,
     }
     // #12691: stage-1 spawn clamp — a wave body that would land INSIDE the
     // billboard's footprint behind the facade gets walked out to the sidewalk
@@ -1037,7 +1038,7 @@ function hurtBarrel(gs, bar) {
 const blue = (seat, ev) => (seat === 'jimmy' ? ev + '_b' : ev)
 
 function throwKnife(gs, p) {
-    gs.projectiles.push({ id: gs.nextId++, x: p.x + p.face * 10, y: p.y, vx: p.face * CFG.knifeSpeed, spin: 0, side: p.tag })
+    gs.projectiles.push({ id: gs.nextId++, x: p.x + p.face * 10, y: p.y, vx: p.face * CFG.knifeSpeed, spin: 0, side: p.tag, lvl: p.lvl || 0 })
     gs.events.push(blue(p.tag, 'throw'))
 }
 
@@ -1049,14 +1050,14 @@ function throwKnife(gs, p) {
 // leaves it (the casing law's read — powder is not steel, a spent rock is
 // nobody's pickup).
 function throwDynamite(gs, p) {
-    gs.projectiles.push({ id: gs.nextId++, x: p.x + p.face * 10, y: p.y, vx: p.face * CFG.dynamite.speed, spin: 0, side: p.tag, kind: 'dynamite', fuse: CFG.dynamite.fuse })
+    gs.projectiles.push({ id: gs.nextId++, x: p.x + p.face * 10, y: p.y, vx: p.face * CFG.dynamite.speed, spin: 0, side: p.tag, kind: 'dynamite', fuse: CFG.dynamite.fuse, lvl: p.lvl || 0 })
     gs.events.push(blue(p.tag, 'throw'))
 }
 function throwRock(gs, p) {
     gs.projectiles.push({
         id: gs.nextId++, x: p.x + p.face * 10, y: p.y, vx: p.face * CFG.rock.speed, spin: 0, side: p.tag,
         heavy: true, kind: 'rock', law: 'roll', mode: 'throw', dmg: CFG.rock.dmg,
-        multi: false, hits: [], traveled: 0, z: 0, vz: 0, hops: 0, hopsMax: 0,
+        multi: false, hits: [], traveled: 0, z: 0, vz: 0, hops: 0, hopsMax: 0, lvl: p.lvl || 0,
     })
     gs.events.push(blue(p.tag, 'prop_heave'))
 }
@@ -1064,7 +1065,7 @@ function throwCarton(gs, p) {
     gs.projectiles.push({
         id: gs.nextId++, x: p.x + p.face * 10, y: p.y, vx: p.face * CFG.carton.speed, spin: 0, side: p.tag,
         heavy: true, kind: 'carton', law: 'bounce', mode: 'throw', dmg: CFG.carton.dmg,
-        multi: false, hits: [], traveled: 0, z: 12, vz: CFG.carton.vz, hops: 0, hopsMax: CFG.carton.hops,
+        multi: false, hits: [], traveled: 0, z: 12, vz: CFG.carton.vz, hops: 0, hopsMax: CFG.carton.hops, lvl: p.lvl || 0,
     })
     gs.events.push(blue(p.tag, 'prop_heave'))
 }
@@ -1088,6 +1089,7 @@ function dynamiteBlast(gs, pr) {
     const victims = []
     for (const e of gs.enemies) {
         if (e.state === 'dying' || e.state === 'down' || e.inv > 0) continue
+        if ((pr.lvl || 0) !== (e.lvl || 0)) continue   // #12691: the blast fights its own level
         if (Math.abs(pr.x - e.x) <= CFG.dynamite.blast && Math.abs(pr.y - e.y) <= CFG.dynamite.blastDepth) {
             victims.push([Math.abs(pr.x - e.x), e.id, e])
         }
@@ -1098,6 +1100,7 @@ function dynamiteBlast(gs, pr) {
         if (rank > 0 && e.state === 'down') { e.stateT = -2 * rank; e.wob = 4 }
     })
     for (const f of activeFighters(gs)) {
+        if ((pr.lvl || 0) !== (f.lvl || 0)) continue   // #12691: the blast fights its own level
         if (Math.abs(pr.x - f.x) <= CFG.dynamite.blast && Math.abs(pr.y - f.y) <= CFG.dynamite.blastDepth) {
             hitSeat(gs, f, CFG.dynamite.dmg)
         }
@@ -1109,7 +1112,7 @@ function dynamiteBlast(gs, pr) {
 // S3: a Williams lets one fly — flat down its own lane, the arcade's stage-2
 // cast. The depth law is the only answer: same lane, it takes the life.
 function goonCast(gs, e) {
-    gs.projectiles.push({ id: gs.nextId++, x: e.x + e.face * 10, y: e.y, vx: e.face * CFG.goonKnife.speed, spin: 0, side: 'goon' })
+    gs.projectiles.push({ id: gs.nextId++, x: e.x + e.face * 10, y: e.y, vx: e.face * CFG.goonKnife.speed, spin: 0, side: 'goon', lvl: e.lvl || 0 })
     gs.events.push('goon_throw')
 }
 
@@ -1146,7 +1149,7 @@ function heaveProp(gs, e) {
     e.hoistTarget = null
     if (!bar) return
     gs.barrels = gs.barrels.filter((q) => q !== bar)
-    gs.projectiles.push({ id: gs.nextId++, x: e.x + e.face * 12, y: e.y, vx: e.face * CFG.roperThrow.speed, spin: 0, side: 'goon', heavy: true, kind: bar.kind })
+    gs.projectiles.push({ id: gs.nextId++, x: e.x + e.face * 12, y: e.y, vx: e.face * CFG.roperThrow.speed, spin: 0, side: 'goon', heavy: true, kind: bar.kind, lvl: e.lvl || 0 })
     gs.events.push('roper_heave')
 }
 
@@ -1209,7 +1212,7 @@ function releaseProp(gs, p, mode) {
         dmg: mode === 'kick' ? CFG.propKick.dmg : CFG.propThrow.dmg,
         multi: mode === 'kick', hits: [], traveled: 0,
         vx: p.face * (mode === 'kick' ? CFG.propKickSpeed : CFG.propRollSpeed),
-        z: 0, vz: 0, hops: 0,
+        z: 0, vz: 0, hops: 0, lvl: p.lvl || 0,
     }
     if (crate) { pr.z = mode === 'kick' ? 4 : 14; pr.vz = mode === 'kick' ? CFG.propCrate.kickVz : CFG.propCrate.vz }
     gs.projectiles.push(pr)
@@ -1222,6 +1225,15 @@ function releaseProp(gs, p, mode) {
 // stay the gate: a flickering or fallen seat eats nothing.
 function hitSeat(gs, p, dmg) {
     if (gs.mode !== 'play' || p.inv > 0 || p.state === 'dying' || p.state === 'down') return false
+    // #12691: a blow on the wood drops the man — detach and snap to the
+    // street BEFORE the wear (the fall IS the hit's cost; the seat lands on
+    // the asphalt with the inv flicker, never mid-air over the plane).
+    if (p.onLadder) {
+        p.onLadder = false; p.climb = 0
+        p.lvl = 0; p.z = 0; p.zv = 0
+        p.x = LADDER_X; p.y = 164
+        p.state = 'idle'; p.stateT = 0
+    }
     p.hp -= dmg
     // #2882 rides the meter: a slice is still a blow eaten — the shared board
     // cools its chain and the seat's own punch chain cools with it, exactly
@@ -1251,6 +1263,14 @@ function playerDies(gs, p) {
     p.weapon = null
     p.throwKind = null   // #7775 gap 3: the delivery dies with the seat — no lingering kind
     dropProp(gs, p)   // #7775 gap 3: a life spent drops the load where it fell
+    // #12691: the seat died ON the wood or the roof (the clock, a bullet —
+    // the damage paths snap first, but death rides every law): the body
+    // belongs to the street. Detach, reset the level, land on the asphalt —
+    // the knock-remount nudge and the remount itself read street semantics.
+    if (p.onLadder || (p.lvl || 0) === 1) {
+        p.onLadder = false; p.climb = 0; p.lvl = 0
+        p.y = 164; p.z = 0; p.zv = 0
+    }
     // #8288: a life spent mid-grip puts the man back on his feet — the drop
     // law, the hoist's own (a load never outlives the hand that held it).
     // BEFORE the lives branch: a seat on its last life returns early (dying /
@@ -1345,6 +1365,15 @@ function killEnemy(gs, e, seat) {
 function hurtEnemy(gs, e, dmg, knockdown, onDowned, seat, kind) {
     if (e.inv > 0 || e.state === 'dying' || e.state === 'getup') return false
     if (e.state === 'down' && !onDowned) return false
+    // #12691: a blow on the wood drops the man — the grip is commitment and
+    // the street is the only floor. Detach and snap BEFORE the damage flow
+    // (which then claims the state: stagger or down, never climb). Enemies
+    // have no fall physics: the snap IS the fall.
+    if (e.onLadder) {
+        e.onLadder = false; e.climb = 0; e.climbDest = 0
+        e.lvl = 0; e.z = 0
+        e.y = 164; e.x = LADDER_X
+    }
     e.hp -= dmg
     // #2857 cadence readability: the red seat's bare jab bites with its own
     // voice — a snap, not a slam — so technique reads apart from power at an
@@ -2280,7 +2309,7 @@ function updateEnemy(gs, e) {
     // was exactly that escape. A wall-stop still bleeds the velocity.
     if (e.kb) {
         let nx = e.x + e.kb
-        if (!blocked(gs, nx, e.y, rad)) e.x = nx
+        if (!blocked(gs, nx, e.y, rad, e.lvl)) e.x = nx
         e.kb *= (e.state === 'down' || e.state === 'dying') ? CFG.knock.downFriction
             : e.state === 'flung' ? CFG.closePlay.throwFriction   // #8288: the flight glides
             : CFG.knock.friction
@@ -2339,6 +2368,44 @@ function updateEnemy(gs, e) {
         if (e.castCooldown > 0) e.castCooldown -= 1
         if (e.mirrorCool > 0) e.mirrorCool -= 1   // #7775: the rival's pace between answers
         if (e.tossCool > 0) e.tossCool -= 1       // #11139 item 1: the giant's arms between tosses
+
+        // #12691: the billboard is THE two-level fight — the bat Williams is
+        // the only climber on the street, and the wood is the only road. When
+        // the fight is on two levels (a seat on the roof, or a seat ON the
+        // wood), the bat-holder answers the climb: it walks to the ladder
+        // base first — the normal approach would park it under the facade
+        // punching the wall — and the 'climb' state carries the rest. The
+        // attacker cap still rules: a crowd already on the seat never climbs.
+        if (e.hasBat && !e.onLadder && b.state !== 'dying' && e.attackCooldown <= 0
+            && attackerCount(gs) < attackerCap(gs)) {
+            // the seat's destination level: mid-climb it is the far side of
+            // the wood (b.lvl is the level it LEFT); settled, it is its own
+            const destLvl = b.onLadder ? 1 - b.lvl : b.lvl
+            if ((b.onLadder || b.lvl !== e.lvl) && destLvl !== e.lvl) {
+                const ldx = LADDER_X - e.x, ldy = FACADE_Y + 6 - e.y
+                if (Math.abs(ldx) <= 6 && Math.abs(ldy) <= 8) {
+                    // at the wood: take it — climb toward the seat's level
+                    e.state = 'climb'; e.stateT = 0; e.onLadder = true
+                    e.climbDest = destLvl
+                    e.climb = e.lvl   // start where the feet are: 0 street, 1 roof
+                    e.x = LADDER_X; e.y = FACADE_Y; e.z = e.lvl * ROOF_Z
+                    gs.events.push('climb_grab')
+                    break
+                }
+                // walk to the wood: depth first, then the lane (the facade is
+                // solid street-level — the approach must come from below it)
+                if (Math.abs(ldy) > 2) {
+                    const stepY = clamp(ldy, -espd, espd)
+                    if (!blocked(gs, e.x, e.y + stepY, rad, e.lvl)) e.y += stepY
+                }
+                if (Math.abs(ldx) > 2) {
+                    const stepX = clamp(ldx, -espd, espd)
+                    e.face = Math.sign(ldx) || e.face
+                    if (!blocked(gs, e.x + stepX, e.y, rad, e.lvl)) e.x += stepX
+                }
+                break
+            }
+        }
 
         // Abobo's shoulder charge (#2810 item 3): from mid-distance the giant
         // telegraphs two beats of run-up, then body-checks the lane. Telegraph
@@ -2461,7 +2528,7 @@ function updateEnemy(gs, e) {
             && adx < CFG.goonKnife.keep && !(e.kind === 'amon' || e.kind === 'abobo' || e.kind === 'bolo')) {
             const retreat = -Math.sign(dx || 1)
             const nx = e.x + retreat * espd * 0.9
-            if (nx >= gs.camX + 16 && nx <= gs.camX + W - 16 && !blocked(gs, nx, e.y, rad)) {
+            if (nx >= gs.camX + 16 && nx <= gs.camX + W - 16 && !blocked(gs, nx, e.y, rad, e.lvl)) {
                 const px = e.x, py = e.y
                 const strafe = Math.abs(dy) > 3
                     ? clamp(dy, -espd * 0.5, espd * 0.5)
@@ -2504,7 +2571,7 @@ function updateEnemy(gs, e) {
         // #8288: a dragon working the grip is not free stock — the thug's
         // hands find an empty seat, never one already busy with a man of his
         // own (the grip's drop law would only untangle it a tick later).
-        if (grabOk && b.z === 0 && b.inv <= 0 && b.state !== 'grabbed'
+        if (grabOk && b.z === 0 && !b.onLadder && b.inv <= 0 && b.state !== 'grabbed'
             && b.state !== 'dying' && b.state !== 'grab' && b.state !== 'knee' && b.state !== 'shoulder'
             // #9355: a dragon mid-suplex is not free stock either — the thug's
             // hands would untangle a man already overhead a tick later.
@@ -2569,12 +2636,34 @@ function updateEnemy(gs, e) {
         // above is untouched and #11256's pin reads x only. Deterministic: the
         // slot is counted from state, no RNG.
         const wantY = slot === 0 ? b.y : b.y + (slot % 2 ? 5 : -5)
-        const dyW = clamp(wantY, DEEP_TOP, DEEP_BOT) - e.y
+        const dyW = clamp(wantY, DEEP_TOP, bandBot(e.lvl)) - e.y
         const stepY = Math.abs(dyW) > 2 ? clamp(dyW, -spd * 0.8, spd * 0.8) : 0
         const px = e.x, py = e.y
         moveEntity(gs, e, stepX, stepY, rad)
         if ((stepX !== 0 && e.x === px) || (stepY !== 0 && e.y === py)) depthSlip(gs, e, rad)
         else if (stepX !== 0) e.dodge = 0
+        break
+    }
+    case 'climb': {
+        // #12691: the wood carries him — x and y locked to the ladder, z the
+        // climb's own height, no attack while on the wood (the grip is the
+        // commitment). Enemies have no fall physics: the climb snaps between
+        // levels at the top and the bottom, it never drops a body.
+        e.stateT += 1
+        const dir = e.climbDest === 1 ? 1 : -1
+        e.climb = clamp(e.climb + dir / 40, 0, 1)
+        e.z = e.climb * ROOF_Z
+        e.x = LADDER_X; e.y = FACADE_Y
+        if ((dir === 1 && e.climb >= 1) || (dir === -1 && e.climb <= 0)) {
+            // the top or the bottom: step off onto the level
+            e.onLadder = false
+            e.lvl = e.climbDest
+            e.z = e.lvl * ROOF_Z
+            e.y = e.lvl === 1 ? 152 : 164
+            e.state = 'walk'; e.stateT = 0; e.attackCooldown = 14
+            gs.events.push('climb_off')
+            break
+        }
         break
     }
     case 'windup': {
@@ -2591,7 +2680,7 @@ function updateEnemy(gs, e) {
         e.stateT += 1
         e.face = Math.sign(b.x - e.x) || e.face
         if (Math.abs(b.y - e.y) > 2) e.y += clamp(b.y - e.y, -espd * 0.6, espd * 0.6)
-        e.y = clamp(e.y, DEEP_TOP, DEEP_BOT)
+        e.y = clamp(e.y, DEEP_TOP, bandBot(e.lvl))
         stuckFree(gs, e, rad)
         // #7775: the fury shortens the read — the survivor's run-up is a snap
         // (the telegraph law stretched by anger, not skipped: the dip runs)
@@ -2601,7 +2690,7 @@ function updateEnemy(gs, e) {
     case 'charge': {
         e.stateT += 1
         const dash = e.face * 2.8
-        if (blocked(gs, e.x + dash, e.y, rad)) {
+        if (blocked(gs, e.x + dash, e.y, rad, e.lvl)) {
             // the shoulder meets wood — Abobo splinters it (#2807 props law)
             const bar = gs.barrels.find((q) => Math.abs(q.x - (e.x + dash)) <= 10 + rad && Math.abs(q.y - e.y) <= 11 + rad)
             if (bar) hurtBarrel(gs, bar)
@@ -2627,9 +2716,9 @@ function updateEnemy(gs, e) {
         e.face = Math.sign(b.x - e.x) || e.face
         if (Math.abs(b.y - e.y) > 3) {
             const stepY = clamp(b.y - e.y, -espd * 0.5, espd * 0.5)
-            if (!blocked(gs, e.x, e.y + stepY, rad)) e.y += stepY
+            if (!blocked(gs, e.x, e.y + stepY, rad, e.lvl)) e.y += stepY
         }
-        e.y = clamp(e.y, DEEP_TOP, DEEP_BOT)
+        e.y = clamp(e.y, DEEP_TOP, bandBot(e.lvl))
         // #7775: the heavy's cock runs longer than the cast's — a drum over
         // the head is a bigger read than a blade at the hip.
         const wind = e.kind === 'roper' ? CFG.roperHoist : CFG.goonKnife.windup
@@ -2644,7 +2733,7 @@ function updateEnemy(gs, e) {
         e.face = Math.sign(b.x - e.x) || e.face
         if (e.muzzle > 0) e.muzzle -= 1
         if (e.stateT === 3 || e.stateT === 12 || e.stateT === 21) {
-            gs.projectiles.push({ id: gs.nextId++, x: e.x + e.face * 12, y: e.y, vx: e.face * CFG.willyBullet.speed, spin: 0, side: 'goon', bullet: true })
+            gs.projectiles.push({ id: gs.nextId++, x: e.x + e.face * 12, y: e.y, vx: e.face * CFG.willyBullet.speed, spin: 0, side: 'goon', bullet: true, lvl: e.lvl || 0 })
             e.muzzle = 4
             gs.events.push('willy_shot')
         }
@@ -2684,17 +2773,21 @@ function updateEnemy(gs, e) {
             // lane during the windup and every one of them whooses past.
             const kind = e.atkKind || 'punch'
             if (kind === 'whip') gs.events.push('goon_lash')
+            // #12691: the reach is RELATIVE to the seat's own lift — a roof
+            // fight is fought at z=44, a street fight at z=0, and the wood
+            // protects a climber more than 8px up (the ladder's own law).
+            const zRel = Math.abs(b.z - (e.z || 0)) <= 8
             const extra = (kind === 'stick' && e.hasStick && !e.stickDropped)
-                ? b.z <= 8 && Math.abs(e.x - b.x) <= def.reach + 4 + CFG.enemyStick && Math.abs(e.y - b.y) <= 8 && b.state !== 'grabbed'
+                ? zRel && Math.abs(e.x - b.x) <= def.reach + 4 + CFG.enemyStick && Math.abs(e.y - b.y) <= 8 && b.state !== 'grabbed'
                 : kind === 'whip'
-                    ? b.z <= 8 && Math.abs(e.x - b.x) <= CFG.whip.reach && Math.abs(e.y - b.y) <= CFG.whip.depth && b.state !== 'grabbed'
+                    ? zRel && Math.abs(e.x - b.x) <= CFG.whip.reach && Math.abs(e.y - b.y) <= CFG.whip.depth && b.state !== 'grabbed'
                     // #7745: the gun-butt — Willy's close answer carries the
                     // weapon's own length past the fist (the arcade's leader
                     // smacks you with the gun when you crowd him).
                     : e.kind === 'willy'
-                        ? b.z <= 8 && Math.abs(e.x - b.x) <= def.reach + 8 && Math.abs(e.y - b.y) <= 8 && b.state !== 'grabbed'
+                        ? zRel && Math.abs(e.x - b.x) <= def.reach + 8 && Math.abs(e.y - b.y) <= 8 && b.state !== 'grabbed'
                         : false
-            const hit = b.z <= 8 && Math.abs(e.x - b.x) <= def.reach + 4 && Math.abs(e.y - b.y) <= 8 && b.state !== 'grabbed'
+            const hit = zRel && Math.abs(e.x - b.x) <= def.reach + 4 && Math.abs(e.y - b.y) <= 8 && b.state !== 'grabbed'
             if ((hit || extra) && b.inv <= 0 && b.state !== 'dying' && gs.mode === 'play') {
                 if (!hit && kind === 'whip') e.lash = CFG.whipFlash   // the crack lands WITH the bite
                 hitSeat(gs, b, CFG.seatMelee)   // #8969: every melee wear takes one unit of the meter
@@ -2744,7 +2837,7 @@ function updateEnemy(gs, e) {
         // holding Billy; the escape/timeout is resolved in updateBilly
         e.face = Math.sign(b.x - e.x) || e.face
         const drag = clamp(b.x - e.face * 10 - e.x, -1, 1)
-        if (!blocked(gs, e.x + drag, e.y, rad)) e.x += drag
+        if (!blocked(gs, e.x + drag, e.y, rad, e.lvl)) e.x += drag
         break
     }
     case 'stagger': {
@@ -2802,12 +2895,13 @@ function updateEnemy(gs, e) {
         break
     }
     }
-    e.y = clamp(e.y, DEEP_TOP, DEEP_BOT)
+    e.y = clamp(e.y, DEEP_TOP, bandBot(e.lvl))   // #12691: the roof plane stops at the facade's lip
     // #8288: the held man's position is the grip's lock, and the flung body
     // is the kb slide's own law (blocked() holds it at wood) — neither is
-    // pushed by the pocket law.
+    // pushed by the pocket law. #12691: a body ON the wood pins its own
+    // place — the pocket law has nothing to say about a climber.
     if (e.state !== 'dying' && e.state !== 'down' && e.state !== 'getup'
-        && e.state !== 'held' && e.state !== 'flung') stuckFree(gs, e, rad)
+        && e.state !== 'held' && e.state !== 'flung' && e.state !== 'climb') stuckFree(gs, e, rad)
     // #2935 field bounds: a thug that has entered the screen LIVES inside it —
     // the thrower-retreat margins (camX±16) are the arena for every engaged
     // state. Knockback presses a body against the wall of the screen; nothing
@@ -2845,6 +2939,11 @@ function clearField(gs) {
         p.state = 'idle'; p.stateT = 0; p.z = 0; p.zv = 0
         p.knock = 0 // #2874: the second wind walks on immediately — no stale beat
         p.inv = CFG.respawnIFrames
+        // #12691: a seat that cleared the stage ON the roof or the wood comes
+        // back to the street — the level fields reset with the feet, or the
+        // spawn point would read at z=44 over the asphalt. (y stays: the deep
+        // band is legal street at any x outside the footprint.)
+        p.lvl = 0; p.onLadder = false; p.climb = 0
         p.grabFrom = null
         p.x = p.tag === 'billy' ? 24 : 40 // #10252: the cabinet's spawn order — P1 (Billy) left, P2 (Jimmy) right
     }
@@ -3142,7 +3241,10 @@ export function step(gs, pad = {}, pad2 = {}) {
             }
             if (!done && gs.mode === 'play') {
                 for (const p of activeFighters(gs)) {
-                    if (p.inv <= 0 && p.z <= 6 && Math.abs(pr.x - p.x) <= 10 && Math.abs(pr.y - p.y) <= 7) {
+                    // #12691: the cast fights its own level — a street blade
+                    // never cuts a roof fight, and the magazine's y-law already
+                    // spares the plane; the level gate makes it explicit.
+                    if (p.inv <= 0 && p.z <= 6 && (pr.lvl || 0) === (p.lvl || 0) && Math.abs(pr.x - p.x) <= 10 && Math.abs(pr.y - p.y) <= 7) {
                         // #8969: the magazine skips the meter — the cabinet's
                         // instant death, gun or blade alike for the bank; thrown
                         // steel and hurled heavy take units of health instead.
@@ -3188,6 +3290,7 @@ export function step(gs, pad = {}, pad2 = {}) {
             if (!done) {
                 for (const e of gs.enemies) {
                     if (e.state === 'dying' || e.state === 'down' || e.inv > 0) continue
+                    if ((pr.lvl || 0) !== (e.lvl || 0)) continue   // #12691: the heave fights its own level
                     if (pr.hits.includes(e.id)) continue
                     if (Math.abs(pr.x - e.x) <= 10 && Math.abs(pr.y - e.y) <= 7) {
                         hurtEnemy(gs, e, pr.dmg, true, undefined, pr.side, 'prop')
@@ -3206,6 +3309,7 @@ export function step(gs, pad = {}, pad2 = {}) {
             pr.fuse -= 1
             for (const e of gs.enemies) {
                 if (e.state === 'dying' || e.state === 'down' || e.inv > 0) continue
+                if ((pr.lvl || 0) !== (e.lvl || 0)) continue   // #12691: the powder fights its own level
                 if (Math.abs(pr.x - e.x) <= 10 && Math.abs(pr.y - e.y) <= 7) { done = true; break }
             }
             if (!done) {
@@ -3217,6 +3321,7 @@ export function step(gs, pad = {}, pad2 = {}) {
         } else {
             for (const e of gs.enemies) {
                 if (e.state === 'dying' || e.state === 'down' || e.inv > 0) continue
+                if ((pr.lvl || 0) !== (e.lvl || 0)) continue   // #12691: the blade fights its own level
                 if (Math.abs(pr.x - e.x) <= 10 && Math.abs(pr.y - e.y) <= 7) {
                     hurtEnemy(gs, e, CFG.knifeDmg, true, undefined, pr.side)
                     gs.events.push(blue(pr.side, 'knife_hit'))

@@ -173,6 +173,12 @@ export default function DoubleDragon() {
             grabbed: () => audioController.playTone(90, 0.16, 'sawtooth', 0.14),
             struggle: () => audioController.playNoise(0.03, 0.05),
             escape: () => audioController.playSweep(300, 700, 0.12, 'square', 0.12),
+            // #12691: the wood's own voices — the grab is a short grip snap
+            // under a low tone (hands closing on steel/wood), the dismount a
+            // step-down sweep (feet finding the level again). Both seats and
+            // both directions share the pair: the climb is one commitment.
+            climb_grab: () => { audioController.playTone(120, 0.06, 'square', 0.11); audioController.playNoise(0.04, 0.06) },
+            climb_off: () => audioController.playSweep(320, 160, 0.09, 'square', 0.09),
             // #8288: the close play's own voices — the hair-grab snaps tight
             // on the contact, the knee is a short snap under the hold, the
             // shoulder's release is a heavy sweep out, the uppercut RISES with
