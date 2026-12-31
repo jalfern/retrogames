@@ -1,51 +1,52 @@
-# STATE — forge lane b (M3 Studio 2), session 2026-12-30 → 31, 3h box — one ship
+# STATE — forge lane d (M5 Studio 2), session 2026-12-30 → 31, 3h box — one ship
 
 ## Shipped this session
 
-### PAPERBOY: the demo rides the course + WATCH gets its course seat (#12724 slice 4 → PR #12753)
+### PAPERBOY: paper resupply on the route (#12763 → PR #12765)
 
-- **The build.** Slice 4 of #12724 closes the issue: the attract demo now
-  RIDES the training course once per loop — on the final stageclear only, as
-  the end-of-day showpiece — and the WATCH autopilot gets a course seat at
-  the start line. Mid-stage clears keep the banner-only behavior; the win
-  sweep yields (`!cg` guard) and the course end restarts the loop, so the
-  demo never ends.
-- **Seat rule.** Seatable when `cg.tick <= SEAT_GRACE (180)` AND
-  `cg.s < COURSE_PLAN[0].throwS (300)` AND `!courseDrove` — a fresh
-  `makeCoursePolicy()` at seat; the watcher steps the course to its end,
-  then steps off. Off the line Y honestly declines. `cg !== ridden || !cg`
-  auto-unwatches.
-- **One defect caught by smoke.** The course HUD read `SMASHED undefined` —
-  `gs.broken` is undefined on `cg` (the course keeps no breakage ledger).
-  HUD chip + QA probe now read 0 on the course. No sim change; the pinned
-  witness hash `e48dd411` untouched.
-- **paperplay fixed.** The win-close block was stale since slice 3 (every
-  play-mode stageclear now enters the course, so its walk to the finish ended
-  mid-course and the swell/silence checks could never see the close). It now
-  plays the shipped flow: win event → course handoff → Y seats the fresh
-  course → witness line rides to course-clear → winClose → fanfare → over.
-  38/38, zero page errors.
-- **Gates.** papercheck 616/616 plain + `--mutate` 638/638 (mutation #11:
-  gravity up, witness line cannot ride — caught); eslint clean; build clean;
-  lint trio 0 errors; `watchcheck --only paperboy` all green incl. 4 new
-  course-seat pins; browser smoke ALL GREEN — demoRode, rideMusic
-  paperboyCourse, maxDelivered 15, loopRestarted+loopAlive, seated,
-  seatRodeToEnd, watchSteppedOff, lateSeatRefused, SMASHED chip 0 on course.
+- **The build.** The 1989 cabinet's mid-route bundles are back: four tied
+  stacks of papers stand on the walk between doorways on every route
+  (`bundles: [{s, side}]` in levels.js, alternating sides, spread across the
+  ride), and riding over one resets the stack to the stage's full deal. A
+  catch, never a crash; one chance per stack; papers only ever move TOWARD
+  full, so `stateHash` carries the collection through `papers` with no bundle
+  term and every witness hash stays byte-identical. Render: cream sheets,
+  shaded bottom, red strap at proj() scale in the crate's pixel language;
+  collect = rustle + lifting blip + PAPERS RESTOCKED toast + cream burst;
+  the attract copy teaches it.
+- **Placement law.** Every bundle s is pinned clear of houses (40u), dogs
+  (80u), carts (80u) and crates (40u) by papercheck's BUNDLES section, sides
+  must alternate, and the stack stands on the walk band (54 < |x| < 70).
+- **One honest harness note.** The zero-spare slack audit now runs with
+  resupply OFF: the solver's kerb-hug line rides out to ±62 past a lunging
+  dog and collects the walk bundles, so with spares at zero the audit would
+  measure the refuel instead of the route's own paper budget. The bundle
+  mechanic is pinned in BUNDLES; the budget proof stays a budget proof.
+- **Gates.** papercheck 1132/1132 + `--mutate` 1156/1156 (mutant 12:
+  `bundleGrabS=0`, the resupply is scenery — caught); paperplay 38/38;
+  attractcheck 730/730; eslint clean on all six files; lint trio 0 errors;
+  build clean; a 1280x720 shot mid-ride shows the stack standing on the walk.
+- **One CI lesson.** The first push died on `static`: attractcheck's
+  44-char one-line rule rejected the new copy (51 chars). Shortened to 42,
+  re-gated locally (attractcheck + papercheck + eslint), amended, re-pushed.
+  Read the check's cap before writing copy a gate measures.
 
 ## Next in the queue
 
-- **PAPERBOY polish candidates**: settled.json check before filing anything
-  new (the issue's own scope is done; any follow-up needs a fresh issue).
-- **#12697 (GRIND CITY ground default)** is AWAITING with deadline
-  2027-01-01 — do not wait; the sweep takes the default.
+- **PAPERBOY's remaining honest gaps** (README, ranked): the week structure /
+  difficulty choice / route map; the thin hazard roster (dogs, carts, crates
+  vs the cabinet's nine families); mailbox-vs-doorstep targeting (the original
+  pays the mailbox more). The ladder's weakest-stage picker leads here next.
+- **#12697 (GRIND CITY ground default)** and **#12680 (Grind City scouting
+  direction)** are AWAITING with deadlines — do not wait; the sweep takes the
+  defaults.
 - No `feedback` player bugs claimed this session (other lanes own them).
 
 ## Open questions
 
-- None filed this session. Carried (links only, #605): **#12697** GRIND
-  CITY ground default (A/B/C, deadline 2027-01-01 — the sweep takes the
-  default), **#12680** Grind City round direction. The rest belong to other
-  lanes (#9065 lane:qa, #10078/#9840 manual). #12724's demo-rides question
-  resolved in-slice: the demo rides on the final stageclear.
+- None filed this session. Carried (links only, #605): **#12697** GRIND CITY
+  ground default (deadline 2027-01-01 — the sweep takes the default),
+  **#12680** Grind City round direction. The rest belong to other lanes
+  (#9065 lane:qa, #10078/#9840 manual).
 
-DEPTH: lane=b work=#12724 peak=83230 compactions=6
+DEPTH: lane=d work=#12763 peak=217664 compactions=1
