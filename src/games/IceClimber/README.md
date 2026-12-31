@@ -345,10 +345,30 @@ plus phone portrait 390×844 and landscape 844×390 with trusted CDP touch
   grab lands with a warm chip burst beside the jingle. Draw-only: `sim.js`'s
   grab law, band fence and difficulty are untouched; `icecheck` passes
   181/181 on the new draw code.
-- **OPEN (phone, portrait).** The P2 cross + JUMP face (y 728–812) sit on
-  top of the canvas floor band where the opening walk happens — translucent
-  pads over the action the pads exist to control (#4646/#4331 family;
-  landscape is clean).
+- **SHIPPED (#12842, this PR).** The phone-portrait P2 cross + JUMP face
+  (y 728–812 at 390×844) sat on top of the canvas floor band where the
+  opening walk happens — translucent pads over the action the pads exist to
+  control (#4646/#4331 family; landscape was clean). **Built this round:**
+  the stage reserves the pad band instead of being overlaid by it — the
+  wrapper carries `paddingBottom: var(--vcpad-h, 0px)` (VirtualControls
+  #8920) and the fit subtracts the content-box padding (BlobBattle #11560
+  pattern), so the canvas — floor band included — sits above the thumbs on
+  touch portrait. A `ResizeObserver` on the wrapper re-fires the fit when
+  `--vcpad-h` lands or leaves: the pad unmounts on attract/pause and the
+  canvas reclaims the full height there. Two laws rode along: (1) the
+  shared measure — `publish()` saw the bar rect and fixed *siblings*, but
+  the local-2P cluster is a fixed *child* of the bar and overhung it 18px,
+  so the band stopped short of the pads it was reserving for; `publish()`
+  now scans `[data-vc="p2pad"]` descendants too (landscape's #10073 release
+  branch returns before the scan, and no other title draws a secondPad —
+  every other game is byte-identical). (2) the narrowed column wrapped the
+  HUD chip row inside its chips; `applyColumn` now measures the single-line
+  need (`max-content`) and keeps it centered on the column where the column
+  cannot carry it, falling back to the column width (wrap, never clip) when
+  even the viewport cannot hold it. Verified at 390×844, 375×667 and
+  320×568 portrait (canvas bottom == P2 cluster top, one-line HUD) with
+  844×390 landscape and desktop unchanged; `icecheck`, `iceplay`,
+  `padfitcheck`, eslint and build green.
 - **OPEN.** The blizzard's last quarter announces itself with a red chip and
   faint snow streaks only — the most dangerous minute of a mountain is the
   quietest-looking (shot 26).

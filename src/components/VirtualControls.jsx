@@ -543,6 +543,16 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                 }
             }
             let top = el.getBoundingClientRect().top
+            // #12842 — the local-2P cluster is a FIXED CHILD of the bar (it
+            // floats bottom-centre over the playfield), so the bar's own rect
+            // misses its overhang: on a 390x844 phone the P2 cross + J measured
+            // 18px ABOVE the bar top and the reserved band stopped short of it,
+            // leaving the pad over the game's floor band. Any fixed descendant
+            // counts — only 2P titles draw one, every other game is byte-identical.
+            for (const d of Array.from(el.querySelectorAll('[data-vc="p2pad"]'))) {
+                const dr = d.getBoundingClientRect()
+                if (dr.height > 0 && dr.top < top) top = dr.top
+            }
             // The #4323 type chip rides fixed ABOVE the bar; it is chrome too —
             // a game lifting its copy above --vcpad-h must clear the chip, not
             // sit under it. Any fixed sibling in the lower half of the screen
@@ -1909,7 +1919,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
 
                 {/* Second-player pad (local 2P titles) */}
                 {secondPad && (
-                    <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 flex items-end gap-2 pointer-events-auto">
+                    <div data-vc="p2pad" className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 flex items-end gap-2 pointer-events-auto">
                         <button className={`w-10 h-10 rounded-lg flex items-center justify-center select-none backdrop-blur-sm border border-white/10 text-white/80 font-bold transition-colors ${isHeld(p2Code('left')) ? 'bg-neutral-600/90' : 'bg-neutral-700/50'}`} {...p2Bind('left')}>◀</button>
                         <div className="flex flex-col gap-1">
                             <button className={`w-10 h-10 rounded-lg flex items-center justify-center select-none backdrop-blur-sm border border-white/10 text-white/80 font-bold transition-colors ${isHeld(p2Code('up')) ? 'bg-neutral-600/90' : 'bg-neutral-700/50'}`} {...p2Bind('up')}>▲</button>

@@ -131,15 +131,38 @@ const IceGame = () => {
         if (!wrap) return
         const r = wrap.getBoundingClientRect()
         if (!r.width || !r.height) return
-        const sc = Math.min(r.width / VIEW_W, r.height / VIEW_H)
+        // #12842 — the stage reserves the pad band (--vcpad-h) as bottom
+        // padding, so the column the HUD rides is the canvas INSIDE that
+        // content box, not the viewport-tall box: same sc the fit uses.
+        const pad = parseFloat(getComputedStyle(wrap).paddingBottom) || 0
+        const sc = Math.min(r.width / VIEW_W, (r.height - pad) / VIEW_H)
         const colW = VIEW_W * sc
         const colL = (r.width - colW) / 2
         const colR = r.width - colL - colW
         const row = hudRowRef.current
         if (row) {
-            row.style.left = `calc(${colL}px + 0.75rem + var(--sal, 0px))`
-            row.style.width = `calc(${colW}px - 1.5rem - var(--sal, 0px) - var(--sar, 0px))`
+            const left = `calc(${colL}px + 0.75rem + var(--sal, 0px))`
+            const width = `calc(${colW}px - 1.5rem - var(--sal, 0px) - var(--sar, 0px))`
+            row.style.left = left
+            row.style.width = width
             row.style.right = 'auto'
+            // #12842 — the pad-band reserve narrowed the column and the chip
+            // row wrapped INSIDE its chips (the level chip went two-line at
+            // 390x844). Measure the single-line need and let the row keep it,
+            // centered on the column, where the column cannot carry it: the
+            // column law bends to legibility, never the reverse. The narrow
+            // desktop window gets the same mercy (its wrap predates the
+            // reserve). Clamped so a very narrow viewport keeps the row on
+            // screen instead of centering it into the letterbox clip.
+            row.style.width = 'max-content'
+            const need = row.offsetWidth
+            if (need > colW - 24 && need <= r.width - 8) {
+                const centered = colL + (colW - need) / 2
+                row.style.width = `${need}px`
+                row.style.left = `calc(${centered}px + var(--sal, 0px) - var(--sar, 0px))`
+            } else {
+                row.style.width = width
+            }
         }
         // max() so the chrome rail only pushes the pill in when the rail is
         // WIDER than the column gutter (phone); on desktop the column edge wins
@@ -1197,12 +1220,29 @@ const IceGame = () => {
         const resize = () => {
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
-            const sc = Math.min(r.width / VIEW_W, r.height / VIEW_H)
+            // #12842 — fit against the stage MINUS the pad band (--vcpad-h,
+            // published by VirtualControls #8920): the canvas floor band — the
+            // strip the opening walk happens on — sits above the thumbs
+            // instead of under them. The pad owns the bottom band on touch
+            // phones (the #4646/#4331 family law); landscape phones release it
+            // (#10073) and desktop keeps the column above the pad bar too.
+            // The pad unmounts on attract/pause and the property leaves with
+            // it (#8920), so the canvas reclaims the full height there;
+            // --vcpad-h lands ~1 rAF after the pad mounts (#9218), hence the
+            // ResizeObserver below (BlobBattle #11560).
+            const pad = parseFloat(getComputedStyle(wrap).paddingBottom) || 0
+            const sc = Math.min(r.width / VIEW_W, (r.height - pad) / VIEW_H)
             canvas.style.width = `${VIEW_W * sc}px`
             canvas.style.height = `${VIEW_H * sc}px`
             applyColumn()
         }
         window.addEventListener('resize', resize)
+        // #12842 — the content box changes when --vcpad-h lands or leaves and
+        // the wrapper's border box (inset-0) never does; ResizeObserver's
+        // default box is the CONTENT box, so this re-fires the fit on pad
+        // mount/unmount without a window resize event.
+        const ro = new ResizeObserver(resize)
+        ro.observe(wrap)
         resize()
         raf = requestAnimationFrame(frame)
 
@@ -1342,6 +1382,7 @@ const IceGame = () => {
             window.removeEventListener('blur', onBlur)
             window.removeEventListener('pointerdown', onPointer)
             window.removeEventListener('resize', resize)
+            ro.disconnect()
             cancelAnimationFrame(raf)
             canvas.remove()
         }
@@ -1356,7 +1397,12 @@ const IceGame = () => {
     const play = screen === 'play'
     return (
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
-            <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
+            {/* #12842 — the pad band is RESERVED, not overlaid: --vcpad-h
+                (#8920) is the pad's measured height, and the flex centering
+                puts the canvas inside the content box above it, so the floor
+                band — the opening walk — never sits under the P1 bar or the
+                P2 cluster (phone portrait measured 116px of overlap). */}
+            <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" style={{ paddingBottom: 'var(--vcpad-h, 0px)' }} />
 
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
                 <div ref={hudRowRef} className="absolute flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(4.9rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
