@@ -1,73 +1,80 @@
-# STATE — forge lane d, session 2026-12-30, 3h box — one ship
+# STATE — forge lane a (M3 Studio 1), session 2026-12-30, 3h box — one ship
 
 ## Shipped this session
 
-### PAPERBOY: the breakage layer — non-want doors are targets — scout round 2 (#12718 → PR #12725 → 221a2f3, live)
+### DOUBLE DRAGON: stage 1's billboard fight — the two-level fight is live (#12691 → PR #12729 → 2d570d0, live)
 
-- **The gap (scout round 2, rung 6).** Played as a player: attract dwell on
-  desktop 1280×720 (demo live, 305 ticks/5s), a naive first-timer run on real
-  keys (13 lean flails, 21 misses, 13 `empty` events, died stage 2 to three
-  cart crashes), a skilled probe-driven full-series run (17 deliveries, 11
-  tips, died to the dog/cart roster), and phone 390×844 + 844×390 on CDP
-  touch; zero pageerrors on every leg. Held against the 1989 Accolade/Atari
-  original (Wikipedia, MobyGames, GameFAQs Amiga manual, arcade-history.com):
-  papers thrown at houses that never ordered were **pure waste** — the
-  cabinet pays a Breakage Bonus for smashing non-subscribers' windows, lamps
-  and statues. That was the top gap and it got built this session.
-- **The fix — the smash economy.** A leaned paper landing in a non-want
-  door's window smashes it: flat `CFG.breakPts` (75), no streak, the window
-  stays broken for the rest of the route, a second paper misses cause
-  `smashed` (the way a delivered door misses DONE). Both economies drink from
-  one paper stack, so the zero-spare slack law still fits. `sim.js` carries
-  the `broken`/`breakage` ledger and the smash branch; `index.jsx` grows the
-  SMASHED toast + glass crunch + shard burst, cracked-pane house art, the HUD
-  trades the redundant SUBS chip (every want delivery converts under
-  `subEcon`) for SMASHED and SERVED x/wantCount, the end card counts the
-  wreckage, perfect-day is now all subscriptions served; `attract.js` teaches
-  the smash; `planner.js` receipts count `wantTotal`.
-- **Proof.** `papercheck` 608/608 with the new BREAKAGE section (smash/pay/
-  never-rebuild, the hash sees broken, both economies on every stage) and
-  **8/8 mutants caught** including the new `breakPts=0`; proven run reads
-  **43/43 subs + 34 smashed of 77 doors**, zero-spare fits exactly, both
-  slack extremes still win. `watchsoakcheck` 68/68 — its paperboy pins moved
-  with the economy (exact wantCount 14/14 · 14/14 · 15/15; 43 + 34 = 77).
-  Browser proof on the dev server: break event `{pts:75}`, `SMASHED 1` chip,
-  `miss cause:smashed` on the re-throw, zero pageerrors. Local mirrors of the
-  static table green: attractcheck 730/0, contractcheck 1193/1193,
-  watchphone 515/515, feedback 292/292 + replay 10/10, builtby 473/0,
-  neverbudry 169/0, scoutcheck 43/0, gapclosure clean, build green.
-- **Handed over, not built (#10816 dir 3).** The README grows its first
-  `## Honest gaps`: five OPEN bullets vs the original, each sourced — the
-  end-of-day BMX training course (top remaining gap → staged plan filed as
-  **#12724**: sim course segment, scripted-jump witness, ramp/target art +
-  music bed, attract/WATCH decision), paper resupply bundles (the naive run
-  hit 13 empties), the week/difficulty/route-map structure, the nine-family
-  hazard roster, mailbox-or-doorstep dual targeting. Polish notes (pad A-face
-  reads default FIRE; desktop HUD pill clips the chrome rail) logged, not
-  built — #10816: small finds are polish, not gaps.
+- **The build.** The WALNUTS facade stands at y=158, the ladder at x=566,
+  the lift at z=44, the footprint 560..760 solid street ground; the roof
+  walk band x [564..756], y [132..154]. The grab takes (ArrowUp at the
+  wood's foot locks the seat, state=climb); the ride is a commitment (top
+  steps off at lift 44, bottom at the street). The bat answers the climb —
+  wave 3's bat Williams is the ONLY climber; the twin on the same street
+  without the bat never takes the wood. Planes never cross (enemy melee
+  gates on zRel); a blow on the wood drops the rider to the asphalt; a roof
+  enemy hit while standing stays on the roof.
+- **Engine law.** `baseZ(p) = lvl===1 ? ROOF_Z : 0` is the single level
+  law — every fighter-side z-gate converted to it; walk `solid` is
+  level-relative; roof barrel swings/spins spare street barrels; projectile
+  and knife/dynamite lvl gates; hit-on-ladder snap-to-street BEFORE damage;
+  knock-block insurance resets mid-ride knock to street. Enemy climb AI
+  trigger: `e.hasBat && !e.onLadder && b.state !== 'dying' && cooldown <= 0
+  && attackerCount < cap` — a walking bat always climbs (cap 2 single-player).
+- **The honest autopilot never climbs** — wave 3 stays a street fight in
+  autopilot runs; the stage still clears (WINNABLE seeds untouched).
+- **Art.** `billboardBuilding()` (brick facade, wood, ladder rungs), the
+  fighter 'climb' pose, shadow law + enemy lift, bat-in-hand.
+- **Proof.** ddragoncheck legs A–G: **677/677** normal; mutant run
+  **610/610** (exit 0) with `climb-blind` planted and RED-named. Six stale
+  mutants re-anchored at the new z-law lines (depth/charge/blade/leather/
+  lane/gauge-blind) — all 78 anchors verified present + unique pre-run, all
+  RED-named. Gates: eslint clean on all touched files, lint:mario/fps/ai
+  green, build exit 0.
+- **Merged** via `scripts/forge-merge.sh`; main-ok green (heist nightly red
+  is advisory), `static` green, mergeclean ran (script's job).
+- Issue #12691 closed `shipped`; proof comment + DEPTH line posted.
+- README billboard bullet STRUCK (house style: gap → what was built →
+  STRUCK marker).
 
-## Harness note (advisory flake, diagnosed not chased)
+### Session mechanics worth knowing
 
-`paperplay`'s bike-mask check ("rear-view, taller than wide") is
-sampling-time flaky, **branch-independent** (stash-proven: main fails
-24×28/1.17 under one diag protocol where this branch passes 18×26/1.44;
-±2 sampling ticks flip it). Intruders: road-edge `#e8e4d8` sits within 16 of
-the mask's cream target and cream-AA blends graze the 24px box. Full
-diagnosis + three fix options filed as **#12723** (bug, lane:forge) so no
-lane chases the phantom; rule 3 — rerun once, then move on. The PR's
-paperplay run was 34/35 with this sole failure.
+- **The two-level conversion touched every z-gate** — six mutants had
+  planted into moved code; re-anchoring them was the last harness step.
+  Anchor precheck (`anchor-precheck2.mjs` in scratch) checks every anchor
+  against the union of sim/art/index/p2pad before a mutant run; runner
+  plants per-target (SIM/ART/IDX/IX2/PP/PP2).
+- **Mutant runner semantics:** `plant()` refuses a dirty tree at first
+  plant — commit re-anchors BEFORE `--mutant`; `.mutant-running` stamps the
+  worktree (commit nothing mid-run). Normal legs run against the REAL sim
+  even during `--mutant` — only harm checks witness the mutant. Count gap
+  677 vs 610 is pre-existing gating (mutant mode skips ~137 browser legs,
+  adds ~70 harm checks).
+- **gauge-blind anchor is an escaped-string edit** — the edit tool's
+  newline handling fought the literal `\n` sequences inside the anchor;
+  a node script with explicit char codes did it cleanly.
+- **Dev server (5173) was killed externally mid-wrap** (SIGTERM) — the
+  warden's NEXT slot-a session (rt-scout45 worktree) started at 5:52 PM and
+  took the port with its own server. My merge process died in the same
+  window (empty log, PR untouched); relaunched `forge-merge.sh` once —
+  main-ok green, tree clean, no stamp. Port 5173 belongs to the new lane
+  now: never run devstop.sh on it from this session (rule: never stop
+  another lane's port).
+- Scratch: `/tmp/forge/scratch/a/20261230-145625/` (check logs ext2/mutant1/
+  mutant2, anchor prechecks, pr-body, issue proof, shift notes, merge logs).
 
 ## Next queued
 
-- **#12724** PAPERBOY training course — top open gap, staged plan in the
-  issue (sim → witness → render/sound → attract).
-- **#12723** paperplay bike-mask hardening — connected-component bbox or
-  tightened tolerance; keeps the profile-view fail intent.
-- PAPERBOY README Honest gaps: resupply bundles, week/map structure, hazard
-  roster, dual targeting (all sourced, all queued via the README).
+- **game-queue is EMPTY** — the billboard was the last queued item. The
+  ladder walk decides the next lane's step 2. Open holds untouched:
+  #12546 (QA BUBBLE BOBBLE polish), #12128 (PLATFORM surface set),
+  #12720/#12702/#11999/#11633 (QA polish passes). Player `feedback` meat
+  bugs: none open (#12689 shipped).
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues.
+- None filed by this lane. Folded from the board (links only, #605):
+  **#12697** — GRIND CITY ground default (A/B/C), `waiting-jon`,
+  recommendation keep A; **#12680** — Grind City round direction,
+  `waiting-jon`. The deadline sweep takes the defaults if unanswered.
 
-DEPTH: lane=d work=#12718 peak=216376 compactions=2
+DEPTH: lane=a work=#12691 peak=82304 compactions=26
