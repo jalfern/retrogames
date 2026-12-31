@@ -555,11 +555,12 @@
     ]
   },
   "Outpost": {
-    "last": "2026-12-25T05:43:16Z",
+    "last": "2026-12-31T05:30:00Z",
     "found": 3,
-    "note": "scout (SCOUT OUTPOST round 1, #11003, slot e): played as a player - attract dwell (live demo, one cycling message, the sealed beacon room s > visible), a desktop run with designated DIG + FARM and a NOTROCK deny flash (red tile + reason, SEEN), the autopilot proven run to the WIN card (BEACON LIT, depth 3, tick 1938, 4 dwarves), and phone 390x844 on real CDP touch (tap-to-start into play, the D-pad + T + FIRE pad, a designated job); zero pageerrors on every leg. Found 3, top BUILT same session: phone-portrait readability - the un-wrapping HUD chip row runs out under the WATCH pill (JOBS clipped at 390px) and the bottom-2 legend sits inside the 212px --vcpad-h pad band (D-pad + T/FIRE cover beacon/bush); built: the row wraps and the legend lifts above --vcpad-h on portrait, desktop byte-identical. Logged not built: the pad A face reads FIRE but its verb designates (mislabel); a designation/rally cannot be cancelled (first tap is the last word). Ruled out by play, not filed: deny feedback (red flash + reason), audio on every action, the win card ledger line, attract cycling, the legend play-scale tints.",
+    "note": "scout (SCOUT OUTPOST round 2, #12766, slot e): played as a player - desktop 1280x720 attract dwell (demo tick advances), a naive real-keys run (DIG posted on rock and marked x, farm-on-rock denial flashed NOTROCK, colony idled at JOBS 0 after the start bushes with hunger creeping), the driven full run to the WIN card (depth 3, 4/4 alive, tick 2281) and phone 390x844 + 844x390 on CDP touch (tap-to-start, dpad walk, A posts, T cycles); zero pageerrors on every leg. Found 3, two BUILT same session: (1) landscape 844x390 hid half the glyph legend behind the d-pad's right arm and the T/A buttons - below lg the legend is now a centered column in the free middle band, 3 outpostplay landscape pins; (2) the pad A face read FIRE in a game with no firing (round-1 open bullet, confirmed on a touch page) - registry aLabel POST + an outpostplay face pin; (3)+(4) OPEN: hunger has no readable ramp (the red @ fires only at hunger 100, the crisis tick - the 800-tick climb reads white) and a FARM designation leaves no mark on the map (DIG posts an x, FARM posts nothing until planted). Also fixed the plumbing that hid this shelf from the picker: the README section was 'Known, honest gaps', which parseGaps never sees (#7294) - renamed 'Honest gaps' and the round-1 portrait bullet marked CLOSED (#11003) so the ladder can route the open list.",
     "issues": [
-      "#11003"
+      "#11003",
+      "#12766"
     ]
   },
   "SpyHunter": {
