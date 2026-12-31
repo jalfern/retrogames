@@ -52,7 +52,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, ENDING, endingPages, skipEnding, TIP, TIP_TOUCH, continueRun, makeTable, WEAPON_HASH, bedFor, CLOSERS, loopSpeedMul, spawnEnemy } from '../src/games/DoubleDragon/sim.js'
+import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, ENDING, endingPages, skipEnding, TIP, TIP_TOUCH, continueRun, makeTable, WEAPON_HASH, bedFor, CLOSERS, loopSpeedMul, spawnEnemy, blocked, LADDER_X, FACADE_Y, ROOF_Z, ROOF_X0, ROOF_X1 } from '../src/games/DoubleDragon/sim.js'
 import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT, drawBilly, drawEnemy, drawGrabPrompt, WEAPON_LABEL, WEAPON_INK, FOOD_LABEL, FOOD_INK, ENDING_INK } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
@@ -4274,8 +4274,10 @@ console.log('p2 pad seat (#2860)')
     const src = readFileSync(SIM, 'utf8')
     r.check('#8314 source pin: the air KICK press commits the spin kick with the flip flag',
         src.includes("p.state = 'spinkick'; p.stateT = 0; p.spinFlip = true"), 'air branch')
+    // #12691: "grounded" is now the fighter's own plane — baseZ(p), the roof's
+    // z is ROOF_Z — so the back-heel's grounded-only guarantee rides baseZ.
     r.check('#8314 source pin: the back-heel stays grounded-only — the guarantee by construction',
-        src.includes('if (p.z === 0 && near.length >= 2) {'), 'heel law')
+        src.includes('if (p.z === baseZ(p) && near.length >= 2) {'), 'heel law')
     r.check('#8314 source pin: the butt trigger spends the tap memory inside the window',
         src.includes('gs.tick - p.lastTapT <= CFG.closePlay.tapWindow'), 'tap window')
     r.check('#8314 source pin: the hash carries both tail states',
@@ -4446,6 +4448,221 @@ console.log('p2 pad seat (#2860)')
         silent.length === 0, silent.length ? `silent=${silent.join(',')}` : `${pushed.size} pushed events, all voiced (jab unreachable)`)
 }
 
+{ // #12691: the billboard — the wood, the roof plane, and the two-level fight
+    // The footprint is solid street ground; the roof is a plane you earn with
+    // the wood; the bat Williams is the only climber on the street, and it
+    // answers a seat that climbs. These pins hold every law of that shape —
+    // the climb is a commitment, and the roof is not an escape.
+
+    // the wood's own numbers
+    r.check('#12691 the wood stands at its own numbers — the ladder at 566, the facade at 158, the lift at 44, the footprint 560..760',
+        LADDER_X === 566 && FACADE_Y === 158 && ROOF_Z === 44 && ROOF_X0 === 560 && ROOF_X1 === 760,
+        `LADDER_X=${LADDER_X} FACADE_Y=${FACADE_Y} ROOF_Z=${ROOF_Z} ROOF_X0=${ROOF_X0} ROOF_X1=${ROOF_X1}`)
+
+    // leg A: the climb is a commitment — grab, ride, step off at the top;
+    // the roof carries the body; the wood takes it back down.
+    {
+        const gs = makeGame(3)
+        gs.waveIdx = 99; gs.camLock = true; gs.camX = 387
+        gs.enemies.length = 0; gs.barrels.length = 0
+        const p = gs.billy
+        p.x = LADDER_X; p.y = 164; p.z = 0; p.lvl = 0; p.onLadder = false
+        p.state = 'idle'; p.stateT = 0; p.face = 1; p.inv = 0
+        const ev = {}
+        const tally = () => { for (const name of gs.events) ev[name] = (ev[name] || 0) + 1; gs.events.length = 0 }
+        // the grab: ArrowUp at the wood's foot takes the seat onto the wood
+        step(gs, { up: true }); tally()
+        r.check('#12691 the grab takes — ArrowUp at the wood\'s foot locks the seat onto the wood',
+            p.onLadder && p.state === 'climb' && (ev.climb_grab || 0) === 1 && p.x === LADDER_X && p.y === FACADE_Y,
+            `onLadder=${p.onLadder} state=${p.state} x=${p.x} y=${p.y}`)
+        // the ride up: 40 ticks of climb carry the seat to the roof
+        for (let i = 0; i < 60 && !ev.climb_off; i++) { step(gs, { up: true }); tally() }
+        r.check('#12691 the ride lands on the roof — the top steps off at lift 44, the plane\'s own depth',
+            p.lvl === 1 && p.z === ROOF_Z && p.y === 152 && !p.onLadder && p.state === 'idle' && (ev.climb_off || 0) === 1,
+            `lvl=${p.lvl} z=${p.z} y=${p.y} onLadder=${p.onLadder}`)
+        // the roof carries the walk — the plane\'s band holds the body
+        for (let i = 0; i < 200; i++) { step(gs, { right: true }); tally() }
+        r.check('#12691 the roof carries the walk — the seat crosses the plane and the camera\'s clamp holds it',
+            p.x > 600 && p.x <= gs.camX + W - 8 && p.lvl === 1 && p.z === ROOF_Z,
+            `x=${Math.round(p.x)} lvl=${p.lvl} z=${p.z}`)
+        // walk back to the wood, take it down
+        for (let i = 0; i < 300 && Math.abs(p.x - LADDER_X) > 5; i++) { step(gs, { left: true }); tally() }
+        for (let i = 0; i < 60 && (ev.climb_off || 0) < 2; i++) { step(gs, { down: true }); tally() }
+        r.check('#12691 the wood takes it back down — the bottom steps off at street level, the climb spent',
+            p.lvl === 0 && p.z === 0 && p.y === 164 && !p.onLadder && (ev.climb_grab || 0) === 2 && (ev.climb_off || 0) === 2,
+            `lvl=${p.lvl} z=${p.z} y=${p.y} grabs=${ev.climb_grab} offs=${ev.climb_off}`)
+    }
+
+    // leg B: the roof fight bites at the seat\'s own level — and a swing
+    // never crosses the planes.
+    {
+        const gs = makeGame(3)
+        gs.waveIdx = 99; gs.camLock = true; gs.camX = 387
+        gs.enemies.length = 0; gs.barrels.length = 0
+        const p = gs.billy
+        p.x = 600; p.y = 140; p.z = ROOF_Z; p.lvl = 1; p.onLadder = false
+        p.state = 'idle'; p.stateT = 0; p.face = 1; p.inv = 0
+        const e = mk('williams', 612, 140, { attackCooldown: 99999, rest: { hasBat: false, lvl: 1, onLadder: false, climb: 1, climbDest: 1, z: ROOF_Z } })
+        gs.enemies.push(e)
+        const hp0 = e.hp
+        step(gs, { punch: true })
+        for (let i = 0; i < 20; i++) { step(gs, {}); gs.events.length = 0 }
+        r.check('#12691 the roof fight bites — the punch at the seat\'s own level lands, and the man stays on the roof',
+            e.hp === hp0 - 1 && e.lvl === 1 && e.z === ROOF_Z && !e.onLadder,
+            `hp=${e.hp}/${hp0} lvl=${e.lvl} z=${e.z} onLadder=${e.onLadder}`)
+    }
+    {
+        const gs = makeGame(3)
+        gs.waveIdx = 99; gs.camLock = true; gs.camX = 387
+        gs.enemies.length = 0; gs.barrels.length = 0
+        const p = gs.billy
+        p.x = 600; p.y = 154; p.z = ROOF_Z; p.lvl = 1; p.onLadder = false
+        p.state = 'idle'; p.stateT = 0; p.face = 1; p.inv = 0
+        const e = mk('williams', 612, 158, { attackCooldown: 99999, rest: { hasBat: false, lvl: 0, onLadder: false, climb: 0, climbDest: 0, z: 0 } })
+        gs.enemies.push(e)
+        const hp0 = e.hp
+        step(gs, { punch: true })
+        for (let i = 0; i < 20; i++) { step(gs, {}); gs.events.length = 0 }
+        r.check('#12691 a swing never crosses the planes — the roof punch whooses past the street man below',
+            e.hp === hp0 && e.lvl === 0 && e.z === 0,
+            `hp=${e.hp}/${hp0} lvl=${e.lvl} z=${e.z}`)
+    }
+
+    // leg C: the bat answers the climb — the roof is not an escape.
+    {
+        const gs = makeGame(3)
+        gs.waveIdx = 99; gs.camLock = true; gs.camX = 387
+        gs.enemies.length = 0; gs.barrels.length = 0
+        const p = gs.billy
+        p.x = 620; p.y = 140; p.z = ROOF_Z; p.lvl = 1; p.onLadder = false
+        p.state = 'idle'; p.stateT = 0; p.face = 1; p.inv = 0
+        const bat = mk('williams', 700, 170, { attackCooldown: 0, rest: { hasBat: true, lvl: 0, onLadder: false, climb: 0, climbDest: 0, z: 0 } })
+        gs.enemies.push(bat)
+        let reached = false
+        for (let i = 0; i < 900 && !reached; i++) {
+            step(gs, {})
+            gs.events.length = 0
+            if (bat.lvl === 1 && !bat.onLadder) reached = true
+        }
+        r.check('#12691 the bat answers the climb — the seat on the roof is answered: the bat takes the wood and lands on the plane',
+            reached && bat.lvl === 1 && !bat.onLadder && bat.z === ROOF_Z,
+            `reached=${reached} lvl=${bat.lvl} onLadder=${bat.onLadder} z=${bat.z}`)
+    }
+    {
+        // the twin without the bat never takes the wood — the climb is the
+        // bat-holder\'s answer alone.
+        const gs = makeGame(3)
+        gs.waveIdx = 99; gs.camLock = true; gs.camX = 387
+        gs.enemies.length = 0; gs.barrels.length = 0
+        const p = gs.billy
+        p.x = 620; p.y = 140; p.z = ROOF_Z; p.lvl = 1; p.onLadder = false
+        p.state = 'idle'; p.stateT = 0; p.face = 1; p.inv = 0
+        const twin = mk('williams', 700, 170, { attackCooldown: 0, rest: { hasBat: false, lvl: 0, onLadder: false, climb: 0, climbDest: 0, z: 0 } })
+        gs.enemies.push(twin)
+        let everClimbed = false
+        for (let i = 0; i < 900; i++) {
+            step(gs, {})
+            gs.events.length = 0
+            if (twin.onLadder || twin.lvl === 1) everClimbed = true
+        }
+        r.check('#12691 only the bat climbs — the twin on the same street never takes the wood',
+            !everClimbed && twin.lvl === 0 && !twin.onLadder && twin.z === 0,
+            `everClimbed=${everClimbed} lvl=${twin.lvl} onLadder=${twin.onLadder}`)
+    }
+
+    // leg D: a blow on the wood drops the man — the snap IS the fall.
+    {
+        const gs = makeGame(3)
+        gs.waveIdx = 99; gs.camLock = true; gs.camX = 387
+        gs.enemies.length = 0; gs.barrels.length = 0
+        const p = gs.billy
+        p.x = 576; p.y = 164; p.z = 0; p.lvl = 0; p.onLadder = false
+        p.state = 'idle'; p.stateT = 0; p.face = -1; p.inv = 0
+        const rider = mk('williams', LADDER_X, FACADE_Y, { state: 'climb', attackCooldown: 99999, rest: { hasBat: true, lvl: 0, onLadder: true, climb: 0.5, climbDest: 1, z: 22 } })
+        gs.enemies.push(rider)
+        const hp0 = rider.hp
+        step(gs, { punch: true })
+        for (let i = 0; i < 20; i++) { step(gs, {}); gs.events.length = 0 }
+        r.check('#12691 a blow on the wood drops the man — the rider snaps to the street before the damage claims the state',
+            rider.hp === hp0 - 1 && !rider.onLadder && rider.lvl === 0 && rider.z === 0 && rider.y === 164,
+            `hp=${rider.hp}/${hp0} onLadder=${rider.onLadder} lvl=${rider.lvl} z=${rider.z} y=${rider.y}`)
+    }
+
+    // leg E: the building law — the footprint is solid street ground, the
+    // roof plane is its own world.
+    {
+        const gs = makeGame(3)
+        gs.waveIdx = 99; gs.camLock = true; gs.camX = 387
+        gs.enemies.length = 0; gs.barrels.length = 0
+        r.check('#12691 the footprint is solid street ground — the facade never opens to the street',
+            blocked(gs, 660, 140, 0, 0) === true && blocked(gs, 660, 164, 0, 0) === false,
+            `inside=${blocked(gs, 660, 140, 0, 0)} sidewalk=${blocked(gs, 660, 164, 0, 0)}`)
+        r.check('#12691 the roof plane is its own world — open inside the band, solid off it',
+            blocked(gs, 660, 140, 0, 1) === false && blocked(gs, 500, 140, 0, 1) === true && blocked(gs, 660, 160, 0, 1) === true,
+            `plane=${blocked(gs, 660, 140, 0, 1)} offx=${blocked(gs, 500, 140, 0, 1)} offy=${blocked(gs, 660, 160, 0, 1)}`)
+        const p = gs.billy
+        p.x = 660; p.y = 164; p.z = 0; p.lvl = 0; p.state = 'idle'; p.face = 1; p.inv = 0
+        let inside = false
+        for (let i = 0; i < 300; i++) {
+            step(gs, { right: true, up: true })
+            gs.events.length = 0
+            if (p.x >= ROOF_X0 && p.x <= ROOF_X1 && p.y < FACADE_Y) inside = true
+        }
+        r.check('#12691 the facade holds — walking the street never ends a body inside the footprint',
+            !inside && p.y >= FACADE_Y && p.x >= 690,
+            `inside=${inside} x=${Math.round(p.x)} y=${p.y.toFixed(1)}`)
+    }
+
+    // leg F: the honest autopilot never climbs — wave 3 stocks the bat, the
+    // bat stays a street fight, and the stage still clears.
+    {
+        const gs = makeGame(4)
+        let batSeen = false
+        let batClimbed = false
+        while (gs.tick < 20000) {
+            step(gs, autopilot(gs))
+            gs.events.length = 0
+            for (const e of gs.enemies) {
+                if (e.hasBat && e.state !== 'dying') {
+                    batSeen = true
+                    if (e.onLadder || (e.lvl || 0) === 1) batClimbed = true
+                }
+            }
+            if (gs.mode !== 'play') break
+        }
+        r.check('#12691 the autopilot street fight — wave 3 stocks the bat, the bat never climbs, and the stage clears',
+            batSeen && !batClimbed && gs.mode === 'clear' && gs.bannerKind === 'stage1',
+            `batSeen=${batSeen} batClimbed=${batClimbed} mode=${gs.mode} banner=${gs.bannerKind} tick=${gs.tick}`)
+    }
+
+    // leg G: the source pins — the wave table, the spawn law, the art, the shell.
+    {
+        const simSrc = readFileSync(SIM, 'utf8')
+        const artSrc = readFileSync(new URL('../src/games/DoubleDragon/art.js', import.meta.url), 'utf8')
+        const jsxSrc = readFileSync(new URL('../src/games/DoubleDragon/index.jsx', import.meta.url), 'utf8')
+        const batCount = (simSrc.match(/bat: true/g) || []).length
+        r.check('#12691 the wave table stocks the bat — stage 1 wave 3 is the billboard wave, and no other chapter carries a bat',
+            batCount === 1
+            && /triggerX: 560, spawns: \[\{ kind: 'abobo', side: 'right' \}, \{ kind: 'williams', side: 'left', bat: true \}, \{ kind: 'williams', side: 'right', whip: true \}\]/.test(simSrc),
+            `bat:true count=${batCount}`)
+        r.check('#12691 the spawn law carries the two-level truth — the fields, and the footprint clamp that walks a body out of the solid ground',
+            simSrc.includes('hasBat: false, lvl: 0, onLadder: false, climb: 0, climbDest: 0, z: 0,')
+            && simSrc.includes('if (gs.stage === 1 && e.x >= ROOF_X0 && e.x <= ROOF_X1 && e.y < FACADE_Y) e.y = FACADE_Y + 8'),
+            'spawn fields + clamp')
+        r.check('#12691 the level law is baseZ — every grounded gate reads the seat\'s own plane, never a bare zero',
+            simSrc.includes('const baseZ = (p) => ((p.lvl || 0) === 1 ? ROOF_Z : 0)'),
+            'baseZ')
+        r.check('#12691 the art stands the billboard — the building is drawn, the climb pose exists, the man\'s floor rides his lift',
+            artSrc.includes('function billboardBuilding') && artSrc.includes('billboardBuilding(ctx, camX)')
+            && artSrc.includes("if (pose === 'climb')") && artSrc.includes('let esy = sy - Math.round(e.z || 0)'),
+            'billboard + climb pose + esy')
+        r.check('#12691 the shell reports the climb — probe and state carry the level read, the menu seats the billboard',
+            jsxSrc.includes('billyLvl:') && jsxSrc.includes('billyClimb:') && jsxSrc.includes('climbers:') && jsxSrc.includes('batGoon:')
+            && jsxSrc.includes('window.__ddTest.setup({ billboard: true })') && jsxSrc.includes('opts.billboard'),
+            'hooks + fixture + menu')
+    }
+}
+
 // ------------------------------------------------------------- the mutants ---
 if (MUTANT) {
     const src = readFileSync(SIM, 'utf8')
@@ -4520,6 +4737,27 @@ if (MUTANT) {
                 for (let i = 0; i < 16; i++) { mod.step(gs, {}); gs.events.length = 0 }
                 return e.hp === 5 && e.state !== 'down'
                     ? 'HARM NAMED: the arc bites (9 -> 5) but the man stays on his feet — the bat swings like a wet noodle, the knockdown law forgets the table, and a swung bat becomes a slower, weaker jab: the melee answer loses its authority'
+                    : null
+            },
+        },
+        {
+            // #12691: the bat never answers the climb — the roof becomes a
+            // free escape and the two-level fight turns decorative.
+            name: 'climb-blind',
+            anchor: "        if (e.hasBat && !e.onLadder && b.state !== 'dying' && e.attackCooldown <= 0\n            && attackerCount(gs) < attackerCap(gs)) {",
+            plant: "        if (false) { /* MUTANT(climb-blind): the bat never answers the climb */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(4)
+                gs.waveIdx = 99; gs.camLock = true; gs.camX = 387
+                gs.enemies.length = 0; gs.barrels.length = 0
+                const p = gs.billy
+                p.x = 620; p.y = 140; p.z = 44; p.lvl = 1; p.onLadder = false
+                p.state = 'idle'; p.stateT = 0; p.face = 1; p.inv = 0
+                const bat = { id: 901, kind: 'williams', x: 700, y: 170, face: -1, hp: 4, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasWhip: false, atkKind: null, lash: 0, hasKnife: false, castCooldown: 0, attackCooldown: 0, mirrorCool: 0, tossCool: 1e9, fury: 0, inv: 0, spinHit: false, hasBat: true, lvl: 0, onLadder: false, climb: 0, climbDest: 0, z: 0 }
+                gs.enemies.push(bat)
+                for (let i = 0; i < 900; i++) { mod.step(gs, {}); gs.events.length = 0 }
+                return !bat.onLadder && bat.lvl !== 1
+                    ? 'HARM NAMED: the bat never takes the wood — a seat that climbs out of the street fight is an escape, the two-level fight is decorative, and the billboard wave loses its only law: the climb is a commitment, and the bat-holder answers it'
                     : null
             },
         },
@@ -4712,8 +4950,8 @@ if (MUTANT) {
         },
         {
             name: 'depth-blind',
-            anchor: 'b.z <= 8 && Math.abs(e.x - b.x) <= def.reach + 4 && Math.abs(e.y - b.y) <= 8',
-            plant: 'b.z <= 8 && Math.abs(e.x - b.x) <= def.reach + 4 && Math.abs(e.y - b.y) <= 400 /* MUTANT(depth-blind): the belt axis stops mattering */',
+            anchor: 'zRel && Math.abs(e.x - b.x) <= def.reach + 4 && Math.abs(e.y - b.y) <= 8 && b.state !== \'grabbed\'',
+            plant: 'zRel && Math.abs(e.x - b.x) <= def.reach + 4 && Math.abs(e.y - b.y) <= 400 /* MUTANT(depth-blind): the belt axis stops mattering */',
             harm: async (mod) => {
                 const gs = mod.makeGame(2)
                 gs.billy.inv = 0
@@ -4728,8 +4966,8 @@ if (MUTANT) {
         },
         {
             name: 'charge-blind',
-            anchor: 'b.z <= 6 && Math.abs(e.x - b.x) <= 16 && Math.abs(e.y - b.y) <= 8',
-            plant: 'b.z <= 6 && Math.abs(e.x - b.x) <= 16 && Math.abs(e.y - b.y) <= 400 /* MUTANT(charge-blind): the body-check ignores the belt */',
+            anchor: 'b.z <= baseZ(b) + 6 && (b.lvl || 0) === (e.lvl || 0) && Math.abs(e.x - b.x) <= 16 && Math.abs(e.y - b.y) <= 8',
+            plant: 'b.z <= baseZ(b) + 6 && (b.lvl || 0) === (e.lvl || 0) && Math.abs(e.x - b.x) <= 16 && Math.abs(e.y - b.y) <= 400 /* MUTANT(charge-blind): the body-check ignores the belt */',
             harm: async (mod) => {
                 const gs = mod.makeGame(13)
                 gs.billy.inv = 0
@@ -4760,8 +4998,8 @@ if (MUTANT) {
         },
         {
             name: 'blade-blind',
-            anchor: 'if (p.inv <= 0 && p.z <= 6 && Math.abs(pr.x - p.x) <= 10 && Math.abs(pr.y - p.y) <= 7)',
-            plant: 'if (p.inv <= 0 && p.z <= 6 && Math.abs(pr.x - p.x) <= 10 && Math.abs(pr.y - p.y) <= 400 /* MUTANT(blade-blind): thrown steel ignores the belt */)',
+            anchor: 'if (p.inv <= 0 && p.z <= 6 && (pr.lvl || 0) === (p.lvl || 0) && Math.abs(pr.x - p.x) <= 10 && Math.abs(pr.y - p.y) <= 7)',
+            plant: 'if (p.inv <= 0 && p.z <= 6 && (pr.lvl || 0) === (p.lvl || 0) && Math.abs(pr.x - p.x) <= 10 && Math.abs(pr.y - p.y) <= 400 /* MUTANT(blade-blind): thrown steel ignores the belt */)',
             harm: async (mod) => {
                 const gs = mod.makeGame(41)
                 gs.billy.inv = 0
@@ -5065,7 +5303,7 @@ if (MUTANT) {
         },
         {
             name: 'leather-short',
-            anchor: '? b.z <= 8 && Math.abs(e.x - b.x) <= CFG.whip.reach && Math.abs(e.y - b.y) <= CFG.whip.depth && b.state !== \'grabbed\'',
+            anchor: '? zRel && Math.abs(e.x - b.x) <= CFG.whip.reach && Math.abs(e.y - b.y) <= CFG.whip.depth && b.state !== \'grabbed\'',
             plant: '? false /* MUTANT(leather-short): the whip\'s line goes dark */',
             harm: async (mod) => {
                 const gs = mod.makeGame(5)
@@ -5246,8 +5484,8 @@ if (MUTANT) {
             // #7775 gap 3: the fight's first answer — a man in the lane owns the
             // press. Blind the priority and the hoist eats the swing.
             name: 'lane-blind',
-            anchor: "    if (kind === 'punch' && p.z === 0 && !p.weapon && !enemyInLane(gs, p, CFG.punch.reach, CFG.punch.depth + 2)) {",
-            plant: "    if (kind === 'punch' && p.z === 0 && !p.weapon /* MUTANT(lane-blind): the hoist steals the punch from the fight — no man ever owns the press */) {",
+            anchor: "    if (kind === 'punch' && p.z === baseZ(p) && !p.weapon && !enemyInLane(gs, p, CFG.punch.reach, CFG.punch.depth + 2)) {",
+            plant: "    if (kind === 'punch' && p.z === baseZ(p) && !p.weapon /* MUTANT(lane-blind): the hoist steals the punch from the fight — no man ever owns the press */) {",
             harm: async (mod) => {
                 const gs = mod.makeGame(101)
                 gs.waveIdx = 99
@@ -5360,7 +5598,7 @@ if (MUTANT) {
         {
             // #8969: the meter never slices — every blow is the lethal lie again
             name: 'gauge-blind',
-            anchor: 'function hitSeat(gs, p, dmg) {\n    if (gs.mode !== \'play\' || p.inv > 0 || p.state === \'dying\' || p.state === \'down\') return false\n    p.hp -= dmg\n    // #2882 rides the meter: a slice is still a blow eaten — the shared board\n    // cools its chain and the seat\'s own punch chain cools with it, exactly\n    // as the full stop did before the gauge.\n    gs.chain = 0; gs.chainT = 0\n    p.chain = 0; p.chainT = 0\n    if (p.hp > 0) {\n        // #9084: the breath — a surviving blow buys a flicker, the cabinet\'s\n        // one-at-a-time cadence made flesh. Without it a surround ate the\n        // meter on consecutive ticks (two goons, two units, inv never leaving\n        // zero — the scout\'s head-on probe); with it the pair\'s second swing\n        // flies past and the seat gets a beat to answer. The respawn flicker\n        // (#2874) is the same language, a shorter sentence.\n        p.inv = Math.max(p.inv, CFG.hitIFrames)\n        return true\n    }\n    p.hp = 0\n    playerDies(gs, p)\n    return true\n}',
+            anchor: 'function hitSeat(gs, p, dmg) {\n    if (gs.mode !== \'play\' || p.inv > 0 || p.state === \'dying\' || p.state === \'down\') return false\n    // #12691: a blow on the wood drops the man — detach and snap to the\n    // street BEFORE the wear (the fall IS the hit\'s cost; the seat lands on\n    // the asphalt with the inv flicker, never mid-air over the plane).\n    if (p.onLadder) {\n        p.onLadder = false; p.climb = 0\n        p.lvl = 0; p.z = 0; p.zv = 0\n        p.x = LADDER_X; p.y = 164\n        p.state = \'idle\'; p.stateT = 0\n    }\n    p.hp -= dmg\n    // #2882 rides the meter: a slice is still a blow eaten — the shared board\n    // cools its chain and the seat\'s own punch chain cools with it, exactly\n    // as the full stop did before the gauge.\n    gs.chain = 0; gs.chainT = 0\n    p.chain = 0; p.chainT = 0\n    if (p.hp > 0) {\n        // #9084: the breath — a surviving blow buys a flicker, the cabinet\'s\n        // one-at-a-time cadence made flesh. Without it a surround ate the\n        // meter on consecutive ticks (two goons, two units, inv never leaving\n        // zero — the scout\'s head-on probe); with it the pair\'s second swing\n        // flies past and the seat gets a beat to answer. The respawn flicker\n        // (#2874) is the same language, a shorter sentence.\n        p.inv = Math.max(p.inv, CFG.hitIFrames)\n        return true\n    }\n    p.hp = 0\n    playerDies(gs, p)\n    return true\n}',
             plant: 'function hitSeat(gs, p, dmg) { if (gs.mode !== \'play\' || p.inv > 0 || p.state === \'dying\' || p.state === \'down\') return false; p.hp = 0; playerDies(gs, p); return true /* MUTANT(gauge-blind): the meter never slices — one blade and the bank pays */ }',
             harm: async (mod) => {
                 const gs = mod.makeGame(3)

@@ -4,6 +4,27 @@ Jon's #2795 commission ("both flagships starting with double dragon"), the compl
 Technōs 1987 arcade belt-scroller. Issue: #2807 (S1..S4 — this issue's four stages
 are all shipped). A run now opens the way the arcade did: the kidnapping movie (#2891).
 
+## The look (Rule 1 page — written at the #12691 billboard slice)
+
+- **What the player should remember:** a night suburb brawl under sodium lamps —
+  and the billboard building where the fight climbs a ladder to the roof.
+- **Technique:** native 320x224 pixel sprites; every backdrop band is code-drawn
+  (parallax houses, sagging wires, asphalt grain, lamp pools) — no assets anywhere.
+- **Palette and light:** navy night sky over grey asphalt; sodium-orange lamp
+  pools are the only warm light; moon and stars above. Night because Walnuts
+  Street is after dark in the cabinet, and the lamps are what a street fight
+  reads against.
+- **The one thing that gets real care:** the fighter pose bank — one
+  parameterised body per palette and pose, every state a drawn frame (walk,
+  jump, hurt, down, grab, climb). The billboard slice adds the brick facade,
+  the sign and the ladder the two-level fight stands on.
+- **What it must not look like:** CONTRA (a jungle run-and-gun — it shoots, it
+  has no depth lanes) and SUPER MARIO BROS (bright daylight platforming);
+  DOUBLE DRAGON differs by being a night melee brawler whose dodge is the depth
+  axis and whose stages can stack two fight levels.
+- **Ours:** the pixel bodies, the suburb and the sign are our own design; the
+  1987 cabinet is the bar for feel and depth, never a model sheet.
+
 ## Layout
 
 - `sim.js` — the whole game, DOM-free: waves, enemy FSM (enter/walk/windup/
@@ -913,15 +934,20 @@ of nightly 44762398189).
   right edge at fighter height on the sim's own window (mode play, wave
   down, next wave in the table) — **STRUCK — built this session (#12682)**.
   The big one is recorded open below. Found: 1.**
-- **OPEN — stage 1's billboard fight is single-plane. The 1987 cabinet gives
-  Stage 1 vertical space: a billboard sign with a climbable ladder and a
-  two-level fight, where the bat-wielding Williams climbs after the player
-  (GameFAQs arcade guide). This game has no ladder, no climb, no platform
-  state anywhere in sim or art — a player who knows the arcade looks for the
-  two-level fight and finds one flat street. The build is engine-level
-  (layer state, climb input, AI that answers the climb, depth sort across
-  levels), so round 45 recorded it instead of half-building it (#10816
-  allows the split); #12691 owns the build.**
+- **STRUCK — built this session (#12691, slot a). Stage 1's billboard fight
+  was single-plane; the 1987 cabinet gives Stage 1 vertical space: a
+  billboard sign with a climbable ladder and a two-level fight, where the
+  bat-wielding Williams climbs after the player (GameFAQs arcade guide). The
+  wood now stands: the WALNUTS facade at 158, the ladder at 566, the lift at
+  44, the footprint 560..760 solid street ground. The grab locks the seat to
+  the wood, the ride is a commitment (the top steps off at lift 44, the
+  bottom at the street), the bat answers any climb and only the bat does —
+  the twin on the same street without the bat never takes the wood — a blow
+  on the wood drops the rider to the asphalt, and the roof fight bites at
+  the seat's own level while a swing never crosses the planes. The honest
+  autopilot never climbs and the stage still clears (wave 3's bat waits on
+  the street). Pinned by ddragoncheck legs A–G, 677/677, with the
+  climb-blind mutant as the witness.**
 
 - **Round 44 (2026-12-27, slot c, played as a player, MECHANICS/FELT
   lens) — no new player-visible delta; the kick's gap is a phantom. Found: 0.**

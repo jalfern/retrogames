@@ -5,7 +5,7 @@
 // white gi, Jimmy's red, Williams' green cap, Amon's brown vest, Abobo's
 // slab of charcoal — the 1987 cabinet's own assignment (blue is P1).
 
-import { W, H, DEEP_TOP, DEEP_BOT, rescueReady, ENEMY_DEF, TIP, INTRO, wavesFor, endingPages, ENDING, CFG as SIMCFG } from './sim.js'
+import { W, H, DEEP_TOP, DEEP_BOT, ROOF_X0, ROOF_X1, FACADE_Y, ROOF_Z, LADDER_X, rescueReady, ENEMY_DEF, TIP, INTRO, wavesFor, endingPages, ENDING, CFG as SIMCFG } from './sim.js'
 
 // ------------------------------------------------------------- pixel font ---
 // 5x7, one string per glyph, '#' = ink. Original to this repo (arcade-cabinet
@@ -869,6 +869,110 @@ function drawFactoryFloor(ctx, camX, tick) {
     }
 }
 
+// #12691: the billboard — stage 1's two-level set piece. The footprint is
+// solid street-level (blocked() holds every body outside it below the
+// facade's lip); the roof above is the fight's second level, and the wood at
+// LADDER_X is the only road between them. Paint law: the building rides
+// LAST in the stage-1 background so it covers the sidewalk, grain and street
+// hardware inside the footprint the way a real wall does — entities sort
+// over it by depth, roof men behind street men, both over the brick.
+function billboardBuilding(ctx, camX) {
+    const x0 = ROOF_X0 - camX
+    const x1 = ROOF_X1 - camX
+    if (x1 < -8 || x0 > W + 8) return
+    const wallTop = FACADE_Y - ROOF_Z          // the roof's front edge (screen y)
+    const roofTop = DEEP_TOP - ROOF_Z          // the roof plane's back edge
+    // roof plane — tar and gravel, seeded speckle in the street's own grain
+    // language lifted to the roof; the far parapet reads as one dark line.
+    ctx.fillStyle = '#262230'
+    ctx.fillRect(x0, roofTop, x1 - x0, wallTop - roofTop)
+    for (let i = 0; i < 90; i++) {
+        const gx = x0 + Math.floor(R(i * 17 + 3) * (x1 - x0))
+        const gy = roofTop + 2 + Math.floor(R(i * 29 + 7) * (wallTop - roofTop - 6))
+        ctx.fillStyle = R(i * 31) > 0.5 ? '#302c3c' : '#1c1926'
+        ctx.fillRect(gx, gy, 2, 1)
+    }
+    ctx.fillStyle = '#14111c'
+    ctx.fillRect(x0, roofTop, x1 - x0, 2)
+    // parapet lip at the roof's front edge — moonlit cap over a brick face;
+    // the wood hooks over it, its top riding above the cap.
+    ctx.fillStyle = '#4a322a'
+    ctx.fillRect(x0, wallTop - 4, x1 - x0, 4)
+    ctx.fillStyle = '#6a5a50'
+    ctx.fillRect(x0, wallTop - 4, x1 - x0, 1)
+    // facade — dark brick, seeded per-brick tone (three steps around the
+    // base), mortar course every 4 px, courses offset like real brick. The
+    // seed rides the WORLD brick (bx + camX), so the tone travels with the
+    // wall instead of shimmering as the camera scrolls.
+    ctx.fillStyle = '#3a2620'
+    ctx.fillRect(x0, wallTop, x1 - x0, FACADE_Y - wallTop)
+    for (let row = 0; row * 4 < FACADE_Y - wallTop; row++) {
+        const ry = wallTop + row * 4
+        const off = row % 2 ? 4 : 0
+        for (let bx = x0 - 8 + off; bx < x1; bx += 8) {
+            const cx0 = Math.max(x0, bx), cx1 = Math.min(x1, bx + 7)
+            if (cx1 <= cx0) continue
+            const r = R((bx + camX) * 13 + row * 57)
+            ctx.fillStyle = r > 0.72 ? '#452e26' : r < 0.24 ? '#31201b' : '#3a2620'
+            ctx.fillRect(cx0, ry, cx1 - cx0, 3)
+        }
+        ctx.fillStyle = 'rgba(20,12,10,0.55)'
+        ctx.fillRect(x0, ry + 3, x1 - x0, 1)
+    }
+    // corner pilasters — the facade's own edges a shade darker, so the
+    // building has corners instead of reading as a cut-out in the skyline.
+    ctx.fillStyle = 'rgba(16,10,8,0.5)'
+    ctx.fillRect(x0, wallTop, 5, FACADE_Y - wallTop)
+    ctx.fillRect(x1 - 5, wallTop, 5, FACADE_Y - wallTop)
+    // the sign — WALNUTS in the cabinet's own 5x7 face, amber letters on a
+    // dead board. The street's lamps stay dead (#7189), so the sign reads by
+    // its shape and one moonlit rail, never by a glow.
+    const bw = textWidth('WALNUTS', 2)
+    const bx0 = Math.round((x0 + x1) / 2 - bw / 2) - 7
+    const by0 = wallTop + 6
+    ctx.fillStyle = '#0e0b08'
+    ctx.fillRect(bx0 - 2, by0 - 2, bw + 14, 22)
+    ctx.fillStyle = '#221a12'
+    ctx.fillRect(bx0, by0, bw + 10, 18)
+    ctx.fillStyle = '#6a5a50'
+    ctx.fillRect(bx0, by0, bw + 10, 1)
+    text(ctx, 'WALNUTS', bx0 + 5, by0 + 2, '#e0a83c', 2)
+    // the shop front — a dark recess door and a rolled steel shutter, slat
+    // by slat: the street's businesses are closed, the way every lamp on it
+    // is dead. Both sit below the sign's rail, on the facade's own face.
+    ctx.fillStyle = '#120d0a'
+    ctx.fillRect(x0 + 96, wallTop + 28, 16, FACADE_Y - wallTop - 28)
+    ctx.fillStyle = '#2a1c14'
+    ctx.fillRect(x0 + 97, wallTop + 29, 14, 2)
+    const shX = Math.round(x0 + (x1 - x0) * 0.62)
+    ctx.fillStyle = '#262b3a'
+    ctx.fillRect(shX, wallTop + 24, 56, FACADE_Y - wallTop - 24)
+    ctx.fillStyle = '#1a1e2a'
+    for (let sl = wallTop + 26; sl < FACADE_Y - 2; sl += 4) ctx.fillRect(shX + 1, sl, 54, 1)
+    ctx.fillStyle = '#3a4054'
+    ctx.fillRect(shX, wallTop + 24, 56, 2)
+    // the wood — two rails and rungs at LADDER_X, hooked over the parapet so
+    // the climber steps off onto the roof plane; the base stands on the
+    // sidewalk at the facade's foot. Rungs first, rails over their ends.
+    const lx = LADDER_X - camX
+    if (lx > -12 && lx < W + 12) {
+        const topY = wallTop - 8
+        const botY = FACADE_Y
+        ctx.fillStyle = '#5a3e22'
+        for (let ry = topY + 6; ry < botY - 2; ry += 5) ctx.fillRect(lx - 4, ry, 8, 2)
+        ctx.fillStyle = '#7a5a30'
+        ctx.fillRect(lx - 6, topY, 2, botY - topY)
+        ctx.fillRect(lx + 4, topY, 2, botY - topY)
+        ctx.fillStyle = '#9a7a4a'
+        ctx.fillRect(lx - 6, topY, 1, botY - topY)
+        ctx.fillRect(lx + 4, topY, 1, botY - topY)
+    }
+    // the building's own foot — a contact shadow where brick meets asphalt,
+    // a hair wider than the footprint so the wall sits ON the street.
+    ctx.fillStyle = 'rgba(8,10,16,0.45)'
+    ctx.fillRect(x0 - 3, FACADE_Y, x1 - x0 + 6, 3)
+}
+
 export function drawBackground(ctx, camX, _tick, stage = 1) {
     if (stage === 2) { drawConstructionSite(ctx, camX, _tick); return }   // #7365 item 1: the site
     if (stage === 3) { drawFactoryFloor(ctx, camX, _tick); return }       // #7526: the factory floor
@@ -887,7 +991,12 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
     // same anchor as the pools: dark steel pole, moonlit rim, lantern head
     // unlit with dust in the glass — no glow, no cast (the cast law stays yard-only).
     for (let i = 0; i < 6; i++) {
-        const lx = Math.round(i * 190 + 60 - camX)
+        const lwx = i * 190 + 60
+        // #12691: the billboard's footprint stands where lamp 3 stands — the
+        // wall covers this stretch, and a pool with its lamp inside a wall
+        // would float sourceless again (#7189), so the hardware skips it.
+        if (lwx > ROOF_X0 - 10 && lwx < ROOF_X1 + 10) continue
+        const lx = Math.round(lwx - camX)
         if (lx < -24 || lx > W + 24) continue
         const baseY = DEEP_TOP - 1
         const topY = baseY - 42
@@ -913,6 +1022,7 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
     // Small, low-contrast, world-anchored (same seed law as the tar seams).
     for (let i = 0; i < 5; i++) {
         const wx = 140 * i + 112
+        if (wx > ROOF_X0 - 10 && wx < ROOF_X1 + 10) continue   // #12691: inside the billboard's footprint
         const sx = Math.round(wx - camX)
         if (sx < -14 || sx > W + 14) continue
         const ry = DEEP_TOP - 5
@@ -1152,7 +1262,9 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
     }
     // sodium lamp glow pools (world-anchored)
     for (let i = 0; i < 6; i++) {
-        const lx = i * 190 + 60 - camX
+        const pwx = i * 190 + 60
+        if (pwx > ROOF_X0 - 10 && pwx < ROOF_X1 + 10) continue   // #12691: the pool's lamp is inside the wall
+        const lx = pwx - camX
         if (lx > -80 && lx < W + 80) {
             const g = ctx.createRadialGradient(lx, DEEP_TOP + 34, 4, lx, DEEP_TOP + 34, 76)
             g.addColorStop(0, 'rgba(255,190,90,0.16)')
@@ -1161,6 +1273,9 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
             ctx.fillRect(lx - 70, DEEP_TOP - 20, 140, 120)
         }
     }
+    // #12691: the billboard rides LAST — it covers the sidewalk, grain and
+    // curb hardware inside its footprint the way a real wall does.
+    billboardBuilding(ctx, camX)
 }
 
 // foreground props drawn after entities whose feet are nearer than them
@@ -1910,6 +2025,41 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
         R(2, -4, 1, 1, '#1a1208')                                             // the eye, toward the ground
         ctx.restore(); return
     }
+    if (pose === 'climb') {
+        // #12691: the wood's own read — back to the camera, the hands
+        // alternating on the rails above the crown, the feet stepping a rung
+        // rhythm. The climb is the commitment: no face, no stride, the body
+        // is a back and a grip. The shade table still rides every limb.
+        const ph = Math.floor(t / 8) % 2                 // the grip/step beat
+        const hl = ph ? -33 : -29                        // left hand's rung
+        const hr = ph ? -29 : -33                        // right hand's rung
+        // legs — one knee up on a rung, one trailing; they swap on the beat
+        if (ph) {
+            L(-4, -13, 4, 9, shade(pal.legs, -26))       // lead leg, knee up
+            R(-5, -5, 5, 2, shade(pal.shoes, -20))       // its foot, on the rung
+            L(1, -9, 4, 9, pal.legs)                     // trail leg, reaching
+            R(0, -1, 5, 2, pal.shoes)
+        } else {
+            L(-4, -9, 4, 9, shade(pal.legs, -26))
+            R(-5, -1, 5, 2, shade(pal.shoes, -20))
+            L(1, -13, 4, 9, pal.legs)
+            R(0, -5, 5, 2, pal.shoes)
+        }
+        // torso — the back, lit crown over the shoulder blades
+        R(-5, -22, 10 + 2 * bulk, 12, pal.body)
+        ctx.fillStyle = shade(pal.body, 30)
+        ctx.fillRect(sx + u(rx(-5, 10 + 2 * bulk)), sy + u(-22), u(10 + 2 * bulk), 1)
+        // arms — the alternating grip, hands on the rails' own lines
+        L(-7, hl, 3, -18 - hl, SKIN)
+        L(4, hr, 3, -18 - hr, SKIN)
+        // head — the back of it: hair and the band's rear row, never the face
+        R(-4, -30, 8 + 2 * bulk, 8, HAIR)
+        ctx.fillStyle = shade(HAIR, -30)
+        ctx.fillRect(sx + u(rx(-4, 8 + 2 * bulk)), sy + u(-30), u(8 + 2 * bulk), 1)
+        if (pal.band) R(-4, -30, 8 + 2 * bulk, 2, pal.band)
+        if (pal === PAL.williams || pal === PAL.duel) R(-5, -31, 10, 3, pal.band)   // the cap's crown from behind
+        ctx.restore(); return
+    }
     const bob = (pose === 'jump' ? -1 : breathe) + bobY
     // legs — #7365 item 3: the shade table rides every limb, the trailing leg
     // of a pair sits a shade under the lead, and the strike poses brace (punch
@@ -2283,6 +2433,7 @@ function drawFighter(ctx, b, camX, pal, props) {
         && props.some((q) => Math.abs(q.x - b.x) <= 14 && Math.abs(q.y - b.y) <= 12)
     let pose = 'idle'
     if (b.state === 'walk') pose = 'walk'
+    else if (b.state === 'climb') pose = 'climb'   // #12691: the wood carries the body
     else if (b.state === 'jump') pose = 'jump'
     else if (b.state === 'punch') pose = b.stateT >= CFG.punchOn ? 'punch' : 'windup'
     else if (b.state === 'kick') pose = b.stateT >= CFG.kickOn ? 'kick' : 'windup'
@@ -2335,8 +2486,17 @@ function drawFighter(ctx, b, camX, pal, props) {
     // eases the step home instead of snapping it against the planted shadow.
     const drift = strutDrift(b, sx)
     const bx = sx + drift
-    if (hop) drawShadow(ctx, sx + castPx(b.x), sy + 1, 10, 0.22)
-    else drawShadow(ctx, sx + castPx(b.x), sy + 1, 14, 0.35 - b.z * 0.02)
+    if (b.state === 'climb') {
+        // #12691: the wood's own shadow law — planted at the foot while the
+        // body rides the rungs; the jump-fade and the hop's flat squash never
+        // claim a man on the climb.
+        drawShadow(ctx, sx + castPx(b.x), sy + 1, 14, Math.max(0.15, 0.35 - b.z * 0.02))
+    } else if (hop) drawShadow(ctx, sx + castPx(b.x), sy + 1, 10, 0.22)
+    else if ((b.lvl || 0) === 1) {
+        // #12691: on the roof the floor is the tar — the shadow rides the
+        // feet's own height above it, not the wall it would have stained.
+        drawShadow(ctx, sx + castPx(b.x), sy - ROOF_Z + 1, 14, Math.max(0.12, 0.35 - Math.max(0, b.z - ROOF_Z) * 0.02))
+    } else drawShadow(ctx, sx + castPx(b.x), sy + 1, 14, 0.35 - b.z * 0.02)
     const lift = Math.round(b.z)
     const lean = hop ? 1 : pose === 'flourish' ? (b.flourish <= 10 ? 1 : 0) : (poseLean[pose] ?? 0)
     if (b.state === 'dying') {
@@ -2519,7 +2679,8 @@ export function drawEnemy(ctx, e, camX) {
         // #7775 the rival: an athlete's build — a shade over the whip woman
         jeff: 1.06 }[e.kind]
     let pose = 'walk'
-    if (e.state === 'idle') pose = 'idle'
+    if (e.state === 'climb') pose = 'climb'   // #12691: the wood carries the man
+    else if (e.state === 'idle') pose = 'idle'
     else if (e.state === 'windup') pose = 'windup'
     else if (e.state === 'aim') pose = 'windup'
     else if (e.state === 'cast') pose = 'attack'
@@ -2554,7 +2715,21 @@ export function drawEnemy(ctx, e, camX) {
     let jx = 0
     if (pose === 'hurt' && e.wob > 0) jx = ((Math.floor(e.anim / 2) % 2) ? 1 : -1) * (e.wob > 5 ? 3 : 2)
     else if (pose === 'grabbed') jx = (Math.floor(e.anim / 4) % 2) ? 1 : -1
-    drawShadow(ctx, sx + castPx(e.x), sy + 1, 14 * def, 0.35)
+    // #9355: the suplexed man's rise — draw-only, riding the render clock
+    // (the lift beat raises him from chest height to over the crown; the
+    // hang holds him there). The sim's lock keeps his x/y truth at the
+    // holder's lane; the juice law says the pixel may lie, the state may not.
+    // #12691: the climb's own height rides the body — the man's floor is the
+    // wood or the tar, and every body-attached mark below hangs off esy.
+    let esy = sy - Math.round(e.z || 0)
+    if (pose === 'suplexed') {
+        const S = SIMCFG.closePlay.suplex
+        esy -= 13 + Math.round(20 * Math.min((e.suplex || 0) / S.lift, 1))
+    }
+    // #12691: the man's own floor — on the wood the shadow stays planted at
+    // the foot, on the roof it rides the tar; the street keeps its law.
+    const eShY = e.onLadder ? sy + 1 : (e.lvl || 0) === 1 ? sy - ROOF_Z + 1 : sy + 1
+    drawShadow(ctx, sx + castPx(e.x), eShY, 14 * def, 0.35)
     if (e.state === 'dying') {
         if (e.stateT > 30) return
         ctx.globalAlpha = 1 - e.stateT / 30
@@ -2565,17 +2740,8 @@ export function drawEnemy(ctx, e, camX) {
     // feet (wider, lower) before the sprawl settles. Paint only; the pin law
     // and the man's position are untouched.
     const sq = koSquash(e.state, e.stateT)
-    if (sq) { ctx.save(); ctx.translate(sx, sy); ctx.scale(sq.w, sq.h); ctx.translate(-sx, -sy) }
+    if (sq) { ctx.save(); ctx.translate(sx, esy); ctx.scale(sq.w, sq.h); ctx.translate(-sx, -esy) }
     const lean = ({ windup: -2, attack: 3, spin: 2, grab: 1, hurt: -2, charge: 0, grabbed: 1 })[pose] ?? 0
-    // #9355: the suplexed man's rise — draw-only, riding the render clock
-    // (the lift beat raises him from chest height to over the crown; the
-    // hang holds him there). The sim's lock keeps his x/y truth at the
-    // holder's lane; the juice law says the pixel may lie, the state may not.
-    let esy = sy
-    if (pose === 'suplexed') {
-        const S = SIMCFG.closePlay.suplex
-        esy = sy - 13 - Math.round(20 * Math.min((e.suplex || 0) / S.lift, 1))
-    }
     fighter(ctx, sx + jx, esy, e.face, pose === 'getup' ? 'jump' : pose, pose === 'dying' ? e.stateT : e.anim, PAL[e.kind], def, lean)
     if (sq) ctx.restore()
     // #7775: the hoist — Roper's aim is the prop over the crown, rising with
@@ -2613,9 +2779,9 @@ export function drawEnemy(ctx, e, camX) {
             // height box over it read as a lit crate, not a hit on a man.
             const fw = Math.round(29 * def)
             const fh = Math.round(9 * def)
-            ctx.fillRect(e.face >= 0 ? sx - Math.round(11 * def) : sx - Math.round(18 * def), sy - fh, fw, fh)
+            ctx.fillRect(e.face >= 0 ? sx - Math.round(11 * def) : sx - Math.round(18 * def), esy - fh, fw, fh)
         } else {
-            ctx.fillRect(sx - 7 * def, sy - 28 * def, 14 * def, 28 * def)
+            ctx.fillRect(sx - 7 * def, esy - 28 * def, 14 * def, 28 * def)
         }
         ctx.globalAlpha = 1
     }
@@ -2630,7 +2796,7 @@ export function drawEnemy(ctx, e, camX) {
         const hx = sx + (e.face >= 0 ? Math.round(14 * def) : -Math.round(17 * def))
         const cyc = (e.stateT + 6) % 12
         if (cyc < 6) {
-            const hy = sy - Math.round(13 * def) - cyc
+            const hy = esy - Math.round(13 * def) - cyc   // #12691: off the sprawl's own crown, whatever floor it lies on
             ctx.fillStyle = '#f4f4ec'
             ctx.fillRect(hx, hy, 2, 2)
             if (cyc > 1) {
@@ -2651,7 +2817,7 @@ export function drawEnemy(ctx, e, camX) {
         // condition cooling and the colour, not the float, carries the count.
         const bw = Math.round(16 * def)
         const bx0 = sx - Math.round(bw / 2)
-        const by = sy - Math.round(31 * def)
+        const by = esy - Math.round(31 * def)
         const frac = e.hp / ENEMY_DEF[e.kind].hp
         ctx.fillStyle = '#2a1414'
         ctx.fillRect(bx0 - 1, by - 1, bw + 2, 4)
@@ -2661,6 +2827,16 @@ export function drawEnemy(ctx, e, camX) {
     if (e.hasStick) {
         ctx.fillStyle = '#8a6a3c'
         ctx.fillRect(sx + (pose === 'attack' ? 16 : pose === 'windup' ? -12 : 8) * e.face, sy - 22 * def, 10 * e.face, 2)
+    }
+    // #12691: the bat Williams' own wood at the hip — the same read the
+    // seat's bat wears, at the man's own scale; it rides the climb's lift.
+    if (e.hasBat) {
+        ctx.fillStyle = pose === 'windup' ? '#8f5a2e' : '#7a4a26'
+        const bby = esy - Math.round((pose === 'windup' ? 28 : 18) * def)
+        const bh = Math.round(3 * def)
+        ctx.fillRect(sx + Math.round((pose === 'windup' ? -11 : 6) * def) * e.face, bby, Math.round(9 * def) * e.face, bh)
+        ctx.fillStyle = '#3c2612'
+        ctx.fillRect(sx + Math.round((pose === 'windup' ? -13 : 4) * def) * e.face, bby, Math.round(2 * def) * e.face, bh)
     }
     // #2944: the whip is leather at the hip, a loop above the head in the
     // windup (the read), and a flat line at the arcade's reach the instant
