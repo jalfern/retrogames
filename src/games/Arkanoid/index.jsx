@@ -34,6 +34,66 @@ const provenRun = () => {
 const ROWCOL = ['#ff5d5d', '#ff9d3f', '#ffd23f', '#5dff8f', '#5dc8ff', '#b08cff']
 const CAPCOL = { L: '#5dff8f', S: '#5dc8ff', D: '#ff9d3f', C: '#b08cff', B: '#ff5d5d', E: '#ffd23f', '+': '#ffffff' }
 
+// #12905 — the cabinet spoke in bitmap pixels, not anti-aliased type. The
+// canvas is 256x224 upscaled pixelated, so a fillText glyph arrives as a
+// blurred smear; one 5x7 glyph set drawn as whole rects keeps every string on
+// the machine's pixel voice. Unknown chars draw nothing (a stray glyph can
+// never smear the frame).
+const GLYPHS = {
+    A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
+    B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+    C: ['01111', '10000', '10000', '10000', '10000', '10000', '01111'],
+    D: ['11110', '10001', '10001', '10001', '10001', '10001', '11110'],
+    E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
+    F: ['11111', '10000', '10000', '11110', '10000', '10000', '10000'],
+    G: ['01110', '10001', '10000', '10111', '10001', '10001', '01111'],
+    H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
+    I: ['11111', '00100', '00100', '00100', '00100', '00100', '11111'],
+    J: ['00111', '00010', '00010', '00010', '00010', '10010', '01100'],
+    K: ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
+    L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
+    M: ['10001', '11011', '10101', '10101', '10001', '10001', '10001'],
+    N: ['10001', '11001', '10101', '10101', '10011', '10001', '10001'],
+    O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+    P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+    Q: ['01110', '10001', '10001', '10001', '10101', '10010', '01101'],
+    R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
+    S: ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
+    T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100'],
+    U: ['10001', '10001', '10001', '10001', '10001', '10001', '01110'],
+    V: ['10001', '10001', '10001', '10001', '10001', '01010', '00100'],
+    W: ['10001', '10001', '10001', '10101', '10101', '11011', '10001'],
+    X: ['10001', '10001', '01010', '00100', '01010', '10001', '10001'],
+    Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
+    Z: ['11111', '00001', '00010', '00100', '01000', '10000', '11111'],
+    '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+    '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+    '2': ['01110', '10001', '00001', '00110', '01000', '10000', '11111'],
+    '3': ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
+    '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+    '5': ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+    '6': ['01110', '10000', '10000', '11110', '10001', '10001', '01110'],
+    '7': ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+    '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+    '9': ['01110', '10001', '10001', '01111', '00001', '00001', '01110'],
+    '-': ['00000', '00000', '00000', '01110', '00000', '00000', '00000'],
+    '—': ['00000', '00000', '00000', '01110', '00000', '00000', '00000'],
+    '!': ['00100', '00100', '00100', '00100', '00100', '00000', '00100'],
+}
+// 3x5 companion set for the capsule shell (only 6 px tall — the 5x7 set
+// overflows it). Same authorship as GLYPHS: drawn here, not lifted.
+const CAPGLYPHS = {
+    L: ['100', '100', '100', '100', '111'],
+    S: ['011', '100', '010', '001', '110'],
+    D: ['110', '101', '101', '101', '110'],
+    C: ['011', '100', '100', '100', '011'],
+    B: ['110', '101', '110', '101', '110'],
+    E: ['111', '100', '110', '100', '111'],
+    '+': ['000', '010', '111', '010', '000'],
+    '2': ['110', '001', '010', '100', '111'],
+    P: ['110', '101', '110', '100', '100'],
+}
+
 // #7892 — the bed's tempo IS the round story: 3% faster per round, top
 // speed on DOH (the last round index). Derived from the MUSIC book itself,
 // so there is no mirror constant to drift.
@@ -474,10 +534,20 @@ const ArkanoidGame = () => {
             ctx.strokeStyle = '#06121f'
             ctx.lineWidth = 1
             ctx.strokeRect(c.x - 7.5, c.y - 3.5, 14, 6)
+            // #12905: the capsule's letter is a bitmap glyph too, not a 6px
+            // fillText smear — 3x5 set, whole rects, integer pixels.
+            const kind = c.kind === '+' ? '2P' : c.kind
+            const gw = kind.length * 4 - 1
+            const gx = Math.round(c.x - gw / 2)
+            const gy = Math.round(c.y - 2)
             ctx.fillStyle = '#06121f'
-            ctx.font = 'bold 6px monospace'
-            ctx.textAlign = 'center'
-            ctx.fillText(c.kind === '+' ? '2P' : c.kind, c.x, c.y + 2.5)
+            for (let i = 0; i < kind.length; i++) {
+                const g = CAPGLYPHS[kind[i]]
+                if (!g) continue
+                for (let r = 0; r < 5; r++) for (let cc = 0; cc < 3; cc++) {
+                    if (g[r][cc] === '1') ctx.fillRect(gx + i * 4 + cc, gy + r, 1, 1)
+                }
+            }
         }
         // Enemies get the same pressed-plastic grammar as the bricks — dark rim,
         // lit crown, dimmed face — so they read as molded units of the field,
@@ -559,13 +629,39 @@ const ArkanoidGame = () => {
                 else { ctx.strokeStyle = '#900'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(ex - 3, ey - 6); ctx.lineTo(ex + 3, ey); ctx.moveTo(ex + 3, ey - 6); ctx.lineTo(ex - 3, ey); ctx.stroke() }
             }
         }
+        // #12905: bitmap text on the machine's pixel voice (see GLYPHS).
+        // `size` keeps its old role — nominal pixel size, scale = size/8 — so
+        // every call site keeps its footprint. x stays a center anchor, y the
+        // top of the glyph box. `glow` becomes a 1px drop shadow: arcade text
+        // reads raised, not blurred — shadowBlur was anti-aliasing the frame
+        // through the pixelated upscale (256x224 canvas).
         const text = (s, x, y, size, col, glow) => {
-            ctx.font = `bold ${size}px monospace`
-            ctx.textAlign = 'center'
-            if (glow) { ctx.shadowColor = col; ctx.shadowBlur = glow }
+            // integer unit: fractional fillRect edges would re-introduce the
+            // anti-aliasing this fix removes (size 8/9/7 -> 1, 26 -> 3)
+            const u = Math.max(1, Math.round(size / 8))
+            const str = String(s).toUpperCase()
+            const wAll = (str.length * 6 - 1) * u
+            const py = Math.round(y)
+            const px = Math.round(x - wAll / 2)
+            // drop shadow first so the face sits on top of it
+            if (glow) {
+                ctx.fillStyle = 'rgba(0,0,0,0.45)'
+                for (let i = 0; i < str.length; i++) {
+                    const g = GLYPHS[str[i]]
+                    if (!g) continue
+                    for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) {
+                        if (g[r][c] === '1') ctx.fillRect(px + i * 6 * u + c * u + u, py + r * u + u, u, u)
+                    }
+                }
+            }
             ctx.fillStyle = col
-            ctx.fillText(s, x, y)
-            ctx.shadowBlur = 0
+            for (let i = 0; i < str.length; i++) {
+                const g = GLYPHS[str[i]]
+                if (!g) continue
+                for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) {
+                    if (g[r][c] === '1') ctx.fillRect(px + i * 6 * u + c * u, py + r * u, u, u)
+                }
+            }
         }
 
         const draw = () => {
