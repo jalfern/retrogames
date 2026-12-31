@@ -67,6 +67,7 @@ export const CFG = {
     crashReset: true,                      // a crash resets the streak
     subEcon: true,                        // want-houses convert to subscribers and throw money
     subBonus: 100,                        // extra points for converting a want-house
+    payMult: true,                        // the street choice (#12774) multiplies every payment — the mutant kills it
     tipR: 16,                             // catch radius: |billX - x| and |billS - s| to scoop a bill
     // The route's paper resupply (#12763, the original's mid-route bundles):
     // stacks of papers standing on the public walk between doorways. Riding
@@ -107,6 +108,11 @@ const hash = (str) => {
 
 // Everything the future can depend on. Two identical scripts must produce
 // identical hashes at every tick; a dropped input must not.
+// #12774: g.mult is deliberately NOT here — the street is a run constant
+// picked before tick 0, never a scripted input. Score/money IS hashed, so a
+// ×3 street legitimately diverges from ×1 the moment a point is paid; every
+// harness pin rides the default ×1, which is bit-identical to the pre-street
+// build (mult 1 is the identity on every payment site).
 export function stateHash(g) {
     let s = `${g.tick}|${g.si}|${g.s}|${g.x}|${g.pedal}|${g.lives}|${g.score}|${g.streak}|${g.papers}|${g.delivered}|${g.missed}|${g.leaned}|${g.scared}|${g.stun}|${g.inv}|${g.end}|${g.broken}|${g.breakage}|${g.type}|${g.y}|${g.vy}|${g.timeLeft}`
     for (const d of g.dogs) s += `|d${d.s0},${d.side},${d.tL ?? -1},${d.x.toFixed(2)},${d.gone ? 1 : 0},${d.vx}`
@@ -137,13 +143,14 @@ function loadStage(g, i) {
     g.bills = []
 }
 
-export function makeGame(stageIdx = 0) {
+export function makeGame(stageIdx = 0, mult = 1) {
     const g = {
         tick: 0,
         si: -1,
         s: 0, x: 0, pedal: 1,
         lives: CFG.lives,
         score: 0, streak: 0, best: 0,
+        mult,                            // #12774: the street's pay multiplier — chosen before tick 0, never scripted
         papers: 0, delivered: 0, missed: 0, leaned: 0, scared: 0,
         subs: 0, tips: 0,
         broken: 0, breakage: 0,
@@ -177,6 +184,17 @@ export function sweepBlock(xc, from) {
 }
 
 export function push(g, e) { if (!g.search) g.events.push(e) }
+
+// #12774 — the original opens with a choice of street: Easy Street pays face
+// value, Middle Road doubles and Hard Way triples — "the latter two options
+// double or triple all point values" (the 1989 manual's opening rule). The
+// choice rides on g.mult, picked before tick 0 and never scripted, so the
+// witness and every pin stay at ×1. pay() is the ONE place the multiplier
+// touches money — every payment site (delivery, smash, tip, stage clear,
+// course target, time bonus, dog scare) routes through it. payMult exists
+// ONLY so `papercheck --mutate` can prove the rule is load-bearing (the
+// engine-switch law above).
+const pay = (g, v) => v * (CFG.payMult ? (g.mult || 1) : 1)
 
 function crash(g, what) {
     if (g.inv > 0 || g.stun > 0 || g.end) return
@@ -259,7 +277,7 @@ export function step(g, inp = {}) {
                     d.gone = true
                     d.vx = (d.x >= 0 ? 1 : -1) * 3
                     g.scared++
-                    g.score += 100
+                    g.score += pay(g, 100)
                     push(g, { type: 'scare', s: d.s0, x: d.x })
                     g.flights.splice(i, 1)
                     break
@@ -296,8 +314,9 @@ export function step(g, inp = {}) {
                         t0: g.tick + CFG.billDelay, amt: [25, 50, 75][hit.i % 3],
                     })
                 }
-                g.score += pts
-                push(g, { type: 'deliver', side: f.side, s: hit.s, pts, streak: g.streak, sub: isSub })
+                const paid = pay(g, pts) // #12774: the street prices the paper — the event carries the paid value, so the float says what the score actually gained
+                g.score += paid
+                push(g, { type: 'deliver', side: f.side, s: hit.s, pts: paid, streak: g.streak, sub: isSub })
             } else {
                 // the breakage layer (#12718): a house that never ordered the
                 // paper is not a delivery — it is a target. The smash pays flat
@@ -305,9 +324,10 @@ export function step(g, inp = {}) {
                 // window stays broken for the rest of the route.
                 hit.broken = true
                 g.broken++
-                g.breakage += CFG.breakPts
-                g.score += CFG.breakPts
-                push(g, { type: 'break', side: f.side, s: hit.s, pts: CFG.breakPts, broken: g.broken })
+                const bp = pay(g, CFG.breakPts) // #12774: the Breakage Bonus rides the street too — the ledger and the score move together
+                g.breakage += bp
+                g.score += bp
+                push(g, { type: 'break', side: f.side, s: hit.s, pts: bp, broken: g.broken })
             }
         } else {
             g.missed++
@@ -340,9 +360,10 @@ export function step(g, inp = {}) {
         const b = g.bills[i]
         if (g.tick < b.t0 + CFG.billFly) continue            // still in the air
         if (Math.abs(g.s - b.s) < CFG.tipR && Math.abs(g.x - b.x) < CFG.tipR) {
-            g.score += b.amt
-            g.tips += b.amt
-            push(g, { type: 'tip', amt: b.amt, s: b.s, x: b.x })
+            const amt = pay(g, b.amt) // #12774: subscriber money rides the street — tips ledger and score move together
+            g.score += amt
+            g.tips += amt
+            push(g, { type: 'tip', amt, s: b.s, x: b.x })
             g.bills.splice(i, 1)
         } else if (g.s > b.s + CFG.tipR) {
             g.bills.splice(i, 1)                             // ridden past — the money is gone
@@ -401,7 +422,7 @@ export function step(g, inp = {}) {
         // deliveries to begin with.
         const wantN = g.houses.filter((h) => h.want).length
         const perfect = g.delivered === wantN
-        const bonus = g.papers * 25 + g.lives * 100 + (perfect ? 1000 : 0)
+        const bonus = pay(g, g.papers * 25 + g.lives * 100 + (perfect ? 1000 : 0)) // #12774: the clear bonus rides the street
         g.score += bonus
         push(g, { type: 'stageclear', si: g.si, bonus, perfect, subs: g.subs, tips: g.tips })
         if (g.si + 1 < STAGES.length) {
@@ -429,7 +450,7 @@ function endCourse(g, end, why) {
     push(g, { type: 'end', end, why, s: g.s, timeLeft: g.timeLeft })
 }
 
-export function makeCourse() {
+export function makeCourse(mult = 1) {
     const g = {
         tick: 0,
         si: -1,
@@ -437,6 +458,7 @@ export function makeCourse() {
         type: 'course',
         lives: CFG.lives,
         score: 0, streak: 0, best: 0,
+        mult,                            // #12774: the course pays at the street the route chose — it carries the multiplier in and folds the earned points back out
         papers: 0, delivered: 0, missed: 0, leaned: 0, scared: 0,
         subs: 0, tips: 0,
         totalHouses: 0,
@@ -515,11 +537,12 @@ export function stepCourse(g, inp = {}) {
             if (Math.abs(f.x - t.x) <= t.w / 2 && Math.abs(f.s - t.s) <= CFG.targetS) {
                 t.hit = true
                 struck = true
-                g.score += CFG.targetPts
+                const tp = pay(g, CFG.targetPts) // #12774: the course pays at the street the route chose
+                g.score += tp
                 g.delivered++
                 g.streak++
                 if (g.streak > g.best) g.best = g.streak
-                push(g, { type: 'target', s: t.s, x: t.x, pts: CFG.targetPts })
+                push(g, { type: 'target', s: t.s, x: t.x, pts: tp })
                 g.flights.splice(i, 1)
                 break
             }
@@ -540,7 +563,7 @@ export function stepCourse(g, inp = {}) {
     // the clock, then the finish line — a tick that is both counts as a
     // finish (the original's generosity)
     if (g.s >= COURSE.len) {
-        const bonus = CFG.timeBonus * Math.floor(g.timeLeft / 60)
+        const bonus = pay(g, CFG.timeBonus * Math.floor(g.timeLeft / 60)) // #12774: the clock's change rides the street too
         g.score += bonus
         push(g, { type: 'clear', bonus, timeLeft: g.timeLeft })
         endCourse(g, 'course-clear', 'finish')

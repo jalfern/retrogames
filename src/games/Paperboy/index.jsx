@@ -17,7 +17,7 @@ import { audioController, MUSIC } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
 import { W, H, CFG, PEDAL, G, makeGame, makeCourse, step, stateHash, houseList } from './sim.js'
-import { STAGES, COURSE, PALETTES } from './levels.js'
+import { STAGES, COURSE, PALETTES, STREETS } from './levels.js'
 import { solveGame } from './planner.js'
 import { makeCoursePolicy, COURSE_PLAN } from './witness.js'
 import { isWatchKey, isTakeoverKey, NO_GUIDE, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
@@ -106,6 +106,13 @@ const PaperboyGame = () => {
     const [steered, setSteered] = useState(false) // #10842: the drag-to-steer hint lives until the first steering input
     const steeredRef = useRef(false)
     const overAtRef = useRef(0)
+    // #12774: the street choice — the original's opening rule (Easy Street ×1,
+    // Middle Road ×2, Hard Way ×3). The choose scene is a screen of its own;
+    // streetIdx is the highlighted row, mirrored in a ref so the effect's input
+    // handlers read the live value (the effect closes over the mount render).
+    const [streetIdx, setStreetIdx] = useState(0)
+    const streetIdxRef = useRef(0)
+    const pickStreetRef = useRef(null) // the effect assigns pickStreet(i): row tap = select + ride
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const hudRef = useRef({})
     const setHud = (k) => (el) => { hudRef.current[k] = el }
@@ -223,7 +230,7 @@ const PaperboyGame = () => {
         let wasStunned = false
         const wind = () => {
             const sc = screenRef.current
-            if (sc === 'over') return // the sweeps own the beat
+            if (sc === 'over' || sc === 'choose') return // the sweeps own the beat; the choose menu rides quiet air
             if (!audioController.hasWindBed() && !audioController.startLoopWind(0.05)) return
             const w = WIND[gs.pedal] || WIND[1]
             let g = sc === 'attract' ? w.g * 0.5 : w.g
@@ -285,7 +292,7 @@ const PaperboyGame = () => {
         // the course without walking three streets.
         const enterCourse = (si, foot, demo = false) => {
             routeG = gs
-            cg = makeCourse()
+            cg = makeCourse(routeG.mult) // #12774: the course pays at the street the route chose
             courseThen = demo ? 'demo' : si + 1 >= STAGES.length ? 'win' : 'resume'
             gs = cg
             // #12724 slice 4: the riders reset with the course. The demo handoff
@@ -403,7 +410,7 @@ const PaperboyGame = () => {
                             gs = makeGame(0); demoAt = 0
                             cg = null; courseThen = null; routeG = null; coursePolicy = null; courseDrove = false
                         } else if (courseThen === 'win' && !cleared) {
-                            cg = makeCourse(); gs = cg
+                            cg = makeCourse(routeG ? routeG.mult : 1); gs = cg // #12774: ONE MORE RUN still pays at the chosen street
                             coursePolicy = null; courseDrove = false // #12724 slice 4: ONE MORE RUN — a fresh course, a fresh ledger
                             bannerHead = 'THE TRAINING COURSE'
                             bannerName = `${Math.round(COURSE.time / 60)} SECONDS · ${COURSE.targets.length} TARGETS`
@@ -475,7 +482,7 @@ const PaperboyGame = () => {
 
         const finish = (win) => {
             const sc = gs.score
-            setEnd({ win, score: sc, subs: gs.subs, tips: gs.tips, broken: gs.broken, breakage: gs.breakage })
+            setEnd({ win, score: sc, subs: gs.subs, tips: gs.tips, broken: gs.broken, breakage: gs.breakage, mult: gs.mult }) // #12774: the end card names the street the run paid at
             if (win) localStorage.setItem('paperboy.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
             overAtRef.current = performance.now()
             setMode('over')
@@ -1432,6 +1439,7 @@ const PaperboyGame = () => {
             // says the course, DOORS becomes TARGETS, PAPERS is endless, the
             // progress bar measures the course and a TIME chip appears.
             if (h.stage) h.stage.textContent = cg ? COURSE.name : STAGES[gs.si].name
+            if (h.route) { const st = STREETS.find((s) => s.mult === gs.mult); h.route.textContent = st ? `${st.short} ×${st.mult}` : '' } // #12774: the street chip — the run's pay multiplier, rides the course too
             if (h.score) h.score.textContent = String(gs.score).padStart(6, '0')
             if (h.hiscore) h.hiscore.textContent = String(Math.max(gs.score, ...board().map((b) => b.score), 0)).padStart(6, '0')
             if (h.papers) h.papers.textContent = cg ? '∞' : String(gs.papers)
@@ -1477,8 +1485,8 @@ const PaperboyGame = () => {
             syncHud()
         }
 
-        const startPlay = () => {
-            gs = makeGame(0)
+        const startPlay = (mult = 1) => { // #12774: the street's pay multiplier — default ×1 keeps every witness/pin byte-identical
+            gs = makeGame(0, mult)
             cg = null; routeG = null; courseThen = null; coursePolicy = null; courseDrove = false // #12724: a fresh route starts off the course (slice 4: its riders too)
             bannerHead = ''; bannerNext = null
             evLog.length = 0; part.length = 0
@@ -1491,12 +1499,53 @@ const PaperboyGame = () => {
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
         }
 
+        // #12774: the street choice — the original's opening rule (Easy Street
+        // ×1, Middle Road ×2, Hard Way ×3: "the latter two options double or
+        // triple all point values"). Attract's any-key still drops straight
+        // into play (paperplay's KeyZ→play law); C — or the CHOOSE STREET
+        // button — opens the scene, arrows move the highlight, Space/Enter/Z
+        // rides the chosen street, Escape steps back to attract. The default is
+        // EASY STREET (×1), so every witness, pin and score stays byte-identical
+        // to the pre-street build; the multiplier only ever touches money, in
+        // sim.js's pay().
+        const openChoose = () => {
+            streetIdxRef.current = 0; setStreetIdx(0)
+            setMode('choose')
+            audioController.playSweep(300, 520, 0.12, 'square', 0.05)
+        }
+        const moveStreet = (dir) => {
+            const n = STREETS.length
+            streetIdxRef.current = (streetIdxRef.current + dir + n) % n
+            setStreetIdx(streetIdxRef.current)
+            audioController.playTone(392 + 98 * streetIdxRef.current, 0.05, 'square', 0.05)
+        }
+        const confirmStreet = () => {
+            const sel = STREETS[streetIdxRef.current]
+            startPlay(sel.mult)
+            if (sel.mult > 1) say(`${sel.name} — EVERY POINT ×${sel.mult}`) // the default ×1 keeps the stage-name toast untouched
+        }
+        const pickStreet = (i) => { // a row tap: highlight it, then ride
+            streetIdxRef.current = i; setStreetIdx(i)
+            confirmStreet()
+        }
+        pickStreetRef.current = pickStreet
+
         const onDown = (e) => {
             const code = e.shiftKey && e.code === 'Slash' ? 'Question' : e.code
+            const sc = screenRef.current
+            // #12774: the choose scene owns its keys — no pause, no key-repeat spam.
+            if (sc === 'choose') {
+                if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault()
+                if (e.repeat) return
+                if (code === 'ArrowUp') { moveStreet(-1); return }
+                if (code === 'ArrowDown') { moveStreet(1); return }
+                if (code === 'Space' || code === 'Enter' || code === 'KeyZ') { confirmStreet(); return }
+                if (code === 'Escape') { setMode('attract'); return }
+                return
+            }
             if (code === 'Question') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current); return }
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault()
-            const sc = screenRef.current
-            if (sc === 'attract') { startPlay(); return }
+            if (sc === 'attract') { if (code === 'KeyC') { openChoose(); return } startPlay(); return }
             if (sc === 'over') { if (performance.now() - overAtRef.current > 900) setMode('attract'); return }
             if (pausedRef.current || e.repeat) return
             // #1637 WATCH: Y seats the proven pedal-line — only at a stage junction
@@ -1595,6 +1644,8 @@ const PaperboyGame = () => {
                     stageLen: cg ? COURSE.len : STAGES[gs.si].len, stages: STAGES.length, // #10856 gap 2: the harness can walk to the last stage's end
                     // #12724: the course's own vitals, null on the route
                     course: cg ? { y: cg.y, vy: cg.vy, timeLeft: cg.timeLeft, delivered: cg.delivered, end: cg.end } : null,
+                    // #12774: the street's pay multiplier — the course carries it too (cg.mult)
+                    mult: gs.mult,
                     pedal: gs.pedal, lives: gs.lives, score: gs.score, streak: gs.streak, papers: gs.papers,
                     delivered: gs.delivered, end: gs.end, keys: { ...keys }, lastDir,
                     subs: gs.subs, tips: gs.tips, broken: cg ? 0 : gs.broken, breakage: cg ? 0 : gs.breakage, // #12724: the course keeps no breakage ledger
@@ -1618,7 +1669,9 @@ const PaperboyGame = () => {
                     // #10856 gap 2: a stage jump is a clean makeGame — the win
                     // gate needs the last stage's geometry, not stage 0's worn
                     // out with a swapped index. evLog clears with the stage.
-                    if (opts.si !== undefined && opts.si !== gs.si) { gs = makeGame(opts.si); evLog.length = 0 }
+                    // #12774: the jump keeps the run's street — a ×3 route must
+                    // not pay ×1 after a DEV stage hop.
+                    if (opts.si !== undefined && opts.si !== gs.si) { gs = makeGame(opts.si, gs.mult); evLog.length = 0 }
                     if (opts.s !== undefined) gs.s = opts.s
                     if (opts.x !== undefined) gs.x = opts.x
                     if (opts.lives !== undefined) gs.lives = opts.lives
@@ -1744,6 +1797,7 @@ const PaperboyGame = () => {
                     the right corner belongs to the WATCH dock (#1656). */}
                 <div className="absolute left-3 right-3 flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
                     <span ref={setHud('stage')} className="border border-lime-300/60 text-lime-200 px-2 py-0.5 rounded bg-black/40">MAPLE STREET</span>
+                    <span ref={setHud('route')} className="border border-amber-300/60 text-amber-200 px-2 py-0.5 rounded bg-black/40">EASY ×1</span>
                     <span className="text-amber-200">PAPERS <b ref={setHud('papers')}>29</b></span>
                     <span className="text-red-300">LIVES <b ref={setHud('lives')}>x3</b></span>
                     <span className="text-cyan-200"><span ref={setHud('doorsLabel')}>SERVED</span> <b ref={setHud('doors')}>0/0</b></span>
@@ -1772,6 +1826,7 @@ const PaperboyGame = () => {
                         <h1 className="text-4xl font-black" style={{ color: '#ffd23e', textShadow: '3px 0 0 #e8443a, -3px 0 0 #2e6fd8, 0 10px 24px #000' }}>PAPERBOY</h1>
                         <p className="text-white font-mono font-bold mt-2 animate-pulse">{PRESS}</p>
                         <span className="block mt-2 text-xs text-white/50 tracking-widest">{WATCH_ATTRACT_HINT}</span>
+                        <span className="block mt-1 text-xs text-amber-200/70 tracking-widest">C — CHOOSE YOUR STREET · ×1 / ×2 / ×3 POINTS</span>
                         <AttractMessage className="text-amber-100/80 mt-2 px-8" messages={MESSAGES} />
                     </div>
                 </>
@@ -1781,6 +1836,9 @@ const PaperboyGame = () => {
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-amber-50 font-mono px-6">
                     <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-yellow-300' : 'text-red-400'}`}>{end.win ? 'ROUTES COMPLETE' : 'OUT OF LIVES'}</h2>
                     <p className="text-lg mb-4">{end.score} pts{end.win ? ' — every subscription in town' : ''}</p>
+                    {end.mult > 1 && (
+                        <p className="text-sm -mt-3 mb-3 text-amber-300/90">{(STREETS.find((s) => s.mult === end.mult) || {}).name} — every point paid at ×{end.mult}</p>
+                    )}
                     {(end.subs > 0 || end.tips > 0 || end.broken > 0) && (
                         <p className="text-sm mb-4 text-emerald-200">{end.subs} subscribers signed · {end.broken} windows smashed · ${end.tips} caught in tips</p>
                     )}
@@ -1794,6 +1852,30 @@ const PaperboyGame = () => {
                 </div>
             )}
 
+            {/* #12774: the street choice — the original's opening rule. Every
+                row is a tap target (pointer-events-auto) so phones get the
+                choice without VirtualControls (which is hidden outside play). */}
+            {screen === 'choose' && (
+                <div className="absolute inset-0 bg-black/75 flex flex-col items-center justify-center text-amber-50 font-mono px-6">
+                    <h2 className="text-3xl font-black mb-1" style={{ color: '#ffd23e', textShadow: '3px 0 0 #e8443a, -3px 0 0 #2e6fd8, 0 8px 18px #000' }}>CHOOSE YOUR STREET</h2>
+                    <p className="text-xs text-white/50 mb-4">THE LATTER TWO DOUBLE OR TRIPLE ALL POINT VALUES</p>
+                    {STREETS.map((st, i) => (
+                        <button
+                            key={st.name}
+                            data-street={st.name}
+                            onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); pickStreetRef.current && pickStreetRef.current(i) }}
+                            className={`pointer-events-auto w-72 max-w-full text-left rounded-lg border-2 px-4 py-3 mb-2 transition-all ${i === streetIdx ? 'border-amber-300 bg-amber-400/15' : 'border-white/20 bg-black/40 hover:border-white/40'}`}
+                        >
+                            <div className={`font-bold tracking-widest ${i === streetIdx ? 'text-amber-200' : 'text-white/70'}`}>
+                                {i === streetIdx ? '▶ ' : '  '}{st.name} <span className="text-emerald-300">×{st.mult}</span>
+                            </div>
+                            <div className="text-xs text-white/40 mt-0.5">{st.blurb}</div>
+                        </button>
+                    ))}
+                    <p className="text-xs text-white/40 mt-3">↑↓ CHOOSE · SPACE RIDE · ESC BACK</p>
+                </div>
+            )}
+
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'PAPERBOY')} onResume={handleResume} />}
             {/* #1637 WATCH — the proven pedal-line; mid-stage it says no guide.
                 #10842: the toast rides below the pill's new 7rem dock (the 8rem
@@ -1801,10 +1883,27 @@ const PaperboyGame = () => {
             {play && watching && (
                 <WatchToast className="absolute z-50" style={{ top: 'calc(10.5rem + var(--sat, 0px))' }} />
             )}
-            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
+            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button.
+                #12774 — the street choice rides beside it: tap to open the choose
+                scene (Middle Road ×2, Hard Way ×3). The button dispatches the same
+                C key a keyboard player presses, and stops propagation so the
+                window's tap-to-start doesn't also fire. */}
             {screen === 'attract' && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
+                <div className="absolute inset-x-0 z-[70] flex items-center justify-center gap-3 pointer-events-none" style={{ bottom: '24%' }}>
                     <AttractWatchButton />
+                    <button
+                        data-choose-street="1"
+                        title="choose your street — Middle Road doubles, Hard Way triples every point"
+                        className="pointer-events-auto select-none rounded-full border-2 border-amber-400/70 bg-black/60 px-5 py-2 font-mono text-xs font-bold tracking-wider text-amber-200 transition-all hover:bg-amber-400/20 active:scale-95"
+                        onPointerDown={(e) => {
+                            e.preventDefault()
+                            e.stopPropagation()
+                            window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC', key: 'c', bubbles: true }))
+                            window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyC', key: 'c', bubbles: true }))
+                        }}
+                    >
+                        CHOOSE STREET
+                    </button>
                 </div>
             )}
             {/* #10842: the pill rides BELOW the HUD chip row — at 390x844 the shared

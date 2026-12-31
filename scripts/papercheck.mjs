@@ -14,13 +14,15 @@
 // RULE (every stage re-solved at FULL THROTTLE and at a CRAWL with the door
 // windows 2px tighter per side AND with zero spare papers) · the coach pins
 // (#10841: door 1's window is unchanged with the coach on, and the miss event
-// names an honest cause) · determinism.
+// names an honest cause) · determinism · the street choice (#12774: Easy
+// Street ×1, Middle Road ×2, Hard Way ×3 — one pay() rule, witnessed at every
+// money site) · the mutations.
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { CFG, XMAX, PEDAL, makeGame, makeCourse, step, stateHash, cartAt, sweepBlock, houseList } from '../src/games/Paperboy/sim.js'
-import { STAGES, COURSE } from '../src/games/Paperboy/levels.js'
+import { STAGES, COURSE, STREETS } from '../src/games/Paperboy/levels.js'
 import { makeCoursePolicy, COURSE_PLAN } from '../src/games/Paperboy/witness.js'
 import { solveGame } from '../src/games/Paperboy/planner.js'
 
@@ -754,6 +756,99 @@ section('THE DEMO RIDES THE COURSE (#12724 slice 4)')
         'the first release point sits inside the seat grace at MID — the s condition is the honest bound')
 }
 
+// ------------------------------------------------------- the street choice ----
+section('THE STREET CHOICE (#12774) — one pay rule, three streets')
+{
+    // 1. the manual's opening rule: three streets, ×1/×2/×3, EASY first so
+    //    the default (any key from attract) pays at face value
+    ok(STREETS.length === 3, `STREETS has ${STREETS.length} streets — the manual's three`)
+    ok(STREETS.map((s) => s.mult).join() === '1,2,3', `the multipliers run 1,2,3 in order: ${STREETS.map((s) => s.mult).join()}`)
+    ok(STREETS[0].mult === 1 && STREETS[0].name === 'EASY STREET', 'EASY STREET is the default — ×1, face value')
+    ok(STREETS.every((s) => s.name && s.short && s.blurb), 'every street carries name, short chip and blurb')
+
+    // 2. the ONE rule at every money site: the same proven script at ×1 and ×3
+    //    pays exactly 3× — same event sequence (the street touches money,
+    //    never physics), every pts/amt/bonus tripled, score and ledgers tripled
+    {
+        const replay = (mult) => {
+            const g = makeGame(0, mult)
+            const ev = []
+            let t = 0
+            while (!g.end && t < proven.script.length + 400) {
+                step(g, proven.script[t] || {})
+                for (const e of g.events) ev.push(e)
+                g.events.length = 0
+                t++
+            }
+            return { g, ev }
+        }
+        const a = replay(1), b = replay(3)
+        ok(a.g.end === 'win' && b.g.end === 'win', `both streets win the proven run (×1 ${a.g.end}, ×3 ${b.g.end})`)
+        ok(a.ev.length === b.ev.length && a.ev.every((e, i) => e.type === b.ev[i].type),
+            'the street changes the price, never the physics — identical event sequence at ×1 and ×3')
+        let priced = 0, tripled = true
+        for (let i = 0; i < a.ev.length; i++) {
+            const ea = a.ev[i], eb = b.ev[i]
+            for (const k of ['pts', 'amt', 'bonus']) {
+                if (typeof ea[k] !== 'number') continue
+                priced++
+                if (eb[k] !== ea[k] * 3) tripled = false
+            }
+        }
+        ok(priced >= 30 && tripled, `every priced event triples — ${priced} events checked (deliver/break/tip/stageclear)`)
+        ok(b.g.score === a.g.score * 3, `the score triples: ${a.g.score} -> ${b.g.score}`)
+        ok(b.g.tips === a.g.tips * 3 && b.g.breakage === a.g.breakage * 3, 'the tip and breakage ledgers ride the street too')
+        ok(b.g.subs === a.g.subs, 'subscriptions are a count, not money — the street never inflates them')
+        console.log(`  ..    ×1 ${a.g.score} pts / ×3 ${b.g.score} pts on the same ${a.ev.length}-event run`)
+    }
+
+    // 3. the tip site on its own (the replay may scoop few bills): a landed
+    //    bill pays ×3 on the Hard Way and lands in the tips ledger
+    {
+        const g = makeGame(0, 3)
+        g.bills.push({ s: g.s + 8, x: g.x, amt: 50, t0: g.tick - CFG.billFly })
+        const ev = run(g, {}, 4)
+        const tip = ev.find((e) => e.type === 'tip')
+        ok(tip && tip.amt === 150 && g.tips === 150,
+            `a $50 bill pays ×3 on the Hard Way: amt ${tip && tip.amt}, ledger ${g.tips}`)
+    }
+
+    // 4. the course pays at the street too: the target and the clock's change
+    {
+        const g = makeCourse(3)
+        g.s = 298
+        g.x = -20
+        const ev = run(g, { throw: -1 }, 1)
+        ok(g.score === 750 && ev.some((e) => e.type === 'target' && e.pts === 750),
+            'a course target pays ×3 (250 -> 750) on the Hard Way')
+    }
+    {
+        const g = makeCourse(3)
+        g.s = COURSE.len - 1
+        g.timeLeft = 125 // floor(125/60) = 2 seconds of change -> 100 x 2 x 3
+        const ev = run(g, { pedal: 1 }, 1)
+        const cl = ev.find((e) => e.type === 'clear')
+        ok(g.end === 'course-clear' && cl && cl.bonus === 600,
+            `the finish pays the clock's change at ×3: bonus ${cl && cl.bonus} (100 x 2 x 3)`)
+    }
+
+    // 5. the scene law lives in the JSX: attract's any-key rides ×1 straight
+    //    into play (paperplay's KeyZ->play law), only C opens the choose
+    //    scene, the course and a DEV stage jump keep the run's street
+    const jsx = readFileSync(join(HERE, '../src/games/Paperboy/index.jsx'), 'utf8')
+    ok(/const startPlay = \(mult = 1\)/.test(jsx), 'startPlay defaults to ×1 — the default-open street')
+    ok(/if \(code === 'KeyC'\) \{ openChoose\(\); return \} startPlay\(\); return \}/.test(jsx),
+        'attract: any key rides ×1 into play; only C opens the choose scene')
+    ok(/makeCourse\(routeG\.mult\)/.test(jsx), "the course carries the route's street")
+    ok(/makeGame\(opts\.si, gs\.mult\)/.test(jsx), "a DEV stage jump keeps the run's street")
+    ok(/sc === 'over' \|\| sc === 'choose'/.test(jsx), 'the choose scene rides quiet air (the wind yields)')
+    const chooseAt = jsx.indexOf("if (sc === 'choose')")
+    const pauseAt = jsx.indexOf("if (code === 'Question')")
+    ok(chooseAt >= 0 && chooseAt < pauseAt, 'the choose scene owns its keys BEFORE the pause toggle — ? cannot freeze a menu')
+    ok(/data-choose-street="1"/.test(jsx) && /data-street=\{st\.name\}/.test(jsx),
+        'the choose UI is tap-reachable: the CHOOSE STREET button and tappable street rows')
+}
+
 // ------------------------------------------------------------------ mutations ----
 if (MUT) {
     section('MUTATIONS — each MUST turn an honest probe red')
@@ -891,6 +986,16 @@ if (MUT) {
         g.x = b.side * CFG.bundleX
         const ev = driveCollect(g, b.s + 20, {})
         return ev.some((e) => e.type === 'bundle') && g.papers === st.houseCount + CFG.sparePapers
+    })
+
+    // 13. the pay multiplier off — the Hard Way pays like Easy Street (the
+    //     street choice becomes scenery; #12774's whole rule in one CFG key)
+    mut('payMult=false (the street choice is scenery)', { payMult: false }, () => {
+        const g = makeCourse(3)
+        g.s = 298
+        g.x = -20
+        run(g, { throw: -1 }, 1)
+        return g.score === 750
     })
 }
 
