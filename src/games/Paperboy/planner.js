@@ -206,7 +206,10 @@ export function replay(si, solved, { wwin = CFG.wwin, g = null, expectDelivered 
     }
     CFG.wwin = saveW
     const delivered = g.delivered - d0
-    const want = expectDelivered ?? stage.houseCount
+    // #12718: a delivery is a WANT-house paper. The solver throws at every
+    // door, so the non-want throws land as breakage — the receipt counts the
+    // deliveries the route exists for, and papercheck pins the smash side too.
+    const want = expectDelivered ?? stage.wantCount
     return {
         ok: delivered >= want && crashes === 0,
         delivered, crashes, papersLeft: g.papers, missed: g.missed,
@@ -250,6 +253,7 @@ export function solveGame({ v = PEDAL[1], wwin = CFG.wwin } = {}) {
     receipts[lastSi] = { si: lastSi, delivered: g.delivered - seen, crashes: 0, tStart: tPrev, tEnd: t }
     CFG.wwin = saveW
     const total = STAGES.reduce((n, st) => n + st.houseCount, 0)
-    const ok = g.end === 'win' && g.delivered === total && crashes === 0
-    return { ok, g, script: flat, crashes, delivered: g.delivered, total, score: g.score, receipts }
+    const wantTotal = STAGES.reduce((n, st) => n + st.wantCount, 0)
+    const ok = g.end === 'win' && g.delivered === wantTotal && crashes === 0
+    return { ok, g, script: flat, crashes, delivered: g.delivered, total, wantTotal, broken: g.broken, breakage: g.breakage, score: g.score, receipts }
 }

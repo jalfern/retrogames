@@ -507,15 +507,16 @@
   ]
  },
  "Paperboy": {
-  "last": "2026-12-24T19:20:00Z",
-  "found": 5,
-  "note": "scout (SCOUT round 1, #10816, slot a \u2014 first round for this title): played as a player - desktop 1280x720 real keys (two full routes: door-step timing lesson held-lean-then-throw, streak 50->125->225, stage-2 dusk banner + restock, zero-papers ride does not soft-lock; crash/dog/throw beats), phone 390x844 (tap-to-start, pad F throw, stick drag), zero pageerrors. Found 5, one BUILT same session: the subscriber economy was entirely absent (no want-signs, no conversion, no money thrown back, every door equal) -> levels.js wants string + import audit, sim conversion + deterministic bill throw/catch, yard signs, bill art, SUBS chip, SUBSCRIBER/TIP toasts, attract messages, seventh mutant (subEcon=false) - PR #10836 merged. Two more big queued staged: silent ride (music seam unused) #10840; lean-and-throw never taught in-route, miss toast carries no cause #10841. Two small: phone WATCH pill overlaps score HUD at 390x844; float-stick invisible until touched - both folded into #10842.",
+  "last": "2026-12-31T01:50:00Z",
+  "found": 6,
+  "note": "scout (SCOUT PAPERBOY round 2, #12718, slot d): played as a player - attract dwell on desktop 1280x720 (demo live, 305 ticks/5s, 3 demo deliveries), a naive first-timer run on real keys (mash + sloppy steer: 13 lean flails, 21 misses, 13 empty events, 4 deliveries, died on stage 2 to three cart crashes), a skilled probe-driven full-series run (17 deliveries, 11 tips, 8 miss:done re-throws, died on stage 2 - two dog crashes + one cart), and phone 390x844 + 844x390 on CDP touch (tap-to-start, stick drag x 0->64, A throws papers 29->28, B present, landscape reseats); zero pageerrors on every leg. Found 6 vs the 1989 original (Wikipedia/MobyGames/GameFAQs Amiga manual/arcade-history.com), top gap BUILT same session: the breakage layer was absent - papers thrown at houses that never ordered were pure waste where the original pays a Breakage Bonus for smashing non-subscribers windows/lamps/statues -> a non-want door now takes a smash (+75 flat CFG.breakPts, no streak, window stays broken for the route, second paper misses SMASHED), the HUD trades the redundant SUBS chip for SMASHED, the end card counts the wreckage, the attract copy teaches the smash, and perfect-day is redefined as all subscriptions served; proven: papercheck 608/608 incl. the new BREAKAGE section (smash/pay/never-rebuild, the hash sees broken, both economies on every stage) with the breakPts=0 mutant caught, and the proven run reads 43/43 subs + 34 smashed of 77 with zero-spare and both slack extremes still fitting. OPEN, in the README Honest gaps: the end-of-day BMX training course (biggest - handed over as a staged plan per #10816 dir 3, #12724), paper resupply bundles (the naive run hit 13 empties), the week structure + difficulty choice + route map, the nine-family hazard roster (ours: dogs/carts/crates), and mailbox-or-doorstep dual targeting. Ruled out by play, not filed: attract liveness, the phone pad at both sizes, pause, the stageclear banner, the win close. Polish, not gaps per #10816: the pad A face reads the default FIRE (registry declares no aLabel) and the desktop HUD pill clips the app-chrome rail. Harness note: paperplay bike-mask check flaked red on this branch twice (24x28, h/w 1.17) - stash-proven branch-independent: main fails 24x28/1.17 under the same diag protocol where this branch passes 18x26/1.44; background road-edge + cream-AA pixels graze the 24px mask box at certain demo-scroll ticks (+/-2 ticks flips it) - hardening issue #12723 filed; advisory suite, rule 3.",
   "issues": [
    "#10816",
    "#10836",
    "#10840",
    "#10841",
-   "#10842"
+   "#10842",
+   "#12718"
   ]
  },
  "DigDug": {

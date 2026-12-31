@@ -51,6 +51,14 @@ export const CFG = {
     carW: 14, carBand: 12, carSpd: 3, carAhead: 26,   // the sweeper
     crateW: 12, crateS: 11,
     stun: 45, iframes: 120, lives: 3, sparePapers: 6,
+    // The breakage layer (#12718 scout, round 2): the 1989 original pays a
+    // Breakage Bonus for papers thrown at NON-subscriber houses — windows,
+    // lamps, statues (arcade-history.com; dinogame.gg history). A want-house
+    // takes a delivery; every other house takes a smash. The paper is spent
+    // either way; a smash pays flat, builds no streak, and the house stays
+    // broken (a second throw at it misses SMASHED, the way a delivered door
+    // misses DONE).
+    breakPts: 75,
     // Engine switches. All normal in play; they exist ONLY so
     // `papercheck --mutate` can prove each rule load-bearing.
     leanGate: true,                        // you must LEAN to throw that way
@@ -85,11 +93,11 @@ const hash = (str) => {
 // Everything the future can depend on. Two identical scripts must produce
 // identical hashes at every tick; a dropped input must not.
 export function stateHash(g) {
-    let s = `${g.tick}|${g.si}|${g.s}|${g.x}|${g.pedal}|${g.lives}|${g.score}|${g.streak}|${g.papers}|${g.delivered}|${g.missed}|${g.leaned}|${g.scared}|${g.stun}|${g.inv}|${g.end}`
+    let s = `${g.tick}|${g.si}|${g.s}|${g.x}|${g.pedal}|${g.lives}|${g.score}|${g.streak}|${g.papers}|${g.delivered}|${g.missed}|${g.leaned}|${g.scared}|${g.stun}|${g.inv}|${g.end}|${g.broken}|${g.breakage}`
     for (const d of g.dogs) s += `|d${d.s0},${d.side},${d.tL ?? -1},${d.x.toFixed(2)},${d.gone ? 1 : 0},${d.vx}`
     for (const f of g.flights) s += `|f${f.x.toFixed(2)},${f.s.toFixed(2)},${f.side},${f.fwd ? 1 : 0},${f.s0.toFixed(2)}`
     for (const b of g.bills) s += `|b${b.x.toFixed(2)},${b.s.toFixed(2)},${b.t0},${b.amt}`
-    for (const h of g.houses) s += h.sub ? 'S' : h.done ? 'D' : '.'
+    for (const h of g.houses) s += h.sub ? 'S' : h.broken ? 'B' : h.done ? 'D' : '.'
     for (const c of g.crossings) s += `|c${c.launched.length},${c.nextL}`
     return hash(s)
 }
@@ -103,7 +111,7 @@ function loadStage(g, i) {
     g.stun = 0
     g.inv = 150                               // a breath of grace at every stage start
     g.papers = st.houseCount + CFG.sparePapers
-    g.houses = houseList(st).map((h) => ({ ...h, done: false, sub: false }))
+    g.houses = houseList(st).map((h) => ({ ...h, done: false, sub: false, broken: false }))
     g.crates = st.crates.map((c) => ({ ...c }))
     g.dogs = st.dogs.map((d) => ({ ...d, tL: null, x: d.side * 60, gone: false, vx: 0 }))
     g.crossings = st.crossings.map((c) => ({ ...c, launched: [], nextL: c.ph }))
@@ -120,6 +128,7 @@ export function makeGame(stageIdx = 0) {
         score: 0, streak: 0, best: 0,
         papers: 0, delivered: 0, missed: 0, leaned: 0, scared: 0,
         subs: 0, tips: 0,
+        broken: 0, breakage: 0,
         totalHouses: STAGES.reduce((n, st) => n + st.houseCount, 0),
         stun: 0, inv: 0,
         end: null, win: false,
@@ -241,31 +250,43 @@ export function step(g, inp = {}) {
         const crossed = f.side < 0 ? f.x <= -60 : f.x >= 60
         if (!crossed) continue
         g.flights.splice(i, 1)
-        const hit = g.houses.find((h) => h.side === f.side && !h.done && Math.abs(h.s - f.s0) <= CFG.wwin)
+        const hit = g.houses.find((h) => h.side === f.side && !h.done && !h.broken && Math.abs(h.s - f.s0) <= CFG.wwin)
         if (hit) {
-            hit.done = true
-            g.delivered++
-            g.streak++
-            if (g.streak > g.best) g.best = g.streak
-            let pts = 50 + 25 * Math.min(g.streak - 1, 4)
-            // the want layer: a house that signed for the paper becomes a
-            // subscriber — bonus points now, and a bill thrown onto the road
-            // to catch on the way past. Everything is derived from the slot
-            // index, so the same script always throws the same money.
-            const isSub = CFG.subEcon && hit.want && !hit.sub
-            if (isSub) {
-                hit.sub = true
-                g.subs++
-                pts += CFG.subBonus
-                g.bills.push({
-                    x0: hit.side * 58, s0: hit.s,
-                    x: hit.side * (30 + (hit.i * 13) % 18),
-                    s: hit.s + 70 + (hit.i * 29) % 50,
-                    t0: g.tick + CFG.billDelay, amt: [25, 50, 75][hit.i % 3],
-                })
+            if (hit.want) {
+                hit.done = true
+                g.delivered++
+                g.streak++
+                if (g.streak > g.best) g.best = g.streak
+                let pts = 50 + 25 * Math.min(g.streak - 1, 4)
+                // the want layer: a house that signed for the paper becomes a
+                // subscriber — bonus points now, and a bill thrown onto the road
+                // to catch on the way past. Everything is derived from the slot
+                // index, so the same script always throws the same money.
+                const isSub = CFG.subEcon && hit.want && !hit.sub
+                if (isSub) {
+                    hit.sub = true
+                    g.subs++
+                    pts += CFG.subBonus
+                    g.bills.push({
+                        x0: hit.side * 58, s0: hit.s,
+                        x: hit.side * (30 + (hit.i * 13) % 18),
+                        s: hit.s + 70 + (hit.i * 29) % 50,
+                        t0: g.tick + CFG.billDelay, amt: [25, 50, 75][hit.i % 3],
+                    })
+                }
+                g.score += pts
+                push(g, { type: 'deliver', side: f.side, s: hit.s, pts, streak: g.streak, sub: isSub })
+            } else {
+                // the breakage layer (#12718): a house that never ordered the
+                // paper is not a delivery — it is a target. The smash pays flat
+                // (the original's Breakage Bonus), builds no streak, and the
+                // window stays broken for the rest of the route.
+                hit.broken = true
+                g.broken++
+                g.breakage += CFG.breakPts
+                g.score += CFG.breakPts
+                push(g, { type: 'break', side: f.side, s: hit.s, pts: CFG.breakPts, broken: g.broken })
             }
-            g.score += pts
-            push(g, { type: 'deliver', side: f.side, s: hit.s, pts, streak: g.streak, sub: isSub })
         } else {
             g.missed++
             g.streak = 0
@@ -284,6 +305,7 @@ export function step(g, inp = {}) {
             const cause = !near ? 'none'
                 : near.s - f.s0 > CFG.wwin ? 'early'
                 : f.s0 - near.s > CFG.wwin ? 'late'
+                : near.broken ? 'smashed'
                 : 'done'
             push(g, { type: 'miss', side: f.side, s: f.s0, cause, doorS: near ? near.s : null })
         }
@@ -337,7 +359,11 @@ export function step(g, inp = {}) {
 
     // the end of the route
     if (g.s >= STAGES[g.si].len) {
-        const perfect = g.delivered === g.houses.length
+        // the original's perfect day is ALL SUBSCRIBERS served (#12718): the
+        // route's want-houses, not every door — the non-want doors were never
+        // deliveries to begin with.
+        const wantN = g.houses.filter((h) => h.want).length
+        const perfect = g.delivered === wantN
         const bonus = g.papers * 25 + g.lives * 100 + (perfect ? 1000 : 0)
         g.score += bonus
         push(g, { type: 'stageclear', si: g.si, bonus, perfect, subs: g.subs, tips: g.tips })

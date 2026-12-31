@@ -276,6 +276,14 @@ const PaperboyGame = () => {
                         const [px, py] = proj(e.side * 70, e.s - gs.s)
                         burst(px, py, 8, '#ffe08a')
                     }
+                } else if (e.type === 'break') {
+                    // the breakage layer (#12718): a glass crunch over a low
+                    // thud, the flat-bonus toast, pale shards off the pane
+                    audioController.playNoise(0.16, 0.09)
+                    audioController.playSweep(320, 110, 0.13, 'square', 0.05)
+                    say(`SMASHED +${e.pts}`)
+                    const [px, py] = proj(e.side * 70, e.s - gs.s)
+                    burst(px, py, 10, '#cfe3ff')
                 } else if (e.type === 'tip') {
                     // money scooped off the road: a cash blip and a green burst at the spot
                     audioController.playSweep(1040, 2080, 0.09, 'triangle', 0.05)
@@ -333,7 +341,7 @@ const PaperboyGame = () => {
 
         const finish = (win) => {
             const sc = gs.score
-            setEnd({ win, score: sc, subs: gs.subs, tips: gs.tips })
+            setEnd({ win, score: sc, subs: gs.subs, tips: gs.tips, broken: gs.broken, breakage: gs.breakage })
             if (win) localStorage.setItem('paperboy.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
             overAtRef.current = performance.now()
             setMode('over')
@@ -683,7 +691,7 @@ const PaperboyGame = () => {
             for (const h of hsList) {
                 const dy = h.s - gs.s
                 if (dy > LOOK || dy < -20) continue
-                props.push({ kind: 'house', dy, side: h.side, done: h.done, want: h.want, sub: h.sub, s: h.s })
+                props.push({ kind: 'house', dy, side: h.side, done: h.done, want: h.want, sub: h.sub, broken: h.broken, s: h.s })
             }
             for (const c of gs.crates) { const dy = c.s - gs.s; if (dy <= LOOK && dy > -20) props.push({ kind: 'crate', dy, x: c.x, w: c.w || CFG.crateW }) }
             for (const d of gs.dogs) {
@@ -847,6 +855,26 @@ const PaperboyGame = () => {
                 ctx.fillRect(hx - w * 0.32, hy - hh * 0.75 + 2.1 * k, 5 * k, 0.8 * k)
                 ctx.fillRect(hx + w * 0.12 + 2.1 * k, hy - hh * 0.75, 0.8 * k, 5 * k)
                 ctx.fillRect(hx + w * 0.12, hy - hh * 0.75 + 2.1 * k, 5 * k, 0.8 * k)
+                // a smashed window (#12718): the paper that broke it left a dark
+                // hole with jagged glass still in the frame — two cracked panes
+                // read at play scale, distinct from any live house's lit rims
+                if (p.broken) {
+                    ctx.fillStyle = '#0e1216'
+                    ctx.fillRect(hx - w * 0.32, hy - hh * 0.75, 5 * k, 5 * k)
+                    ctx.fillRect(hx + w * 0.12, hy - hh * 0.75, 5 * k, 5 * k)
+                    ctx.strokeStyle = 'rgba(207,227,255,0.85)'
+                    ctx.lineWidth = Math.max(0.5, 0.45 * k)
+                    ctx.beginPath()
+                    for (const wx of [hx - w * 0.32, hx + w * 0.12]) {
+                        ctx.moveTo(wx + 0.5 * k, hy - hh * 0.75 + 0.5 * k)
+                        ctx.lineTo(wx + 4.5 * k, hy - hh * 0.75 + 4.5 * k)
+                        ctx.moveTo(wx + 4.5 * k, hy - hh * 0.75 + 0.5 * k)
+                        ctx.lineTo(wx + 0.5 * k, hy - hh * 0.75 + 4.5 * k)
+                        ctx.moveTo(wx + 2.5 * k, hy - hh * 0.75 + 0.5 * k)
+                        ctx.lineTo(wx + 1.4 * k, hy - hh * 0.75 + 3.4 * k)
+                    }
+                    ctx.stroke()
+                }
                 ctx.fillStyle = P.stripe
                 ctx.fillRect(hx - 3 * k - p.side * 5 * k + 4.2 * k, hy - 5 * k, 1.2 * k, 1.2 * k)
                 ctx.fillStyle = P.kerb
@@ -1137,8 +1165,8 @@ const PaperboyGame = () => {
             if (h.papers) h.papers.textContent = String(gs.papers)
             if (h.lives) h.lives.textContent = 'x' + gs.lives
             if (h.streak) h.streak.textContent = gs.streak > 1 ? `x${gs.streak}` : ''
-            if (h.doors) h.doors.textContent = `${gs.delivered}/${gs.totalHouses}`
-            if (h.subs) h.subs.textContent = String(gs.subs)
+            if (h.doors) h.doors.textContent = `${gs.delivered}/${STAGES[gs.si].wantCount}`
+            if (h.broken) h.broken.textContent = String(gs.broken)
             if (h.prog) {
                 const pct = Math.min(100, (gs.s / STAGES[gs.si].len) * 100)
                 h.prog.style.width = `${pct}%`
@@ -1300,7 +1328,7 @@ const PaperboyGame = () => {
             mountDbg({
                 title: 'PAPERBOY',
                 getState: () => [
-                    `${STAGES[gs.si].name}  s=${gs.s.toFixed(0)}/${STAGES[gs.si].len}  doors ${gs.delivered}/${gs.totalHouses}  papers ${gs.papers}`,
+                    `${STAGES[gs.si].name}  s=${gs.s.toFixed(0)}/${STAGES[gs.si].len}  served ${gs.delivered}/${STAGES[gs.si].wantCount}  smashed ${gs.broken}  papers ${gs.papers}`,
                     `score ${gs.score}  streak x${gs.streak}  lives ${gs.lives}  pedal ${['crawl', 'cruise', 'mash'][gs.pedal]}  x ${gs.x.toFixed(1)}`,
                     `flights ${gs.flights.length}  dogs ${gs.dogs.map((d) => (d.gone ? 'x' : Math.round(d.x))).join(',')}  carts ${gs.crossings.flatMap((c) => c.launched.filter((t0) => t0 <= gs.tick).length)}`,
                     `screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end}  G=${G}`,
@@ -1325,7 +1353,7 @@ const PaperboyGame = () => {
                                 t++
                             }
                             return clone.end === 'win' && crashes === 0
-                                ? `WINNABLE with the proven script: ${clone.delivered}/${clone.totalHouses} doors, ${clone.papers} papers spare`
+                                ? `WINNABLE with the proven script: ${clone.delivered}/${STAGES[clone.si].wantCount} subscriptions, ${clone.papers} papers spare`
                                 : `NOT winnable with the proven script from HERE: end=${clone.end} crashes=${crashes} — if you cheated the state, replay (the script assumes a clean route)`
                         },
                     },
@@ -1363,6 +1391,7 @@ const PaperboyGame = () => {
                 state: () => ({
                     tick: gs.tick, score: gs.score, done: gs.end !== null,
                     seed: contractSeed, lives: gs.lives, delivered: gs.delivered,
+                    broken: gs.broken, breakage: gs.breakage,
                     missed: gs.missed, papers: gs.papers, streak: gs.streak,
                     x: Math.round(gs.x), pedal: keys.u ? 2 : keys.d ? 0 : 1, hash: stateHash(gs),
                 }),
@@ -1408,8 +1437,8 @@ const PaperboyGame = () => {
                     <span ref={setHud('stage')} className="border border-lime-300/60 text-lime-200 px-2 py-0.5 rounded bg-black/40">MAPLE STREET</span>
                     <span className="text-amber-200">PAPERS <b ref={setHud('papers')}>29</b></span>
                     <span className="text-red-300">LIVES <b ref={setHud('lives')}>x3</b></span>
-                    <span className="text-cyan-200">DOORS <b ref={setHud('doors')}>0/77</b></span>
-                    <span className="text-emerald-200">SUBS <b ref={setHud('subs')}>0</b></span>
+                    <span className="text-cyan-200">SERVED <b ref={setHud('doors')}>0/0</b></span>
+                    <span className="text-orange-300">SMASHED <b ref={setHud('broken')}>0</b></span>
                     <span ref={setHud('streak')} className="text-yellow-300 font-bold" />
                     <span className="text-2xl font-bold tracking-wider" style={{ color: '#fff3c4', textShadow: '0 2px 0 #000, 0 0 8px rgba(0,0,0,0.85), 0 3px 10px #000' }}><span ref={setHud('score')}>000000</span></span>
                     <span className="text-yellow-200/80"><span ref={setHud('hiscore')}>000000</span></span>
@@ -1441,9 +1470,9 @@ const PaperboyGame = () => {
             {screen === 'over' && end && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-amber-50 font-mono px-6">
                     <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-yellow-300' : 'text-red-400'}`}>{end.win ? 'ROUTES COMPLETE' : 'OUT OF LIVES'}</h2>
-                    <p className="text-lg mb-4">{end.score} pts{end.win ? ' — every doorstep in town' : ''}</p>
-                    {(end.subs > 0 || end.tips > 0) && (
-                        <p className="text-sm mb-4 text-emerald-200">{end.subs} subscribers signed · ${end.tips} caught in tips</p>
+                    <p className="text-lg mb-4">{end.score} pts{end.win ? ' — every subscription in town' : ''}</p>
+                    {(end.subs > 0 || end.tips > 0 || end.broken > 0) && (
+                        <p className="text-sm mb-4 text-emerald-200">{end.subs} subscribers signed · {end.broken} windows smashed · ${end.tips} caught in tips</p>
                     )}
                     <div className="bg-black/50 border border-amber-400/40 rounded-lg p-4 w-80 max-w-full text-sm">
                         <div className="text-amber-300 font-bold mb-1 tracking-widest">HALL OF FAME</div>
