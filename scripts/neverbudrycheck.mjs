@@ -515,9 +515,22 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // is 100% shipped work — every clause struck or `CLOSED by slice/rung N`
     // — and the hash-demanding decline let it phantom-kick a free lane onto
     // completed work. The named-unit closure declines it; this pin holds.
+    // AMENDED 2026-12-31 (slot d, #12858): scout round 34 played the title
+    // as a player (desktop + phone legs, zero pageerrors) and filed two
+    // genuinely open bullets into this section — spray reading as confetti
+    // at phone scale, and the couch split reading one sea as two liquids —
+    // both played and photographed, neither shipped. The `=== 0` snapshot is
+    // stale; same amendment idiom as the #9705 pin below. The pin keeps its
+    // original law — every shipped bullet in the section is still declined
+    // by the named-unit closures (the BAY SERIES bullet, round 33's
+    // landscape seat) — and pins the new honest state: exactly those two
+    // open bullets remain, and no shipped unit is among them.
     const gaps = parseGaps(read('src/games/TidalRush/README.md'))
-    ok(gaps.length === 0,
-        '#6989: parseGaps(TidalRush README) === 0 — named-unit closures never phantom-kick the never-dry stage')
+    ok(gaps.length === 2
+        && gaps.some((g) => /spray reads as confetti/i.test(g))
+        && gaps.some((g) => /two different liquids/i.test(g))
+        && !gaps.some((g) => /BAY SERIES|sprint meter rides/i.test(g)),
+        '#6989: parseGaps(TidalRush README) === the two round-34 open bullets — named-unit closures never phantom-kick the never-dry stage')
 }
 {
     // #9705: the phantom that re-kicked MARBLE MADNESS gap 0 every tick. The

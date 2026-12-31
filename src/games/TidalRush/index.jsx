@@ -1669,6 +1669,12 @@ const TidalRushGame = () => {
                 const h = hudRef.current
                 if (h.countText) h.countText.textContent = 'GO'
                 if (h.count) h.count.style.opacity = 1
+                // #12858 scout round 34: the GO stamp lands in BOTH eyes — in the
+                // couch split P2's eye rode the start signal blind (the countdown
+                // column was P1's alone, #9279/#10615 law). Same frame, same
+                // value: one law, two eyes. Render-only.
+                if (h.p2countText) h.p2countText.textContent = 'GO'
+                if (h.p2count) h.p2count.style.opacity = 1
             }
             prevGo = gs.lightPhase >= 1
             if (playing) {
@@ -2788,6 +2794,31 @@ const TidalRushGame = () => {
                     // 2026-12-19: GO hung over the race and the squall shots).
                     hud.count.style.opacity = gs.t < goUntil ? 1 : 0
                 }
+                // #12858 scout round 34: the right eye reads the SAME lights in
+                // the SAME frame. WR64 shows the start signal to both riders; the
+                // couch split gave P2 a chip bar and a sprint meter (#10615) but
+                // left the countdown column P1's alone, so P2 timed the rocket
+                // start (#12733) by ear alone. Painted from the values above:
+                // one law, two eyes. Render-only: the sim, the laws and the hash
+                // never see a style.
+                if (couchSplit) {
+                    for (let i = 0; i < 3; i++) {
+                        const dot = hud['p2countDot' + i]
+                        if (!dot) continue
+                        const lit = inCountdown && gs.lightPhase * 3 > i + 0.25
+                        const col = heldPast ? '255,179,95' : '255,95,95'
+                        dot.style.background = lit ? `rgb(${col})` : 'transparent'
+                        dot.style.boxShadow = lit ? `0 0 14px rgba(${col},0.9), 0 0 3px #fff` : 'none'
+                    }
+                    if (hud.p2count) {
+                        if (inCountdown) {
+                            if (hud.p2countText) hud.p2countText.textContent = ''
+                            hud.p2count.style.opacity = 1
+                        } else {
+                            hud.p2count.style.opacity = gs.t < goUntil ? 1 : 0
+                        }
+                    }
+                }
             }
             if (hud.bay) {
                 hud.bay.textContent = stormBlend > 0.5
@@ -3208,6 +3239,9 @@ const TidalRushGame = () => {
             const h = hudRef.current
             if (h.count) h.count.style.opacity = 0
             if (h.countText) h.countText.textContent = ''
+            // #12858 scout round 34: the race reset clears both eyes' countdown
+            if (h.p2count) h.p2count.style.opacity = 0
+            if (h.p2countText) h.p2countText.textContent = ''
             audioController.startLoopVoice(52)
             setResult(null)
             net.podium = null
@@ -4315,11 +4349,11 @@ const TidalRushGame = () => {
                     className. Tall viewports keep the column untouched. */}
                 <div ref={setHud('count')} data-hud="count" className="absolute top-[24%] left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 transition-opacity duration-150 [@media(max-height:500px)]:top-[29%] [@media(max-height:500px)]:flex-row" style={{ opacity: 0 }}>
                     <div className="flex gap-3">
-                        <span ref={setHud('countDot0')} style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
-                        <span ref={setHud('countDot1')} style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
-                        <span ref={setHud('countDot2')} style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
+                        <span ref={setHud('countDot0')} data-hud="countDot0" style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
+                        <span ref={setHud('countDot1')} data-hud="countDot1" style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
+                        <span ref={setHud('countDot2')} data-hud="countDot2" style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
                     </div>
-                    <div ref={setHud('countText')} className="text-8xl font-black italic text-yellow-300 [@media(max-height:500px)]:text-3xl" style={{ textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #0a6' }} />
+                    <div ref={setHud('countText')} data-hud="countText" className="text-8xl font-black italic text-yellow-300 [@media(max-height:500px)]:text-3xl" style={{ textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #0a6' }} />
                 </div>
                 <div className="absolute text-right text-cyan-50" ref={setHud('col1')} data-hud="col1" style={{ top: 'calc(5.25rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <div className="bg-black/45 border border-cyan-300/30 rounded px-3 py-1.5">
@@ -4352,6 +4386,23 @@ const TidalRushGame = () => {
                                 <div ref={setHud('p2boost')} data-hud="p2boost" className="h-full bg-gradient-to-r from-amber-400 to-[#ff5a3c]" style={{ width: '0%' }} />
                             </div>
                         </div>
+                    </div>
+                )}
+                {/* #12858 scout round 34 — the start lights in the RIGHT eye. The
+                    countdown column was P1's alone (#9279 put it at 25% in the
+                    split), so P2 rode the reds and the GO stamp blind while the
+                    rocket start (#12733) is a timed press AT the light. WR64
+                    shows the signal to both riders; this is the same column at
+                    75% (the right eye's centre), painted from the same lightPhase
+                    in the same frame as P1's. Render-only. */}
+                {couchUI && !netUi && (
+                    <div ref={setHud('p2count')} data-hud="p2count" className="absolute top-[24%] left-3/4 -translate-x-1/2 flex flex-col items-center gap-3 transition-opacity duration-150 [@media(max-height:500px)]:top-[29%] [@media(max-height:500px)]:flex-row" style={{ opacity: 0 }}>
+                        <div className="flex gap-3">
+                            <span ref={setHud('p2countDot0')} data-hud="p2countDot0" style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
+                            <span ref={setHud('p2countDot1')} data-hud="p2countDot1" style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
+                            <span ref={setHud('p2countDot2')} data-hud="p2countDot2" style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
+                        </div>
+                        <div ref={setHud('p2countText')} data-hud="p2countText" className="text-8xl font-black italic text-yellow-300 [@media(max-height:500px)]:text-3xl" style={{ textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #0a6' }} />
                     </div>
                 )}
                 {/* #4129 item 3: bottom band, rebuilt as a stack of clearly-
