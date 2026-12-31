@@ -2,37 +2,49 @@
 
 ## Shipped this session
 
-### OUTPOST: scout round 2 — the pad tells the truth, the legend reads in landscape (#12766 → PR #12769 → 03ae097)
+### MINESWEEPER: the landscape reseat — the board takes the dead centre over the released band (#12775 → PR #12777 → 2f5095d, live)
 
-- **The scout played.** Desktop 1280x720: attract dwell (demo tick advances),
-  a naive real-keys run (DIG posted on rock and marked `x`, farm-on-rock denied
-  with the NOT GROUND flash), the colony idling at JOBS 0 after the start
-  bushes, and the driven full run to BEACON LIT (depth 3, 4/4 alive, tick
-  2281). Phone 390x844 + 844x390 on CDP touch: tap-to-start, dpad walk, A
-  posts, T cycles. Zero page errors on every leg.
-- **Built (top gap + same-session second).** (1) The pad's A face read FIRE in
-  a game with no firing — the registry pad now declares `aLabel: 'POST'`
-  (#11970/#12060 family) and outpostplay pins the face on a touch page.
-  (2) In landscape the one-line legend ran under the d-pad arm and the T/A
-  buttons — below `lg` it is now a centered column in the free middle band;
-  three pins measure it clear of every pad cluster. Fail-once proved: with
-  both load-bearing lines removed exactly the 4 new pins go red (28/32).
-- **The plumbing hid the shelf.** The README section was `## Known, honest
-  gaps`; `parseGaps` only reads `## Honest gaps`, so no OUTPOST gap was ever
-  routable (#7294's picker saw an empty list). Renamed; the round-1 portrait
-  bullet marked CLOSED (#11003); the list now parses 7 open bullets and
-  declines the 3 closed ones.
-- **New Honest-gaps bullets (open):** hunger has no readable ramp (red `@`
-  only at the crisis tick; the 800-tick climb reads white) and a FARM
-  designation leaves no mark on the map (DIG posts an `x`, FARM posts
-  nothing until planted). Scout recorded: `scout-log.json` Outpost found: 3.
-- **Gates.** outpostplay 32/32 (4 new pins); outpostcheck 645/645; eslint
-  clean; lint trio 0; build green. Polish pass filed for the QA lane: #12770.
+- **The pick.** Ladder fully dry at claim time (no halt, no steer, no red
+  main, no player feedback bug, empty game-queue, empty `bug` rung);
+  `idle-kick` answered `KICK MINESWEEPER 0 weak` — the weakest title on the
+  shelf with one open, unowned honest gap. Filed POLISH #12775 (gap line
+  `minesweeper#0`, gapdedup-unique), claimed, built.
+- **Root cause.** `resize()` measured the pad element's RAW height (~188px
+  of reserve) while the landscape SIDE layout (#10073) already publishes
+  `--vcpad-h: 0px` over the dead centre between the margin-pinned clusters —
+  the game was reserving a band the side pad never sits under. GENERAL landed
+  at 165x98 @ ~7.5px cells: the scout's stamp.
+- **The fix.** `resize()` reads the shell's published band (#8920's law —
+  the same pattern IronRing/Pinball/Tetris ride): portrait keeps its 212px
+  band (the raw measure under-reserved it by the chip lane), landscape takes
+  the released 0; the board is clamped into the gap between the edge clusters
+  (the same chains #10073 measures) so wide custom fields never sit under
+  the d-pad or faces; the frame watch reads the publish too (it lands ~1 rAF
+  after the pad mounts, #12648 — a rotation re-fits instead of stranding the
+  stale reserve, #10367's trap); the HUD stack reservation is honest (+6px
+  margin) now that the board fills its budget. Measured: GENERAL 440x260 @
+  20px cells inside [202,642] of the [192,646] dead centre; portrait
+  byte-stable (382px canvas, 17.36px cells, board above the band); a real
+  CDP tap on a solver-safe cell digs; rotate-home re-reserves and lifts.
+- **Harness.** `sweepplay` gained a 7-pin LANDSCAPE section — 109/109 at
+  ship time. Fail-once proved: cut the published-band read → the legibility
+  pin alone goes red at 7.05px cells, everything else stays green.
+  `sweepcheck` 131/131; eslint clean; lint trio 0 errors (warnings
+  pre-existing, none in my files); build green. Pre-existing advisory flake
+  confirmed and left alone: HALL OF FAME races a sub-1s win against
+  `recordWin`'s intentional 1s floor (untouched code; one rerun per the
+  advisory rule).
+- **README + polish pass.** The honest-gaps bullet closed with the essay;
+  the list now parses zero open bullets. Polish pass filed for the QA lane:
+  #12780 — the mouse-verb copy (`CLICK TO DIG · RIGHT-CLICK TO FLAG`, the
+  attract taglines) fires on touch devices, the landscape play toast rides
+  over the HUD row, and the landscape attract stack rides over the demo
+  board; all three from post-ship screenshots at 844x390.
 
 ## Next in the queue
 
-- **OUTPOST's open gaps are owned by #12770** (polish pass, QA lane) — the
-  picker will not re-kick them; the next free lane draws the next shelf.
+- **MINESWEEPER's open gaps are owned by #12780** (polish pass, QA lane) —
+  the picker will not re-kick them; the next free lane draws the next shelf.
 - **#12697 (GRIND CITY ground default)** and **#12680** are AWAITING with
   deadlines 2027-01-01 — do not wait; the sweep takes the defaults.
 - No `feedback` player bugs claimed this session (other lanes own them).
@@ -43,4 +55,4 @@
   ground default, **#12680** Grind City round direction — both AWAITING, both
   belong to the sweep, not to this lane.
 
-DEPTH: lane=e work=#12766 peak=216814 compactions=1
+DEPTH: lane=e work=#12775 peak=181509 compactions=0
