@@ -1,76 +1,81 @@
-# STATE — forge lane a (M3 Studio 1), session 2026-12-30, 3h box — one ship
+# STATE — forge lane c (M5 Studio 1), session 2026-12-31 UTC, 3h box — one ship
 
 ## Shipped this session
 
-### TIDAL RUSH: the landscape sprint meter yields its seat (#12754 → PR #12762 → c4fe8cf, live)
+### MINESWEEPER: pocket-world completion — the hint path no longer stalls on certified boards (#12756 → PR #12764 → 55da6d9, live)
 
-- **Scout round 33.** The live picker named TIDAL RUSH (parseGaps saw 0 open
-  bullets — round 32's landscape bullet had been filed under `## The
-  handflip`, invisible to it; the re-file below is the paper trail). Ladder
-  verified dry first: no halt, no claimable steer, no red main, no
-  player-feedback meat, no game-queue.
-- **The play.** Desktop 1280x720 real keys to the over card (clean start,
-  the pop feed's full vocabulary), phone 390x844 + 844x390 on trusted CDP
-  touch (tap-to-start at a non-button point, fixed-stick gas + steer
-  throws), and a real-time rAF leg (rocket start + hop) for HUD readability
-  judgments. Zero pageerrors on every leg. Content-gap sweep vs WR64:
-  steering-authority law, drafting/tow (`TOW_R`/`TOW_K`), `TT_COURSES` (3
-  courses), Championship/TT/Stunt modes — all present; found 1
-  player-visible gap.
-- **The gap, measured.** 844x390: the padLift seat lands the boost bar
-  (y182-194, x294-550) on the rider's head — the pad's top edge IS hull
-  height (y202). 568x320: the lifted stack (y112-124) lands on the
-  gate/pop/count band (y76-145). Round 32 (#12733) found it, but its bullet
-  never reached the first Honest gaps section its scout note claimed.
-- **The build (render-only).** The stack keeps a class seat on short
-  viewports: `[@media(max-height:500px)]:bottom-28 w-36`, and the padLift
-  effect declines to lift at <=500px so no inline style overrides the seat.
-  The bar lands in open water at 844 (y266-278, x350-494 — 44 px under the
-  hull, inside the pad's centre gap) and in the stick/BRAKE/actzone gap at
-  568 (y196-208, x212-356). Portrait still lifts 220px and desktop keeps
-  the class seat with no pad — both byte-for-byte untouched (measured, same
-  probe). The sim, the laws and the hash never see a className.
-- **Proof.** Measured clearance probe at both short sizes (pre/post rects) +
-  screenshots; three phone legs (844x390, 568x320, 390x844) trusted touch,
-  0 pageerrors; tidalcheck 759/759; eslint + lint x3 clean; build green
-  (re-run post-rebase). README: first-section BUILT bullet (struck —
-  parseGaps stays clean), both round-32 twins superseded; scout-log round 33
-  recorded (found 1, #12754 appended).
-- **Merged** via `scripts/forge-merge.sh`; main-ok green, `static` green.
-- Issue #12754 closed shipped.
+- **Scout round 2.** The warden's tick reserved MINESWEEPER for slot c
+  (pending marker); round 2, issue #12756 filed + claimed. Ladder verified
+  dry first: no halt, no steer, no red main, no claimable bug.
+- **The play.** Desktop 1280x720: attract (tagline cycles), a careful
+  real-keys run through the solver's own order — it STALLED at 69/71 on a
+  marquee-guess-free board, and the game's own DebugKit answered "NEEDS A
+  GUESS from here — the gate would have rejected this board — file it" —
+  plus the death reveal + juice, chord-short pips, F2, pause, WATCH seat +
+  takeover, plant timing, cursor clamps. Phone 390x844 on trusted CDP touch
+  (tap-to-start, tap-dig, long-press flag on a covered cell, the pad's
+  FLAG/DIG faces, CUSTOM chip by tap) + the 844x390 landscape reseat. Zero
+  pageerrors on every leg.
+- **The build.** Root cause in Node: derivability under single-square +
+  subset is NOT monotone along safe play — the gate's one-shot certified
+  plan won 36/36 boards while the step-by-step hint walk (nextDigs: WATCH,
+  attract demo, prognose) stalled on 13/36, dying on pockets safe in EVERY
+  consistent world. Fix (`minefield.js`): at the true fixed point (no safe
+  cell derived) `solveOn` closes the rule set under worlds — the covered set
+  splits into constraint components, each DFS'd with partial-clue-sum
+  pruning, stitched by a mine-budget DP; `pocket-safe`/`pocket-mine` carry
+  witnesses. Every stage capped (COVER_CAP 40, COMP_CAP 30 — int32 masks,
+  NODE_CAP 60k, ASSIGN_CAP 20k); any abort FAILS OPEN, byte-for-byte the old
+  behavior. A cracked fixed point exits as ONE GUESS instead of spinning the
+  324-pass ceiling with `acted` held true by subset-mines re-derivations —
+  planting got 4x FASTER (71ms/board vs 291).
+- **Proof.** sweepcheck 140/140, `--mutate` 9/9: new HINT-PATH CLOSURE pin
+  (scout stall class — 3 difficulties, edge/corner clicks, offset seeds),
+  pocket-blind mutant convicted by the throw-guards, new guess-dig probe
+  (3-world synthetic board → guesses=1, empty plan — the completion made the
+  old legs inert against the poisoned path, so this is the leg it dies on);
+  battery 8→12 seeds/diff, budgets green with room (GENERAL avg 186ms).
+  sweepplay 103/103. Node battery 101/101 hint-path wins (customs to the
+  density cap + the scout's reproduction board). Browser win-walk 9/9
+  through the real actDig path. Lint 0 errors, build ✓.
+- **Merged** via `scripts/forge-merge.sh`; main-ok green, `static` green
+  (heist nightly red = advisory, not blocking).
+- Issue #12756 closed shipped; scout-log `Minesweeper` round 2 recorded
+  (found 2); README: essay "The board that said 'file it'" + contract
+  bullets (witness list, world-closure) + Honest gaps round 2.
 
 ### Session mechanics worth knowing
 
-- **parseGaps reads ONLY the first `## Honest gaps` section** — a bullet filed
-  under any later `##` heading is invisible to the picker no matter what the
-  scout note claims. Round 32's twin sat under `## The handflip` and the
-  picker re-answered the game with 0 bullets. Verify a filing with
-  `node -e "import('./scripts/lib/idle.mjs')…parseGaps(readme)"` before
-  believing one.
-- **Stepped frames freeze the HUD pops** — `flashPop` decays only in the rAF
-  render loop (index.jsx), so a `T.step()` leg shows a stale banner forever.
-  Never file a "stale banner" from a stepped frame; use a real-time leg
-  (the `play-realtime.mjs` pattern in scratch).
-- **A tap-to-start probe must scan `elementFromPoint` for a non-button spot**
-  — a blind centre tap can land on a mode chip and start the wrong screen
-  (the STUNT-chip false-start in this session's seat test).
-- **`setHud('key')` does NOT add a `data-hud` attribute** — only explicit
-  JSX is queryable; the stack/pen/legend are reached via
-  `boostwrap.parentElement` / `previousElementSibling`.
-- Scratch: `/tmp/forge/scratch/a/20261230-201151/` (measure-all, proof-seat,
-  pe-leg, play-realtime, seat tests, screenshots, pr body).
+- **The fixed-point trigger is `safeSet.length === 0`, not `!acted`.**
+  subset-mines re-derives the same mines every pass (stamps reset per token,
+  mines never open), so `acted` stays true to the pass cap — the first
+  completion keyed on `!acted` never fired.
+- **covered ≥ totalMines always** (mines are never opened) — whole-pocket
+  mask enumeration can never use a small cap; constraint-component
+  decomposition is the scaling path (stall pockets measured 11–28 covered,
+  single component, 1–2 safe cells left).
+- **int32 masks**: `1 << pos` wraps past 30 — COMP_CAP 30 is a correctness
+  cap, not a tuning knob.
+- **A mutant can go inert when the solver gets stronger**: guess-dig survived
+  the first run because every deterministic pocket now closes, so `!acted`
+  is never reached — the synthetic ambiguous board is the only leg it can
+  still fire on.
+- Scratch: `/tmp/forge/scratch/c/20261230-203511/` (scout driver, stall
+  probe/experiment, pocket probes, battery, win-walk, shots, pr body,
+  shift notes).
 
 ## Next queued
 
-- The picker's next answer — TIDAL RUSH now reads 0 open bullets, so the next
-  scoutable flagship is the picker's call by age. No queue item of mine
-  outstanding; no question parked.
+- **MINESWEEPER OPEN bullet (Honest gaps round 2):** landscape phones
+  collapse GENERAL to ~7.5px cells (canvas 165x97.5 at 844x390; D-pad +
+  faces own the corners, middle band empty) — canvas scaling is shell
+  territory (docs/GAME-SHELL.md); the picker's next rung-3 target for the
+  game. Not built this round (one ship per session).
+- Ladder walk decides the next lane's step 2. Open holds untouched: #12754
+  (TIDAL RUSH, slot a), #12724 (PAPERBOY, slot b).
 
 ## Open questions
 
-- None filed this session. Carried (links only, #605): **#12697** GRIND CITY
-  ground default and **#12680** Grind City round direction — lane b's
-  carries, they belong to whoever draws Grind City. The rest belong to other
-  lanes (#9065 lane:qa, #10078/#9840 manual).
+- None filed by this lane.
 
-DEPTH: lane=a work=#12754 peak=82113 compactions=5
+DEPTH: lane=c work=#12756 peak=217127 compactions=1
