@@ -285,27 +285,69 @@ export function paintBridge(ctx, W, gapX) {
     const x0 = Math.max(0, Math.round(gapX))
     const x1 = W - 24
     if (x1 > x0) {
-        // plank band with grain
+        // plank band with grain — the stage's protagonist surface carries its
+        // weight now (#12823 gap 3): a warm dusk crest rim on the top row in
+        // the lit-lip language the ridge (#12857) and the gorge shelves
+        // (#11761) wear, three wear tiers so the run of planks reads as timber
+        // and not paint, and a fascia of banded board ends with joints and a
+        // contact shadow, so the deck separates from the gorge instead of
+        // merging into it at cabinet scale. Deterministic register only, never
+        // Math.random; no geometry moves — GROUND_Y and the fighters' plant
+        // stay put, only the drawn timber gains its mass.
+        const sunX = W * 0.68
         ctx.fillStyle = PAL.plankDark
         ctx.fillRect(x0, deckTop, x1 - x0, deckH + 2)
         for (let x = x0; x < x1; x += 16) {
             const worn = (x * 7919) % 13
+            const pw = Math.min(15, x1 - x)
+            // face: sun-bleached, mid or shaded board
             ctx.fillStyle = worn === 0 ? PAL.plankLight : PAL.plank
-            ctx.fillRect(x, deckTop, Math.min(15, x1 - x), 4)
+            ctx.fillRect(x, deckTop, pw, 4)
+            if (worn > 9) {
+                ctx.fillStyle = 'rgba(0,0,0,0.22)'
+                ctx.fillRect(x, deckTop, pw, 4)
+            }
             ctx.fillStyle = PAL.plankLight
-            ctx.fillRect(x, deckTop + 1, Math.min(15, x1 - x), 1)
+            ctx.fillRect(x, deckTop + 1, pw, 1)
             // grain line
             ctx.fillStyle = PAL.plankDark
-            ctx.fillRect(x + 2, deckTop + 4, Math.min(11, x1 - x - 2), 1)
+            ctx.fillRect(x + 2, deckTop + 4, Math.min(11, pw - 2), 1)
             // nails
             ctx.fillStyle = PAL.nail
             ctx.fillRect(x + 2, deckTop + 3, 1, 1)
             ctx.fillRect(x + 13, deckTop + 3, 1, 1)
+            // fascia: the board's end grain, banded with the plank above and
+            // jointed at the board ends, so the mass under the face reads as
+            // carpentry and not void
+            ctx.fillStyle = worn < 4 ? 'rgba(255,170,90,0.07)' : worn > 9 ? 'rgba(0,0,0,0.30)' : 'rgba(0,0,0,0.12)'
+            ctx.fillRect(x, deckTop + 5, pw, 3)
+            if (x + 15 < x1) {
+                ctx.fillStyle = 'rgba(0,0,0,0.45)'
+                ctx.fillRect(x + 15, deckTop + 5, 1, 3)
+            }
+        }
+        // the face overhangs the fascia: a contact shadow on the fascia's top
+        // row, so the lit face reads as a lid on a timber mass
+        ctx.fillStyle = 'rgba(0,0,0,0.30)'
+        ctx.fillRect(x0, deckTop + 5, x1 - x0, 1)
+        // the warm crest rim: the deck's top row catches the dusk, brightest
+        // under the sun's column — the same ramp the near ridge wears
+        for (let x = x0; x < x1; x += 4) {
+            const sun = Math.max(0, 1 - Math.abs(x - sunX) / (W * 0.42))
+            ctx.fillStyle = 'rgba(255,150,70,' + (0.10 + 0.22 * sun).toFixed(3) + ')'
+            ctx.fillRect(x, deckTop, Math.min(4, x1 - x), 1)
         }
         // support beams below
         ctx.fillStyle = '#241209'
         ctx.fillRect(x0, deckTop + deckH, x1 - x0, 3)
+        // the bridge's cast shadow into the fall: two flat bands fading down
+        // the gorge's first shelf, so the deck's mass hangs over the void
+        ctx.fillStyle = 'rgba(0,0,0,0.30)'
+        ctx.fillRect(x0, deckTop + deckH + 3, x1 - x0, 2)
+        ctx.fillStyle = 'rgba(0,0,0,0.15)'
+        ctx.fillRect(x0, deckTop + deckH + 5, x1 - x0, 2)
         for (let x = x0 + 8; x < x1; x += 32) {
+            ctx.fillStyle = '#241209'
             ctx.fillRect(x, deckTop + deckH + 2, 3, 6)
         }
         // near-side rail (thin, light) with posts
