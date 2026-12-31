@@ -271,7 +271,7 @@ FIELD) — the honest decline is wired for every other key.
   the smolder's rule). Derived state like the smolder (`smogSet(g)` — a
   read-only walk, no grid field, `stateHash` untouched), and `cellAt().smog`
   exposes the count to the checks. Parks read as the cleanser they are.
-- **Taps carry no tool**: the inbox queues `[x, y]` and `place()` reads the
+- ~~**Taps carry no tool**: the inbox queues `[x, y]` and `place()` reads the
   tool at CONSUME time while the frame loop re-stamps `g.tool` every frame —
   so a tap queued ahead of a tool switch builds with the NEW tool. At human
   tap rates the queue drains within a tick and this never shows; on a slow
@@ -281,4 +281,16 @@ FIELD) — the honest decline is wired for every other key.
   a settle each becomes a road). The fix is to stamp the tool onto the tap at
   input time — but the inbox shape is snapshot-contract territory (#6211
   round-trips the inbox) and the checks read it, so it wants a deliberate
-  pass, not a drive-by.
+  pass, not a drive-by.~~
+  #12850: shipped — the deliberate pass: every shell tap site (pointer,
+  `Space`, the DEV `place` hook) stamps `TOOLVALS[toolIdx]` into the tap, so
+  the inbox queues `[x, y, tool]` and `place()` builds the tool the player
+  had in hand at press time. Script-driven taps stay legal: `tool ===
+  undefined` queues `[x, y]` and the consume-time `g.tool` answers (the
+  planner path stamps its tool in the same tick either way). The snapshot
+  contract holds — `structuredClone` carries the stamp, and the fallback is
+  nullish (`spot[2] ?? g.tool`) because a JSON wire drops `undefined` to
+  `null`, so a restored city still digests a legacy unstamped tap.
+  `citycheck` pins the scout's repro (four road taps queued ahead of a
+  PLANT switch all build roads, charged at the road price) and the wire
+  round-trip (the stamp survives, the legacy tap falls back).

@@ -1035,7 +1035,7 @@ const SimCityMinGame = () => {
             if (e.code === 'ArrowRight') { moveCursor(gs, 1, 0); return }
             if (e.code === 'ArrowUp') { moveCursor(gs, 0, -1); return }
             if (e.code === 'ArrowDown') { moveCursor(gs, 0, 1); return }
-            if (e.code === 'Space') { tapInbox(gs, gs.cursor.x, gs.cursor.y); return }
+            if (e.code === 'Space') { tapInbox(gs, gs.cursor.x, gs.cursor.y, TOOLVALS[toolIdx]); return }
         }
         const onPointer = (e) => {
             const sc = screenRef.current
@@ -1051,7 +1051,7 @@ const SimCityMinGame = () => {
                 const cx = Math.max(0, Math.min(W - 1, gx))
                 const cy = Math.max(0, Math.min(H - 1, gy))
                 gs.cursor.x = cx; gs.cursor.y = cy
-                tapInbox(gs, cx, cy)
+                tapInbox(gs, cx, cy, TOOLVALS[toolIdx]) // #12850: the tap carries the tool in hand at press time
             }
         }
         window.addEventListener('keydown', onDown)
@@ -1096,7 +1096,7 @@ const SimCityMinGame = () => {
                 hash: () => stateHash(gs),
                 setTool: (i) => { toolIdx = ((i % TOOLVALS.length) + TOOLVALS.length) % TOOLVALS.length },
                 cursorTo: (x, y) => { gs.cursor.x = Math.max(0, Math.min(W - 1, x)); gs.cursor.y = Math.max(0, Math.min(H - 1, y)) },
-                place: (x, y, ti) => { if (ti !== undefined) toolIdx = ti; gs.cursor.x = x; gs.cursor.y = y; tapInbox(gs, x, y) },
+                place: (x, y, ti) => { if (ti !== undefined) toolIdx = ti; gs.cursor.x = x; gs.cursor.y = y; tapInbox(gs, x, y, TOOLVALS[toolIdx]) },
                 years: (n) => { for (let k = 0; k < n * CFG.yearTicks && !gs.end; k++) doSim({}) },
                 step: (inp) => doSim(inp), // DEV: drive the sim the way citycheck does
                 // #6211 save/restore. The #391 omission ("the sim's state holds

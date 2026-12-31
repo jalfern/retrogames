@@ -208,6 +208,45 @@ section('THE TAP PATH — the cursor is a brush, taps queue, alerts survive')
     step(c, {})
     ok(c.inbox.length === 0 && !c.events.some((e) => e.type === 'place' || e.type === 'deny'), 'a drained inbox still produces work')
 
+    // #12850 — a tap carries the tool in hand AT PRESS TIME: the frame loop
+    // re-stamps g.tool every frame, so a queued tap that outlives a tool
+    // switch must still build what the player tapped. The scout's repro:
+    // four road taps queued on bare grass, tool flipped to PLANT before the
+    // inbox drains — under a consume-time read all four NOROAD-die (plants
+    // need road adjacency) and nothing is built; stamped, the roads land one
+    // per tick.
+    const d = newCity(0)
+    const spots = []
+    for (let y = 0; y < H && spots.length < 4; y++) {
+        for (let x = 0; x < W && spots.length < 4; x++) {
+            if (d.grid[idx(x, y)].t === T.GRASS && !d.grid[idx(x, y)].burn) spots.push([x, y])
+        }
+    }
+    const fundsD = d.funds
+    for (const [sx, sy] of spots) tapInbox(d, sx, sy, T.ROAD)
+    const built = []
+    for (let k = 0; k < spots.length; k++) { step(d, { tool: T.PLANT }); built.push(...d.events.filter((e) => e.type === 'place').map((e) => e.t)) }
+    ok(built.length === 4 && built.every((t) => t === T.ROAD),
+        `road taps queued ahead of a PLANT switch built ${built.length ? built.join(',') : 'nothing'} — the taps lost their tool`)
+    ok(spots.every(([sx, sy]) => d.grid[idx(sx, sy)].t === T.ROAD), 'the queued road taps never landed as roads')
+    ok(d.funds === fundsD - 4 * CFG.cost.road, `the stamped road taps charged ${fundsD - d.funds} (want ${4 * CFG.cost.road})`)
+
+    // the snapshot contract (#6211 × #12850): the inbox survives the wire —
+    // structuredClone carries the stamped tool as-is; a JSON wire drops
+    // undefined to null, so the nullish fallback still digests a legacy
+    // unstamped tap with the tool in hand at consume time.
+    const w = newCity(0)
+    tapInbox(w, 11, 8, T.ROAD)
+    tapInbox(w, 11, 9) // legacy: script-driven, unstamped
+    const wire = JSON.parse(JSON.stringify({ inbox: w.inbox })).inbox
+    ok(wire[0][2] === T.ROAD && wire[1].length === 2, 'a JSON wire mangled the inbox taps')
+    const r2 = newCity(0)
+    r2.inbox = wire
+    step(r2, { tool: T.RES })
+    ok(r2.grid[idx(11, 8)].t === T.ROAD, 'a wire-round-tripped stamped tap did not build its stamped tool')
+    step(r2, { tool: T.RES })
+    ok(r2.grid[idx(11, 9)].t === T.RES, 'a wire-round-tripped legacy tap did not fall back to the tool in hand')
+
     // the inbox is a queue with a cap, not a boolean: a burst of taps keeps
     // them all (up to the cap) and the state hash sees the backlog.
     const b = newCity(0)
