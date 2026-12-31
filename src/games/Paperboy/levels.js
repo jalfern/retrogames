@@ -90,6 +90,73 @@ for (const st of STAGES) {
     st.wantCount = st.wants.split('').filter((c) => c === 'w').length
 }
 
+// THE TRAINING COURSE — the original's end-of-day BMX bonus round, and the
+// top open gap in the README. Not one of the 77 doors: its own stage shape,
+// its own state in sim.js (makeCourse/stepCourse), its own endings. The
+// original's rules (researched 2026-12-30, sources on #12724): targets are
+// struck WITH PAPERS and can be hit mid-air; ramps launch you; crashing or
+// the clock running out ends the day WITHOUT costing a life; finishing pays
+// 100 points per second remaining. The issue's contract pins +250 per target
+// and the 45 s clock (the ST walkthrough's 100/200 split is two target
+// kinds — this course has one kind, at the issue's number).
+export const COURSE = {
+    name: 'TRAINING COURSE', theme: 'day',
+    len: 3200,                       // ~27 s at MID pedal — inside the 45 s clock
+    time: 2700,                      // 45 s at 60 fps
+
+    // Ramps: grounded contact inside the band launches (once per ramp).
+    // power = launch vy in px/tick; with CFG.grav the hang is ~2*power ticks.
+    ramps: [
+        { s: 500, x: 0, w: 40, power: 7 },
+        { s: 1450, x: -20, w: 36, power: 7.5 },
+        { s: 2300, x: 16, w: 36, power: 7 },
+        { s: 2900, x: 0, w: 44, power: 8 },
+    ],
+
+    // Barriers: grounded contact (y < h) inside the band ends the day — no
+    // life lost. full: spans the road, MUST be jumped off the ramp in front
+    // of it; partial: steered around. h is the clearance height.
+    barriers: [
+        { s: 516, x: 0, w: 120, h: 12 },    // jump off ramp 1 (16 past it)
+        { s: 1150, x: 24, w: 56, h: 12 },   // open lane: x < -9
+        { s: 1750, x: -26, w: 52, h: 12 },  // open lane: x > 5
+        { s: 2050, x: 30, w: 44, h: 12 },   // open lane: x < 3
+        { s: 2650, x: 0, w: 48, h: 12 },    // open both flanks
+        { s: 2916, x: 0, w: 120, h: 12 },   // jump off ramp 4 (16 past it)
+    ],
+
+    // Targets: struck by a paper whose position is inside the band
+    // (|paperX - t.x| <= w/2 and |paperS - t.s| <= CFG.targetS).
+    targets: [
+        { s: 300, x: -30, w: 16 }, { s: 700, x: 28, w: 16 }, { s: 950, x: -24, w: 16 },
+        { s: 1250, x: 0, w: 20 }, { s: 1650, x: 30, w: 16 }, { s: 1950, x: -30, w: 16 },
+        { s: 2150, x: 24, w: 16 }, { s: 2450, x: -20, w: 16 }, { s: 2550, x: 34, w: 16 },
+        { s: 2750, x: 0, w: 20 }, { s: 3000, x: -28, w: 16 }, { s: 3080, x: 28, w: 16 },
+        { s: 3130, x: -20, w: 16 }, { s: 3160, x: 20, w: 16 }, { s: 3170, x: 0, w: 20 },
+    ],
+}
+
+// The course's hard rules, checked at import: a full-width wall with no ramp
+// in front of it is an unreachable death (the launch law makes it
+// unjumpable), and a target buried in a ramp/wall band is a hit nobody can
+// line up. A layout that breaks its own physics must not load.
+for (const b of COURSE.barriers) {
+    if (b.s < 0 || b.s > COURSE.len) throw new Error(`COURSE: barrier at ${b.s} is off the course`)
+    if (b.w >= 104) {
+        const ramp = COURSE.ramps.find((r) => b.s - r.s > 0 && b.s - r.s <= 24 && Math.abs(r.x) <= 20)
+        if (!ramp) throw new Error(`COURSE: full-width barrier at ${b.s} has no ramp in front of it`)
+    }
+}
+for (const r of COURSE.ramps) {
+    if (r.s < 0 || r.s > COURSE.len) throw new Error(`COURSE: ramp at ${r.s} is off the course`)
+}
+for (const t of COURSE.targets) {
+    if (t.s < 0 || t.s > COURSE.len) throw new Error(`COURSE: target at ${t.s} is off the course`)
+    if (Math.abs(t.x) > 52) throw new Error(`COURSE: target at x=${t.x} is off the road`)
+    for (const r of COURSE.ramps) if (Math.abs(t.s - r.s) <= 6) throw new Error(`COURSE: target at ${t.s} sits on ramp ${r.s}`)
+    for (const b of COURSE.barriers) if (Math.abs(t.s - b.s) <= 8) throw new Error(`COURSE: target at ${t.s} sits on barrier ${b.s}`)
+}
+
 // Renderer palettes — every colour the painter uses lives here so a stage is
 // one honest object, and the pixel probes in paperplay can name what they see.
 // Road and grass are FLAT one colour each: the 1989 original is a plain grey
