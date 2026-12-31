@@ -196,3 +196,48 @@ the top, the right ascending from the bottom, identical 120px spans at
 below, a fall lands, and the rider takes the lift's exact displacement
 every tick, which carries him through the wrap jump at the ends too. The
 coda loads lift-free. `npm run smccheck` pins both rules off the DEV hook.)
+
+### Round 2 scout (#12861, slot e, 2026-12-31) — new gaps, ranked
+
+Played as a player on real keys — a desktop 1280x720 full flow (attract cycle:
+the plate swaps and the clouds drift; a 1-1 mechanics tour; flag → 1-2; plants
+rising and sinking on their pipes; the exit-pipe descent → coda → win screen)
+and phone 390x844 + 844x390 on CDP touch (tap-to-start, stick drag, the JUMP
+and RUN faces); zero page errors on every leg. Variable jump measured live
+(+62 px on a tap, +105 px held), stomp and shell-kick scoring confirmed.
+
+1. **A death did not restart the level pristine — SHIPPED (#12861).** The cart
+   (and the sibling's `loadRoom(level, false)`) restarts a death with the level
+   as it was left the factory: spent blocks and star bricks come back, star
+   slots reopen, Mario is small again — while score and coins carry (they reset
+   only on game over). Here the grid mutated in place and `loadLevel` never
+   restored it, so a block spent in a run stayed spent across deaths AND game
+   -over restarts, and big/fire rode through the death. Fixed: `buildLevel`
+   snapshots the pristine grid; death and `resetGame` reload with `fresh`
+   (grid restored, `starTaken` reopened, Mario small). Proof: `npm run
+   smccheck`'s `[death]` section — nine pins from the mushroom chase to the
+   game-over restart, proved able to fail by dropping `fresh` (three red).
+2. **No level music — the levels are sfx-only.** The cart's levels carry their
+   themes (overworld, underground, the Starman's); the sibling title synthesizes
+   all three beds through the house `audioController.startMusic`, and the MUSIC
+   table is house-original work (its header law: never a transcription). This
+   build never calls `startMusic` — every second of play is action sfx. OPEN:
+   the fix would ride the house beds the sibling's way, not transcribe the
+   cart's melodies.
+3. **Flat stomp/shell scoring — no cart chain.** The cart escalates consecutive
+   kills without a landing (100 → 200 → 400 → 800 → … → 1-UP, shells chaining
+   the same). Here every stomp pays a flat 100 and every shell 200 — #9811's
+   `stompChain` lifts the stomp's pitch but never its price. A player chaining
+   stomps sees a flat tally where the cart was building toward a 1-UP. OPEN.
+4. **No skid on a turn at speed.** The cart's signature feel: Mario decelerates
+   with a skid pose when he reverses at run speed. Here a direction change is
+   instant — no skid state exists in the code. A feel/readability gap at speed.
+   OPEN.
+
+(Round 1's five gaps stand shipped as marked above; this round found four new
+bullets and shipped the top one. Ruled out by play, not filed: the goomba
+deaths during blind chase legs (goombas bounce off the col-128 pipe and walk
+right at 0.6 px/t — the cart's law, driver error), the power-up mechanics
+(mushroom → big, flower → fire for small Mario, the star — all live in code
+and pinned by round 1; the probe failures were goomba traffic), and the
+game-over → key → restart flow (it ran the cart's rule exactly).)

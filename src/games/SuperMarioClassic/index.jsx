@@ -189,7 +189,11 @@ function buildLevel(def) {
         wall(c, r1, r2) { for (let r = r1; r <= r2; r++) api.set(c, r, SOLID) },
     }
     def.build(api)
-    return { cols, grid, ...def }
+    const built = { cols, grid, ...def }
+    // #12861: the pristine snapshot a death restart rebuilds from — the cart
+    // restarts the level with every block as it was left the factory.
+    built.pristine = grid.map(row => row.slice())
+    return built
 }
 
 // World 1-1 (overworld)
@@ -451,10 +455,19 @@ const SuperMarioGame = () => {
             stompChain: 0, fire: false, star: 0,
         })
 
-        const loadLevel = (idx) => {
+        const loadLevel = (idx, fresh = false) => {
             levelIndex = idx
             level = LEVELS[idx]
-            const keepBig = mario ? mario.big : false
+            if (fresh) {
+                // #12861 the cart's death rule: a death (or a game over)
+                // restarts the level PRISTINE — the grid is restored from the
+                // snapshot (spent QUESTIONs/BRICKs come back) and spent star
+                // slots reopen. Score and coins carry across a death; they
+                // reset only on game over, through resetGame.
+                level.grid = level.pristine.map(row => row.slice())
+                starTaken.clear()
+            }
+            const keepBig = !fresh && mario ? mario.big : false
             const keepFire = mario ? keepBig && mario.fire : false
             mario = spawnMario(keepBig)
             mario.fire = keepFire
@@ -510,7 +523,7 @@ const SuperMarioGame = () => {
         const resetGame = () => {
             score = 0; coins = 0; lives = 3
             mario = spawnMario(false)
-            loadLevel(0)
+            loadLevel(0, true)   // #12861: a fresh game is a pristine 1-1
         }
 
         // ---- resize ----
@@ -886,7 +899,9 @@ const SuperMarioGame = () => {
                 transitionTimer--
                 if (transitionTimer <= 0) {
                     lives--
-                    if (lives > 0) loadLevel(levelIndex)
+                    // #12861: the cart restarts the level pristine — blocks
+                    // back, star slots open, Mario small again.
+                    if (lives > 0) loadLevel(levelIndex, true)
                     else state = 'gameover'
                 }
                 return
