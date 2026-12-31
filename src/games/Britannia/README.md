@@ -816,3 +816,19 @@ the single GATE face are the registry's declared pad for this title; a RIGHT
 hold that did not walk was the modal gate menu swallowing it (the pilgrim stood
 adjacent to gate 0 after the UP hold), not a dead button; the night torch, the
 compass pill, the classic EGA sheet and the end screen all read clean.
+
+## Boulders are raised masses (#12736, art & fidelity pass)
+
+The stone slabs (rock/hill, `v === 3 || v === 4`) stamped their boulders as
+dark-rimmed hollow ovals: `stoneGrain` filled each body *darker* than the slab
+(`mixHex(mid, lo, …)`) and the lit + shadow arcs wrapped nearly the whole
+perimeter, so at cabinet scale every mass read as a crater in the ground — the
+frame's largest surface pointed its material language the wrong way (ART.md
+bar 1/3). Now each mass is drawn as stone sitting ON the slab: body lighter
+than the slab (`mixHex(mid, hi, 0.35..0.75)`, seeded per boulder), a seeded
+`ry` settle so no two ovals match, a ground-contact shadow (`shadowC`, the
+slab's dark tone) offset +1/+1.5 px down-right under the body, the lit rim on
+the top-left, and the shadow arc confined to the bottom-right quadrant
+(−0.1..0.55π). Pure math in `tiles.js` — britanniacheck still gates the grain,
+the wedge slope and the per-tile variety; no gameplay/controls/difficulty
+change. Before/after at 1280x720 scale 1: `docs/art/britannia/`.
