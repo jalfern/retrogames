@@ -81,7 +81,11 @@ const GalagaGame = () => {
         const stars = []
         // Hue tiers for the far layer: ice-blue majority, pure ice-white, gold, rose.
         // None is hull-white (#f4f4ff stays reserved for the life ships, #5912).
-        const STAR_TIERS = ['170,180,245', '235,238,255', '255,204,120', '255,132,120']
+        // #12702 residual 3: the tiers are saturated at the SOURCE, not just lifted —
+        // a 1px dot composited at the twinkle trough carries the tier's chroma into
+        // the sky (ice-blue trough chroma 49 -> 77, gold 72 -> 101 on the mid-void),
+        // so the dots read colored at the phone's ~1.7x instead of gray dust.
+        const STAR_TIERS = ['130,160,255', '235,238,255', '255,190,70', '255,105,95']
         const tierOf = (r) => (r < 0.45 ? 0 : r < 0.70 ? 1 : r < 0.88 ? 2 : 3)
         // Nebula filament arms (#12696 art pass): per wisp, three seeded angle pairs
         // carrying 1px pixel dots — the sky's identity is filaments over a wash, not
@@ -631,11 +635,15 @@ const GalagaGame = () => {
                     ctx.fillRect(x, y - 1, s.size, 1); ctx.fillRect(x, y + s.size, s.size, 1)
                 } else {
                     // Colored tiers (gold/rose) draw a touch stronger so the hue reads
-                    // through the twinkle; ice tiers keep the dim 0.85 factor (#6652).
-                    // The floor (0.47/0.55, #9422) means even a trough star keeps its
-                    // hue instead of sinking to slate gray — the arcade sky is COLORED
-                    // dots, and gray dust was the one thing it never was.
-                    const base = s.tier < 2 ? 0.47 : 0.55
+                    // through the twinkle; ice tiers keep the dim factor (#6652).
+                    // The floor (#9422) means even a trough star keeps its hue instead
+                    // of sinking to slate gray — the arcade sky is COLORED dots, and
+                    // gray dust was the one thing it never was. #12702 residual 3 lifts
+                    // the floor 0.47->0.52 / 0.55->0.58 on top of the saturated tier
+                    // palette: measured, not blind — trough chroma on the mid-void goes
+                    // 49->77 (ice-blue), 72->101 (gold), 73->87 (rose), still 1px crisp
+                    // fillRect with no glow, so the smear history of #9422 stays buried.
+                    const base = s.tier < 2 ? 0.52 : 0.58
                     const span = s.tier < 2 ? 0.38 : 0.45
                     const a = Math.min(1, base + span * tw)
                     ctx.fillStyle = `rgba(${STAR_TIERS[s.tier]},${a.toFixed(3)})`
