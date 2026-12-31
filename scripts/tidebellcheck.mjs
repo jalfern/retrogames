@@ -17,6 +17,9 @@ for (const id of MAPS) {
     const g = getMap(id), ids = g.ents.filter((e) => e.id).map((e) => e.id)
     ok(new Set(ids).size === ids.length, id + ': every thing has its own id')
     ok(g.at(Math.floor(g.spawn[0]), Math.floor(g.spawn[1])) < WALL, id + ': you arrive on ground')
+    // #12715: the door you came in by must not be one knockback away
+    const door = g.ents.find((e) => e.type === 'warp' && e.id === 'out')
+    if (door) ok(Math.abs(door.x - g.spawn[0]) + Math.abs(door.y - g.spawn[1]) >= 2, id + ': you spawn clear of your own exit door', 'spawn ' + g.spawn + ' door ' + door.x + ',' + door.y)
     for (const e of g.ents) {
         ok(g.in(e.x, e.y) && g.at(e.x, e.y) < WALL, id + ': ' + e.id + ' stands in the world')
         if (e.type === 'chime') ok(g.ents.some((d) => d.id === e.opens), id + ': ' + e.id + ' opens something real')
