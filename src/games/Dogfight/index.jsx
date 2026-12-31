@@ -399,6 +399,24 @@ const cloudTex = (seed) => texFrom(256, 128, (x, w, h) => {
     const stratus = seed === 1
     const base = h * (stratus ? 0.62 : 0.74)
     const lobes = stratus ? 5 : 7
+    // Self-shadow pass first (#12874): every lobe drops a mauve shade
+    // down-right of itself, so the mass has a shadow side and reads as
+    // volume — the old single lit-lobe pass gave the underside band all
+    // the shading work and the cloud still read as a flat sticker.
+    for (let i = 0; i < lobes; i++) {
+        const t = (i + 0.5) / lobes
+        const cx = w * (0.08 + 0.84 * t + (groundRand(i, seed + 3) - 0.5) * 0.06)
+        const bell = Math.sin(Math.PI * t) ** (stratus ? 0.6 : 1.1)
+        const r = h * (stratus ? 0.3 : 0.24) * (0.45 + bell) * (0.75 + groundRand(i, seed + 5) * 0.5)
+        const cy = base - r * (stratus ? 0.35 : 0.62)
+        const sx = cx + r * 0.22, sy = cy + r * 0.26
+        const gs = x.createRadialGradient(sx, sy, r * 0.1, sx, sy, r * 1.02)
+        gs.addColorStop(0, 'rgba(126,98,122,0.85)')
+        gs.addColorStop(0.7, 'rgba(126,98,122,0.4)')
+        gs.addColorStop(1, 'rgba(126,98,122,0)')
+        x.fillStyle = gs
+        x.beginPath(); x.arc(sx, sy, r * 1.02, 0, 7); x.fill()
+    }
     for (let i = 0; i < lobes; i++) {
         const t = (i + 0.5) / lobes
         const cx = w * (0.08 + 0.84 * t + (groundRand(i, seed + 3) - 0.5) * 0.06)
@@ -413,14 +431,18 @@ const cloudTex = (seed) => texFrom(256, 128, (x, w, h) => {
         x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill()
     }
     x.globalCompositeOperation = 'source-atop'
-    let g = x.createLinearGradient(0, base - h * 0.34, 0, base)
-    g.addColorStop(0, 'rgba(112,86,110,0)')
-    g.addColorStop(1, 'rgba(112,86,110,0.68)')
+    // Underside shade: deeper mauve and starting higher than the old band,
+    // so the shadow side survives the sprite's opacity over a bright sky.
+    let g = x.createLinearGradient(0, base - h * 0.44, 0, base)
+    g.addColorStop(0, 'rgba(104,78,106,0)')
+    g.addColorStop(1, 'rgba(104,78,106,0.8)')
     x.fillStyle = g; x.fillRect(0, 0, w, base)
-    g = x.createLinearGradient(0, 0, 0, base - h * 0.3)
-    g.addColorStop(0, 'rgba(255,214,150,0.65)')
+    // Crown on the LEFT flank: the dawn keys from the left horizon, so the
+    // sun-lit side is the left, not the top — a top-lit crown reads overcast.
+    g = x.createLinearGradient(0, 0, w * 0.75, 0)
+    g.addColorStop(0, 'rgba(255,214,150,0.6)')
     g.addColorStop(1, 'rgba(255,214,150,0)')
-    x.fillStyle = g; x.fillRect(0, 0, w, base - h * 0.3)
+    x.fillStyle = g; x.fillRect(0, 0, w, base - h * 0.2)
     x.globalCompositeOperation = 'destination-out'
     const fade = (x0, x1) => {
         const gg = x.createLinearGradient(x0, 0, x1, 0)
@@ -824,17 +846,36 @@ const DogfightGame = () => {
 
         // Two cumulus skins, per-cloud tilt/opacity/scale: a sky of identical
         // stretched blobs reads as wallpaper (the smear this replaces).
+        // DECKS (#12874): the look page promises "cloud decks with mauve
+        // undersides"; the old scatter gave every sprite its own altitude, so
+        // no deck ever read and the mauve stayed a grey smear. Three altitude
+        // bands, each an arc of chained sprites around the play space at its
+        // own radius — from any heading a deck is a line across the sky, and
+        // the far decks haze in the fog, which is the depth cue the scatter
+        // never had.
         const cTexs = [keep(cloudTex(0)), keep(cloudTex(1))]
-        for (let i = 0; i < (LITE ? 14 : 30); i++) {
-            const s = new THREE.Sprite(new THREE.SpriteMaterial({
-                map: cTexs[i % 2], transparent: true,
-                opacity: 0.62 + groundRand(i, 99) * 0.28, depthWrite: false,
-            }))
-            s.material.rotation = (groundRand(i, 97) - 0.5) * 0.16
-            const sc = 120 + ((i * 71) % 160)
-            s.scale.set(sc, sc * (i % 2 ? 0.38 : 0.5), 1)
-            s.position.set(((i * 379) % 1500) - 750, 160 + ((i * 53) % 260), ((i * 227) % 1500) - 750)
-            scene.add(s)
+        const DECKS = [
+            { y: 190, r: 520, step: 0.26, n: 12, th0: 0.4 },  // low deck: the climb punches through it
+            { y: 305, r: 700, step: 0.21, n: 10, th0: 2.5 },  // mid deck: the chain across the view
+            { y: 440, r: 880, step: 0.17, n: 8, th0: 4.4 },   // high wisps: stratus skin, hazed
+        ]
+        let ci = 0
+        for (const d of DECKS) {
+            const n = LITE ? Math.max(3, Math.round((d.n * 14) / 30)) : d.n
+            for (let j = 0; j < n; j++, ci++) {
+                const stratus = d.y > 400 || j % 4 === 3
+                const s = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: cTexs[stratus ? 1 : 0], transparent: true,
+                    opacity: 0.62 + groundRand(ci, 99) * 0.28, depthWrite: false,
+                }))
+                s.material.rotation = (groundRand(ci, 97) - 0.5) * 0.16
+                const sc = 120 + ((ci * 71) % 160) + (d.y > 400 ? 40 : 0)
+                s.scale.set(sc, sc * (stratus ? 0.38 : 0.5), 1)
+                const th = d.th0 + j * d.step + (groundRand(ci, 91) - 0.5) * 0.06
+                const R = d.r + (groundRand(ci, 92) - 0.5) * 120
+                s.position.set(Math.cos(th) * R, d.y + (groundRand(ci, 93) - 0.5) * 36, Math.sin(th) * R)
+                scene.add(s)
+            }
         }
 
         const scout = buildBiplane(0, keep)
