@@ -420,7 +420,8 @@ inside the window resumes the visit rather than the last beat (#7193).
    this repo's first view wore debris over an empty sky. Proof: a standalone
    `texSky('dusk')` render shows the hard squares at texel scale before and the
    soft points plus a lit cumulus band after, and the in-game dusk-dock shot
-   pair shows the same change magnified. **SHIPPED** this session: `puff`
+   pair shows the same change magnified. **SHIPPED (#12855, scout round 41,
+   slot b)**: `puff`
    builds its gradient in local space after the transform (clouds and cirrus
    render as designed), and stars are tiny soft radial blooms (≤2.8px canvas,
    mid-faint peak) instead of squares — same counts, same positions, the rng
