@@ -1426,6 +1426,29 @@ export const MUSIC = {
             1, 0, 0, 2, 1, 0, 0, 2, 1, 0, 0, 2, 1, 0, 0, 2,
         ],
     },
+    // "TRAINING DAY" (#12724) — the course bed: an ORIGINAL driving BMX
+    // composition for the end-of-day training run (the header law: never a
+    // transcription). G major, step 0.13 — between the route's day (0.14)
+    // and night (0.12): the day's brightness with the night's drive, because
+    // the course is the day's last word. Bass pumps root-fifth eighths
+    // G->D->Em->C->D (the pump is the pedals); the lead leaps G4-B4-D5-G5
+    // then answers itself down the scale; the perc is a working backbeat —
+    // dum on the beat, tek on the off — the course does not walk, it rolls.
+    paperboyCourse: {
+        step: 0.13,
+        lead: [
+            79, 0, 83, 0, 86, 0, 91, 86, 83, 0, 86, 0, 90, 0, 88, 0,
+            86, 0, 83, 0, 79, 0, 83, 86, 88, 0, 86, 0, 83, 0, 79, 0,
+        ],
+        bass: [
+            43, 50, 43, 50, 43, 50, 43, 50, 40, 47, 40, 47, 40, 47, 40, 47,
+            45, 52, 45, 52, 45, 52, 45, 52, 38, 45, 38, 45, 38, 45, 38, 45,
+        ],
+        perc: [
+            1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 2,
+            1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 2, 1, 0,
+        ],
+    },
     // SKYWARD (#12256) — the sky's melody: an ORIGINAL synthesized bed for the
     // open-ocean flight (the header law: original work, never a transcription).
     // F major, I–vi–IV–V (F–Dm–B♭–C) — the warmest walk on the shelf, and the

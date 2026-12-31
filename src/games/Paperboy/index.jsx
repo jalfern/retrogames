@@ -16,8 +16,8 @@ import { GAMES } from '../../config/games'
 import { audioController, MUSIC } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
-import { W, H, CFG, PEDAL, G, makeGame, step, stateHash, houseList } from './sim.js'
-import { STAGES, PALETTES } from './levels.js'
+import { W, H, CFG, PEDAL, G, makeGame, makeCourse, step, stateHash, houseList } from './sim.js'
+import { STAGES, COURSE, PALETTES } from './levels.js'
 import { solveGame } from './planner.js'
 import { isWatchKey, isTakeoverKey, NO_GUIDE, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -124,6 +124,14 @@ const PaperboyGame = () => {
         ctx.imageSmoothingEnabled = false
 
         let gs = makeGame(0)
+        // #12724 end-of-day BMX training course: a route clear hands the boy
+        // to the course (play mode only — the attract demo never sees it).
+        // cg is the course game gs replaces; routeG is the route game it
+        // replaces; courseThen says what the course end owes the route
+        // ('resume' back onto the street, 'win' into the final win close).
+        // Shell state only, never enters gs (#2863); all three reset with
+        // every fresh route (startPlay / the contract reset).
+        let cg = null, routeG = null, courseThen = null
         let raf = 0, last = 0, acc = 0
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0
         const keys = { l: false, r: false, u: false, d: false }
@@ -150,7 +158,7 @@ const PaperboyGame = () => {
             if (winClose > 0) return // #10856 gap 2: the carry window holds the bed — the fanfare is coming, not silence
             const sc = screenRef.current
             let want = null
-            if (sc === 'play') want = BEDS[STAGES[gs.si].theme]
+            if (sc === 'play') want = cg ? 'paperboyCourse' : BEDS[STAGES[gs.si].theme] // #12724: the course rides its own bed — and gs.si is -1 there, so the STAGES read must not run
             else if (sc === 'attract') want = BEDS[STAGES[0].theme] // the demo rides stage 0
             if (want !== bedNow) {
                 bedNow = want
@@ -196,6 +204,11 @@ const PaperboyGame = () => {
         // remaining; 0 = off. Shell state only, never enters gs (#2863), and
         // it holds on pause like the toast does.
         let banner = 0, bannerName = '', bannerFoot = ''
+        // #12724: the course banner carries its own masthead — bannerHead
+        // overrides the "NEW PAPER" stock headline while the course rides,
+        // and bannerNext stashes the NEXT street's banner so the reveal
+        // waits for the course to end instead of flashing underneath it.
+        let bannerHead = '', bannerNext = null
         // #10856 gap 5: the get-up — the original's wipeout had a beat: crash,
         // frozen scroll, then a rise. The shell tracks the stun edge (never
         // enters gs, #2863): the tick stun hits 0 fires a rising breath and a
@@ -258,6 +271,24 @@ const PaperboyGame = () => {
             }
         }
 
+        // #12724 the handoff, in one place: a route clear at stage `si` hands
+        // the boy to the training course. gs becomes the course; routeG keeps
+        // the route (already advanced to the next street by loadStage); the
+        // course banner takes the reveal and bannerNext holds the next street's
+        // until the course ends. The DEV hook calls this too, so QA can reach
+        // the course without walking three streets.
+        const enterCourse = (si, foot) => {
+            routeG = gs
+            cg = makeCourse()
+            courseThen = si + 1 >= STAGES.length ? 'win' : 'resume'
+            gs = cg
+            bannerHead = 'THE TRAINING COURSE'
+            bannerName = `${Math.round(COURSE.time / 60)} SECONDS · ${COURSE.targets.length} TARGETS`
+            bannerFoot = foot
+            banner = BANNER_LIFE
+            bannerNext = si + 1 < STAGES.length ? { name: STAGES[si + 1].name, foot: `BACK ON THE ROUTE · ${STAGES[si].name} COMPLETE` } : null
+        }
+
         const handleEvents = (evts) => {
             for (const e of evts) evLog.push({ ...e, tick: gs.tick })
             if (evLog.length > 220) evLog.splice(0, evLog.length - 220)
@@ -315,14 +346,66 @@ const PaperboyGame = () => {
                 else if (e.type === 'crash') { audioController.playNoise(0.25, 0.1); audioController.duckMusic(0.45, 0.5); shake = 7; say('CRASH!') } // #10840 the CRASH peaks over the bed (Emberwood's duck law); door blips and tips stay readable through the bus contract itself
                 else if (e.type === 'scare') audioController.playSweep(900, 500, 0.14, 'sawtooth', 0.05)
                 else if (e.type === 'lunge') audioController.playTone(220, 0.08, 'sawtooth', 0.03)
+                // #12724 the course's own events — the route never emits these
+                // types and the course never emits deliver/miss/crash, so the
+                // branches above stay untouched.
+                else if (e.type === 'launch') {
+                    audioController.playSweep(200, 640, 0.18, 'square', 0.05)
+                    const [px, py] = proj(e.x, Math.max(0, e.s - gs.s))
+                    burst(px, py, 6, '#c9bda6')
+                } else if (e.type === 'target') {
+                    audioController.playSweep(760, 1240, 0.1, 'square', 0.05)
+                    say(`TARGET +${e.pts}${gs.streak > 1 ? ` x${gs.streak}` : ''}`)
+                    const [px, py] = proj(e.x, Math.max(0, e.s - gs.s))
+                    burst(px, py, 10, '#ffe08a')
+                } else if (e.type === 'end') {
+                    // The course is over — course-clear or course-over. The
+                    // earned points always carry back to the route (the clear
+                    // bonus is inside cg.score already). A failed FINAL course
+                    // gives the course back fresh instead: the route win is
+                    // still pending, so nothing is carried and nothing is lost
+                    // (routeG.end is 'win' there — leaving gs on routeG would
+                    // fire finish() off a crash).
+                    if (cg) {
+                        const cleared = e.end === 'course-clear'
+                        if (courseThen === 'win' && !cleared) {
+                            cg = makeCourse(); gs = cg
+                            bannerHead = 'THE TRAINING COURSE'
+                            bannerName = `${Math.round(COURSE.time / 60)} SECONDS · ${COURSE.targets.length} TARGETS`
+                            bannerFoot = 'ONE MORE RUN'
+                            banner = BANNER_LIFE
+                            if (e.why === 'crash') { audioController.playNoise(0.25, 0.1); shake = 7; say('WIPEOUT — ONE MORE RUN') }
+                            else { audioController.playSweep(300, 80, 0.5, 'sawtooth', 0.07); say('TIME UP — ONE MORE RUN') }
+                        } else {
+                            if (routeG) routeG.score += cg.score
+                            if (cleared) { audioController.playSweep(500, 1600, 0.4, 'square', 0.07); say('TRAINING COURSE CLEAR') }
+                            else if (e.why === 'crash') { audioController.playNoise(0.25, 0.1); audioController.duckMusic(0.45, 0.5); shake = 7; say('WIPEOUT') }
+                            else { audioController.playSweep(300, 80, 0.5, 'sawtooth', 0.07); say('TIME UP') }
+                            // the course owns the win close: finish() fires off
+                            // routeG.end ('win') in doSim's check this same tick
+                            if (courseThen === 'win' && cleared) winClose = 33
+                            gs = routeG || gs
+                            if (bannerNext) { bannerHead = ''; bannerName = bannerNext.name; bannerFoot = bannerNext.foot; banner = BANNER_LIFE; bannerNext = null }
+                            cg = null; courseThen = null; routeG = null
+                        }
+                    }
+                }
                 else if (e.type === 'stageclear') {
                     audioController.playSweep(400, 1300, 0.5, 'square', 0.07)
-                    // #10856 gap 4: the headline banner rides the palette swap
-                    // instead of the toast — the retired street's name and the
-                    // bonus become the banner's foot lines, the new street's
-                    // name is the announcement. The final stageclear is the
-                    // win's close (#10856 gap 2) — it gets no banner.
-                    if (e.si + 1 < STAGES.length) {
+                    // #12724 handoff: a route clear hands the boy to the
+                    // training course — play mode only, the attract demo never
+                    // sees it. The course banner takes the reveal; the next
+                    // street's banner waits in bannerNext until the course
+                    // ends. The final stage's clear owes no street banner —
+                    // the win close is next, and the course owns it.
+                    if (screenRef.current === 'play' && !cg) {
+                        enterCourse(e.si, `${STAGES[e.si].name} COMPLETE · +${e.bonus}${e.perfect ? ' · PERFECT ROUTE' : ''}`)
+                    } else if (e.si + 1 < STAGES.length) {
+                        // #10856 gap 4: the headline banner rides the palette swap
+                        // instead of the toast — the retired street's name and the
+                        // bonus become the banner's foot lines, the new street's
+                        // name is the announcement. The final stageclear is the
+                        // win's close (#10856 gap 2) — it gets no banner.
                         bannerName = STAGES[e.si + 1].name
                         bannerFoot = `${STAGES[e.si].name} COMPLETE · +${e.bonus}${e.perfect ? ' · PERFECT ROUTE' : ''}`
                         banner = BANNER_LIFE
@@ -332,7 +415,10 @@ const PaperboyGame = () => {
                     // the bed carries, the wind swells, the fanfare lands. The
                     // attract demo's win keeps its sweep: that ending belongs
                     // to the witness, and the demo must not start a close.
-                    if (screenRef.current === 'play') winClose = 33
+                    // #12724: when the course intervenes the COURSE owns the
+                    // close beat — winClose fires on the course's own clear,
+                    // not here; the route's win waits for it.
+                    if (screenRef.current === 'play') { if (!cg) winClose = 33 }
                     else audioController.playSweep(500, 1800, 0.9, 'square', 0.08)
                 }
                 else if (e.type === 'dead') audioController.playSweep(300, 50, 1.1, 'sawtooth', 0.1)
@@ -403,7 +489,10 @@ const PaperboyGame = () => {
         }
 
         const paint = () => {
-            const P = PALETTES[STAGES[gs.si].theme]
+            // #12724: the course shares the street's paint — sky, road, trees
+            // and all — on its own palette (COURSE.theme) and its own props.
+            // gs.si is -1 on the course, so the STAGES read must not run.
+            const P = PALETTES[cg ? COURSE.theme : STAGES[gs.si].theme]
             const sx = shake > 0 ? ((performance.now() % 7) - 3) * shake * 0.4 : 0
             const sy = shake > 0 ? ((performance.now() % 5) - 2) * shake * 0.4 : 0
             if (shake > 0) { shake *= 0.86; if (shake < 0.4) shake = 0 }
@@ -640,7 +729,7 @@ const PaperboyGame = () => {
                 quad(y0r, 128 - 51 * k0, 128 - 49.5 * k0, y1r, 128 - 51 * k1, 128 - 49.5 * k1, P.edge)
                 quad(y0r, 128 + 49.5 * k0, 128 + 51 * k0, y1r, 128 + 49.5 * k1, 128 + 51 * k1, P.edge)
                 if (Math.floor((gs.s + dy) / 40) % 2 === 0) quad(y0r, 128 - 1.2 * k0, 128 + 1.2 * k0, y1r, 128 - 1.2 * k1, 128 + 1.2 * k1, P.stripe)
-                for (const c of STAGES[gs.si].crossings) {
+                if (!cg) for (const c of STAGES[gs.si].crossings) { // #12724: the course has no crossings — and gs.si is -1 there
                     const cd = c.s - gs.s
                     if (dy - 4 < cd && cd <= dy) quad(y0r, 128 - 70 * k0, 128 + 70 * k0, y1r, 128 - 70 * k1, 128 + 70 * k1, '#8f8f96')
                 }
@@ -706,6 +795,16 @@ const PaperboyGame = () => {
                     props.push({ kind: 'cart', dy: c.s - gs.s, x: xc })
                 }
             }
+            // #12724 the course's own furniture: launch ramps, barriers, paper
+            // targets and the finish gate — the same prop pipeline, the same
+            // projection, sorted into the same far-to-near order.
+            if (cg) {
+                for (const r of cg.ramps) { const dy = r.s - gs.s; if (dy <= LOOK && dy > -20) props.push({ kind: 'ramp', dy, x: r.x, w: r.w }) }
+                for (const b of cg.barriers) { const dy = b.s - gs.s; if (dy <= LOOK && dy > -20) props.push({ kind: 'barrier', dy, x: b.x, w: b.w, h: b.h }) }
+                for (const t of cg.targets) { if (!t.hit) { const dy = t.s - gs.s; if (dy <= LOOK && dy > -20) props.push({ kind: 'target', dy, x: t.x, w: t.w }) } }
+                const fdy = COURSE.len - gs.s
+                if (fdy <= LOOK && fdy > -20) props.push({ kind: 'finish', dy: fdy })
+            }
             // kerb trees between houses, deterministic
             for (let ts = Math.floor(gs.s / 90) * 90; ts < gs.s + LOOK; ts += 90) {
                 const dy = ts - gs.s
@@ -747,9 +846,12 @@ const PaperboyGame = () => {
                 }
             }
 
-            // the boy
-            const [bx, by] = proj(gs.x, 0)
-            drawBoy(bx, by, screenRef.current === 'play' ? (keys.r ? 1 : keys.l ? -1 : 0) : Math.sin(gs.tick / 9), gs.stun > 0)
+            // the boy — on the course he rides the air: cg.y lifts him off
+            // the road by the projection's own scale (the shadow rides with
+            // him; the ramp's launch is the whole trick)
+            const [bx, by0, bk0] = proj(gs.x, 0)
+            const by = cg ? by0 - cg.y * bk0 : by0
+            drawBoy(bx, by, screenRef.current === 'play' ? (keys.r ? 1 : keys.l ? -1 : 0) : Math.sin(gs.tick / 9), gs.stun > 0, cg ? cg.y * bk0 : 0)
 
             // papers in flight — tumble as they sail
             for (const f of gs.flights) {
@@ -979,6 +1081,78 @@ const PaperboyGame = () => {
                 ctx.fillStyle = '#20242c'
                 ctx.fillRect(cx - 12 * k, cy - 1 * k, 5 * k, 2 * k)
                 ctx.fillRect(cx + 7 * k, cy - 1 * k, 5 * k, 2 * k)
+            } else if (p.kind === 'ramp') {
+                // #12724 the launch kicker: a wedge whose face rises with
+                // DEPTH (the boy rides it away from the camera) — near edge
+                // on the road, far edge lifted. The lit top face is the ride;
+                // the sim's launch band is |s-r.s|<=6, w across the road.
+                const [rx0, ry0, rk0] = proj(p.x, Math.max(0, p.dy - 6))
+                const [rx1, ry1, rk1] = proj(p.x, p.dy + 6)
+                const rw0 = p.w * rk0, rw1 = p.w * rk1, rh = 9 * rk1
+                ctx.fillStyle = '#a8793e'                 // the wedge body
+                ctx.beginPath()
+                ctx.moveTo(rx0 - rw0 / 2, ry0)
+                ctx.lineTo(rx0 + rw0 / 2, ry0)
+                ctx.lineTo(rx1 + rw1 / 2, ry1 - rh)
+                ctx.lineTo(rx1 - rw1 / 2, ry1 - rh)
+                ctx.closePath()
+                ctx.fill()
+                ctx.fillStyle = '#e8c987'                 // the lit riding face
+                ctx.beginPath()
+                ctx.moveTo(rx0 - rw0 / 2, ry0)
+                ctx.lineTo(rx0 + rw0 / 2, ry0)
+                ctx.lineTo(rx0 + rw0 / 2, ry0 - 1.6 * rk0)
+                ctx.lineTo(rx0 - rw0 / 2, ry0 - 1.6 * rk0)
+                ctx.closePath()
+                ctx.fill()
+                ctx.fillStyle = 'rgba(20,24,33,0.4)'      // the near lip, in shade
+                ctx.fillRect(rx0 - rw0 / 2, ry0 - 0.6 * rk0, rw0, 0.6 * rk0)
+            } else if (p.kind === 'barrier') {
+                // #12724 the hurdle: a striped board on two legs. Clear it
+                // with air (y >= h) or the day ends — no life is spent.
+                const [bx2, by2, bk2] = proj(p.x, p.dy)
+                const bw = p.w * bk2, bh = p.h * bk2
+                shadow(bx2, by2 + 1 * bk2, bw / 2, 1.8 * bk2)
+                const stripes = Math.max(4, Math.round(p.w / 20))
+                const sw = bw / stripes
+                for (let i = 0; i < stripes; i++) {
+                    ctx.fillStyle = i % 2 ? '#d43a2f' : '#f5f2e8'
+                    ctx.fillRect(bx2 - bw / 2 + i * sw, by2 - bh, sw + 0.4, bh * 0.55)
+                }
+                ctx.fillStyle = 'rgba(20,24,33,0.35)'     // board underside shade
+                ctx.fillRect(bx2 - bw / 2, by2 - bh * 0.45 - 1, bw, 1)
+                ctx.fillStyle = '#20242c'                 // legs
+                ctx.fillRect(bx2 - bw / 2 + 1 * bk2, by2 - bh * 0.45, 1.6 * bk2, bh * 0.45)
+                ctx.fillRect(bx2 + bw / 2 - 2.6 * bk2, by2 - bh * 0.45, 1.6 * bk2, bh * 0.45)
+            } else if (p.kind === 'target') {
+                // #12724 the paper target: a bull's-eye on a low post — the
+                // paper's own flight line (a few px above the road) passes
+                // right through the face. Struck papers vanish; the post
+                // stays up, the lesson doesn't need twice telling.
+                const [tx2, ty2, tk2] = proj(p.x, p.dy)
+                const tw = Math.max(5, p.w * tk2 * 0.7)
+                ctx.fillStyle = '#6b4519'
+                ctx.fillRect(tx2 - 0.8 * tk2, ty2 - 5 * tk2, 1.6 * tk2, 5 * tk2)
+                const fy2 = ty2 - 7.5 * tk2
+                ctx.fillStyle = '#f5f2e8'
+                ctx.fillRect(tx2 - tw / 2, fy2 - tw / 2, tw, tw)
+                ctx.fillStyle = '#d43a2f'
+                ctx.beginPath(); ctx.arc(tx2, fy2, tw * 0.32, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = '#f5f2e8'
+                ctx.beginPath(); ctx.arc(tx2, fy2, tw * 0.13, 0, Math.PI * 2); ctx.fill()
+            } else if (p.kind === 'finish') {
+                // #12724 the finish gate: two posts and a checkered strip —
+                // the course ends where the strip is, the clock is generous.
+                const [fx2, fy2, fk2] = proj(0, p.dy)
+                const gw = 64 * fk2, gh = 24 * fk2
+                ctx.fillStyle = '#20242c'
+                ctx.fillRect(fx2 - gw / 2, fy2 - gh, 2.4 * fk2, gh)
+                ctx.fillRect(fx2 + gw / 2 - 2.4 * fk2, fy2 - gh, 2.4 * fk2, gh)
+                const cw = (gw - 4.8 * fk2) / 8
+                for (let i = 0; i < 8; i++) {
+                    ctx.fillStyle = i % 2 ? '#141821' : '#f5f2e8'
+                    ctx.fillRect(fx2 - gw / 2 + 2.4 * fk2 + i * cw, fy2 - gh, cw + 0.4, 5 * fk2)
+                }
             }
             drawBanner() // #10856 gap 4: the headline rides over everything — it IS the reveal
         }
@@ -1014,7 +1188,7 @@ const PaperboyGame = () => {
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
             ctx.fillStyle = '#1a1a1a'
             ctx.font = 'bold 15px monospace'
-            ctx.fillText('NEW PAPER', W / 2, y + 18)
+            ctx.fillText(bannerHead || 'NEW PAPER', W / 2, y + 18) // #12724: the course banner carries its own masthead
             ctx.fillStyle = '#4a463c'                 // faded ink for the foot lines
             ctx.font = 'bold 8px monospace'
             ctx.fillText(bannerName, W / 2, y + 30)
@@ -1027,7 +1201,7 @@ const PaperboyGame = () => {
         // handlebars hidden behind him. The profile view was the "bike is
         // sideways" bug (#186). Lean tilts the whole figure; the rider bobs
         // at pedal rate while the wheel stays planted.
-        const drawBoy = (bx, by, lean, hurt) => {
+        const drawBoy = (bx, by, lean, hurt, drop = 0) => { // #12724 drop: the ground's distance below him — the shadow stays on the road while he flies
             ctx.save(); ctx.translate(bx, by)
             // #10856 gap 5: the grace finally shows — a soft shimmer while the
             // road can't touch him (stage-start grace and post-crash alike);
@@ -1041,7 +1215,7 @@ const PaperboyGame = () => {
             const mash = gs.pedal === 2 && !hurt ? 1 : 0
             if (hurt) ctx.rotate(Math.sin(gs.tick / 2) * 0.18)
             else ctx.rotate(lean * 0.12 + mash * 0.07)
-            shadow(0, 1, 7, 2)
+            shadow(0, 1 + drop, 7 * Math.max(0.55, 1 - drop / 90), 2) // #12724: the shadow stays on the road, shrinking as he climbs
             const bob = Math.sin(gs.tick * 0.09 * (gs.pedal + 1)) * (0.7 + mash * 0.35)
             const ph = gs.tick * 0.09 * (gs.pedal + 1)
             // speed streaks flanking the wheel — they peek from behind the frame
@@ -1159,16 +1333,27 @@ const PaperboyGame = () => {
             if (now - lastHud < 90) return
             lastHud = now
             const h = hudRef.current
-            if (h.stage) h.stage.textContent = STAGES[gs.si].name
+            // #12724: during the course the HUD re-labels — the stage pill
+            // says the course, DOORS becomes TARGETS, PAPERS is endless, the
+            // progress bar measures the course and a TIME chip appears.
+            if (h.stage) h.stage.textContent = cg ? COURSE.name : STAGES[gs.si].name
             if (h.score) h.score.textContent = String(gs.score).padStart(6, '0')
             if (h.hiscore) h.hiscore.textContent = String(Math.max(gs.score, ...board().map((b) => b.score), 0)).padStart(6, '0')
-            if (h.papers) h.papers.textContent = String(gs.papers)
+            if (h.papers) h.papers.textContent = cg ? '∞' : String(gs.papers)
             if (h.lives) h.lives.textContent = 'x' + gs.lives
             if (h.streak) h.streak.textContent = gs.streak > 1 ? `x${gs.streak}` : ''
-            if (h.doors) h.doors.textContent = `${gs.delivered}/${STAGES[gs.si].wantCount}`
+            if (h.doorsLabel) h.doorsLabel.textContent = cg ? 'TARGETS' : 'SERVED'
+            if (h.doors) h.doors.textContent = cg ? `${cg.delivered}/${COURSE.targets.length}` : `${gs.delivered}/${STAGES[gs.si].wantCount}`
             if (h.broken) h.broken.textContent = String(gs.broken)
+            if (h.time) {
+                if (cg) {
+                    h.time.textContent = String(Math.ceil(cg.timeLeft / 60))
+                    if (h.timeWrap) h.timeWrap.style.display = ''
+                } else if (h.timeWrap) h.timeWrap.style.display = 'none'
+            }
             if (h.prog) {
-                const pct = Math.min(100, (gs.s / STAGES[gs.si].len) * 100)
+                const len = cg ? COURSE.len : STAGES[gs.si].len // #12724: gs.si is -1 on the course
+                const pct = Math.min(100, (gs.s / len) * 100)
                 h.prog.style.width = `${pct}%`
                 if (h.progTrack) h.progTrack.style.opacity = pct > 0.5 ? '1' : '0'
             }
@@ -1199,6 +1384,8 @@ const PaperboyGame = () => {
 
         const startPlay = () => {
             gs = makeGame(0)
+            cg = null; routeG = null; courseThen = null // #12724: a fresh route starts off the course
+            bannerHead = ''; bannerNext = null
             evLog.length = 0; part.length = 0
             keys.l = keys.r = keys.u = keys.d = false
             throwQ = null; lastDir = -1; coachDone = false // #10841: a fresh route brings the coach back
@@ -1286,9 +1473,22 @@ const PaperboyGame = () => {
         if (import.meta.env.DEV) {
             window.__paperTest = {
                 watchSfx: watchSfxLog, // #1654 the shared handoff blip log
+                // #12724: force the course from the current stage — QA reaches
+                // the training course without walking three streets. Returns
+                // whether it fired (play mode, no course already riding).
+                forceCourse: () => {
+                    // never before the final stage: there the course owes the
+                    // route a win that hasn't been earned yet (routeG.end is
+                    // null off a real stageclear) — the hook would dangle.
+                    if (screenRef.current !== 'play' || cg || gs.si >= STAGES.length - 1) return false
+                    enterCourse(gs.si, 'DEV: COURSE FORCED')
+                    return true
+                },
                 probe: () => ({
                     screen: screenRef.current, tick: gs.tick, si: gs.si, s: +gs.s.toFixed(2), x: +gs.x.toFixed(2),
-                    stageLen: STAGES[gs.si].len, stages: STAGES.length, // #10856 gap 2: the harness can walk to the last stage's end
+                    stageLen: cg ? COURSE.len : STAGES[gs.si].len, stages: STAGES.length, // #10856 gap 2: the harness can walk to the last stage's end
+                    // #12724: the course's own vitals, null on the route
+                    course: cg ? { y: cg.y, vy: cg.vy, timeLeft: cg.timeLeft, delivered: cg.delivered, end: cg.end } : null,
                     pedal: gs.pedal, lives: gs.lives, score: gs.score, streak: gs.streak, papers: gs.papers,
                     delivered: gs.delivered, end: gs.end, keys: { ...keys }, lastDir,
                     subs: gs.subs, tips: gs.tips, broken: gs.broken, breakage: gs.breakage,
@@ -1297,7 +1497,7 @@ const PaperboyGame = () => {
                     flights: gs.flights.map((f) => ({ x: +f.x.toFixed(1), s: +f.s.toFixed(1), fwd: !!f.fwd })),
                     dogs: gs.dogs.map((d) => ({ s0: d.s0, x: +d.x.toFixed(1), gone: d.gone })),
                     carts: gs.crossings.flatMap((c) => c.launched.filter((t0) => t0 <= gs.tick).map((t0) => ({ s: c.s, x: +(c.from * (84 - (gs.tick - t0) * CFG.carSpd)).toFixed(1) }))),
-                    boy: (() => { const [bx, by] = proj(gs.x, 0); return { bx: +bx.toFixed(1), by: Math.round(by) } })(),
+                    boy: (() => { const [bx, by0, bk] = proj(gs.x, 0); const by = cg ? by0 - cg.y * bk : by0; return { bx: +bx.toFixed(1), by: Math.round(by) } })(), // #12724: the boy rides the air on the course
                     evLog: evLog.slice(-100),
                 }),
                 start: startPlay,
@@ -1328,7 +1528,9 @@ const PaperboyGame = () => {
             mountDbg({
                 title: 'PAPERBOY',
                 getState: () => [
-                    `${STAGES[gs.si].name}  s=${gs.s.toFixed(0)}/${STAGES[gs.si].len}  served ${gs.delivered}/${STAGES[gs.si].wantCount}  smashed ${gs.broken}  papers ${gs.papers}`,
+                    // #12724: gs.si is -1 on the course — the STAGES read must not run
+                    cg ? `TRAINING COURSE  s=${gs.s.toFixed(0)}/${COURSE.len}  targets ${cg.delivered}/${COURSE.targets.length}  time ${Math.ceil(cg.timeLeft / 60)}`
+                        : `${STAGES[gs.si].name}  s=${gs.s.toFixed(0)}/${STAGES[gs.si].len}  served ${gs.delivered}/${STAGES[gs.si].wantCount}  smashed ${gs.broken}  papers ${gs.papers}`,
                     `score ${gs.score}  streak x${gs.streak}  lives ${gs.lives}  pedal ${['crawl', 'cruise', 'mash'][gs.pedal]}  x ${gs.x.toFixed(1)}`,
                     `flights ${gs.flights.length}  dogs ${gs.dogs.map((d) => (d.gone ? 'x' : Math.round(d.x))).join(',')}  carts ${gs.crossings.flatMap((c) => c.launched.filter((t0) => t0 <= gs.tick).length)}`,
                     `screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end}  G=${G}`,
@@ -1374,6 +1576,7 @@ const PaperboyGame = () => {
                 reset: (seed) => {
                     contractSeed = seed >>> 0
                     gs = makeGame(0)
+                    cg = null; routeG = null; courseThen = null; bannerHead = ''; bannerNext = null // #12724: the contract drives the route, never the course
                     evLog.length = 0; part.length = 0
                     keys.l = keys.r = keys.u = keys.d = false
                     throwQ = null; lastDir = -1; coachDone = false // #10841
@@ -1437,8 +1640,9 @@ const PaperboyGame = () => {
                     <span ref={setHud('stage')} className="border border-lime-300/60 text-lime-200 px-2 py-0.5 rounded bg-black/40">MAPLE STREET</span>
                     <span className="text-amber-200">PAPERS <b ref={setHud('papers')}>29</b></span>
                     <span className="text-red-300">LIVES <b ref={setHud('lives')}>x3</b></span>
-                    <span className="text-cyan-200">SERVED <b ref={setHud('doors')}>0/0</b></span>
+                    <span className="text-cyan-200"><span ref={setHud('doorsLabel')}>SERVED</span> <b ref={setHud('doors')}>0/0</b></span>
                     <span className="text-orange-300">SMASHED <b ref={setHud('broken')}>0</b></span>
+                    <span className="text-orange-200" ref={setHud('timeWrap')} style={{ display: 'none' }}>TIME <b ref={setHud('time')}>45</b></span>
                     <span ref={setHud('streak')} className="text-yellow-300 font-bold" />
                     <span className="text-2xl font-bold tracking-wider" style={{ color: '#fff3c4', textShadow: '0 2px 0 #000, 0 0 8px rgba(0,0,0,0.85), 0 3px 10px #000' }}><span ref={setHud('score')}>000000</span></span>
                     <span className="text-yellow-200/80"><span ref={setHud('hiscore')}>000000</span></span>
