@@ -45,11 +45,11 @@ mkdir -p "$LOG_DIR"
 STAMP=$(date +%Y%m%d-%H%M%S)
 if [[ "$SLOT" == a ]]; then
     LOG="$LOG_DIR/$STAMP.log"
-    ln -sf "$LOG" "$LOG_DIR/last.log"
+    LAST_LINK="$LOG_DIR/last.log"
     SLOT_PAT="THE FORGE( on slot a)?\\."
 elif [[ "$SLOT" == c || "$SLOT" == d || "$SLOT" == e ]]; then
     LOG="$LOG_DIR/forge-$SLOT$STAMP.log"
-    ln -sf "$LOG" "$LOG_DIR/last-forge-$SLOT.log"
+    LAST_LINK="$LOG_DIR/last-forge-$SLOT.log"
     SLOT_PAT="THE FORGE on slot $SLOT\\."
     # M5 slots: no M5 model, no session (any HTTP answer counts, 401 included).
     if [[ "$(curl -s -o /dev/null -m 4 -w '%{http_code}' "$M5_URL/models" 2>/dev/null)" == 000 ]]; then
@@ -58,7 +58,7 @@ elif [[ "$SLOT" == c || "$SLOT" == d || "$SLOT" == e ]]; then
     fi
 else
     LOG="$LOG_DIR/forge-b$STAMP.log"
-    ln -sf "$LOG" "$LOG_DIR/last-forge-b.log"
+    LAST_LINK="$LOG_DIR/last-forge-b.log"
     SLOT_PAT="THE FORGE on slot b\\."
     # slot b shares the model server with slot a; no model, no session.
     if ! curl -s -m 3 "http://127.0.0.1:8000/v1/models" >/dev/null 2>&1; then
@@ -448,6 +448,13 @@ git -C "$REPO" show origin/main:scripts/lib/capwatch.mjs > "$CAPWATCH" 2>/dev/nu
 # far was started by the warden (a live parent), never by launchd itself.
 # So: launchd must run opencode IN THE FOREGROUND (--foreground); the warden
 # calls this script plain and gets the old non-blocking behaviour.
+# The newest-log link moves only when a session really starts. The warden reads
+# the linked log's `session exit=` tail as proof the lane's last session is done
+# (slot_exited, #7575). Linked at the top of this script, every refused fire
+# swapped that proof for a one-line stub, and the lane's own wrap comments then
+# read as a live session for up to 90 min (2026-12-28..31).
+ln -sf "$LOG" "$LAST_LINK"
+
 if (( FG )); then
     echo "$(date): FOREGROUND session pid=$$ log=$LOG slot=$SLOT cap=${CAP_MIN}m" >> "$LOG"
     /opt/homebrew/bin/opencode run "${MODEL_ARGS[@]}" --auto "$PROMPT" >> "$LOG" 2>&1 &

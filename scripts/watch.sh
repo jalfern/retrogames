@@ -20,7 +20,7 @@
 # layout, and the warden pane now holds it against lane start/stop):
 #   BUILDER·A (Studio, model on :8000) — the log the slot-a builder process
 #             actually has open. Not /tmp/forge/last.log: a launchd fire that
-#             skips (a session is already running) repoints last.log at a stub.
+#             skipped used to repoint last.log at a stub (fixed 2026-12-31).
 #             When no game is waiting, QA spills into this slot (node builder)
 #             and this pane shows that session instead.
 #   BUILDER·B (Studio, #1258) — the second builder slot, same model feed.
