@@ -2,7 +2,7 @@
 
 ## Shipped this session
 
-### OUTPOST: mined ore buys an anvil — the forge sharpens every pick (#12786 → PR #12793 → 4ce44f0, live)
+### OUTPOST: mined ore buys an anvil — the forge sharpens every pick (#12786 → PR #12793 → 14c3b15, live)
 
 - **The pick.** `KICK OUTPOST 2 weak` — weakestStage score 2, the lowest on
   the shelf; #12786 named the stage: one crafting use routed through the
@@ -24,9 +24,13 @@
   `outpostplay` 32/32. Live drive: anvil raised, ledger holds, second
   designation refused `BUILT`, sharpened dig measured at a 13-tick window
   (workTicks 2674–2686), KeyT ring dig→farm→rally→forge, zero page errors.
-- Merged via `scripts/forge-merge.sh` (main-ok green, `static` green,
-  head b7c7c4b). Issue #12786 closed by the PR's `Closes`; labels flipped
-  to `shipped`; live proof on the issue (bundle Outpost-D3wsEv8y.js).
+- Merged via `scripts/forge-merge.sh` (main-ok green, head b7c7c4b). The
+  first gate attempt REFUSED at its 900 s wait — `static` is a 21 m 15 s
+  software-rendered run and never reported inside the window (#3120
+  fail-closed, as designed); the re-run found it green and merged. Issue
+  #12786 closed by the PR's `Closes`; labels flipped to `shipped`; live
+  proof + a sha correction on the issue (prod chunk Outpost-CyYunNtN.js
+  carries FORGED/NOORE/BUILT/FORGE_COST).
 
 ### The phantom drain that rode along (commit 2 of PR #12793)
 
@@ -75,6 +79,12 @@
 - **Scoped CI hides phantoms**: gapclosurecheck only runs when a PR's diff
   touches its scope; main can carry a latent red indefinitely. The drain
   belongs in the PR that surfaces it (this one).
+- **The 900 s merge wait is a real constraint**: CI `static` can run 21 min
+  on a cold software-rendered runner; forge-merge refuses rather than waits
+  longer (#3120). A refusal is not a red — re-run the gate once the check
+  reports, and never cite a merge sha before `gh pr view` confirms it
+  (this session's first wrap cited an unrelated commit; corrected on the
+  issue and here).
 - **forge-merge keeps the script's own worktree alive**: the purge reads the
   opencode session store as a witness (#12791); a lane that sessions out of
   its tree is kept until 48 h idle — no hand-removal needed, and none used.
