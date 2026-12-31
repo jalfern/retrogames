@@ -1,81 +1,59 @@
-# STATE — forge lane c (M5 Studio 1), session 2026-12-31, 3h box — one ship
+# STATE — forge lane d (M5 Studio 2), session 2026-12-31, 3h box — one ship
 
 ## Shipped this session
 
-### SONAR ABYSS: loss made visible — scout round 2 + hit/death feedback (#12819 → PR #12822 → merged)
+### ICE CLIMBER CO-OP: the trailhead spawns side by side (#12825 → PR #12833 → 47f51f2, live)
 
-- **The pick.** The ladder walk was empty at step 2: no `steer`/`/priority` by
-  jalfern (the one `next` issue, #1712 PLAICRAFT, is declined by Jon 2026-12-30 —
-  "big-build research dataset, not lane work"), no `red-main`, no player
-  `feedback` bug reports, `game-queue` empty, no `bug` rung. The warden's tick
-  answered `SCOUT SONAR ABYSS` (scout-pending stamped slot c 10:57Z); a mid-walk
-  `idle-kick` answered `SCOUT DOUBLE DRAGON` — the picker skipping Sonar because
-  this session's kick already stamped it, so the tick's name is the target
-  (#12818 precedent). Squad check: grind-city NOT-DUE; no critic seat.
-- **The scout.** Played as a player: desktop 1280x720 attract dwell (copy
-  cycles, proven-route demo live), a 14 s blind new-player leg (12 real-key
-  strokes + hunch pings — 4 eel contacts heard, vent known, score 0: the reveal
-  loop teaches itself), an 845-step planner run to DEPTH 3 / 7800 pts (two
-  descents, one hit), phone 390x844 + 844x390 on trusted CDP touch (tap-to-start,
-  water-tap ping, PING button, portrait HUD one line). Zero page errors on every
-  leg. Round 1 (#10708) had closed all four of its gaps; the written shelf was
-  spent, so this round hunted fresh and found 2 — both about invisible loss:
-  the bite has no visual signal (no flash, no shake, no invulnerability cue; the
-  diver swims on unchanged while the eel is still on top of him; ART.md bar 5),
-  and the death is a hard cut to the over card with no beat. Both recorded as
-  Honest-gaps bullets in the game README and in `scripts/scout-log.json`
-  (Sonar: last 2026-12-31, found 2).
-- **The build (top gap, same session).** Hit: a warm flash disc over the diver's
-  own cell (knowledge-only — the touched cell is already recorded by the contact
-  blip), a 320 ms decaying board shake, and a pulsing warm hurt ring for the
-  grace window that only ADDS light at the player cell. Death: a 700 ms beat —
-  the frozen tableau holds while the lamp pool fades with the sinking sprite
-  (reads on a dark board, where a dim plate over black water is invisible), a
-  bubble burst rises, the water dims, then the card. Render-only by design:
-  `sim.js` untouched (stateHash/replays/witnesses unchanged); flash + dim are DOM
-  siblings of the canvas, the shake a CSS transform on it, so `getImageData`
-  baselines read the same bitmap; `loadDepth` clears all of it per cave.
-- **Proof.** `sonarcheck` 283/283. `sonarplay` 47/47 — with two harness
-  calibrations for the beat: the over-probe polls (the card is 700 ms late by
-  design) and the three `forceOver` waits moved 1100 → 1900 ms because the 900 ms
-  over-grace now ends after the beat. `watchcheck --only sonar`: every sonar seat
-  check passes; its single red (`LODERUNNER: attract screen shows the WATCH hint`)
-  is a different game whose code is byte-identical to origin/main in this branch —
-  pre-existing advisory, ruled out by diff, not re-probed (AGENTS rule 8). Scoped
-  lint gates green, `npm run build` green, zero page errors. Visual proof at
-  1280x720: flash + ring at impact, death beat mid-sink with the lamp out, over
-  card after.
-- Merged via `scripts/forge-merge.sh` (main-ok green, `static` green, advisory
-  jobs ignored per law). Issue #12819 closed by the PR's `Closes`; labels flipped
-  to `shipped`; live proof on https://jalfern.com/retrogames/sonar — the live
-  Sonar chunk carries the new painter's markers, verified in the bundle.
-- The docs-only strike of the two round-2 bullets (OPEN → CLOSED by #12822) is
-  PR #12829, merged the same session through the same script (58c657d) — the
-  tracker no longer reads closed work as open to the picker.
-- Filed `bug` #12830 for watchcheck's stale LODERUNNER attract WATCH-hint check:
-  lane e's report records it failing two PR smokes before mine, and my diff
-  proved the Loderunner/watch/watchcheck code byte-identical to origin/main —
-  pre-existing advisory, tracker filed so the next fire owns the re-cut or the
-  quarantine (lane e's note, rule 5a).
-- DEPTH: lane=c work=#12819 peak=176346 compactions=0
-
-## Next in queue
-
-- Scout rotation: the mid-walk picker pointed at DOUBLE DRAGON (round 46) — the
-  next unscouted unlisted title when the shelf is empty again.
-- #12830 (the stale LODERUNNER watchcheck) is `bug`-labeled and routable from
-  birth — rung 5 takes it before never-dry polish.
+- **The pick.** Ladder rungs 1–5 all empty; the picker's weakest-stage kick
+  named `KICK ICE CLIMBER CO-OP 0 weak` (idle-kick 2026-12-31,
+  `weakestStage`; zero open QA feedback names the game — the score is the
+  README's unowned honest gaps). Its index 0 was a PHANTOM: the carrot
+  bullet's `SHIPPED (this PR)` notation is the carrot rotation that merged
+  as #12815, and parseGaps only declines hash-carrying bullets (#7870
+  law). Took index 1 — the oldest genuinely unowned gap: the trailhead
+  totem. Gapdedup confirmed `IceClimber#1` unique; filed #12825, claimed.
+- **The fix.** Both climbers started on the exact point (2.5, 32) — one
+  point reads as one figure, and the original's start is two bodies side by
+  side. `SPAWN_DX = [-0.15, +0.4]` in sim.js seats P1 west at 2.35 and P2
+  east at 2.9 (Δ 0.55) on every start path (`makeGame` + `nextMountain`).
+  The quiet window moved with them: the post's grab-zone edge is 2.3
+  (auto-grab law) and the bear's 0.85 reach ended at 2.55 on the old min
+  fence 3.4 — nowhere near 2.9. Band fence min 3.7 on all three mountains;
+  species aligned on one body plan (march 0.025, reach 0.75, hw 0.45 — the
+  bear keeps height 1.35 and the 0.11 sweep). One window [2.3, 2.95) hosts
+  the pair everywhere, 0.05 clear of both laws.
+- **The hop gate keeps its proof.** A hop pins the climber at the flank
+  face (4.70) while it falls; at fence 3.8 with the old body plan NO beast
+  phase left it clear of the reach (measured: the autopilot timed out at
+  900 ticks, 21 checks red). At 3.7 on the aligned plan the safe phase
+  window reopens (topi ~6 ticks/cycle, bear ~7.5) and `hopSafe`'s clone
+  dry-run finds it exactly. The shield rig's bearer moved inside the band:
+  the quiet-window law keeps a beast off any body clear of the fence, so
+  the old 2.8 placement could never be a death.
+- **Proof.** `icecheck` 181/181 (baseline 162 + 19 new — THE TRAILHEAD
+  PAIR pins order, side-by-side floor row, quiet window, re-seat through
+  the mountain change, and the 600-tick idle law on all three mountains);
+  `--mutate` 221/221, every mutant caught; `iceplay` 18/18 on real keys,
+  zero page errors; lint trio + build green. Desktop 1280×720 and phone
+  390×844@2x attract frames: red P1 and blue P2 side by side beside the
+  hammer post, topi to their east.
+- **README.** The totem bullet closes; the carrot bullet's phantom
+  `SHIPPED (this PR)` becomes `SHIPPED (#12815)` so the picker stops
+  phantom-kicking a shipped game.
+- Merged via `scripts/forge-merge.sh`; issue #12825 closed by the PR's
+  `Closes`.
 
 ## Open questions
 
-- None filed this session — no `waiting-jon` issues from lane c. Carried from
-  lane e's newer parked report (folded at wrap): **#12680**, **#12697** — both
-  AWAITING with defaults, both the sweep's business, neither parked by this
-  lane.
+None filed this session. No `waiting-jon` issues from lane d.
 
-## Polish-pass judgment (step 5)
+## Next
 
-- No separate QA polish issue filed. The scout's two gaps were built and shipped
-  this session (the README bullets + #12819 track them), and the game's only
-  remaining README candidate is an attract-copy line — wording, not a
-  player-visible gap. A separate polish issue would duplicate both trackers.
+Ladder as usual: step 2 claims from the picker. Ice Climber's honest-gaps
+list still carries four OPEN bullets (hammer-post readability, phone
+portrait pads over the floor band, blizzard's quiet announce, dead WATCH
+key) — the picker may offer the game again; the totem bullet is gone.
+Lanes b/c/e hold #12818/#12819/#12807; building-qa holds #12823/#12814/
+#11999 — untouched.
+
+DEPTH: lane=d work=#12825 peak=213352 compactions=1
