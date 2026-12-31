@@ -423,17 +423,33 @@ reveal + juice, chord-short deficit pips, F2 flag mode, pause, the WATCH seat
 then phone 390x844 on trusted CDP touch (tap-to-start, tap-dig, long-press
 flag on a COVERED cell, the pad's FLAG/DIG faces, the CUSTOM chip by tap) and
 the 844x390 landscape reseat. Found 2: the hint-path stall (BUILT same
-session — #12756, essay above) and the landscape reseat below (not built —
-one ship per session). Ruled out by play, not filed: the attract copy's
+session — #12756, essay above) and the landscape reseat below (built —
+#12775). Ruled out by play, not filed: the attract copy's
 mouse/keyboard verbs and the over-card grammar (wording), the pad faces (FLAG
 and DIG both land by tap), portrait readability (382px canvas, 17.4px cells —
 fine).
 
-- **OPEN — landscape phones collapse the board to a stamp.** At 844x390 the
-  canvas reseats to 165x97.5px (measured): GENERAL's 22x13 field lands at
-  ~7.5px cells — clues illegible — while the D-pad and the FLAG/DIG faces own
-  the corners and the middle band sits empty. Portrait is fine (382px canvas,
-  17.4px cells, tap-dig and long-press both verified). The reseat should hand
-  the board the landscape's width and dock or shrink the pad; canvas scaling
-  is shell territory (docs/GAME-SHELL.md), so this is a filing, not a guess.
+- **SHIPPED (#12775, forge slot e) — landscape phones collapsed the board to
+  a stamp.** At 844x390 the canvas reseated to 165x97.5px (measured):
+  GENERAL's 22x13 field landed at ~7.5px cells — clues illegible — while the
+  D-pad and the FLAG/DIG faces owned the corners and the middle band sat
+  empty. Root cause: `resize()` measured the pad element's RAW height
+  (~188px of reserve) and never asked the shell what the band was worth. In
+  the landscape SIDE layout the clusters pin the margins and VirtualControls
+  already publishes `--vcpad-h: 0px` over the dead centre (#10073's release
+  law, measured on DOUBLE DRAGON at 3.03x) — the game was reserving a band
+  the side pad never sits under. Now `resize()` reads the published band
+  (#8920's law, the same one IronRing/Pinball/Tetris ride): portrait keeps
+  its 212px band byte-honest (the raw measure under-reserved it by the chip
+  lane), landscape takes 0 — and the board is clamped into the gap between
+  the edge clusters (the same chains #10073 measures), so even a wide custom
+  field never sits under the d-pad or the faces. The publish lands ~1 rAF
+  after the pad mounts (#12648), so the frame watch reads it too — a rotation
+  re-fits instead of stranding the stale reserve (#10367's trap). Measured:
+  GENERAL 440x260 @ 20px cells inside [202,642] of the [192,646] dead
+  centre; a real CDP tap on a solver-safe cell digs; rotating home re-reserves
+  the band and lifts the board above the pad (#1353 stands). Portrait's
+  382px canvas / 17.4px cells are untouched. `sweepplay`'s LANDSCAPE section
+  proves it (7 pins; 109/109 at ship time; fail-once: cut the published-band
+  read -> the legibility pin alone goes red at 7.05px cells).
   (#12756, scout shot p06-general-landscape.png.)
