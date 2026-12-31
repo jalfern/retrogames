@@ -111,8 +111,19 @@ npm run outpostplay               # Chrome, real keys, pixels vs state
 
 ## Honest gaps
 
-- Bush density is generous: the autopilot never faces a famine, so
-  starvation is only visible via losses, the DebugKit, or the harness.
+- **CLOSED (#12770 bullet 4): bush density was generous — the food economy
+  never bit.** The scatter ran 8+2·depth percent and a bush paid 3 rations:
+  supply ran 4.5–11× demand, the larder ended at 73–94 food and famine was
+  unreachable — starvation only ever showed via losses, the DebugKit or the
+  harness, never at the player's elbow. **Built:** the scatter thinned to
+  4+depth percent (topped up deterministically to the audit floor of three
+  bushes, so no depth starves by generator accident) and a bush now pays
+  1 ration. Supply fell to 18–24 against demand of 4–15 (surplus 1.3–4.8×):
+  the larder ends lean (5–16 food; seed 4 dips to 2 mid-run — famine is
+  reachable), the FOOD chip stays a managed number, and the hunger ramp
+  (#12770 bullet 1) climbs into amber and orange for real. Every proven run
+  still wins 4/4 and the slack rule holds; `outpostcheck`'s FAMINE ECONOMY
+  section pins the lean larder and the reachable famine on all eight seeds.
 - **CLOSED (#12770): dwarves shared tiles — corridors filled up visually
   and a crowd read as one mass.** Body blocking now: a dwarf never steps
   onto a tile another dwarf holds; blocked, it waits, then re-routes around

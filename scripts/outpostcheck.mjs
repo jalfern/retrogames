@@ -20,7 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { CFG, newRun, newDepth, step, stateHash, astar, W, H, ROCK, FLOOR, STAIRS } from '../src/games/Outpost/sim.js'
 import { gen, flood } from '../src/games/Outpost/cave.js'
-import { plan, autopilot, rockDist } from '../src/games/Outpost/planner.js'
+import { plan, autopilot, rockDist, decide } from '../src/games/Outpost/planner.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SRC = join(HERE, '../src/games/Outpost')
@@ -923,6 +923,28 @@ section('PHONE.LAW — the phone ledger clears the cabinet (#11003)')
         'the glyph legend lifts above the --vcpad-h pad band on portrait (#8920) — bottom-2 put it inside the pad band and the D-pad/FIRE covered beacon+bush')
     ok(/flex flex-wrap items-center gap-x-3/.test(raw),
         'the HUD chip row wraps instead of clipping under the WATCH pill on narrow screens')
+}
+
+// ------------------------------------------------------ famine economy ----
+// #12770 bullet 4: the bush scatter was generous — supply ran 4.5-11x demand,
+// the larder ended at 73-94 food and famine was unreachable, so the player
+// never felt the food economy bite (starvation only via losses/DebugKit).
+// The scatter thinned to 4+depth (topped up to the audit floor of three) and
+// a bush now pays 1 ration, not 3. These pins keep the bite: every proven
+// seed ends lean, and famine stays reachable on at least one.
+section('THE FAMINE ECONOMY — the larder runs lean, famine is reachable (#12770 bullet 4)')
+{
+    let famineSeen = false
+    for (const seed of SIM_SEEDS) {
+        const gs = newRun(seed)
+        let minFood = gs.food
+        while (!gs.end && gs.tick < 60 * 60 * 12) { step(gs, decide(gs)); if (gs.food < minFood) minFood = gs.food }
+        ok(gs.end === 'win', `seed ${seed} famine-economy run ended ${gs.end} (${gs.endWhy}) — the thinned scatter must still be winnable`)
+        ok(gs.food <= 20, `seed ${seed} ended with a fat larder (${gs.food} food > 20) — the generous economy is back`)
+        if (minFood <= 3) famineSeen = true
+        console.log(`  ..    seed ${seed}: minFood ${minFood}, endFood ${gs.food}, eaten ${gs.eaten}, harvested ${gs.harvested}`)
+    }
+    ok(famineSeen, 'no proven seed ever dropped the larder to <=3 food — famine is unreachable again and the bite is gone')
 }
 
 console.log(`\noutpostcheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
