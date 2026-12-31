@@ -100,7 +100,21 @@ export function gen(baseSeed, depth) {
             const i = y * W + x
             if (t[i] !== FLOOR || (x === spawn[0] && y === spawn[1]) || (x === depot[0] && y === depot[1])) continue
             if (!seen.has(i)) continue
-            if ((i * 2654435761 >>> 0) % 100 < 8 + depth * 2) { bush[i] = 1; bushes.push([x, y]) }
+            if ((i * 2654435761 >>> 0) % 100 < 4 + depth) { bush[i] = 1; bushes.push([x, y]) }
+        }
+    }
+    // The famine economy (#12770 bullet 4) thinned the scatter on purpose —
+    // but a depth with fewer than three bushes starves by generator accident,
+    // not by design (the audit floor). Top up deterministically in scan order:
+    // the next reachable floor tiles, never spawn/depot, never a second bush.
+    for (let y = 1; y < H - 1 && bushes.length < 3; y++) {
+        for (let x = 1; x < W - 1 && bushes.length < 3; x++) {
+            const i = y * W + x
+            if (t[i] !== FLOOR || bush[i]) continue
+            if (x === spawn[0] && y === spawn[1]) continue
+            if (x === depot[0] && y === depot[1]) continue
+            if (!seen.has(i)) continue
+            bush[i] = 1; bushes.push([x, y])
         }
     }
     // ore: in rock, but only rock that TOUCHES the walker's floor (a seam the

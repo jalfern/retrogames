@@ -34,7 +34,7 @@ export const CFG = {
     FORGE_COST: 4,       // ore the depot spends per anvil (two seams)
     DWARVES: 4,
     FOOD0: 6,
-    BUSH_FOOD: 3,
+    BUSH_FOOD: 1,
     FARM_FOOD: 2,
     MAX_DEPTH: 3,
     BLOCK_YIELD: 2,       // blocked step attempts before a dwarf re-routes around the crowd
