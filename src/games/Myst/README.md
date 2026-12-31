@@ -392,6 +392,40 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #41, #12855, slot b, 2026-12-31): found: 1
+
+Played as a player on desktop (1280×720, real mouse and keys) and phone
+(390×844, real touch): the attract on both taglines, the book act on real
+clicks (cover → page → dock), island legs, turning and WATCH, a full solve
+through to the atrus ending with its visible restart prompt, Space-restart
+reopening the book, and the phone legs (tap-to-start, cover/page taps, the
+pad, the dock spots). Zero pageerrors on every leg. Two things that looked
+like gaps adjudicated as by-design, not filed: the mouse hover cue is
+cursor-only by law (#10658 — the message band is display-only and must not
+eat the click underneath), and the expedition save is throttled, so a reload
+inside the window resumes the visit rather than the last beat (#7193).
+
+1. **The night skies wore white slabs — and the clouds never drew at all.**
+   The dusk bay — the first view every player ever sees — and the
+   selenitic/mechanical/stoneship domes floated hard-edged white rectangles:
+   `texSky`'s star pass drew 1.6–3px `fillRect` squares on a 512px canvas, and
+   one texel on this dome is ≈0.7° of sky (512px wrapped on a 900-radius
+   sphere), so each "star" arrived on screen as a 10–30px slab — floating
+   debris, not stars. Underneath sat the older half: `puff` built its radial
+   gradient around `(x, y)` but filled it under `translate(x, y)`, and a canvas
+   gradient's coordinates live in the user space at *paint* time — so every
+   circle centred at `(2x, 2y)` sampled the transparent outer stop, and #6780's
+   cumulus clusters and cirrus streaks had never drawn (only puffs near the
+   canvas origin survived). The 1993 original's skies are soft and painterly;
+   this repo's first view wore debris over an empty sky. Proof: a standalone
+   `texSky('dusk')` render shows the hard squares at texel scale before and the
+   soft points plus a lit cumulus band after, and the in-game dusk-dock shot
+   pair shows the same change magnified. **SHIPPED** this session: `puff`
+   builds its gradient in local space after the transform (clouds and cirrus
+   render as designed), and stars are tiny soft radial blooms (≤2.8px canvas,
+   mid-faint peak) instead of squares — same counts, same positions, the rng
+   sequence untouched, so #6780's "same star counts" law still holds.
+
 Scout notes (SCOUT MYST rotation #40, #12734, slot c, 2026-12-31): found: 0
 
 Played as a player on desktop (1280×720, real keys) and phone (390×844, real

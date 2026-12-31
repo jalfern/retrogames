@@ -226,9 +226,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-31T02:30:14Z",
-    "found": 0,
-    "note": "Round 40 (#12734, slot c): played as a player on both form factors — desktop 1280x720 real keys: attract dwell (tagline cycles, four Spectator lenses live), the Book-of-Myst opening act, island legs, the trap leg (whitePage then the red book: trapRed flight, SIRRUS card, recovery to the book), the rocket branch (cave seam examine-open-enter, settled silo reads its silver ship, board, ignite, flight clouds-then-stars, YOU LEAVE MYST card, recovery), and the cold-island safe chain driven from the shelf-note clue ('six, five, eight' -> dials -> safe opens); phone 390x844 real touch: tap-to-start, virtual pad, safe panel and dials readable. Zero pageerrors on every leg. Found 0: the fresh-eyes surfaces the fixture tours skip (trap leg, rocket branch, puzzle readability, resume, phone ergonomics) all play and read clean against the 1993 original and ART.md; the near-black silo arrival frame is a ~0.6s fade transient that settles bright, not a gap.",
+    "last": "2026-12-31T15:20:00Z",
+    "found": 1,
+    "note": "Round 41 (#12855, slot b): played as a player on both form factors — desktop 1280x720 real mouse/keys: both attract taglines, the book act on real clicks (cover -> page -> dock), island legs, turn + WATCH, a full solve to the atrus ending with its visible restart prompt, Space-restart reopening the book; phone 390x844 real touch: tap-to-start, cover/page taps, the pad, dock spots. Zero pageerrors on every leg. Two adjudicated by-design, not gaps: the mouse hover cue is cursor-only by law (#10658 — the message band is display-only), and the expedition save is throttled so a reload resumes the visit, not the last beat (#7193). Found 1, built + shipped same session: the night skies wore hard white slabs AND the clouds never drew — texSky's star pass drew 1.6-3px fillRect squares on a 512px canvas and one texel on the 900-radius dome is ~0.7 degrees of sky, so every 'star' arrived on screen as a 10-30px slab of floating debris in the dusk bay (every player's first view) and the selenitic/mechanical/stoneship skies; underneath, puff() built its radial gradient around (x,y) but filled under translate(x,y) — a canvas gradient's coordinates live in user space at paint time — so every circle centred at (2x,2y) sampled the transparent stop and #6780's cumulus/cirrus never drew. Fixed: puff builds its gradient in local space after the transform (clouds render as designed) and stars are tiny soft radial blooms (<=2.8px canvas, mid-faint peak), same counts and positions (rng sequence untouched, #6780's law kept). Proof: standalone texSky('dusk'/'day'/'stoneship') renders before/after plus the in-game dusk-dock shot pair.",
     "issues": [
       "#10011",
       "#10012",
@@ -253,7 +253,8 @@
       "#11901",
       "#11978",
       "#12619",
-      "#12734"
+      "#12734",
+      "#12855"
     ]
   },
   "BigLoop": {
