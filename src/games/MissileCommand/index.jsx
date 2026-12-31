@@ -1233,10 +1233,19 @@ const MissileCommandGame = () => {
                 const red = e.color === '#ff0000'
                 const rim = red ? '#8a1408' : '#ff8a3d'
                 const body = red ? '#ff9d00' : '#ffd23d'
-                ctx.globalAlpha = 0.45
-                ctx.fillStyle = rim
+                // #12755 art pass — the burst bleeds into the sky, it does not
+                // stamp a coin edge: the flat alpha rim disc becomes a radial
+                // glow falloff (rim at the fireball, transparent at +11 px), so
+                // the detonation's outer boundary is light, not a circle. The
+                // kill envelope layer below stays at the sim's radius untouched.
+                const glow = ctx.createRadialGradient(e.x, e.y, r * 0.4, e.x, e.y, r + 11)
+                glow.addColorStop(0, rim + 'cc')
+                glow.addColorStop(0.55, rim + '55')
+                glow.addColorStop(1, rim + '00')
+                ctx.globalAlpha = 1 // the gradient's stops carry the falloff
+                ctx.fillStyle = glow
                 ctx.beginPath()
-                ctx.arc(e.x, e.y, r + 6, 0, Math.PI * 2)
+                ctx.arc(e.x, e.y, r + 11, 0, Math.PI * 2)
                 ctx.fill()
                 ctx.globalAlpha = 0.85
                 ctx.fillStyle = e.color
@@ -1244,34 +1253,45 @@ const MissileCommandGame = () => {
                 ctx.arc(e.x, e.y, r, 0, Math.PI * 2)
                 ctx.fill()
                 // fire body — a yellow ring inside the hue, so the disc carries
-                // a temperature gradient instead of one flat fill.
+                // a temperature gradient instead of one flat fill. #12755: the
+                // body rides out to 0.8 r and the white-hot core shrinks to
+                // 0.34 r, so the gradient reads as red rim → orange body → hot
+                // centre; at the old 0.72/0.5 the core swallowed the body ring
+                // and the burst read as a white-faced coin.
                 ctx.globalAlpha = 0.9
                 ctx.fillStyle = body
                 ctx.beginPath()
-                ctx.arc(e.x, e.y, r * 0.72, 0, Math.PI * 2)
+                ctx.arc(e.x, e.y, r * 0.8, 0, Math.PI * 2)
                 ctx.fill()
                 ctx.globalAlpha = 1
                 ctx.fillStyle = '#ffffff'
                 ctx.beginPath()
-                ctx.arc(e.x, e.y, Math.max(1.5, r * 0.5), 0, Math.PI * 2)
+                ctx.arc(e.x, e.y, Math.max(1.5, r * 0.34), 0, Math.PI * 2)
                 ctx.fill()
-                // fragment spikes — eight rays just outside the rim, fading in
-                // as the fireball grows and out as it collapses; 2px so they
-                // survive the phone letterbox (#3638's lesson).
+                // flame tongues — #12755: the fragments ride the rim as uneven
+                // licks instead of eight equal tick rays (equal rays read as
+                // clock ticks / coin notches). Length, angle jitter and alpha
+                // each vary per tongue from a hash of the fixed detonation
+                // point, so every burst owns its silhouette for its whole life
+                // and no two blasts clone. Fading in as the fireball grows and
+                // out as it collapses is unchanged; 2px so they survive the
+                // phone letterbox (#3638's lesson).
                 const spike = Math.min(1, r / 18) * (e.growing ? 1 : r / 40)
                 if (spike > 0.05) {
-                    ctx.globalAlpha = 0.55 * spike
                     ctx.strokeStyle = '#ffd23d'
                     ctx.lineWidth = 2
-                    ctx.beginPath()
-                    for (let k = 0; k < 8; k++) {
-                        const a = (k / 8) * Math.PI * 2 + 0.39
-                        const cx = Math.cos(a)
-                        const cy = Math.sin(a)
-                        ctx.moveTo(e.x + cx * (r + 2), e.y + cy * (r + 2))
-                        ctx.lineTo(e.x + cx * (r + 2 + r * 0.3), e.y + cy * (r + 2 + r * 0.3))
+                    ctx.lineCap = 'round'
+                    for (let k = 0; k < 11; k++) {
+                        const h = Math.abs(Math.sin(e.x * 12.9898 + e.y * 78.233 + k * 37.719) * 43758.5453) % 1
+                        const a = (k / 11) * Math.PI * 2 + h * 0.5
+                        const len = r * (0.16 + 0.42 * h)
+                        ctx.globalAlpha = 0.55 * spike * (0.5 + 0.5 * h)
+                        ctx.beginPath()
+                        ctx.moveTo(e.x + Math.cos(a) * (r - 1), e.y + Math.sin(a) * (r - 1))
+                        ctx.lineTo(e.x + Math.cos(a) * (r + 2 + len), e.y + Math.sin(a) * (r + 2 + len))
+                        ctx.stroke()
                     }
-                    ctx.stroke()
+                    ctx.lineCap = 'butt'
                     ctx.globalAlpha = 1
                 }
             })
