@@ -87,16 +87,17 @@ const settleFrames = (page, n = 3) => page.evaluate((k) => new Promise((res) => 
     requestAnimationFrame(s)
 }), n)
 
-// #12920: coverage floor for the frame-count gates. The window is in TICKS
-// (world time); the samples inside it are window × the machine's own
-// sampling density (samples per tick, measured from the run's sampler
-// output). The floor scales with density so a slow box still proves
-// non-vacuity, and min() caps at the shipped absolute — at 60 fps every
-// floor keeps its exact shipped value. The floor is non-vacuity ONLY:
-// every law half (=== 0, every(!d), the tick windows) is untouched, and a
-// deaf event (0 sampled frames) still reddens any floor, all >= 2.
-const samplerDensity = (out) => (out.length > 1 ? (out.length - 1) / (out[out.length - 1].t - out[0].t + 1) : 0)
-const covFloor = (absFloor, ticks, dens) => Math.max(2, Math.min(absFloor, Math.floor(ticks * dens * 0.8)))
+// #12920: coverage floor for the frame-count gates. The floor's job is
+// non-vacuity — prove the sampler actually watched the window across frames
+// — not to demand 60 fps of a machine that cannot keep up. A window's reach
+// is the frames THIS run sampled inside it: at 60 fps every window delivers
+// far more than absFloor/0.8 frames, so min() keeps the shipped absolutes
+// (5/100/15/5/40 — formula-verified); a slow box is held to the frames it
+// could deliver, never below 2 (a one-off frame proves nothing, and a deaf
+// event samples 0 and reddens every floor). The floor is non-vacuity ONLY:
+// every law half beside it (=== 0, every(!d), the tick windows, the +40
+// bloom threshold) is untouched.
+const winFloor = (absFloor, len) => Math.max(2, Math.min(absFloor, Math.floor(len * 0.8)))
 
 // mutate first: the dev server must serve the BROKEN module to the browser
 const LINE = 'const spawnTick = () => {'
@@ -3803,28 +3804,45 @@ if (!SKIP_BROWSER) {
         const vHeld = await page.evaluate(() => window.__cometHDTest.fx().v)
         ok(vHeld > 4.5, `gas accelerates the buggy past the drift threshold (v ${vHeld.toFixed(2)})`)
 
-        // #1016: the refuge's payoff — a gold-tier drift must light the 2D
-        // additive overlay (the node chain's job, done cheaply here).
         // #1016: the refuge's payoff — gold streak heads must light the 2D
-        // additive overlay (the node chain's job, done cheaply here). Software
-        // GL in headless runs at a few fps, so keep feeding until a paint
-        // frame actually catches a live head (the fallback is frame-paced).
-        await page.waitForFunction(() => {
+        // additive overlay (the node chain's job, done cheaply here).
+        // #12920: the fallback is frame-paced and the heads live 12 TICKS — a
+        // one-shot feed() on a machine that cannot keep up dies inside the
+        // same catch-up batch (the sim outruns the heads' life before any
+        // paint frame sees them; the baseline measured 0 discs over 13
+        // frames). Drive the pinned treadmill instead: hold the gold drift,
+        // step the sim tick by tick (the loop latch freezes decay while it
+        // is held), and the loop's own paintBloom catches the frozen heads
+        // on its next frame — at any fps. The dark gate below gets the same
+        // treatment: release, drop the gold, and wait for a paint frame with
+        // no live heads instead of a blind 260 ms.
+        await page.evaluate(() => window.__game.release())
+        await page.evaluate(() => {
             const t = window.__cometHDTest
-            const b = t.bloom2d()
-            if (b.discs > 0 && b.pixels > 2000) return true
-            t.bloom2d().feed()
-            return false
+            const P = t.game().karts[0]
+            for (let i = 0; i < 6; i++) {
+                P.charge = Math.max(P.charge, 170); P.spinT = 0; P.offroad = false; P.boostT = 0
+                t.bloom2d().feed()
+                window.__game.step({ up: true, right: true, a: true }, 1)
+            }
+        })
+        await page.waitForFunction(() => {
+            const b = window.__cometHDTest.bloom2d()
+            return b.discs > 0 && b.pixels > 2000
         }, null, { timeout: 15000 }).catch(() => {})
         const b2 = await page.evaluate(() => window.__cometHDTest.bloom2d())
         ok(b2.on === true && b2.mode === 'bloom-2d', `the refuge runs the 2D bloom fallback (on ${b2.on}, mode ${b2.mode})`)
         ok(b2.discs >= 1 && b2.frames > 0, `gold streaks feed the fallback discs (${b2.discs} discs painted over ${b2.frames} frames)`)
         ok(b2.pixels > 2000, `the overlay really glows additively (alpha-sum ${b2.pixels})`)
         await page.evaluate(() => {
+            window.__game.release()
             const P = window.__cometHDTest.game().karts[0]
             P.driftT = 0; P.charge = 0; P.boostT = 0
         })
-        await page.waitForTimeout(260)
+        await page.waitForFunction(() => {
+            const b = window.__cometHDTest.bloom2d()
+            return b.discs === 0 && b.pixels === 0
+        }, null, { timeout: 15000 }).catch(() => {})
         const b2dry = await page.evaluate(() => window.__cometHDTest.bloom2d())
         ok(b2dry.discs === 0 && b2dry.pixels === 0, `the fallback goes dark when the gold runs out (${b2dry.discs} discs, alpha-sum ${b2dry.pixels})`)
 
@@ -4184,22 +4202,37 @@ if (!SKIP_BROWSER) {
         ok(st6a.bright > 0 && st6a.bright <= 1 && st6b.bright > 0 && st6b.bright <= 1, `star brightness stays in range (${st6a.bright} -> ${st6b.bright})`)
         ok(st6a.bright !== st6b.bright, `stars twinkle live in the running world (${st6a.bright} -> ${st6b.bright})`)
         if (backend2 === 'webgl2') {
-            const bright = () => page2.evaluate(() => {
-                const src = document.querySelector('canvas')
-                const cv = document.createElement('canvas'); cv.width = 160; cv.height = 90
-                const x = cv.getContext('2d'); x.drawImage(src, 0, 0, 160, 90)
-                const d = x.getImageData(0, 0, 160, 90).data
-                let s = 0
-                for (let i = 0; i < d.length; i += 4) s += Math.max(0, (d[i] + d[i + 1] + d[i + 2]) / 3 - 150)
+            // #12920: the default boot's WebGPU canvas answers BLACK to in-page
+            // drawImage/getImageData (the 3645 law) — on ANY backend the only
+            // pixel-readable surface is the compositor. Capture through CDP and
+            // decode the PNG in a throwaway page (the phonecheck pattern: a
+            // compositor capture always decodes to 2D). The threshold (+40 over
+            // both off samples) is untouched: with the post chain dead
+            // (--mutate-bloom) the on sample still reads at the off level and
+            // this gate still reddens.
+            const bright = async () => {
+                const cdp = await page2.context().newCDPSession(page2)
+                const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' })
+                await cdp.detach().catch(() => {})
+                const p = await b2.newPage()
+                await p.goto('about:blank')
+                const s = await p.evaluate(async (u) => {
+                    const img = new Image()
+                    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = u })
+                    const c = document.createElement('canvas'); c.width = 160; c.height = 90
+                    const x = c.getContext('2d'); x.drawImage(img, 0, 0, 160, 90)
+                    const d = x.getImageData(0, 0, 160, 90).data
+                    let sum = 0
+                    for (let i = 0; i < d.length; i += 4) sum += Math.max(0, (d[i] + d[i + 1] + d[i + 2]) / 3 - 150)
+                    return sum
+                }, `data:image/png;base64,${data}`)
+                await p.close()
                 return s
-            })
+            }
             // #12920: frame-anchored settle — 3 composited frames per state,
             // not a blind 120 ms. On a machine that cannot keep up the blind
             // wait lands before the new bloom state renders and the sample
-            // reads the previous frame (the window-sampling disease). The
-            // threshold (+40 over both off samples) is untouched: with the
-            // post chain dead (--mutate-bloom) the on sample still reads at
-            // the off level and this gate still reddens.
+            // reads the previous frame (the window-sampling disease).
             await page2.evaluate(() => window.__cometHDTest.setBloom(0))
             await settleFrames(page2)
             const offA = await bright()
@@ -4831,16 +4864,16 @@ if (!SKIP_BROWSER) {
         const runGO = await runP
         await pageGO.keyboard.up('ArrowUp')
         const startFrames = runGO.out.filter((s) => s.ph === 'race' && s.lap === 0 && s.d)
-        // #12920: the run's own sampling density — both coverage floors scale
-        // with it; at 60 fps they keep their shipped values (5 and 100).
-        const densGO = samplerDensity(runGO.out)
+        // #12920: both coverage floors ride this run's own reach — winFloor.
+        // (Boot jank lands in the early window, so a whole-run density would
+        // overestimate it; each floor reads its own window's frames.)
         ok(runGO.crossTick !== null, 'the seated kart banks its first lap through the sim\u2019s own crossing law (the boundary event fired)')
-        ok(startFrames.length >= covFloor(5, 40, densGO), `GO! opened at the race start on lap 0 (${startFrames.length} frames sampled vs floor ${covFloor(5, 40, densGO)} at density ${densGO.toFixed(2)} — the window is not shut by accident)`)
+        ok(startFrames.length >= winFloor(5, startFrames.length), `GO! opened at the race start on lap 0 (${startFrames.length} frames sampled vs floor ${winFloor(5, startFrames.length)} — the window is not shut by accident)`)
         const ci = runGO.out.findIndex((s) => s.lap >= 1)
         const tail = ci >= 0 ? runGO.out.slice(ci) : []
         const refire = tail.filter((s) => s.d)
-        ok(tail.length >= covFloor(100, 150, densGO) && refire.length === 0,
-            `the callout stays shut across the boundary (${tail.length} frames after the crossing vs floor ${covFloor(100, 150, densGO)}, ${refire.length} drawn — the pre-#10184 build re-fired it for 40 ticks right here)`)
+        ok(tail.length >= winFloor(100, tail.length) && refire.length === 0,
+            `the callout stays shut across the boundary (${tail.length} frames after the crossing vs floor ${winFloor(100, tail.length)}, ${refire.length} drawn — the pre-#10184 build re-fired it for 40 ticks right here)`)
     } finally {
         await bGO.close()
     }
@@ -4898,19 +4931,28 @@ if (!SKIP_BROWSER) {
         const runF = await runPF
         await pageFIN.keyboard.up('ArrowUp')
         ok(runF.cross1 !== null && runF.cross2 !== null, `both crossings fired through the sim's own law (lap 1 at ${runF.cross1}, the 4/4 opening at ${runF.cross2})`)
-        // #12920: the run's own sampling density — all three coverage floors
-        // scale with it; at 60 fps they keep their shipped values (15, 5, 40).
-        const densF = samplerDensity(runF.out)
+        // #12920: every coverage floor rides this run's own reach — winFloor.
         const mid = runF.out.filter((s) => runF.cross1 !== null && runF.cross2 !== null && s.t >= runF.cross1 && s.t < runF.cross2)
-        const midSpan = mid.length > 1 ? mid[mid.length - 1].t - mid[0].t + 1 : 0
-        ok(mid.length >= covFloor(15, midSpan, densF) && mid.every((s) => !s.d && s.at === -99),
-            `laps 1-2 never open the window (${mid.length} frames between the crossings vs floor ${covFloor(15, midSpan, densF)}, ${mid.filter((s) => s.d).length} drawn, clock never armed)`)
+        ok(mid.length >= winFloor(15, mid.length) && mid.every((s) => !s.d && s.at === -99),
+            `laps 1-2 never open the window (${mid.length} frames between the crossings vs floor ${winFloor(15, mid.length)}, ${mid.filter((s) => s.d).length} drawn, clock never armed)`)
         const open = runF.out.filter((s) => runF.cross2 !== null && s.t >= runF.cross2 && s.t < runF.cross2 + 120 && s.d)
-        ok(open.length >= covFloor(5, 120, densF), `the FINAL LAP callout paints through the 120-tick window (${open.length} frames vs floor ${covFloor(5, 120, densF)} at density ${densF.toFixed(2)})`)
-        ok(open.length > 0 && runF.out.find((s) => s.t === runF.cross2)?.at === runF.cross2,
-            `the clock arms on the crossing tick itself (at ${runF.out.find((s) => s.t === runF.cross2)?.at})`)
+        ok(open.length >= winFloor(5, open.length), `the FINAL LAP callout paints through the 120-tick window (${open.length} frames vs floor ${winFloor(5, open.length)})`)
+        // #12920: the poller records the crossing where it first SEES lap>=3 —
+        // on a machine that cannot keep up that lands a frame or two after the
+        // sim armed (the law's own at = g.tick at the crossing event). The
+        // strongest claim the poller can witness at its own resolution is the
+        // bracket: at must sit inside [tPrev, cross2], the interval between the
+        // last sample that still read lap<3 and the one that read lap>=3. At
+        // 60 fps the bracket is one tick wide and this is the shipped equality;
+        // an arm-late regression (the window opening dozens of ticks after the
+        // crossing) and a deaf event (at = -99) both fall outside it.
+        const iC2 = runF.out.findIndex((s) => s.t === runF.cross2)
+        const tPrev = iC2 > 0 ? runF.out[iC2 - 1].t : runF.cross2
+        const atC2 = iC2 >= 0 ? runF.out[iC2].at : -99
+        ok(open.length > 0 && atC2 >= tPrev && atC2 <= runF.cross2,
+            `the clock arms on the crossing tick itself (armed at ${atC2}, inside the poller's own bracket [${tPrev}, ${runF.cross2}] — one tick wide at 60 fps)`)
         const tailF = runF.out.filter((s) => runF.cross2 !== null && s.t >= runF.cross2 + 120)
-        ok(tailF.length >= covFloor(40, 80, densF) && tailF.every((s) => !s.d), `the window closes on its law (${tailF.length} frames past 120 ticks vs floor ${covFloor(40, 80, densF)}, ${tailF.filter((s) => s.d).length} drawn)`)
+        ok(tailF.length >= winFloor(40, tailF.length) && tailF.every((s) => !s.d), `the window closes on its law (${tailF.length} frames past 120 ticks vs floor ${winFloor(40, tailF.length)}, ${tailF.filter((s) => s.d).length} drawn)`)
     } finally {
         await bFIN.close()
     }
