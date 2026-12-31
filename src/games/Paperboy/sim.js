@@ -42,6 +42,16 @@ export const PEDAL = [1.2, 2.0, 2.8]       // lo / mid / hi  (mid = 2.5G: s(t) l
 export const CFG = {
     steer: 2.4,                              // lateral px per tick, bang-bang
     wwin: 16,                              // door window, +/- px of s (THE consumable)
+    // #12827 gap 2 — the MAILBOX layer: an earlier, narrower target on the
+    // want houses only, worth more than the door ("delivering to a mailbox is
+    // worth more than landing a paper on the porch" — MobyGames). It EXTENDS
+    // the window law, never replaces it: the mailbox window sits strictly
+    // before the door window (mbOff - mbWin > wwin is pinned in papercheck),
+    // and the planner never aims at a mailbox — the mailbox is the gamble:
+    // lean early for the box and the door is still there later.
+    mbOff: 32,                            // mailbox centre sits this far before the door
+    mbWin: 12,                            // mailbox half-window (narrower than wwin)
+    mbPts: 100,                           // a mailbox throw pays more than a door throw
     dogR: 30,                              // the lunge starts this close — late AND mean:
                                            // the crossing lands INSIDE the dog's s-band,
                                            // threatening the lane PAST centre. Hug the
@@ -305,14 +315,26 @@ export function step(g, inp = {}) {
         const crossed = f.side < 0 ? f.x <= -60 : f.x >= 60
         if (!crossed) continue
         g.flights.splice(i, 1)
-        const hit = g.houses.find((h) => h.side === f.side && !h.done && !h.broken && Math.abs(h.s - f.s0) <= CFG.wwin)
+        // #12827 gap 2 — the mailbox find runs FIRST: an earlier, narrower
+        // target on the want houses only (the mailbox window is strictly
+        // before the door window, pinned in papercheck). It extends the
+        // window law, never replaces it: the door find below is untouched,
+        // and the planner never aims at a mailbox — the mailbox is the
+        // gamble (lean early for the box; the door is still there later).
+        const mbHit = g.houses.find((h) => h.side === f.side && h.want && !h.done && !h.broken
+            && Math.abs(h.s - CFG.mbOff - f.s0) <= CFG.mbWin)
+        const hit = mbHit || g.houses.find((h) => h.side === f.side && !h.done && !h.broken && Math.abs(h.s - f.s0) <= CFG.wwin)
         if (hit) {
             if (hit.want) {
                 hit.done = true
                 g.delivered++
                 g.streak++
                 if (g.streak > g.best) g.best = g.streak
-                let pts = 50 + 25 * Math.min(g.streak - 1, 4)
+                // the mailbox pays more than the door — the original's rule
+                // ("delivering to a mailbox is worth more than landing a
+                // paper on the porch" — MobyGames); the streak ladder rides
+                // on top of either base
+                let pts = (mbHit ? CFG.mbPts : 50) + 25 * Math.min(g.streak - 1, 4)
                 // the want layer: a house that signed for the paper becomes a
                 // subscriber — bonus points now, and a bill thrown onto the road
                 // to catch on the way past. Everything is derived from the slot
@@ -331,7 +353,10 @@ export function step(g, inp = {}) {
                 }
                 const paid = pay(g, pts) // #12774: the street prices the paper — the event carries the paid value, so the float says what the score actually gained
                 g.score += paid
-                push(g, { type: 'deliver', side: f.side, s: hit.s, pts: paid, streak: g.streak, sub: isSub })
+                // the event carries the DOOR's s (not the mailbox's) so the
+                // #10841 coach beat (e.s === coachDoor.s) stays intact;
+                // mb:true tells the render layer to say MAILBOX
+                push(g, { type: 'deliver', side: f.side, s: hit.s, pts: paid, streak: g.streak, sub: isSub, mb: !!mbHit })
             } else {
                 // the breakage layer (#12718): a house that never ordered the
                 // paper is not a delivery — it is a target. The smash pays flat

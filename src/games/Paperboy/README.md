@@ -102,6 +102,23 @@ to believe a DP the sim doesn't honour.
   doors, and a route's PERFECT is now all its subscriptions served (the
   non-want doors were never deliveries to begin with). `breakPts=0` is the
   mutant that dies when the smash stops paying.
+- **The mailbox is the EARLY route (#12827 gap 2).** On a house that ordered
+  the paper a second target exists strictly BEFORE the door: the box window
+  `[s−44, s−20]` (centre `mbOff=32` ahead, half-window `mbWin=12`) against
+  the door's `[s−16, s+16]`, and the pin `mbOff − mbWin > wwin` keeps the two
+  from ever touching — the window law EXTENDS, it never replaces. A box throw
+  pays `mbPts` (100) over the streak ladder where the door pays 50 — the
+  original's rule (MobyGames: "delivering to a mailbox is worth more than
+  landing a paper on a porch") — and the house converts exactly like a door
+  drop (subscriber, bill, sign down). Box and door are ONE consumable: after
+  the box, the door misses DONE. The box only exists where the paper was
+  ordered — a throw at a non-want house's phantom-box region misses `early`
+  and smashes nothing, so the breakage layer stays pure. The planner never
+  aims at a box (the DP is untouched; the proven run and the slack rule stay
+  byte-identical): the mailbox is the gamble — lean early for the box, or
+  lean late for the porch. The visible box sits at its own s-offset on want
+  houses only, the toast says MAILBOX, and `mbOff=0` is the mutant that dies
+  when the box steals the door's throw.
 
 ## The route's bed (#10840)
 
@@ -281,10 +298,14 @@ player would miss in the first two minutes:
   breakdancers, construction workers, rolling tires, lawnmowers, drunkards and
   a tornado (Wikipedia; MobyGames). Ours has three families — dogs, crossing
   carts, crates — and the scout's skilled run died to exactly those three.
-- One target per house — the original accepts a paper at the mailbox OR the
+- ~~One target per house — the original accepts a paper at the mailbox OR the
   doorstep, the mailbox worth more (MobyGames: "delivering to a mailbox is
   worth more than landing a paper on a porch"). Ours has a single door-window
-  target, so the aim decision the original teaches never happens.
+  target, so the aim decision the original teaches never happens.~~ SHIPPED
+  (#12827 gap 2): the mailbox is a second, earlier, narrower target on the
+  want houses — the door stays the door, the planner stays the law, and the
+  lean-early-for-the-box-vs-lean-late-for-the-door call is now the game's
+  signature micro-decision. See "The rules that are load-bearing".
 
 Ruled out by play, not filed: the attract (live demo on the proven route,
 cycling copy, the WATCH seat), the phone pad at both sizes (tap-to-start,

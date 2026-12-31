@@ -326,7 +326,17 @@ const PaperboyGame = () => {
                 if (e.type === 'deliver') {
                     audioController.playSweep(520 + 60 * Math.min(e.streak, 6), 980 + 80 * Math.min(e.streak, 6), 0.12, 'square', 0.06)
                     if (e.s === coachDoor.s) coachDone = true // #10841: door 1 landed — the coach's beat is done
-                    if (e.sub) {
+                    if (e.mb) {
+                        // #12827 gap 2: the mailbox is the EARLY route — same
+                        // window law, but the box pays more than the door. An
+                        // octave over the door blip, gold shards at the box's
+                        // own depth (the event carries the door's s, so the
+                        // burst rides mbOff back up the street)
+                        audioController.playSweep(660, 1320, 0.12, 'square', 0.06)
+                        say(`MAILBOX +${e.pts}${e.streak > 1 ? ` x${e.streak}` : ''}`)
+                        const [px, py] = proj(e.side * 70, e.s - gs.s - CFG.mbOff)
+                        burst(px, py, 10, '#ffe08a')
+                    } else if (e.sub) {
                         // the want layer paid: a subscriber's cha-ching over the door blip
                         audioController.playSweep(880, 1760, 0.14, 'square', 0.05)
                         say(`SUBSCRIBER +${e.pts}`)
@@ -1093,18 +1103,26 @@ const PaperboyGame = () => {
                 ctx.fillRect(hx - 3 * k - p.side * 5 * k + 4.2 * k, hy - 5 * k, 1.2 * k, 1.2 * k)
                 ctx.fillStyle = P.kerb
                 ctx.fillRect(hx - 4.5 * k - p.side * 5 * k, hy - 1.2 * k, 9 * k, 1.2 * k)
-                // the mailbox stands at the kerb between door and road — the
-                // flag-rise is the beat's anchor, so it gets a readable body
-                // (#10723: at 7px the flag pop was invisible at play scale)
-                const [mx, my, mk] = proj(p.side * 60, p.dy)
-                ctx.fillStyle = P.door
-                ctx.fillRect(mx - 1.2 * mk, my - 11 * mk, 2.4 * mk, 11 * mk)
-                ctx.fillStyle = P.box
-                ctx.fillRect(mx - 4.5 * mk, my - 16 * mk, 9 * mk, 6 * mk)
-                ctx.fillStyle = 'rgba(255,255,255,0.35)'
-                ctx.fillRect(mx - 4.5 * mk, my - 16 * mk, 9 * mk, 1.2 * mk)
-                if (p.done) { ctx.fillStyle = '#e8443a'; ctx.fillRect(mx + 3 * mk, my - 23 * mk, 2 * mk, 7 * mk) }
-                else { ctx.fillStyle = P.kerb; ctx.fillRect(mx + 3 * mk, my - 16.8 * mk, 4 * mk, 1.8 * mk) }
+                // the mailbox (#12827 gap 2) stands at the kerb BETWEEN door
+                // and road, but at its OWN s-offset — the visible box sits
+                // dead-centre on the mailbox window [s-mbOff-mbWin,
+                // s-mbOff+mbWin], so what you see is what you can hit early.
+                // Want houses only: the box is where the paper was ordered,
+                // and the breakage houses keep their pure door grammar. The
+                // flag-rise is the beat's anchor for EITHER delivery, so it
+                // gets a readable body (#10723: at 7px the flag pop was
+                // invisible at play scale)
+                if (p.want) {
+                    const [mx, my, mk] = proj(p.side * 60, p.dy - CFG.mbOff)
+                    ctx.fillStyle = P.door
+                    ctx.fillRect(mx - 1.2 * mk, my - 11 * mk, 2.4 * mk, 11 * mk)
+                    ctx.fillStyle = P.box
+                    ctx.fillRect(mx - 4.5 * mk, my - 16 * mk, 9 * mk, 6 * mk)
+                    ctx.fillStyle = 'rgba(255,255,255,0.35)'
+                    ctx.fillRect(mx - 4.5 * mk, my - 16 * mk, 9 * mk, 1.2 * mk)
+                    if (p.done) { ctx.fillStyle = '#e8443a'; ctx.fillRect(mx + 3 * mk, my - 23 * mk, 2 * mk, 7 * mk) }
+                    else { ctx.fillStyle = P.kerb; ctx.fillRect(mx + 3 * mk, my - 16.8 * mk, 4 * mk, 1.8 * mk) }
+                }
                 // the want sign (#10816 scout find — the original's whole
                 // economy): a yard board for houses that ordered the paper.
                 // It stands past the hedges where the road reads it, and it

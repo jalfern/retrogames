@@ -303,6 +303,75 @@ section('BREAKAGE (#12718) — non-want doors are targets, not deliveries')
     }
 }
 
+// ------------------------------------------------------- the mailbox layer ----
+section('MAILBOX (#12827 gap 2) — an earlier, richer target on the want houses')
+{
+    // the window law EXTENDS, never overlaps: the mailbox sits strictly
+    // before the door. The mbOff=0 mutant (windows share ground) dies here
+    // and again on the door regression below.
+    ok(CFG.mbOff - CFG.mbWin > CFG.wwin,
+        `the mailbox window [s-${CFG.mbOff + CFG.mbWin}, s-${CFG.mbOff - CFG.mbWin}] must not touch the door window s±${CFG.wwin}: mbOff=${CFG.mbOff} mbWin=${CFG.mbWin} wwin=${CFG.wwin}`)
+
+    const h0 = houseList(STAGES[0])[0]          // slot 0 of MAPLE STREET: a want house
+    ok(h0.want, 'MAPLE STREET slot 0 is a want house — the mailbox target')
+
+    // 1. THE MAILBOX HIT — thrown at the box's own window it lands, pays the
+    //    box price, and the event carries the DOOR's s (#10841's coach beat
+    //    rides e.s === coachDoor.s) plus mb:true for the render layer
+    const g = makeGame(0)
+    drive(g, h0.s - CFG.mbOff, {})              // s0 lands dead-centre on the box
+    g.x = h0.side * 20                          // leaned toward the box's kerb
+    const ev = run(g, { throw: h0.side })
+    for (let i = 0; i < 30 && g.flights.length; i++) ev.push(...run(g, {}))
+    const d = ev.find((e) => e.type === 'deliver')
+    ok(!!d, `a throw at the mailbox window must deliver: ${JSON.stringify(ev.map((e) => e.type))}`)
+    ok(d.mb === true, 'the mailbox delivery event must carry mb:true')
+    ok(d.s === h0.s, `the event carries the DOOR's s (${h0.s}) so the coach beat survives, got s=${d.s}`)
+    ok(g.delivered === 1 && g.streak === 1, `the mailbox delivery counts like any delivery: delivered=${g.delivered} streak=${g.streak}`)
+    ok(d.pts >= CFG.mbPts, `the mailbox paid its own price: pts=${d.pts} (mbPts=${CFG.mbPts})`)
+
+    // 2. THE DOOR IS STILL THE DOOR — the same throw one window later
+    //    delivers unflagged (the mailbox must never steal the door's paper),
+    //    and it pays LESS: the original's rule — "delivering to a mailbox is
+    //    worth more than landing a paper on the porch" (MobyGames)
+    const gd = makeGame(0)
+    drive(gd, h0.s - 8, {})
+    gd.x = h0.side * 20
+    const evd = run(gd, { throw: h0.side })
+    for (let i = 0; i < 30 && gd.flights.length; i++) evd.push(...run(gd, {}))
+    const dd = evd.find((e) => e.type === 'deliver')
+    ok(dd && !dd.mb, `the door throw still delivers unflagged: ${JSON.stringify(evd.map((e) => e.type + (e.mb ? ':mb' : '')))}`)
+    ok(g.score > gd.score, `the mailbox paid MORE than the door: ${g.score} vs ${gd.score}`)
+
+    // 3. ONE PAPER PER HOUSE — box and door are the same consumable: after
+    //    the box, the door misses DONE
+    const score2 = g.score
+    drive(g, h0.s, {})
+    g.x = h0.side * 20
+    const ev2 = run(g, { throw: h0.side })
+    for (let i = 0; i < 30 && g.flights.length; i++) ev2.push(...run(g, {}))
+    ok(ev2.some((e) => e.type === 'miss' && e.cause === 'done'), `the door after the box must miss DONE: ${JSON.stringify(ev2.map((e) => e.type + (e.cause ? ':' + e.cause : '')))}`)
+    ok(g.delivered === 1 && g.score === score2, `the mailbox did not pay twice: delivered=${g.delivered} score+=${g.score - score2}`)
+
+    // 4. NO BOX AT THE NON-WANT HOUSES — the breakage layer stays pure: the
+    //    box region only exists where the paper was ordered; a throw there at
+    //    a house that never ordered misses early and smashes nothing
+    const nw = houseList(STAGES[0]).find((h) => !h.want)
+    const gn = makeGame(0)
+    drive(gn, nw.s - CFG.mbOff, {})
+    gn.x = nw.side * 20
+    const evn = run(gn, { throw: nw.side })
+    for (let i = 0; i < 30 && gn.flights.length; i++) evn.push(...run(gn, {}))
+    ok(evn.some((e) => e.type === 'miss' && e.cause === 'early'), `the box region at a non-want house misses early: ${JSON.stringify(evn.map((e) => e.type + (e.cause ? ':' + e.cause : '')))}`)
+    ok(gn.broken === 0 && gn.delivered === 0, `no smash, no delivery at a phantom box: broken=${gn.broken} delivered=${gn.delivered}`)
+
+    // 5. the hash sees a mailbox delivery like any delivery — the house is done
+    const h1 = makeGame(0)
+    const h2 = makeGame(0)
+    h2.houses[0].done = true
+    ok(stateHash(h1) !== stateHash(h2), 'stateHash ignores delivered houses')
+}
+
 // ---------------------------------------------------------------- bundles on the walk ----
 section('BUNDLES (#12763) — paper resupply on the walk')
 {
@@ -1203,6 +1272,21 @@ if (MUT) {
     //     pin reads CFG live and keeps the contract number: red.
     mut('sparePapers=0 (the map lies about the stack)', { sparePapers: 0 }, () => {
         return routeMapFor(0).papers === STAGES[0].houseCount + 6
+    })
+
+    // 17. #12827 gap 2: the mailbox window swallows the door window — the
+    //     box steals the door's throw (the delivery comes back mb-flagged at
+    //     the box price). The window law is an EXTENSION, not a replacement:
+    //     the door must stay the door.
+    mut('mbOff=0 (the mailbox swallows the door)', { mbOff: 0 }, () => {
+        const h0 = houseList(STAGES[0])[0]
+        const g = makeGame(0)
+        drive(g, h0.s - 8, {})
+        g.x = h0.side * 20
+        const ev = run(g, { throw: h0.side })
+        for (let i = 0; i < 30 && g.flights.length; i++) ev.push(...run(g, {}))
+        const d = ev.find((e) => e.type === 'deliver')
+        return !!d && !d.mb
     })
 }
 
