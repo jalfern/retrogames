@@ -365,7 +365,7 @@ for (const leg of runoffLegs) {
                     await new Promise((r) => requestAnimationFrame(r))
                     const ndc = window.__cometHDTest.kartNdc()
                     const fx = window.__cometHDTest.fx()
-                    out.push({ x: ndc.x, shake: fx.shake, spinT: fx.spinT })
+                    out.push({ x: ndc.x, shake: fx.shake, shakePeak: fx.shakePeak, spinT: fx.spinT })
                 }
                 return out
             })
@@ -374,10 +374,17 @@ for (const leg of runoffLegs) {
                 Math.abs(worst.x) <= 0.6, `worst frame ${JSON.stringify(worst)}`)
             // non-vacuity: the spin event really fired the crash shake — the
             // gate hears 'COMET' (under a deaf gate this stays 0; nothing
-            // else shakes in the seated state — v=0, no traffic contact)
-            const maxShake = Math.max(...frames.map((fr) => fr.shake))
+            // else shakes in the seated state — v=0, no traffic contact).
+            // #12885: graded on the sim's peak-hold (fx().shakePeak — held
+            // from spin start, captured per tick BEFORE the x0.86 decay),
+            // not the post-first-tick window: a window landing ~6 ticks deep
+            // read the same real shake below 3 (one M5 machine: 4.8 portrait
+            // at spinT 37 vs 2.3 landscape at spinT 32). The peak is
+            // machine-timing independent; the threshold is NOT cut — a deaf
+            // gate still reads 0 and stays red.
+            const maxShake = Math.max(...frames.map((fr) => fr.shakePeak))
             R.check(`${leg.name}: the spin fired the crash shake (the gate hears COMET, not the dead PLAYER name)`,
-                maxShake > 3, `max shake ${maxShake.toFixed(1)}`)
+                maxShake > 3, `shake peak ${maxShake.toFixed(1)}`)
             // non-vacuity: the window really spanned the spin (timing-robust)
             R.check(`${leg.name}: the spin window was sampled (spinT counted down)`,
                 frames[frames.length - 1].spinT < frames[0].spinT - 10,
@@ -399,6 +406,7 @@ R.check('the camera-seat probe exists for the audit to read', SRC.includes('came
 R.check('the kart seat witness exists for the audit to read (#9851)', SRC.includes('kartNdc: () =>'))
 R.check('the run-off seat hook exists for the audit to read (#9866)', SRC.includes('runoffSeat: () =>'))
 R.check('the sim-helper spin hook exists for the audit to read (#9866)', SRC.includes('spinNow: () =>'))
+R.check('the shake peak witness exists for the audit to read (#12885)', SRC.includes('shakePeak:'))
 
 if (classifymut || runofstream) {
     await browser.close()
