@@ -10,6 +10,8 @@
 //   npm run cometdrifthdcheck
 //   npm run cometdrifthdcheck -- --mutate     # breaks a load-bearing line, demands RED
 //   npm run cometdrifthdcheck -- --skip-browser
+//   npm run cometdrifthdcheck -- --throttle 4 # CPU-throttle every page — reproduces a
+//                                             # slow machine family (#12920) on any box
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve, dirname, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -48,6 +50,14 @@ const MUTATE_SEAT = args.includes('--mutate-seat')
 const MUTATE_SEATAIM = args.includes('--mutate-seataim')
 const MUTATE_RUNOFF = args.includes('--mutate-runoff')
 const SKIP_BROWSER = args.includes('--skip-browser')
+// #12920: --throttle N — CDP CPU throttling on every page (harness.mjs's
+// throttleCPU), the same flag shape heistclock carries: the M3 Studio 2
+// window-sampling family is a slow-machine disease, and a slow machine is
+// reproducible on any box as a flag rather than a surprise. 1/absent = full speed.
+const THROTTLE = (() => {
+    const i = args.indexOf('--throttle')
+    return i >= 0 && args[i + 1] ? Number(args[i + 1]) || 0 : 0
+})()
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SHARD = resolve(HERE, '../src/games/CometDriftHD/index.jsx')
 const SIM = resolve(HERE, '../src/games/CometDrift/sim.js')
@@ -65,6 +75,28 @@ let pass = 0; let fail = 0
 const ok = (cond, msg) => {
     if (cond) { pass++; console.log(`  ok  ${msg}`) } else { fail++; console.log(`  FAIL ${msg}`) }
 }
+
+// #12920 window-sampling law: a gate that grades a state updated per render
+// frame must wait for FRAMES, not blind milliseconds — on a machine that
+// cannot keep up, a real-time wait lands before the new state renders and
+// the sample reads the previous frame. settleFrames waits for N composited
+// frames (the rAF chain resolves AFTER each frame's render is queued).
+const settleFrames = (page, n = 3) => page.evaluate((k) => new Promise((res) => {
+    let i = 0
+    const s = () => { if (++i >= k) { res(); return } requestAnimationFrame(s) }
+    requestAnimationFrame(s)
+}), n)
+
+// #12920: coverage floor for the frame-count gates. The window is in TICKS
+// (world time); the samples inside it are window × the machine's own
+// sampling density (samples per tick, measured from the run's sampler
+// output). The floor scales with density so a slow box still proves
+// non-vacuity, and min() caps at the shipped absolute — at 60 fps every
+// floor keeps its exact shipped value. The floor is non-vacuity ONLY:
+// every law half (=== 0, every(!d), the tick windows) is untouched, and a
+// deaf event (0 sampled frames) still reddens any floor, all >= 2.
+const samplerDensity = (out) => (out.length > 1 ? (out.length - 1) / (out[out.length - 1].t - out[0].t + 1) : 0)
+const covFloor = (absFloor, ticks, dens) => Math.max(2, Math.min(absFloor, Math.floor(ticks * dens * 0.8)))
 
 // mutate first: the dev server must serve the BROKEN module to the browser
 const LINE = 'const spawnTick = () => {'
@@ -3598,7 +3630,15 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
 
 // ---------------------------------------------------------------- browser
 if (!SKIP_BROWSER) {
-    const { launch, openGame, requireDevServer } = await import('./lib/harness.mjs')
+    const { launch, openGame: openGameRaw, requireDevServer, throttleCPU } = await import('./lib/harness.mjs')
+    // #12920: --throttle N runs every page under CDP CPU throttling — the
+    // slow-machine family reproduced on any box. The hook cap scales with the
+    // rate so a throttled boot is not mistaken for a missing hook.
+    const openGame = async (browser, opts) => {
+        const page = await openGameRaw(browser, { ...opts, hookWait: Math.max(opts.hookWait ?? 15000, 15000 * Math.max(1, THROTTLE)) })
+        if (THROTTLE > 1) await throttleCPU(page, THROTTLE)
+        return page
+    }
     const BASE = process.env.HD_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift-hd`
     // pixel assertions need the WebGL2 backend: a WebGPU canvas answers black
     // to 2D drawImage/getImageData. The game defaults to WebGPU (verified on
@@ -4153,14 +4193,21 @@ if (!SKIP_BROWSER) {
                 for (let i = 0; i < d.length; i += 4) s += Math.max(0, (d[i] + d[i + 1] + d[i + 2]) / 3 - 150)
                 return s
             })
+            // #12920: frame-anchored settle — 3 composited frames per state,
+            // not a blind 120 ms. On a machine that cannot keep up the blind
+            // wait lands before the new bloom state renders and the sample
+            // reads the previous frame (the window-sampling disease). The
+            // threshold (+40 over both off samples) is untouched: with the
+            // post chain dead (--mutate-bloom) the on sample still reads at
+            // the off level and this gate still reddens.
             await page2.evaluate(() => window.__cometHDTest.setBloom(0))
-            await page2.waitForTimeout(120)
+            await settleFrames(page2)
             const offA = await bright()
             await page2.evaluate(() => window.__cometHDTest.setBloom(1.4))
-            await page2.waitForTimeout(120)
+            await settleFrames(page2)
             const onS = await bright()
             await page2.evaluate(() => window.__cometHDTest.setBloom(0))
-            await page2.waitForTimeout(120)
+            await settleFrames(page2)
             const offB = await bright()
             ok(onS > Math.max(offA, offB) + 40, `bloom demonstrably adds glow to the frame (glow-sum off ${offA.toFixed(0)}/${offB.toFixed(0)} -> on ${onS.toFixed(0)})`)
             await page2.evaluate(() => window.__cometHDTest.setBloom(0.5))
@@ -4784,13 +4831,16 @@ if (!SKIP_BROWSER) {
         const runGO = await runP
         await pageGO.keyboard.up('ArrowUp')
         const startFrames = runGO.out.filter((s) => s.ph === 'race' && s.lap === 0 && s.d)
+        // #12920: the run's own sampling density — both coverage floors scale
+        // with it; at 60 fps they keep their shipped values (5 and 100).
+        const densGO = samplerDensity(runGO.out)
         ok(runGO.crossTick !== null, 'the seated kart banks its first lap through the sim\u2019s own crossing law (the boundary event fired)')
-        ok(startFrames.length >= 5, `GO! opened at the race start on lap 0 (${startFrames.length} frames sampled — the window is not shut by accident)`)
+        ok(startFrames.length >= covFloor(5, 40, densGO), `GO! opened at the race start on lap 0 (${startFrames.length} frames sampled vs floor ${covFloor(5, 40, densGO)} at density ${densGO.toFixed(2)} — the window is not shut by accident)`)
         const ci = runGO.out.findIndex((s) => s.lap >= 1)
         const tail = ci >= 0 ? runGO.out.slice(ci) : []
         const refire = tail.filter((s) => s.d)
-        ok(tail.length >= 100 && refire.length === 0,
-            `the callout stays shut across the boundary (${tail.length} frames after the crossing, ${refire.length} drawn — the pre-#10184 build re-fired it for 40 ticks right here)`)
+        ok(tail.length >= covFloor(100, 150, densGO) && refire.length === 0,
+            `the callout stays shut across the boundary (${tail.length} frames after the crossing vs floor ${covFloor(100, 150, densGO)}, ${refire.length} drawn — the pre-#10184 build re-fired it for 40 ticks right here)`)
     } finally {
         await bGO.close()
     }
@@ -4848,15 +4898,19 @@ if (!SKIP_BROWSER) {
         const runF = await runPF
         await pageFIN.keyboard.up('ArrowUp')
         ok(runF.cross1 !== null && runF.cross2 !== null, `both crossings fired through the sim's own law (lap 1 at ${runF.cross1}, the 4/4 opening at ${runF.cross2})`)
+        // #12920: the run's own sampling density — all three coverage floors
+        // scale with it; at 60 fps they keep their shipped values (15, 5, 40).
+        const densF = samplerDensity(runF.out)
         const mid = runF.out.filter((s) => runF.cross1 !== null && runF.cross2 !== null && s.t >= runF.cross1 && s.t < runF.cross2)
-        ok(mid.length >= 15 && mid.every((s) => !s.d && s.at === -99),
-            `laps 1-2 never open the window (${mid.length} frames between the crossings, ${mid.filter((s) => s.d).length} drawn, clock never armed)`)
+        const midSpan = mid.length > 1 ? mid[mid.length - 1].t - mid[0].t + 1 : 0
+        ok(mid.length >= covFloor(15, midSpan, densF) && mid.every((s) => !s.d && s.at === -99),
+            `laps 1-2 never open the window (${mid.length} frames between the crossings vs floor ${covFloor(15, midSpan, densF)}, ${mid.filter((s) => s.d).length} drawn, clock never armed)`)
         const open = runF.out.filter((s) => runF.cross2 !== null && s.t >= runF.cross2 && s.t < runF.cross2 + 120 && s.d)
-        ok(open.length >= 5, `the FINAL LAP callout paints through the 120-tick window (${open.length} frames)`)
+        ok(open.length >= covFloor(5, 120, densF), `the FINAL LAP callout paints through the 120-tick window (${open.length} frames vs floor ${covFloor(5, 120, densF)} at density ${densF.toFixed(2)})`)
         ok(open.length > 0 && runF.out.find((s) => s.t === runF.cross2)?.at === runF.cross2,
             `the clock arms on the crossing tick itself (at ${runF.out.find((s) => s.t === runF.cross2)?.at})`)
         const tailF = runF.out.filter((s) => runF.cross2 !== null && s.t >= runF.cross2 + 120)
-        ok(tailF.length >= 40 && tailF.every((s) => !s.d), `the window closes on its law (${tailF.length} frames past 120 ticks, ${tailF.filter((s) => s.d).length} drawn)`)
+        ok(tailF.length >= covFloor(40, 80, densF) && tailF.every((s) => !s.d), `the window closes on its law (${tailF.length} frames past 120 ticks vs floor ${covFloor(40, 80, densF)}, ${tailF.filter((s) => s.d).length} drawn)`)
     } finally {
         await bFIN.close()
     }
