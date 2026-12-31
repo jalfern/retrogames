@@ -14,7 +14,7 @@ it in Node.
 | `planner.js` | The deterministic autopilot: threat-first (the gap, then the enforcer's swing), then engage on the duel and walk the far ledge. It is the attract demo *and* the winnability proof the harness re-runs. |
 | `attract.js` | The one place the attract copy lives — the shared-module audit. |
 | `sounds.js` | The SFX table as pure data; every event class maps to a voice recipe, and `karatekacheck` pins the table. |
-| `art.js` | Every sprite drawn at runtime — Akira/the enforcer in their gilt-masked white gyms, the dusk-lit gorge, the far keep. 5x5 glyph font, no copied assets. |
+| `art.js` | Every sprite drawn at runtime — Akira/the enforcer in their gilt-masked white gyms, the dusk-lit gorge, the far keep. 5x5 glyph font, no copied assets. The enforcer wears a warm dusk backlight (#12823) so the maroon gi never merges into the horizon band. |
 | `index.jsx` | The React shell: fixed timestep, attract/pause/over screens, keyboard + touch, the `__karatekaTest` DEV hook and the `exposeGame` DEV contract (`/karateka` registered in `contractGames`). |
 
 ## The stages
