@@ -152,6 +152,16 @@ function drawTile(ctx, ch, x, y, kind, t, c, r, scr, g) {
     // integer hash of (c, r). Presentation only: no sim, hitbox or probe
     // change; palette stays inside the file's three greens.
     if (over) {
+        // #12914 art pass (rung 7): the ground was one flat slab — every grain
+        // mark sat high-contrast on a single tone, so the eye read scattered
+        // noise instead of turf (ART.md Rule 3: ground has grain). Seeded 2x2
+        // turf patches in two quiet tones of the same green: patches, not a
+        // checker, so the field reads as mown ground and the #11104 grain sits
+        // on texture. Presentation only: no sim, hitbox or probe change; the
+        // tones stay inside the file's green family.
+        const ph = ((c >> 1) * 73 + (r >> 1) * 151) & 3
+        if (ph === 1) { ctx.fillStyle = '#58a848'; ctx.fillRect(x, y, TILE, TILE) }
+        else if (ph === 2) { ctx.fillStyle = '#68b856'; ctx.fillRect(x, y, TILE, TILE) }
         const h = (c * 131 + r * 197 + ((c * r) & 63)) & 255
         const h2 = (c * 67 + r * 211 + (((c + r) * 7) & 63)) & 255
         const clump = (bx, by, lit) => {
