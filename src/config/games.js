@@ -573,7 +573,7 @@ export const GAMES = [
     },
     {
         path: '/outpost',
-        pad: { layout: 'dpad', buttons: [{ label: 'T', code: 'KeyT' }], analog: false, reason: 'grid colony builder — designate a job on the cursor · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
+        pad: { layout: 'dpad', aLabel: 'POST', buttons: [{ label: 'T', code: 'KeyT' }], analog: false, reason: 'grid colony builder — designate a job on the cursor · full pad offered #4323 sweep · #12766: the A face posts the selected job and nothing ever fires, so it reads POST instead of faceLayout\'s FIRE default (#11970/#12060 family)' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'sim',
         added: '2026-10-11',

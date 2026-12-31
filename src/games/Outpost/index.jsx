@@ -729,7 +729,13 @@ const OutpostGame = () => {
                     a dwarf at rest, gold @ is hauling, red @ is hungry (the sim's
                     own priority order). The cyan pile-digit stays the depot's ink
                     — outpostplay pins it (README: "a cyan count-digit"). */}
-                <div data-op-legend="1" className="absolute inset-x-0 bottom-2 portrait:[bottom:calc(0.5rem+var(--vcpad-h,0px))] text-center font-mono text-[11px] leading-4 text-white/70" style={{ textShadow: '0 1px 0 #000, 0 0 6px #000' }}>
+                {/* #12766 scout r2: in landscape the pad clusters own the bottom
+                    corners (d-pad left, T/A right) and the one-line legend ran
+                    under both — the glyph map hid behind the buttons. Below lg
+                    the legend becomes a centered column narrow enough to sit in
+                    the free middle band; portrait (above the pad) and desktop
+                    (no pad) are untouched. */}
+                <div data-op-legend="1" className="absolute inset-x-0 bottom-2 portrait:[bottom:calc(0.5rem+var(--vcpad-h,0px))] max-lg:landscape:mx-auto max-lg:landscape:max-w-[25rem] text-center font-mono text-[11px] leading-4 text-white/70" style={{ textShadow: '0 1px 0 #000, 0 0 6px #000' }}>
                     <span style={{ color: '#f2f5ff' }}>@</span> dwarf · <span style={{ color: '#ffd23e' }}>@</span> haul · <span style={{ color: '#ff5d5d' }}>@</span> hungry · <span style={{ color: '#7ddc5d' }}>o</span> crop · <span style={{ color: '#ffd23e' }}>&gt;</span> beacon · <span style={{ color: '#2f9e44' }}>*</span> bush · <span style={{ color: '#d8b23e' }}>%</span> ore · <span style={{ color: '#4ad7ff' }}>&amp;</span> depot · <span style={{ color: '#ff7d5d' }}>x</span> dig
                 </div>
             </div>
