@@ -62,7 +62,15 @@ export function solveStage(si, { v = PEDAL[1], t0 = 0, wwin = CFG.wwin } = {}) {
     const D = Math.max(1, Math.round(CFG.steer / G))   // slots per tick — CFG so mutants bite
     const stage = STAGES[si]
     const houses = houseList(stage)
-    const tEnd = Math.ceil(stage.len / v)
+    // #12798: the day's timeline is the SIM's timeline — accumulated additions
+    // of PEDAL[v] from s=0 — not len/v. At an exact multiple (RADISH's 5600 at
+    // MASH's 2.8: 5600/2.8 = 2000.0000000000002) float division ceil()s one
+    // tick past the accumulated truth, and a one-tick t0 error slides the cart
+    // phase off the chained game. The week's repeated days exposed it; MID
+    // (v=2.0, exact in binary) never could. Count the day the way the sim
+    // counts it and t0 lands on the real boundary, every day, every pedal.
+    let acc = 0, tEnd = 0
+    while (acc < stage.len) { acc += v; tEnd++ }
 
     // candidate throw ticks per house, centre-first (bumped on retry)
     const cand = houses.map((h) => {

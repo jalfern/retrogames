@@ -21,10 +21,10 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { CFG, XMAX, PEDAL, makeGame, makeCourse, step, stateHash, cartAt, sweepBlock, houseList } from '../src/games/Paperboy/sim.js'
-import { STAGES, COURSE, STREETS } from '../src/games/Paperboy/levels.js'
+import { CFG, XMAX, PEDAL, PAPERSPD, makeGame, makeCourse, step, stateHash, cartAt, sweepBlock, houseList } from '../src/games/Paperboy/sim.js'
+import { STAGES, COURSE, STREETS, DAYS, WEEK } from '../src/games/Paperboy/levels.js'
 import { makeCoursePolicy, COURSE_PLAN } from '../src/games/Paperboy/witness.js'
-import { solveGame } from '../src/games/Paperboy/planner.js'
+import { solveGame, solveStage } from '../src/games/Paperboy/planner.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const MUT = process.argv.includes('--mutate')
@@ -240,17 +240,23 @@ section('ENGINE PINS')
         for (let i = 0; i < 6; i++) ev.push(...run(g, { pedal: 0 }))
         ok(ev.some((e) => e.type === 'scare') || g.scared > 0, 'a paper thrown down the lane at a lunging dog missed — F has no answer')
     }
-    // 9. STAGE CLEAR + the win: ride far enough and the world rolls on.
+    // 9. STAGE CLEAR + the week (#12798): a mid-week clear turns the day and
+    //    loads the next day's street; SUNDAY's clear is the week's win.
     {
-        const g = makeGame(2)
+        const g = makeGame(1)                       // TUE on RADISH DOWNTOWN
         const before = g.score
-        g.s = STAGES[2].len - 20          // teleport to the run-out: the PIN is the handoff, not the drive
+        g.s = STAGES[1].len - 20          // teleport to the run-out: the PIN is the handoff, not the drive
         run(g, { pedal: 1 }, 15)
-        ok(g.end === 'win' && g.win && g.score > before, `finishing IRON HILL gave end=${g.end} score+=${g.score - before}`)
-        const gg = makeGame(1)
-        gg.s = STAGES[1].len - 20
-        run(gg, { pedal: 1 }, 15)
-        ok(gg.si === 2 && gg.s < 100 && gg.papers === STAGES[2].houseCount + CFG.sparePapers, `stage handoff: si=${gg.si} papers=${gg.papers}`)
+        ok(g.end === null && g.day === 2 && g.si === 2 && g.score > before,
+            `a mid-week clear turns the day, not the end: day=${g.day} si=${g.si} end=${g.end} score+=${g.score - before}`)
+        ok(g.s < 100 && g.papers === STAGES[2].houseCount + CFG.sparePapers,
+            `the next day restocks its own street: s=${g.s.toFixed(0)} papers=${g.papers}`)
+        const gw = makeGame(0, 1, 6)               // SUNDAY — the morning paper round back on MAPLE
+        const bw = gw.score
+        gw.s = STAGES[0].len - 20
+        run(gw, { pedal: 1 }, 15)
+        ok(gw.end === 'win' && gw.win && gw.day === 6 && gw.score > bw,
+            `Sunday's clear wins the week: end=${gw.end} day=${gw.day} score+=${gw.score - bw}`)
     }
 }
 function driveCollect(g, sTick, input) {
@@ -438,6 +444,80 @@ section('SLACK RULE — tighter windows, full throttle, a crawl, zero spare pape
     ok(g.end === 'win' && g.delivered === proven.wantTotal && crashed === 0 && g.papers === 0,
         `zero-spare replay: end=${g.end} delivered=${g.delivered}/${proven.wantTotal} papersLeft=${g.papers} crashes=${crashed} — the route must fit its own paper count with NONE spare`)
     console.log(`  ..    zero-spare: ${g.delivered} subs + ${g.broken} smashed on exactly ${proven.total} papers, ${g.papers} left`)
+}
+
+// ------------------------------------------------------------------- the week ----
+section('THE WEEK (#12798) — seven days MON→SUN, the streets cycling, Sunday the win')
+{
+    // 1. the law: WEEK is the schedule the sim, the planner and the JSX all
+    //    read — seven days, the streets cycling day % 3, Sunday the morning
+    //    paper round back on MAPLE (the original's week — Wikipedia/manuals).
+    ok(WEEK.length === CFG.weekDays && CFG.weekDays === 7,
+        `WEEK.length === CFG.weekDays === 7 (got ${WEEK.length}/${CFG.weekDays})`)
+    ok(DAYS.length === 7 && DAYS[0] === 'MON' && DAYS[6] === 'SUN',
+        `DAYS names the week MON..SUN (${DAYS.join(',')})`)
+    ok(WEEK.every((si, d) => si === d % 3), `the streets cycle day % 3 (${WEEK.join(',')})`)
+    ok(WEEK[6] === 0, 'Sunday is the morning paper round — back on MAPLE STREET')
+
+    // 2. the walk: a straight-line ride (invincibility re-armed every tick —
+    //    loadStage re-arms each day's grace) turns every day in order and
+    //    wins on SUNDAY only. No throws: stageclear is the s-law, not the
+    //    delivery law — the walk proves the FRAME, the proven run the route.
+    const g = makeGame(0)
+    const daySeq = []
+    let guard = 0
+    while (!g.end && guard++ < 60000) {
+        g.inv = 1e9
+        step(g, {})
+        for (const e of g.events) if (e.type === 'stageclear') daySeq.push(e.day)
+        g.events.length = 0
+    }
+    ok(g.end === 'win' && g.win && g.day === 6, `the walk wins on SUNDAY (end=${g.end} day=${g.day})`)
+    ok(daySeq.join() === '0,1,2,3,4,5,6', `every day turned in order — and no earlier day ended it: ${daySeq.join(',')}`)
+
+    // 3. the hash sees the day: the same street on two days of the week hashes
+    //    differently (#10037: the witnesses re-pin, the law never loosens)
+    const ha = makeGame(0), hb = makeGame(0, 1, 3)
+    ok(stateHash(ha) !== stateHash(hb), 'stateHash sees the day — MON and THU on MAPLE are not the same state')
+
+    // 4. Sunday's heavier papers (the original's Sunday rule): the door-throw
+    //    flies at half speed — FEEL only. The hit law is the throw's s0 window
+    //    judged at the crossing, and it does not move: both days deliver.
+    const flight = (day) => {
+        const gg = makeGame(0, 1, day)
+        gg.inv = 1e9
+        const h0 = houseList(STAGES[WEEK[day]])[0]
+        let gd = 0
+        while (gg.s < h0.s - 8 && gd++ < 5000) step(gg, {})
+        gg.x = -20
+        step(gg, { throw: -1 })
+        let n = 0
+        while (gg.flights.length && n < 300) { step(gg, {}); n++ }
+        return { n, delivered: gg.delivered }
+    }
+    const mon = flight(0), sun = flight(6)
+    ok(mon.delivered === 1 && sun.delivered === 1,
+        `the slower Sunday paper still lands (MON ${mon.delivered}, SUN ${sun.delivered}) — the hit law is the window, not the flight`)
+    ok(sun.n > mon.n, `Sunday's papers fly heavier and slower (MON ${mon.n} ticks, SUN ${sun.n})`)
+
+    // 5. the receipts are keyed by DAY: si cycles across the week (MAPLE rides
+    //    three of its days), the day never repeats; each day pays its own
+    //    street's wants, and the segments tile the run without a gap.
+    const rec = proven.receipts
+    ok(rec.length === 7, `seven day receipts (got ${rec.length})`)
+    ok(rec.map((r) => r.day).join() === '0,1,2,3,4,5,6', `the receipts run MON..SUN (${rec.map((r) => r.day).join(',')})`)
+    ok(rec.map((r) => r.si).join() === '0,1,2,0,1,2,0', `the streets cycle across the receipts (${rec.map((r) => r.si).join(',')})`)
+    ok(rec.every((r, d) => r.delivered === STAGES[WEEK[d]].wantCount),
+        `every day delivered its own street's wants (${rec.map((r) => r.delivered).join(',')})`)
+    ok(rec.every((r, d) => d === 0 || r.tStart === rec[d - 1].tEnd), 'the day segments tile the proven run without a gap')
+
+    // 6. the solver's timeline IS the sim's timeline: at an exact multiple —
+    //    RADISH's 5600 at MASH's 2.8 — float division ceil()s one tick past
+    //    the accumulated truth and slides the cart phase off the chained game
+    //    (#12798's build lesson; MID, exact in binary, could never see it).
+    ok(solveStage(1, { v: PEDAL[2], t0: 0 }).tEnd === 2000,
+        `RADISH at MASH ends at tick 2000 — the accumulated truth, not ceil(5600/2.8) = ${Math.ceil(5600 / PEDAL[2])}`)
+    console.log(`  ..    the week: ${proven.script.length} ticks, ${rec.length} days, ${proven.delivered}/${proven.wantTotal} subs, Sunday-only win`)
 }
 
 // ------------------------------------------------------------------ determinism ----
@@ -691,7 +771,10 @@ section('THE TRAINING COURSE (#12724)')
         ok(g.targets.every((t) => t.hit) && !g.events.some((e) => e.type === 'lean') &&
             g.ramps.filter((r) => r.used).map((r) => r.s).join() === '500,2900',
             'the witness strikes all 15 targets without leaning, using both wall ramps')
-        ok(hashes[0] === hashes[1] && hashes[0] === 'e48dd411',
+        // #12798: the hash re-pins — g.day joined stateHash (the week's event
+        // sequence is new), the course geometry itself never moved: same
+        // tick-1600 clear, same score, the pin only carries the new field.
+        ok(hashes[0] === hashes[1] && hashes[0] === '8852f7d5',
             'the witness is deterministic and pins its ending hash')
     }
 }
@@ -705,12 +788,13 @@ section('THE DEMO RIDES THE COURSE (#12724 slice 4)')
     // rules the sim cannot see; the ride itself IS the witness pin above.
     const src = readFileSync(join(HERE, '../src/games/Paperboy/index.jsx'), 'utf8')
 
-    // 1. the handoff: attract + FINAL stageclear + no course already riding,
-    //    and exactly one demo handoff site — three rides would add ~80 s to a
-    //    ~140 s cycle, and a mid-stage handoff owes no win (routeG.end null)
-    ok(/screenRef\.current === 'attract' && e\.si === STAGES\.length - 1 && !cg/.test(src),
-        'the demo handoff is gated on attract + the final stageclear + no course already riding')
-    ok((src.match(/enterCourse\(e\.si, 'DEMO RIDE · THE TRAINING COURSE', true\)/g) || []).length === 1,
+    // 1. the handoff: attract + SUNDAY stageclear + no course already riding,
+    //    and exactly one demo handoff site — #12798: the demo rides the course
+    //    once per WEEK loop (mid-week clears keep the banner-only behaviour),
+    //    and a mid-week handoff owes no win (routeG.end null)
+    ok(/screenRef\.current === 'attract' && e\.day === CFG\.weekDays - 1 && !cg/.test(src),
+        'the demo handoff is gated on attract + the Sunday stageclear + no course already riding')
+    ok((src.match(/enterCourse\(e\.si, e\.day, 'DEMO RIDE · THE TRAINING COURSE', true\)/g) || []).length === 1,
         'there is exactly one demo handoff site — the loop rides the course once')
 
     // 2. tickDemo's cg guard MUST precede the loop reset: demoAt sits at the
@@ -918,11 +1002,21 @@ if (MUT) {
         return r.ok && r.delivered === r.wantTotal && r.crashes === 0
     })
 
-    // 6. door windows slashed to 4px — slack must STOP being slack
+    // 6. door windows slashed to 8 — the slack rule's OWN boundary stops
+    //    landing. The slack section solves at CFG.wwin - 4 = 12, so a throw
+    //    12px out of centre is the boundary the shipped window (16) carries:
+    //    it must deliver under 16 and miss under 8. (#12798 re-mark: the old
+    //    solver-slack probe was caught by the t0 phase bug, not by the window
+    //    law — the DP threads ±4px doors honestly, so the window's VALUE is
+    //    the law this mutant exists to protect.)
     mut('wwin 16 -> 8 (two-tick doors)', { wwin: 8 }, () => {
-        const r = solveGame({ v: PEDAL[2], wwin: CFG.wwin - 4 })
-        if (!r.ok) console.log('      probe why:', r.why)
-        return r.ok
+        const g = makeGame(0)
+        const h0 = houseList(STAGES[0])[0]
+        drive(g, h0.s - 12, {})            // s lands in [h0.s-12, h0.s-10): the slack rule's edge
+        g.x = -20
+        run(g, { throw: -1 })
+        for (let i = 0; i < 30 && g.flights.length; i++) run(g, {})
+        return g.delivered === 1
     })
 
     // 7. the want layer pays nothing — want-houses deliver but never convert,
@@ -996,6 +1090,40 @@ if (MUT) {
         g.x = -20
         run(g, { throw: -1 }, 1)
         return g.score === 750
+    })
+
+    // 14. #12798: a six-day week — the run ends on SATURDAY and Sunday never
+    //     comes. The week walk turns red: six clears, the win on day 5.
+    mut('weekDays=6 (the week ends on Saturday)', { weekDays: 6 }, () => {
+        const g = makeGame(0)
+        const daySeq = []
+        let guard = 0
+        while (!g.end && guard++ < 60000) {
+            g.inv = 1e9
+            step(g, {})
+            for (const e of g.events) if (e.type === 'stageclear') daySeq.push(e.day)
+            g.events.length = 0
+        }
+        return g.end === 'win' && g.day === 6 && daySeq.length === 7
+    })
+
+    // 15. #12798: Sunday is no heavier — the original's Sunday rule (heavier
+    //     papers that fly slower) loses its last day's character when the
+    //     Sunday flight equals the week's normal PAPERSPD. The comparison red.
+    mut('paperSpdSun=PAPERSPD (Sunday flies like any other day)', { paperSpdSun: PAPERSPD }, () => {
+        const flight = (day) => {
+            const g = makeGame(0, 1, day)
+            g.inv = 1e9
+            const h0 = houseList(STAGES[WEEK[day]])[0]
+            let gd = 0
+            while (g.s < h0.s - 8 && gd++ < 5000) step(g, {})
+            g.x = -20
+            step(g, { throw: -1 })
+            let n = 0
+            while (g.flights.length && n < 300) { step(g, {}); n++ }
+            return n
+        }
+        return flight(6) > flight(0)
     })
 }
 
