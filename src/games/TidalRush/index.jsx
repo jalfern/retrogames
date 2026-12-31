@@ -72,6 +72,9 @@ const MESSAGES = [
     // #6969: the hop is the verb players never found — A on the water, one
     // press, one skip. It leads the trick lines: discoverability is the rung.
     'TAP A ON THE WATER = HOP · SKIP THE TROUGH',
+    // #12733: the rocket start's teach — the WR64 manual's timed press, in
+    // the house voice. It rides the legend once per start like every verb.
+    'PRESS A AT GREEN = ROCKET START · MAX POWER',
     'STORM BAY: THE SWELL RE-ROLLS EVERY LAP',
     'A SQUALL CARRIES THE NEW SEA ACROSS THE BAY',
     // QA #6907 (item 2): the contact law rides the attract cycle as a short
@@ -1008,6 +1011,9 @@ const TidalRushGame = () => {
             bumpCapped: () => { audioController.playSweep(150, 82, 0.16, 'sine', 0.09); audioController.playNoise(0.045, 0.04) },
             lap: () => audioController.playTone(990, 0.12, 'triangle', 0.12),
             go: () => audioController.playSweep(440, 880, 0.3, 'square', 0.14),
+            // #12733: the rocket start's voice — a levelled climb over the GO
+            // sting's square family, so a timed press reads as power rising.
+            rocket: () => { audioController.playSweep(330, 990, 0.22, 'square', 0.12); audioController.playTone(660, 0.18, 'square', 0.10, 0.10) },
             // #6861 item 7: the clock-attack call — a stopwatch wind-up over
             // the first light (two dry ticks, then a rising sweep) so TIME
             // TRIALS sounds different from a grid race before GO.
@@ -1233,6 +1239,9 @@ const TidalRushGame = () => {
                 // #6788 rung 36: the jump bill — the pop line names it while the
                 // penalty chip (hud.pen, fed by the same penalty the sim pays) lights.
                 if (e.type === 'jump') { sfx.jump(); trickPop = ''; popSay('JUMPED THE GUN — CHOKE AT GO') }
+                // #12733: the rocket start — the pop names the manual's reward
+                // ("power level rises up to Max Power") on the timed press.
+                if (e.type === 'rocket') { sfx.rocket(); trickPop = ''; popSay('ROCKET START — MAX POWER') }
                 // #10286 ranked gap 3: the pay tick gets the trick's own colour in
                 // the world. The splash-ring pool (the game's own additive motion
                 // language) flashes tinted at the hull on each pay, so a barrel
