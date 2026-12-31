@@ -21,6 +21,17 @@
 //              over one and the stack resets to full. Every s is audited clear
 //              of houses, dogs, carts and crates by papercheck's BUNDLES row.
 
+// The original's opening rule (#12774): the route begins with a choice of
+// street — Easy Street pays face value, Middle Road doubles and Hard Way
+// triples EVERY point value (the 1989 manual: "the latter two options double
+// or triple all point values"). The choice is a run-level constant picked
+// before tick 0 — sim.js's `pay()` is the single place it touches money.
+export const STREETS = [
+    { name: 'EASY STREET', short: 'EASY', mult: 1, blurb: 'EVERY PAPER AT FACE VALUE' },
+    { name: 'MIDDLE ROAD', short: 'MIDDLE', mult: 2, blurb: 'EVERY POINT DOUBLED' },
+    { name: 'HARD WAY', short: 'HARD', mult: 3, blurb: 'EVERY POINT TRIPLED' },
+]
+
 export const STAGES = [
     {
         name: 'MAPLE STREET', theme: 'day', len: 5200,

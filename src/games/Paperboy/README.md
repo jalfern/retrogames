@@ -217,6 +217,17 @@ player would miss in the first two minutes:
   between deliveries (Wikipedia; the GameFAQs Amiga manual). Ours is three
   themed stages at one speed: the progression reads as levels, not a week on
   a paper round, and the player never chooses their street.
+  Slice 1 (#12774) adds the street choice — the multiplier half of the
+  original's opening rule: C (or the CHOOSE STREET button) opens the scene,
+  Easy Street ×1 / Middle Road ×2 / Hard Way ×3, arrows move the highlight,
+  Space rides, Escape steps back. One `pay()` in the sim is the only place the
+  multiplier touches money (all seven payment sites route through it; the
+  course and a DEV stage jump carry the chosen street), the HUD chip and end
+  card name it, and the default stays ×1 so every witness and pin is
+  byte-identical. papercheck's STREET CHOICE section replays the proven run at
+  ×1 and ×3 — identical event sequence, every priced event tripled — and the
+  `payMult=false` mutant dies for it. Still open: the week frame (Mon–Sun) and
+  the daily route map.
 - The hazard roster is thin — the original fields cars, dogs, skateboarders,
   breakdancers, construction workers, rolling tires, lawnmowers, drunkards and
   a tornado (Wikipedia; MobyGames). Ours has three families — dogs, crossing
@@ -240,13 +251,20 @@ precedent).
 
 - `sim.js` — the pure tick machine. s-forward + lateral x, bang-bang
   steering, carts on absolute tick phases, dogs keyed to your `s`, one
-  `step(state, input)`, zero `Math.random` (papercheck throws on it).
+  `step(state, input)`, zero `Math.random` (papercheck throws on it). The
+  street choice (#12774) lives in one place: `pay(g, v)` — every money site
+  routes through it, `makeGame(stage, mult)` / `makeCourse(mult)` carry the
+  street, and `stateHash` still hashes score (the ×1 default is byte-identical
+  to the pre-street build; a ×3 run legitimately diverges the moment a point
+  is paid).
 - `levels.js` — three scripted routes: houses (one char per slot, L/R),
   `wants` (index-aligned with houses, 'w' = ordered the paper), crates, dogs
   (`s0` keyed), crossings `{s, P, ph, from}` (cart grid
   `ph + k·P`, enters at |x|=84, sweeps in 56 ticks, 79+ tick gaps). Palettes
   for day/dusk/night. Plus `COURSE` (#12724): the training course's geometry —
-  four ramps, six barriers, fifteen targets — validated at import.
+  four ramps, six barriers, fifteen targets — validated at import. And
+  `STREETS` (#12774): Easy Street ×1 / Middle Road ×2 / Hard Way ×3, the
+  1989 manual's opening rule.
 - `witness.js` — the course witness line (#12724): `COURSE_PLAN` (15 throws,
   in RELEASE order), `COURSE_LANES` and `makeCoursePolicy()` — the
   deterministic MID-pedal policy that clears the course 15/15. Slice 4: one
@@ -262,10 +280,15 @@ precedent).
 - `scripts/papercheck.mjs` — route audit (a window a crate/crossing would
   steal is a build failure), engine pins, the breakage layer (#12718: smash,
   pay, never rebuild the streak), the course (#12724: COURSE pins, the
-  witness hash) and the demo ride (slice 4: source pins for the handoff and
-  the seat, the witness-line mutant), the proven run, the slack ladder,
-  determinism, eleven mutants. `scripts/paperplay.mjs` — Chrome, real keys only:
-  timed throws, lean gate, crash ledger, death, restart, pixels vs physics, the route's bed (#10840) —
+  witness hash), the demo ride (slice 4: source pins for the handoff and
+  the seat, the witness-line mutant), the street choice (#12774: the proven
+  run replayed at ×1 and ×3 — identical event sequence, every priced event
+  tripled — plus the tip/target/time-bonus sites and the scene's JSX laws),
+  the proven run, the slack ladder, determinism, thirteen mutants.
+  `scripts/paperplay.mjs` — Chrome, real keys only:
+  timed throws, lean gate, crash ledger, death, restart, the street choice
+  (#12774: button + C open it, arrows ride, Space confirms ×3 — and any key
+  from attract still lands on ×1 play), pixels vs physics, the route's bed (#10840) —
    and the look of 1989, graded in pixels (#186): a column of fully-opaque
    road/grass pixels must stay flat — 3+ luminance edges (Δ≥5) or a 10th–90th
    percentile spread above 5 is the old two-tone banding (its steps are 6.1
@@ -279,7 +302,8 @@ precedent).
 `CFG`: `wwin` (16), `steer` (2.4), `PEDAL` [1.2, 2.0, 2.8], `dogR` (30),
 `carAhead` (26), `carSpd` (3), `stun` (45), `iframes` (120), `subEcon` (true),
 `subBonus` (100), `breakPts` (75), `tipR` (16), `billDelay` (10), `billFly`
-(16). Grid `G`=0.8
+(16), `payMult` (true — the engine-switch knob: it exists ONLY so the
+mutant `payMult=false` can turn the street choice (#12774) into scenery). Grid `G`=0.8
 is 3 slots per steer tick; DP slots and sim positions coincide exactly at
 2.4 px/t so DP x-positions ARE sim positions.
 

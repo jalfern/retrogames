@@ -17,6 +17,9 @@
 //   4. THE LEAN GATE BITES — the same throw from centre wastes paper.
 //   5. A CRASH PAYS A LIFE — straight into a named crate, on the real clock.
 //   6. LAST LIFE, OVER SCREEN, ONE KEY BACK — and the game plays again.
+//   6b. THE STREET CHOICE (#12774) — the CHOOSE STREET button and C open the
+//       scene, arrows ride the highlight, Space confirms the ×3 street into
+//       play; any key from attract still lands directly on ×1 play.
 //   7. ? pauses; zero page errors throughout.
 // The slack rule, route audit and determinism live in papercheck (Node).
 
@@ -209,11 +212,36 @@ await wait(900)
         art.boy ? `${art.boy.w}x${art.boy.h} (h/w ${ratio.toFixed(2)})` : 'no boy pixels found')
 }
 
-// ---- a real key leaves attract ----
-await page.keyboard.press('KeyZ')
-await wait(250)
-let s = await probe()
-r.check('any key starts the route', s.screen === 'play', `screen=${s.screen}`)
+// ---- #12774: the street choice rides real keys — and the any-key law holds ----
+{
+    // the tap path: the CHOOSE STREET button sits on attract and opens the
+    // scene (its stopPropagation keeps the window's tap-to-start from also firing)
+    const btn = await page.$('[data-choose-street="1"]')
+    r.check('the CHOOSE STREET button sits on attract', !!btn)
+    if (btn) {
+        await btn.dispatchEvent('pointerdown')
+        await wait(250)
+        const c0 = await probe()
+        r.check('the button tap opens the street choice', c0.screen === 'choose', `screen=${c0.screen}`)
+        await page.keyboard.press('Escape')
+        await wait(250)
+    }
+    // the key path: C opens, Escape steps back — and the paperplay law is
+    // untouched: ANY key from attract lands directly on play, at the default
+    // street (×1), with the choose scene never in that path
+    await page.keyboard.press('KeyC')
+    await wait(250)
+    let s = await probe()
+    r.check('C opens the street choice from attract', s.screen === 'choose', `screen=${s.screen}`)
+    await page.keyboard.press('Escape')
+    await wait(250)
+    s = await probe()
+    r.check('Escape steps back to attract', s.screen === 'attract', `screen=${s.screen}`)
+    await page.keyboard.press('KeyZ')
+    await wait(250)
+    s = await probe()
+    r.check('any key starts the route at the default street', s.screen === 'play' && s.mult === 1, `screen=${s.screen} mult=${s.mult}`)
+}
 
 // #10840: the route's bed — full level, the sequencer advances, and the
 // analyser tap hears the engine (the harness launches with
@@ -318,10 +346,26 @@ r.check('any key starts the route', s.screen === 'play', `screen=${s.screen}`)
     await wait(400)
     o = await probe()
     r.check('one press returns to attract', o.screen === 'attract' || o.screen === 'play', `screen=${o.screen}`)
-    await page.keyboard.press('KeyZ')
+    // #12774: from attract the choose scene rides the full key path — two
+    // presses reach HARD WAY and Space confirms the ×3 street into a fresh
+    // play (the any-key ×1 law is pinned in the first block above)
+    await page.keyboard.press('KeyC')
+    await wait(250)
+    o = await probe()
+    r.check('C opens the street choice from attract', o.screen === 'choose', `screen=${o.screen}`)
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await wait(150)
+    const hard = await page.evaluate(() => {
+        const el = document.querySelector('[data-street="HARD WAY"]')
+        return !!el && el.className.includes('border-amber-300')
+    })
+    r.check('two presses ride the highlight to HARD WAY', hard, 'HARD WAY row highlighted')
+    await page.keyboard.press('Space')
     await wait(300)
     const fresh = await probe()
-    r.check('and it rides again immediately', fresh.screen === 'play' && fresh.lives === 3, `screen=${fresh.screen} lives=${fresh.lives}`)
+    r.check('Space rides the chosen street into play at ×3', fresh.screen === 'play' && fresh.mult === 3 && fresh.lives === 3,
+        `screen=${fresh.screen} mult=${fresh.mult} lives=${fresh.lives}`)
 }
 
 // ---- #10856 gap 2: the win is a close, not a sweep ----
