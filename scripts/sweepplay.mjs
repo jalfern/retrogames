@@ -1272,6 +1272,89 @@ console.log('\nTOUCH DOORS — #11036: a phone page, real CDP taps — every doo
     await phone.close()
 }
 
+console.log('\nLANDSCAPE — #12775: a phone at 844x390 — the shell releases the band over the side layout, the board takes the dead centre, and a real tap still digs')
+{
+    const land = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })
+    land.setDefaultTimeout(120000)
+    land.on('pageerror', (e) => errors.push(`[landscape pageerror] ${e.message}`))
+    await land.goto(URL, { waitUntil: 'load' })
+    await land.waitForFunction(() => !!window.__sweepTest, null, { timeout: 15000 })
+    const lwait = (ms) => land.waitForTimeout(ms)
+    await land.evaluate(() => window.__sweepTest.start(2, 12345)) // GENERAL — the widest field, the scout's stamp case
+    await lwait(400)
+    // plant through a REAL tap (the player's own verb): the first tap on an
+    // unplanted field plants it under first-click safety, as the keyboard's
+    // first Space does.
+    const plantAt = await land.evaluate(() => {
+        const cv = document.querySelector('canvas[data-sweep-stage]')
+        const r = cv.getBoundingClientRect()
+        const st = window.__sweepTest.probe()
+        return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: st.w, h: st.h }
+    })
+    await land.touchscreen.tap(plantAt.cx, plantAt.cy)
+    await lwait(600)
+    const geom = await land.evaluate(() => {
+        const pub = getComputedStyle(document.documentElement).getPropertyValue('--vcpad-h').trim()
+        const pad = document.querySelector('[data-vc="1"]')
+        const cv = document.querySelector('canvas[data-sweep-stage]')
+        const st = window.__sweepTest.probe()
+        const rect = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom } }
+        // the same chains #10073's release law measures: one wrapper -> its clusters
+        const kids = pad ? Array.from(pad.children).filter((k) => getComputedStyle(k).position !== 'fixed') : []
+        const chains = (kids.length === 1 ? Array.from(kids[0].children) : kids)
+            .filter((k) => getComputedStyle(k).position !== 'fixed')
+        const cvr = rect(cv)
+        const hit = (q) => !(q.r <= cvr.l || q.l >= cvr.r || q.b <= cvr.t || q.t >= cvr.b)
+        return {
+            published: pub, screen: st.screen, diff: st.diff, opened: st.opened, planted: st.planted,
+            cellCss: +((cvr.r - cvr.l) / st.w).toFixed(2),
+            canvas: cvr,
+            clusters: chains.map(rect),
+            overlap: chains.some((c) => hit(rect(c))),
+        }
+    })
+    r.check('the landscape page starts GENERAL and plants through a real tap',
+        geom.screen === 'play' && geom.diff === 'GENERAL' && geom.planted && geom.opened > 1,
+        `screen=${geom.screen} diff=${geom.diff} planted=${geom.planted} opened=${geom.opened}`)
+    r.check('the shell publishes the released band (0px) over the side layout',
+        geom.published === '0px', `--vcpad-h=${geom.published || '(unset)'}`)
+    // the scout's stamp: GENERAL at ~7.5px cells, clues illegible. The fix
+    // hands the board the landscape's dead centre — 20px cells measured.
+    r.check('GENERAL\'s clues are legible in landscape (cell >= 14px, was ~7.5)',
+        geom.cellCss >= 14, `cellCss=${geom.cellCss} canvas=[${geom.canvas.l | 0},${geom.canvas.t | 0},${geom.canvas.r | 0},${geom.canvas.b | 0}]`)
+    r.check('the board never sits under the d-pad or the faces',
+        geom.clusters.length >= 2 && !geom.overlap,
+        `clusters=${JSON.stringify(geom.clusters.map((c) => [c.l | 0, c.t | 0, c.r | 0, c.b | 0]))} overlap=${geom.overlap}`)
+    // a REAL CDP tap on a solver-safe cell digs — the board is reachable now
+    const tapDig = await land.evaluate(() => {
+        const cv = document.querySelector('canvas[data-sweep-stage]')
+        const r = cv.getBoundingClientRect()
+        const st = window.__sweepTest.probe()
+        const nx = window.__sweepTest.nextSafe()
+        return { cx: r.left + (nx.x + 0.5) * (r.width / st.w), cy: r.top + (nx.y + 0.5) * (r.height / st.h), opened: st.opened }
+    })
+    await land.touchscreen.tap(tapDig.cx, tapDig.cy)
+    try {
+        await land.waitForFunction((o) => window.__sweepTest.probe().opened > o, tapDig.opened, { timeout: 5000 })
+        r.check('a real tap on a safe cell digs in landscape', true)
+    } catch {
+        r.check('a real tap on a safe cell digs in landscape', false, `opened stayed ${tapDig.opened}`)
+    }
+    // rotate home: the band is re-reserved and the board rides above the pad (#1353)
+    await land.setViewportSize({ width: 390, height: 844 })
+    await lwait(700)
+    const back = await land.evaluate(() => {
+        const pad = document.querySelector('[data-vc="1"]')
+        const cv = document.querySelector('canvas[data-sweep-stage]')
+        const pub = getComputedStyle(document.documentElement).getPropertyValue('--vcpad-h').trim()
+        return { published: pub, cvBottom: Math.round(cv.getBoundingClientRect().bottom), padTop: pad ? Math.round(pad.getBoundingClientRect().top) : -1 }
+    })
+    r.check('rotating back to portrait re-reserves the band and lifts the board above the pad',
+        back.published !== '0px' && back.published !== '' && back.cvBottom <= back.padTop,
+        `published=${back.published || '(unset)'} canvas.bottom=${back.cvBottom} pad.top=${back.padTop}`)
+    await land.close()
+}
+
 if (errors.length) r.check('no page errors during play', false, errors.slice(0, 4).join(' | '))
 else r.check('no page errors during play', true)
 
