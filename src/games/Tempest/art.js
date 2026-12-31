@@ -328,6 +328,14 @@ export function drawEnemies(ctx, g, tick) {
         const p = posAt(g, e.A, e.t)
         const sc = Math.max(0.35, p.s)
         const band = p.s < 0.45 ? 0 : p.s < 0.75 ? 1 : 2
+        // Vector-monitor law: beam weight is constant, size scales with depth. The
+        // glyph scale used to scale the stroke with it, so mid/deep enemies
+        // landed 1-1.8 px on screen against the 2.2-3 px tube strokes — the
+        // threat layer read fainter than the scenery it rides (#12717).
+        // Compensate the width by 1/sc (capped) so every depth burns at rim
+        // weight; at the rim k = 1 and the glyph is byte-identical. Hues,
+        // glyph shapes and the depth-detail gating are untouched.
+        const k = Math.min(2.4, Math.max(1, 1 / sc))
         ctx.save()
         ctx.translate(p.x, p.y)
         ctx.scale(sc, sc)
@@ -349,7 +357,7 @@ export function drawEnemies(ctx, g, tick) {
             const open = 1 - Math.cos(d * Math.PI) // 0 on the edge, 1 mid-face
             ctx.strokeStyle = '#ff5f5f'
             ctx.shadowColor = '#ff5f5f'; ctx.shadowBlur = 16
-            ctx.lineWidth = 3
+            ctx.lineWidth = 3 * k
             const h0 = posAt(g, edge, Math.max(0.02, e.t - 0.065))
             const h1 = posAt(g, edge, Math.min(1, e.t + 0.065))
             ctx.beginPath(); ctx.moveTo(h0.x - p.x, h0.y - p.y); ctx.lineTo(h1.x - p.x, h1.y - p.y)
@@ -360,9 +368,9 @@ export function drawEnemies(ctx, g, tick) {
             }
             ctx.stroke()
             if (band > 0) {
-                ctx.shadowBlur = 0; ctx.strokeStyle = '#ffe2e2'; ctx.lineWidth = 1.4
+                ctx.shadowBlur = 0; ctx.strokeStyle = '#ffe2e2'; ctx.lineWidth = 1.4 * k
                 ctx.stroke()
-                ctx.strokeStyle = '#ff5f5f'; ctx.shadowColor = '#ff5f5f'; ctx.shadowBlur = 16; ctx.lineWidth = 3
+                ctx.strokeStyle = '#ff5f5f'; ctx.shadowColor = '#ff5f5f'; ctx.shadowBlur = 16; ctx.lineWidth = 3 * k
                 if (band > 1) {
                     const mx = (h0.x + h1.x) / 2 - p.x
                     const my = (h0.y + h1.y) / 2 - p.y
@@ -374,14 +382,14 @@ export function drawEnemies(ctx, g, tick) {
             const pulse = 1 + 0.25 * Math.sin(tick * 0.25)
             ctx.strokeStyle = '#c77dff'
             ctx.shadowColor = '#c77dff'; ctx.shadowBlur = 16
-            ctx.lineWidth = 3
+            ctx.lineWidth = 3 * k
             ctx.beginPath()
             ctx.moveTo(0, -rr * pulse); ctx.lineTo(rr * pulse, 0); ctx.lineTo(0, rr * pulse); ctx.lineTo(-rr * pulse, 0)
             ctx.closePath(); ctx.stroke()
             if (band > 0) {
-                ctx.shadowBlur = 0; ctx.strokeStyle = '#f0dcff'; ctx.lineWidth = 1.4
+                ctx.shadowBlur = 0; ctx.strokeStyle = '#f0dcff'; ctx.lineWidth = 1.4 * k
                 ctx.stroke()
-                ctx.strokeStyle = '#c77dff'; ctx.shadowColor = '#c77dff'; ctx.shadowBlur = 16; ctx.lineWidth = 3
+                ctx.strokeStyle = '#c77dff'; ctx.shadowColor = '#c77dff'; ctx.shadowBlur = 16; ctx.lineWidth = 3 * k
                 ctx.beginPath(); ctx.arc(0, 0, rr * 0.45, 0, Math.PI * 2); ctx.stroke()
                 if (band > 1) {
                     const r2 = rr * 1.35 * pulse
@@ -391,14 +399,14 @@ export function drawEnemies(ctx, g, tick) {
         } else {
             ctx.strokeStyle = e.diving ? '#ff6a3d' : '#7dff9a'
             ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 16
-            ctx.lineWidth = 3
+            ctx.lineWidth = 3 * k
             if (band > 0) { ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, Math.PI * 2); ctx.stroke() }
             else { ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.stroke() }
             if (band > 0) {
-                ctx.shadowBlur = 0; ctx.strokeStyle = '#e8fff0'; ctx.lineWidth = 1.4
+                ctx.shadowBlur = 0; ctx.strokeStyle = '#e8fff0'; ctx.lineWidth = 1.4 * k
                 ctx.stroke()
                 ctx.strokeStyle = e.diving ? '#ff6a3d' : '#7dff9a'
-                ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 16; ctx.lineWidth = 3
+                ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 16; ctx.lineWidth = 3 * k
                 ctx.beginPath(); ctx.arc(0, 0, 2.6, 0, Math.PI * 2); ctx.stroke()
                 if (band > 1) {
                     const oa = tick * 0.18
