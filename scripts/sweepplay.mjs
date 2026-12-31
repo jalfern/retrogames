@@ -1280,6 +1280,27 @@ console.log('\nLANDSCAPE — #12775: a phone at 844x390 — the shell releases t
     await land.goto(URL, { waitUntil: 'load' })
     await land.waitForFunction(() => !!window.__sweepTest, null, { timeout: 15000 })
     const lwait = (ms) => land.waitForTimeout(ms)
+    // #12780 bullet 2: in landscape the attract copy stack used to sit ON the
+    // demo canvas — the marquee's lines crossed the board. The reseat scales
+    // the stack into the clear side band; every copy line must now measure
+    // clear of the canvas rect (the issue's non-intersection proof).
+    await lwait(150) // one rAF past mount: the attract-entry reseat has landed
+    const attract = await land.evaluate(() => {
+        const cv = document.querySelector('canvas[data-sweep-stage]')
+        const stack = document.querySelector('[data-sweep-attract-stack="1"]')
+        if (!cv || !stack) return { missing: true }
+        const cr = cv.getBoundingClientRect()
+        const hit = (q) => !(q.right <= cr.left || cr.right <= q.left || q.bottom <= cr.top || cr.bottom <= q.top)
+        const lines = Array.from(stack.querySelectorAll('h1, p, button')).map((el) => {
+            const b = el.getBoundingClientRect()
+            return { txt: (el.textContent || '').trim().slice(0, 24), cross: hit(b) }
+        })
+        return { lines, transformed: stack.style.transform !== '' }
+    })
+    r.check('#12780: no attract copy line crosses the demo canvas in landscape',
+        !attract.missing && attract.lines.length >= 5 && attract.lines.every((l) => !l.cross),
+        attract.missing ? 'stack or canvas missing'
+            : `${attract.lines.filter((l) => l.cross).length} crossing(s) of ${attract.lines.length}, transform=${attract.transformed}`)
     await land.evaluate(() => window.__sweepTest.start(2, 12345)) // GENERAL — the widest field, the scout's stamp case
     await lwait(400)
     // plant through a REAL tap (the player's own verb): the first tap on an
@@ -1293,6 +1314,27 @@ console.log('\nLANDSCAPE — #12775: a phone at 844x390 — the shell releases t
     })
     await land.touchscreen.tap(plantAt.cx, plantAt.cy)
     await lwait(600)
+    // #12780 bullet 1: the first-dig toast told a finger player to RIGHT-CLICK —
+    // a verb the hand cannot do. The touch page says TAP/HOLD, and in landscape
+    // the toast (26% down) used to sit ON the HUD bar; the reseat drops it 6px
+    // below the bar. Both halves of the issue's proof, on the toast's own DOM.
+    const toast = await land.evaluate(() => {
+        const tw = document.querySelector('[data-sweep-toast="1"]')
+        const hud = document.querySelector('[data-sweep-hud="1"]')
+        const st = window.__sweepTest.probe()
+        if (!tw || !hud) return { missing: true, txt: st.toast }
+        const tb = tw.getBoundingClientRect()
+        const hb = hud.getBoundingClientRect()
+        const hit = !(tb.right <= hb.left || hb.right <= tb.left || tb.bottom <= hb.top || hb.bottom <= tb.top)
+        return { txt: st.toast, crossesHud: hit, tb: [tb.top | 0, tb.bottom | 0], hb: [hb.top | 0, hb.bottom | 0] }
+    })
+    r.check('#12780: the touch first-dig toast carries no mouse verb',
+        !toast.missing && !/CLICK|RIGHT-CLICK/i.test(toast.txt || ''),
+        `toast="${toast.txt}"${toast.missing ? ' (toast or HUD element missing)' : ''}`)
+    r.check('#12780: the toast rect does not intersect the HUD bar rect in landscape',
+        !toast.missing && !toast.crossesHud,
+        toast.missing ? 'toast or HUD element missing'
+            : `toast.top/bottom=[${toast.tb}] hud=[${toast.hb}] crosses=${toast.crossesHud}`)
     const geom = await land.evaluate(() => {
         const pub = getComputedStyle(document.documentElement).getPropertyValue('--vcpad-h').trim()
         const pad = document.querySelector('[data-vc="1"]')

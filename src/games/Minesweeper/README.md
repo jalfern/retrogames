@@ -453,3 +453,36 @@ fine).
   proves it (7 pins; 109/109 at ship time; fail-once: cut the published-band
   read -> the legibility pin alone goes red at 7.05px cells).
   (#12756, scout shot p06-general-landscape.png.)
+
+- **SHIPPED (#12780, QA lane gpu3090) — the touch page was told mouse verbs,
+  and the landscape copy sat on the board.** Two measured faults on a phone at
+  844x390: the first-dig toast said `CLICK TO DIG · RIGHT-CLICK TO FLAG` to a
+  finger that has no right button, and the bottom-anchored attract copy stack
+  crossed the demo canvas — seven of eight copy lines intersected its rect
+  (measured: canvas {284,110,277,208}). The toast's `top: 26%` also landed 13px
+  inside the HUD bar in short landscape. Fixes, all measured at call time and
+  written only on change: (1) `attract.js` splits the verb lines — MOUSE keeps
+  the two mouse lines verbatim, TOUCH says `TAP A TILE TO DIG IT` / `HOLD A TILE
+  TO PLANT A FLAG` / `TAP A NUMBER TO CHORD THE REST` (the tap-chord is real:
+  #3011), and the three input-neutral fact lines ride BOTH lists verbatim so
+  the cycling facts never drift; the `MESSAGES` export picks by a window guard,
+  so the Node audit stays on the MOUSE list. (2) The first-dig toast picks its
+  verbs at the say site — the desktop line is byte-identical (sweepplay's
+  `/RIGHT-CLICK TO FLAG/` pin stands), the touch line says TAP/HOLD. (3)
+  `reseatToast()` drops the toast 6px below the HUD bar's measured bottom when
+  the rects intersect, else restores `26%` explicitly (an empty string would
+  clear React's inline style); it rides the per-frame `syncHud` while the toast
+  is up and every `resize()`. (4) The attract overlay keeps its dim gradient;
+  the copy stack becomes its own measured child (`data-sweep-attract-stack`),
+  and `reseatAttract()` — on attract entry (one rAF; nothing resizes then,
+  `gs` is null so `syncHud` is dormant) and on every `resize()` — scales the
+  stack into the wider clear side band when a line's rect hits the canvas
+  (no pad clusters mount during attract, both bands are clear chrome; a band
+  too narrow to hold readable copy, scale < 0.55, leaves the stack alone;
+  portrait is untouched — ruled out of the issue). Proof: `sweepplay`'s
+  LANDSCAPE section carries the issue's three legs verbatim — no attract copy
+  line crosses the canvas (0 of 9, transform landed), the touch toast carries
+  no `CLICK`/`RIGHT-CLICK`, and the toast rect [120,148] does not intersect
+  the HUD bar rect [82,114] — 112/112 at ship time. Ruled out by the issue,
+  not fixed: attract verbs beyond the two mouse lines, over-card grammar, pad
+  faces, portrait readability.
