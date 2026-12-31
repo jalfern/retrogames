@@ -48,10 +48,15 @@ const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 const roadAdj = (g, x, y) => N4.some(([dx, dy]) => inB(x + dx, y + dy) && g.grid[idx(x + dx, y + dy)].t === T.ROAD)
 
 // --------------------------------------------------------------- construction ----
-function place(g, x, y) {
+function place(g, x, y, toolAtTap) {
     if (!inB(x, y)) { g.events.push({ type: 'deny', why: 'OFFMAP', x, y }); return false }
     const cell = g.grid[idx(x, y)]
-    const tool = g.tool
+    // #12850: the tool stamped onto the tap at input time wins. A script-
+    // driven place (the planner path) stamps its tool in the same tick, so
+    // the consume-time `g.tool` is that tool anyway. Nullish, not
+    // undefined-check: a JSON wire drops undefined to null, and a restored
+    // snapshot must still digest a legacy unstamped tap with the tool in hand.
+    const tool = toolAtTap ?? g.tool
     if (tool === 'doze') {
         if (cell.t < T.ROAD) { g.events.push({ type: 'deny', why: 'NOTHING', x, y }); return false }
         if (g.funds < CFG.cost.doze) { g.events.push({ type: 'deny', why: 'BROKE', x, y }); return false }
@@ -557,10 +562,15 @@ export function moveCursor(g, dx, dy) {
 
 // Taps are REQUESTS, not booleans: the shell pushes one per press (keyboard
 // or pointer, wherever the brush is) and the city digests at most one per
-// tick. Two quick taps are two placements, not one.
+// tick. Two quick taps are two placements, not one. A tap carries the tool
+// in hand AT PRESS TIME (#12850): the frame loop re-stamps `g.tool` every
+// frame, so a tool read at CONSUME time would build a queued tap with the
+// NEW tool — on a slow device, or a fast double-tap into T, the wrong thing
+// gets built or the tap dies on a deny. `tool === undefined` (a script-
+// driven tap) keeps the old law: the consume-time `g.tool`.
 export const INBOX_CAP = 8
-export function tapInbox(g, x, y) {
-    if (g.inbox.length < INBOX_CAP) g.inbox.push([x, y])
+export function tapInbox(g, x, y, tool) {
+    if (g.inbox.length < INBOX_CAP) g.inbox.push(tool === undefined ? [x, y] : [x, y, tool])
     return g
 }
 
@@ -575,7 +585,7 @@ export function step(g, input = {}) {
         g.cursor.y = Math.max(0, Math.min(H - 1, input.cursor[1]))
     }
     const spot = input.place || (g.inbox.length ? g.inbox.shift() : null)
-    if (spot) place(g, spot[0], spot[1])
+    if (spot) place(g, spot[0], spot[1], spot[2])
     if (g.yTick < CFG.yearTicks - 1) g.yTick++
     else { g.yTick = 0; yearTick(g) }
     return g
