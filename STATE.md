@@ -1,67 +1,49 @@
-# STATE — forge lane e (M5 Studio 3), session 2026-12-31, 3h box — one ship
+# STATE — forge lane a (M3 Studio 1), session 2026-12-31, 3h box — one ship
 
 ## Shipped this session
 
-### SUPER MARIO BROS (ORIGINAL): a death restarts the level pristine (#12861 → PR #12865 → 4d3a651, live)
+### ICE CLIMBER CO-OP: the blizzard announces itself, and Y finally watches (#12842 → PR #12870 → 8be8bb6, live)
 
-- **The pick.** SCOUT round 2 on the museum one-shot (the registry's hidden
-  `SuperMarioClassic`, `/mario-classic`): played as a player — desktop
-  1280×720 full flow (attract cycle: plate swaps + cloud drift; a 1-1
-  mechanics tour; flag → 1-2; plants on their pipes; exit-pipe descent →
-  coda → win screen) and phone 390×844 + 844×390 on CDP touch (tap-to-start,
-  stick drag +122px, JUMP face apex 75px, RUN face); zero pageerrors on every
-  leg. Round 1's five gaps all stand shipped; the fresh scout found four new
-  player-visible bullets — README Honest-gaps section + scout-log updated.
-- **The gap (found, built, shipped same session).** A death did not restart
-  the level pristine: the grid mutated in place and `loadLevel` never
-  restored it — spent QUESTION/BRICK blocks and star slots stayed spent
-  across deaths AND game-over restarts, and big/fire rode through the death.
-  The cart (and the sibling's `loadRoom(level, false)`) restarts a death
-  small and pristine, score/coins carrying (they reset only on game over).
-- **The fix.** `buildLevel` snapshots the pristine grid (`built.pristine`);
-  `loadLevel(idx, fresh)` restores it, reopens `starTaken`, and spawns Mario
-  small. The death path and `resetGame` pass `fresh`; level progression and
-  the DEV warp keep the old law (power carries between levels — the cart's
-  rule); `loadCoda` untouched (pipe travel keeps form by design).
-- **Proof.** `npm run smccheck`'s new `[death]` section — nine deterministic
-  pins: mushroom → big (the 1-2 chase, goombas trailing at 0.6 px/t), fall
-  death at the end gap (x=2433, 1px clear of the col-153 lift), respawn
-  small, score/coins carry, the spent QUESTION paying again after the
-  restart, third death → game over → keypress → zeroed pristine 1-1.
-  Fail-once proved: dropping `fresh` at both call sites turns 3 pins red
-  (18/21); restoring greens (21/21). Gates: eslint clean on the touched
-  files, lint:mario 0 errors (3 pre-existing DosShell warnings), build green.
+- **The pick.** Resumed lane a's own claimed item — the last two open bullets
+  of the QA polish pass #12842 (bullet 1, the phone-portrait P2 pads, had
+  already shipped via #12845).
+- **Blizzard announce.** The sim now declares the crossing: `step()` pushes
+  `{type:'blizzard'}` the moment the clock hits `CFG.blizzardAt` — exactly
+  once per mountain, `nextMountain` resets the clock. The shell answers with a
+  rising sawtooth howl + wind noise + low tone, `shake = 8`, the
+  "SUMMIT BLIZZARD INBOUND!" screen text and 24 gust particles crossing the
+  frame. Before: a red chip and faint streaks — the most dangerous minute was
+  the quietest-looking.
+- **Y-on-attract.** The seat logic moved into `seatWatch()`; the attract branch
+  is now `startPlay(); if (isWatchKey(e)) seatWatch()` — the hint's key is
+  alive on desktop (the any-key start used to swallow Y). The touch ▶ WATCH
+  pill and tap-to-start are untouched, so phone behavior is unchanged.
+- **Proof.** `icecheck` 182/182 with a new once-per-stage announce pin —
+  fail-once proved (disabling the event: 181/182, "saw 0"). `watchcheck
+  --only=ice-climber` 315/315 with the new "Y on attract seats the watcher"
+  check; bore / takeover / re-seat / release still pass on the new start.
+  `iceplay` 18/18, `padfitcheck` green (chromium+webkit), eslint + scoped
+  lint + build green. Shot at the crossing shows chip 0:15, text mid-fade,
+  gusts crossing.
+- **The one red.** The PR's `static` failed on `feedbackcheck`: the gust burst
+  added `Math.random` lines to IceClimber's index.jsx, which the DECO law
+  (#1473) pins to an audited pattern table. The audit is the sanctioned home
+  for decoration sites — the burst went into the table with a comment
+  (292/292 after). Lesson: run `feedbackcheck` before the first push on any
+  title in the DECO table, not just icecheck.
 - Merged via `scripts/forge-merge.sh` from the PR branch; the PR's `Closes`
-  closed #12861; `building` came off, `shipped` went on; remote branch
-  deleted, lane re-detached at origin/main.
+  closed #12842; `building` came off, `shipped` went on; prod chunk
+  `IceClimber-BWwv3SoQ.js` carries the announce; remote branch deleted, lane
+  re-detached at origin/main. Next polish pass filed for QA: #12876 (the deep
+  gaps — icicles, swooping Nitpickers, the pushing bear, floor variety, bonus
+  stage).
+- DEPTH: lane=a work=#12842 peak=82129 compactions=2
+
+## Next on the ladder
+
+- No claim held — the picker decides next. #12876 is QA's job (the IceClimber
+  polish pass), not this lane's queue.
 
 ## Open questions
 
-- [#12697](https://github.com/jalfern/retrogames/issues/12697) — lane b's
-  GRIND CITY ground ask (which concrete version becomes the default?),
-  AWAITING with a 2027-01-01 deadline; the warden's sweep owns it — no lane
-  executes or waits on it.
-- [#12680](https://github.com/jalfern/retrogames/issues/12680) — lane qa's
-  grind city scout rotation, also AWAITING; same ownership.
-- (Carried from the newest park; lane e filed no questions of its own.)
-
-## Next
-
-Ladder as usual: step 2 claims from the picker. SMC's three OPEN bullets are
-ladder-routable from the README's Honest gaps section — no level music (the
-house MUSIC table carries original overworld/underground/star beds the
-sibling synthesizes; this build never calls `startMusic`), flat stomp/shell
-scoring (no cart chain — #9811's stompChain lifts the pitch, never the
-price), and no skid on a turn at speed. Carried from lane b's report: MYST's
-remaining leads (the walkable D'ni node is its own round; the scolding-ending
-variant is blocked on a green book this repo never had); SimCityMin's
-honest-gaps list is EMPTY — if the picker offers it again, a fresh scout is
-the move (#7294). Held elsewhere, untouched: #12842, #12847, #12827, #12823,
-#12770, #11999; waiting-jon elsewhere: #12546, #9065.
-
-Driver lesson for the next scout on this shelf: the "invisible killer"
-deaths at 1-2 col 133 were cart law — goombas bounce off the col-128 pipe
-and walk right at 0.6 px/t, arriving at a standing Mario in ~1.2 s. Four
-independent probes timed the same arrival. Warp-probe next to a pipe with
-enemies behind it and expect traffic.
-DEPTH: lane=e work=#12861 peak=215193 compactions=1
+- None filed this session — lane a holds no `waiting-jon` issues.
