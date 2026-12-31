@@ -176,6 +176,28 @@ function depthPatterns(ctx) {
     return depthPat
 }
 
+// #12835 art pass: the sky-seep wash — a 25%-coverage dither of the declared
+// chamfer-lit tone. The look page's light-from-above story lived in the
+// palette but not at play scale: rock mass sat in one navy value field, so
+// the cave read as a lit wallpaper room. This wash, keyed to the camera's lit
+// band, gives the mass its vertical axis (shallow rock catches the seep, deep
+// rock keeps the AO sink). Above row 88 it is zero — the probe-pinned dark
+// ceiling band (#4269/#6150) stays verbatim dark.
+let seepPat = null, seepPatCtx = null
+function seepPattern(ctx) {
+    if (seepPat && seepPatCtx === ctx) return seepPat
+    const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+    const cv = document.createElement('canvas')
+    cv.width = 4; cv.height = 4
+    const c2 = cv.getContext('2d')
+    c2.fillStyle = '#3a4c72'
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++)
+        if (BAYER[x][y] < 4) c2.fillRect(x, y, 1, 1)
+    seepPat = ctx.createPattern(cv, 'repeat')
+    seepPatCtx = ctx
+    return seepPat
+}
+
 // Cave depth haze (#6150 art pass): the void read as a flat dark fill — an
 // 8x8 luma-stddev probe found 78-80% statistically flat blocks across its
 // band while the rock mass below carried 0-13%. The #4269 lit mid-band sat
@@ -531,6 +553,7 @@ const MetroidGame = () => {
             const depthAt = (tx, ty) => (tx < dx0 || tx > dx1 || ty < dy0 || ty > dy1
                 ? 99 : Math.min(99, depth[didx(tx, ty)] / 10))
             const dPats = depthPatterns(ctx)
+            const seep = seepPattern(ctx)
             for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
                 const t = tileAt(gs.world.grid, tx, ty)
                 if (t === EMPTY) continue
@@ -558,6 +581,17 @@ const MetroidGame = () => {
                         // dark so the cave bottom actually sinks in value
                         ctx.fillStyle = dep >= 11 ? dPats[3] : dep >= 7 ? dPats[2] : dep >= 4 ? dPats[1] : dPats[0]
                         ctx.fillRect(px, py, TS, TS)
+                    }
+                    // #12835: the sky-seep lift — a cool dither wash over the
+                    // body, peak at the camera's lit band (row 152), gone by
+                    // row 88/216 so the probe band and the deep sink are
+                    // untouched. Seams, strata and the lit cap draw over it,
+                    // so the cap stays the brightest edge on the plane.
+                    if (py >= 88 && py <= 216) {
+                        ctx.globalAlpha = 0.2 * (1 - Math.abs(py - 152) / 64)
+                        ctx.fillStyle = seep
+                        ctx.fillRect(px, py, TS, TS)
+                        ctx.globalAlpha = 1
                     }
                     // row-level strata (#5409): one dithered band per rock row,
                     // continuous across neighbouring tiles, so the mass reads as
@@ -654,6 +688,13 @@ const MetroidGame = () => {
                             ctx.fillRect(px + x, py + 1, 1, h)
                             ctx.fillStyle = '#2e3e60'
                             ctx.fillRect(px + x, py + 1 + h, 1, 1)
+                            // #12835: the fall-off skirt — the shoulder lands on
+                            // a chamfer-shade row before the body tone, so a lit
+                            // cap sinks into cool shadow over four rows instead
+                            // of dropping straight to body (the declared
+                            // "lit on top, shadow below" read at play scale)
+                            ctx.fillStyle = '#263554'
+                            ctx.fillRect(px + x, py + 2 + h, 1, 1)
                             ctx.fillStyle = '#6d84b4'
                             ctx.fillRect(px + x, py, 1, 1)
                         }
