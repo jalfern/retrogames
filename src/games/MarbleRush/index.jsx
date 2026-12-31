@@ -64,6 +64,20 @@ const MarbleRushGame = () => {
     const [result, setResult] = useState(null)          // { kind:'clear'|'final'|'fall', ... }
     const [stageSel, setStageSel] = useState(0)
     const [best, setBest] = useState(loadBest)
+    // #12818 scout r2 item 9 — touch portrait: the bottom band belongs to the
+    // pad (SSX #7778's rule), so the progress bar lifts above the stick ring
+    // instead of sitting inside the pad band at bottom-24 (measured 390x844:
+    // bar y 738-748 inside pad 632-836, over the stick well). 14.5rem + safe
+    // area clears the band at every phone height (the pad's own bottom offset
+    // carries the same --sab, so the clearance is inset-invariant); degenerate
+    // short portrait keeps the bottom anchor. Landscape and desktop untouched.
+    const [tallPhone, setTallPhone] = useState(() => window.matchMedia('(orientation: portrait) and (min-height: 560px)').matches)
+    useEffect(() => {
+        const mq = window.matchMedia('(orientation: portrait) and (min-height: 560px)')
+        const on = (e) => setTallPhone(e.matches)
+        mq.addEventListener('change', on)
+        return () => mq.removeEventListener('change', on)
+    }, [])
     // which shelves have a recorded best-run ghost (#7149 item 4) — the board
     // badges them. Read inline: React only re-renders on state changes (the
     // draw loop paints through refs), so the store parse is once per attract.
@@ -1134,7 +1148,7 @@ const MarbleRushGame = () => {
                     <div ref={setHud('delta')} className="mt-1 bg-black/60 border border-sky-300/40 rounded px-3 py-1 text-sm transition-opacity duration-200" style={{ opacity: 0, display: 'none' }}>GHOST</div>
                     <div ref={setHud('rdelta')} className="mt-1 bg-black/60 border border-sky-300/40 rounded px-3 py-1 text-sm transition-opacity duration-200" style={{ opacity: 0, display: 'none' }}>RIVAL</div>
                 </div>
-                <div className="absolute bottom-24 left-1/2 -translate-x-1/2 w-64">
+                <div className={`absolute left-1/2 -translate-x-1/2 w-64 ${tallPhone ? 'bottom-[calc(14.5rem+var(--sab,0px))]' : 'bottom-24'}`}>
                     <div ref={setHud('gmark')} className="absolute -top-1 h-[18px] w-[3px] -translate-x-1/2 rounded-full bg-sky-100" style={{ left: '0%', opacity: 0, boxShadow: '0 0 6px rgba(191,224,255,0.9)' }} />
                     <div ref={setHud('rmark')} className="absolute -top-1 h-[18px] w-[3px] -translate-x-1/2 rounded-full" style={{ left: '0%', opacity: 0, backgroundColor: '#ffb84d', boxShadow: '0 0 6px #ffb84d' }} />
                     <div className="h-2.5 rounded bg-black/50 border border-sky-300/30 overflow-hidden">

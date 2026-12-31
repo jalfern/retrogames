@@ -204,14 +204,19 @@ off the bot; humans earn it differently.
     `sim.js` is untouched (stateHash, autoPad and the pinned bot lines stay
     byte-identical); rollercheck's new browser check pins the HUD chip and the
     final card's ten-shelf total.
- 9. Phone HUD occlusion — the progress bar (`bottom-24`, w-64) sits inside the
-    VirtualControls pad band on a portrait phone (390×780: the band starts
-    ~y640, the bar renders at y675), so the run progress, the rival and ghost
-    pace marks and the Δ readouts are unreadable mid-run unless the pad is
-    hidden. The score chip (#10706) shares the band's top edge — the top-row
-    chips (stage/best/clock/speed) stay clear. Fix candidate: lift the bottom
-    HUD stack (progress + deltas) above the pad band on touch layouts, or move
-    the bar to the top edge where the phone keeps its sky.
+ 9. Phone HUD occlusion — SHIPPED (#12818 scout r2, slot b): the progress bar
+    (`bottom-24`, w-64) used to sit inside the VirtualControls pad band on a
+    portrait phone (measured 390×844: bar y 738–748 inside pad 633–836, over
+    the stick well), so the run progress and the rival/ghost pace marks were
+    unreadable mid-run. The bar now lifts above the band on touch portrait —
+    `bottom-[calc(14.5rem+var(--sab,0px))]` under
+    `(orientation: portrait) and (min-height: 560px)` (SSX #7778's rule: the
+    bottom band belongs to the pad). The pad's own bottom offset carries the
+    same `--sab`, so the clearance is inset-invariant. Measured after: 390×844
+    bar y 602–612 vs band top 633; 375×667 bar y 425–435 vs band top 456 —
+    ~21 px of sky either way, bar and pace marks fully readable. Landscape and
+    desktop keep the bottom anchor untouched; degenerate short portrait
+    (<560 px tall) keeps it too (SSX's min-height leg).
     NOTE (harness, not a gap): the attract/play strip shows one lone amber
     square at the strip's top-center edge on both desktop and phone — shared
     VirtualControls chrome, identical across every pad game; logged here so a
