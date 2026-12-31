@@ -38,6 +38,26 @@ function blocksAt(stage, v, t, t0, pad) {
         const xd = d.side * (60 - CFG.dogSpd * k)
         out.push([xd - 9 - pad, xd + 9 + pad])
     }
+    // riders (#12827 gap 1): the sweep is faster than the lunge and ends OFF
+    // the road — past the far kerb the kid is gone and the slot is free again
+    for (const r of stage.riders ?? []) {
+        if (Math.abs(r.s - s) >= 10 + pad) continue
+        if (!CFG.riderRoll) { out.push([r.side * 60 - 9 - pad, r.side * 60 + 9 + pad]); continue }
+        const tC = Math.ceil((r.s - CFG.riderLead) / v)      // s-driven, like the sim
+        if (t < tC) continue
+        const k = t - tC
+        // The sim's g.s accumulates in floats, so its commit can land a tick
+        // LATER than this closed form: 3180/1.2 is exactly 2650.0, but the
+        // accumulated s at 2650 is 3179.999999999883, short of the trigger.
+        // The commit can only be late, never early, so block the union of k
+        // and k-1 — the DP never promises a slot the sim might take.
+        for (const kk of [k, k - 1]) {
+            if (kk < 0) continue
+            if (CFG.riderSpd * kk > 120) continue            // |x| > 60: gone, off the road
+            const xr = r.side * (60 - CFG.riderSpd * kk)
+            out.push([xr - 9 - pad, xr + 9 + pad])
+        }
+    }
     for (const c of stage.crossings) {
         // launches anchored to ph on the absolute tick grid (like the sim):
         // first launch at or after local time 0
