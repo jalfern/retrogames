@@ -236,13 +236,18 @@ rep.section && rep.section('paperboy')
     rep.check('paperboy: the witness route completes', !!w.ok, w.ok ? '' : w.why)
     // #12718: a delivery is a WANT-house paper — the breakage layer turned the
     // other doors into smash targets, so the soak scale moved from "70+ papers
-    // at doors" to "every subscription the route planted, and the rest smashed"
+    // at doors" to "every subscription the route planted, and the rest smashed".
+    // #12798 made the receipts DAY-keyed (seven days, si cycling), so the old
+    // literal 77 — the three-stages door count — went stale the moment the week
+    // chained: the honest scale is the week's OWN door count, read from the
+    // receipts' stages, not a hardcoded sum.
+    const weekDoors = w.receipts ? w.receipts.reduce((n, r) => n + pbSTAGES[r.si].houseCount, 0) : 0
     rep.check('paperboy: every street signs every subscription it planted (exact per stage)',
         w.ok && w.receipts.every((r) => r.delivered === pbSTAGES[r.si].wantCount),
         w.ok ? w.receipts.map((r) => `s${r.si}:${r.delivered}/${pbSTAGES[r.si].wantCount}`).join(' ') : '')
     rep.check('paperboy: the whole round signs all subscriptions and smashes the rest (soak scale)',
-        total === w.wantTotal && total + w.broken === 77,
-        `delivered ${total}+${w.broken} smashed across ${w.receipts?.length} streets`)
+        total === w.wantTotal && w.broken === weekDoors - total,
+        `delivered ${total}+${w.broken} smashed of ${weekDoors} doors across ${w.receipts?.length} streets`)
     const w2 = pbSolve({})
     rep.check('paperboy: witness receipts are reproducible (determinism)',
         JSON.stringify(w.receipts) === JSON.stringify(w2.receipts), `total ${total}`)
@@ -282,7 +287,7 @@ const PINS = [
     ['MissileBattle', 'src/games/MissileBattle/index.jsx', /watchingRef\.current[\s\S]{0,80}doSim\(decide\(gs, watchHeldRef\.current\)\)/],
     ['SmashTV', 'src/games/SmashTV/index.jsx', /watchingRef\.current \? padToInp\(decidePad\(gs, 0\)\)/],
     ['MarioKart', 'src/games/MarioKart/index.jsx', /st\.plan[\s\S]{0,40}inp = decide\(g\)/],
-    ['Paperboy', 'src/games/Paperboy/index.jsx', /provenRun\(\)[\s\S]{0,320}doSim\(run\.script\[idx\]\)/],
+    ['Paperboy', 'src/games/Paperboy/index.jsx', /provenRun\(\)[\s\S]{0,320}doSim\(run\.script\[\w+(\+\+)?\]\)/],
     ['IceClimber', 'src/games/IceClimber/index.jsx', /plan\(cloneGame\(gs\)\)/],
 ]
 for (const [name, file, re] of PINS) {
