@@ -2125,9 +2125,15 @@ if (MUT) {
                 '        st.holdsKey = true', '        void 0'],
             ['cloneState forgets to re-wrap the doors (the clone walks stone)',
                 'bindDoors(c.map, c.doorsLocked)', 'bindDoors(c.map, new Set())'],
+            // re-pinned for #12866: the piles loop now rides between the locks
+            // and the satchel — the mutant strips door AND pile state together.
             ['stateHash ignores the door state (keys, locks, satchel)',
                 `    for (const k of [...st.keys].sort((a, b) => a - b)) mix(k)
     for (const k of [...st.doorsLocked].sort((a, b) => a - b)) mix(k)
+    // #12866 — live piles are sim truth: a coinied pile and one still
+    // glittering must not hash alike even if the purse happens to match.
+    // Sorted keys keep it order-free.
+    for (const k of [...st.piles].sort((a, b) => a - b)) mix(k)
     mix(st.holdsKey ? 7 : 3)`,
                 '    // mutant: the door state does not ride the hash'],
             ['the torch never inks the door (seenDoors stays empty)',
