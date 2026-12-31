@@ -67,7 +67,9 @@ const seeds = (n) => Array.from({ length: n }, (_, k) => (BASE_SEED + k * STRIDE
 
 // the rules a fair dig may carry: derived-safe derivations only. The
 // guess path pushed cells with rule=undefined — no witness, no right.
-const LEGAL_RULES = new Set(['single-safe', 'subset-safe', 'chord'])
+// 'pocket-safe' is the stall-completion's derivation (#12756): a cell safe
+// in every world the visible clues allow — the oracle's own fact, derived.
+const LEGAL_RULES = new Set(['single-safe', 'subset-safe', 'chord', 'pocket-safe'])
 
 function seqPlay(M, g, opts = {}) {
     // play the board exactly as the attract autopilot plays it: ask for
@@ -253,7 +255,36 @@ function gatherMidgame(M, n, want) {
 }
 
 // ------------------------------------------------------------- battery ----
-const rows = await battery(M0)
+const rows = await battery(M0, [0, 1, 2], 12)
+
+// #12756 (scout round 2) — HINT-PATH CLOSURE: the stall class the scout
+// walked into. The gate certified boards, yet nextDigs — the step-by-step
+// re-solve the WATCH seat, the attract demo and every prognose ride — lost
+// derivability mid-walk on half of them and died on pockets that were safe
+// in EVERY consistent world ("the gate would have rejected this board —
+// file it", the game's own prognose said). The completion rule in solveOn
+// now derives what every consistent world agrees on, at the fixed point.
+// This pin is the class: all three difficulties, EDGE and CORNER first-
+// clicks (flood shapes the center battery never sees), seeds offset off the
+// battery class. Every board must close; every dig must carry a witness.
+section('HINT-PATH CLOSURE — the #12756 scout stall class (edge/corner clicks, offset seeds)')
+{
+    let lost = 0, badRules = 0, n = 0
+    for (const d of [0, 1, 2]) {
+        for (const seed of seeds(6).map((x) => (x + 31337) >>> 0)) {
+            const g = M0.newGame(d, seed)
+            for (const [fx, fy] of [[0, 0], [g.w - 1, g.h - 1], [g.w >> 1, 0]]) {
+                n++
+                try { M0.plantAt(g, fx, fy) } catch { lost++; continue }
+                const r = seqPlay(M0, g)
+                if (r.badRules.length) badRules += r.badRules.length
+                if (r.stuckAt !== null || r.mined || g.end !== 'win') lost++
+            }
+        }
+    }
+    ok(lost === 0, `#12756: ${lost}/${n} stall-class boards stalled or lost the hint path — the closure regressed`)
+    ok(badRules === 0, `#12756: ${badRules} witnessless digs in the stall class`)
+}
 
 section('BRUTE-FORCE ORACLES — the honest solver must never dig a cell that is a mine in some consistent world')
 const FIXTURES = gatherMidgame(M0, 14, 24)
@@ -649,6 +680,38 @@ if (MUT) {
             if (over !== -2) return `mineCounter(10 mines, 12 flags) = ${over} — over-flag must read -2 (#3021)`
             if (Mm.mineCounter({ totalMines: 10, flags: 150 }) !== Mm.COUNTER_FLOOR) return 'mineCounter ignores the display floor (-99)'
         }
+        // 4b) #12756 guess-dig probe: an AMBIGUOUS board must return a guess,
+        //     never a dig. Synthetic: (0,0) open with clue 1, one mine at
+        //     (1,1), every other cell covered with TRUE clues — three worlds
+        //     fit (the mine at any of (0,0)'s three neighbours), so nothing
+        //     is derivable and the covered set sits over the completion's
+        //     cap: the honest answer is guesses=1, empty plan, stuck state.
+        //     This leg exists because the completion made the OTHER legs
+        //     inert against the poisoned path: every deterministic pocket
+        //     now closes, so !acted is never reached there and guess-dig
+        //     survives untouched. Here it fires on the first pass — an entry
+        //     with no witness in the plan is the sin, full stop.
+        {
+            const g = Mm.newGame(0, 7)
+            const at = (x, y) => Mm.idx(g, x, y)
+            g.mines.fill(0); g.clue.fill(0); g.open.fill(0); g.flag.fill(0)
+            g.opened = 0; g.totalMines = 1; g.end = null
+            g.mines[at(1, 1)] = 1
+            for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+                let n = 0
+                for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+                    const nx = x + dx, ny = y + dy
+                    if (nx >= 0 && ny >= 0 && nx < g.w && ny < g.h && g.mines[Mm.idx(g, nx, ny)]) n++
+                }
+                g.clue[Mm.idx(g, x, y)] = n
+            }
+            g.open[at(0, 0)] = 1; g.opened = 1
+            const r = Mm.solve(g, { subset: true, chord: false })
+            if (r.win) return 'guess probe: the ambiguous board claimed a win'
+            if (r.plan.length) return `guess probe: the solver dug ${r.plan.length} cell(s) on a board with 3 consistent worlds — guess-dig is back`
+            if (r.guesses < 1) return 'guess probe: an ambiguous board returned zero guesses — the guess counter lies'
+            if (!r.stuck.length) return 'guess probe: stuck state empty on an ambiguous board'
+        }
         // 5) #3026 timer probe: the VFD pins at its panel ceiling. A stripped
         //    cap shows no other sin — boards still win, rules still hold — so
         //    this leg is the only place the mutant can die.
@@ -702,6 +765,12 @@ if (MUT) {
             src: swap(SRC_TEXT,
                 "else if (mLeft === 0) { for (const c of cov) if (!isMine(c)) { safeStamp[c] = token; ruleOf[c] = 'single-safe'; safeSet.push(c) }; acted = true }",
                 "else if (mLeft <= 1) { for (const c of cov) if (!isMine(c)) { safeStamp[c] = token; ruleOf[c] = 'single-safe'; safeSet.push(c) }; acted = true }", 'off-by-one-safe'),
+        },
+        {
+            label: 'pocket-safe skips the world check (the completion derives safe without asking whether a world makes it a mine — a guess in a prover\'s coat)',
+            src: swap(SRC_TEXT,
+                'if (!sat({ j, q, v: 1 })) { safeStamp[c] = token;',
+                'if (true) { safeStamp[c] = token;', 'pocket-blind'),
         },
         {
             label: 'chord devours its own flags (satisfied chord opens flagged cells — the #3009 pre-fix engine)',
