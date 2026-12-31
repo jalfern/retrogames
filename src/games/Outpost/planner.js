@@ -1,16 +1,29 @@
 // OUTPOST — the greedy autopilot. plan(seed) drives the SAME step() the
 // player rides: every tick it reads the live state and posts the designations
-// a good foreman would: plots first, then the tunnel — the rock front that
-// 0-1-BFS through stone says is shortest to the beacon — then the rally once
-// the stairs see daylight. Its proven run IS the attract demo, tick for tick,
-// and it is what the SLACK RULE re-runs with one fewer dwarf and one fewer
-// ration. No dice, no cheating: only the input vocabulary the player has.
+// a good foreman would: plots first, then the tunnel — ONE path, prettiest-
+// first (#12770 bullet 7): 0-1-BFS through stone says how far the front is,
+// but the bore is extended, never paralleled, and grazes the ore seams it
+// passes — then the rally once the stairs see daylight. Its proven run IS the
+// attract demo, tick for tick, and it is what the SLACK RULE re-runs with one
+// fewer dwarf and one fewer ration. No dice, no cheating: only the input
+// vocabulary the player has.
 
 import { W, H, ROCK, FLOOR, STAIRS } from './cave.js'
 import { CFG, newRun, step } from './sim.js'
 
 const idx = (x, y) => y * W + x
 const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+
+// The hunger at which the foreman holds the rally (#12770 bullet 7). The
+// pretty bore breaches the stairs early, and a rally is absolute — it stops
+// the harvest — so a colony that assembles with hunger running hot eats the
+// larder dry off the stairs and starves the round trip (seed 5, measured).
+// Hold while any living dwarf runs this hungry or hotter: the breach is
+// done, the diggers stand down, the colony forages and eats freely, and the
+// rally fires once bellies are quiet enough to stand on the beacon. 90 is
+// one hunger-step of margin below the blow-up (100): a dwarf past it is
+// already walking to the depot, a dwarf at it is one tick from starving.
+const RALLY_HOLD = 90
 
 export function flood(t, start) {
     const seen = new Set([idx(start[0], start[1])])
@@ -80,23 +93,64 @@ export function decide(gs) {
         })
         if (cands.length) return { tool: 'farm', designate: [cands[0][1], cands[0][2]] }
     }
-    // 2. rally when the colony can stand on the beacon
+    // 2. rally when the colony can stand on the beacon — and its hunger is
+    // quiet enough to stand there (#12770 bullet 7, the hunger-gated hold)
     const si = idx(gs.cave.stairs[0], gs.cave.stairs[1])
     if (!gs.rally && gs.cave.t[si] === STAIRS && reach.has(si)) {
+        const held = gs.dwarves.some((d) => d.alive && d.hunger >= RALLY_HOLD)
+        if (held) return {}   // stand down: forage + eat first, the breach is done
         return { tool: 'rally', designate: [gs.cave.stairs[0], gs.cave.stairs[1]] }
     }
-    // 3. the tunnel: designate the shortest rock front, keep the queue fed
+    // 3. the tunnel — ONE path, prettiest-first (#12770 bullet 7). The old
+    // rule fed the queue with the globally shortest rock front and broke
+    // ties in scan order, and the colony bored warrens: a second tunnel
+    // racing the map edge, parallel bores a cell apart with the stone
+    // between them never touched, dead-end runs that looked cheap only
+    // because the BFS measures through the dug floor behind them. A
+    // foreman's tunnel reads as one intentional path, and three rules make
+    // it: the 0-1-BFS still says how far the front is (the honest stroke
+    // count — the proven runs win on it); once a bore exists it is
+    // EXTENDED, never paralleled — a front that touches no dug cell and no
+    // open dig job is a second bore, and is never posted; and a front must
+    // BEAT the bore's frontier (the closest cell the tunnel has opened or
+    // promised) — a front that does not is a dead-end wander, however
+    // cheap the dug floor makes it look. The seed front (no bore yet)
+    // starts at the honest shortest rock. Among equals the tunnel grazes
+    // the seams first — ore the eye can see and the pick can reach — then
+    // scan order decides, deterministic as everything here is.
     if (!gs.rally) {
-        const digJobs = gs.jobs.filter((j) => j.kind === 'dig').length
-        if (digJobs < gs.dwarfCap - 1) {
+        const digJobs = gs.jobs.filter((j) => j.kind === 'dig')
+        if (digJobs.length < gs.dwarfCap - 1) {
             const dist = rockDist(gs, gs.cave.stairs)
+            // the bore's frontier: the closest cell it has opened (rock that
+            // is no longer rock) or promised (an open job). Infinity = no
+            // bore yet — the seed front is free to start anywhere.
+            let head = Infinity
+            const isBore = (i) => gs.t0[i] === ROCK && gs.cave.t[i] !== ROCK
+            for (let i = 0; i < W * H; i++) if (isBore(i) && dist[i] < head) head = dist[i]
+            for (const j of digJobs) { const dj = dist[idx(j.x, j.y)]; if (dj < head) head = dj }
+            const touchesBore = (x, y) => N4.some(([dx, dy]) => {
+                const nx = x + dx, ny = y + dy
+                if (nx < 0 || ny < 0 || nx >= W || ny >= H) return false
+                const ni = idx(nx, ny)
+                if (isBore(ni)) return true
+                return digJobs.some((j) => j.x === nx && j.y === ny)
+            })
             let best = null, bestScore = Infinity
             for (let i = 0; i < W * H; i++) {
                 if (gs.cave.t[i] !== ROCK || dist[i] === Infinity) continue
                 const x = i % W, y = (i - x) / W
                 if (!N4.some(([dx, dy]) => reach.has(idx(x + dx, y + dy)))) continue
-                if (gs.jobs.some((j) => j.kind === 'dig' && j.x === x && j.y === y)) continue
-                const score = dist[i] * 1000 + i
+                if (digJobs.some((j) => j.x === x && j.y === y)) continue
+                if (head !== Infinity) {
+                    if (!touchesBore(x, y)) continue                 // extend the bore, never start a second
+                    if (dist[i] > head) continue                     // beat the frontier, never wander
+                }
+                const grazes = N4.some(([dx, dy]) => {               // a front beside ore is grazed first
+                    const nx = x + dx, ny = y + dy
+                    return nx >= 0 && ny >= 0 && nx < W && ny < H && gs.cave.ore[idx(nx, ny)] > 0
+                })
+                const score = dist[i] * 10000 + (grazes ? 0 : 1000) + i
                 if (score < bestScore) { bestScore = score; best = [x, y] }
             }
             if (best) return { tool: 'dig', designate: best }
