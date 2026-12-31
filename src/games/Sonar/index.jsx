@@ -78,6 +78,20 @@ const SonarGame = () => {
         const ctx = canvas.getContext('2d')
         ctx.imageSmoothingEnabled = false
 
+        // #12819: loss must be SEEN, not just heard. A bite and a death get
+        // shell-level feedback that never touches the canvas bitmap the pixel
+        // checks baseline: the flash disc and the dim plate are DOM siblings of
+        // the canvas, the shake is a CSS transform on it. The painter's own
+        // share (hurt ring, sink) adds light or moves the sprite — it never
+        // darkens a cell the checks sample.
+        let hurtAt = 0, fxAt = 0, dieAt = 0, shook = false
+        const fx = document.createElement('div')
+        fx.style.cssText = 'position:absolute;pointer-events:none;opacity:0;border-radius:50%;background:radial-gradient(circle,rgba(255,96,64,0.55) 0%,rgba(255,96,64,0.28) 45%,rgba(255,96,64,0) 72%)'
+        const dim = document.createElement('div')
+        dim.style.cssText = 'position:absolute;inset:0;pointer-events:none;opacity:0;background:#000'
+        wrap.appendChild(fx)
+        wrap.appendChild(dim)
+
         // ---------- world / loop state ----------
         let seed = DEMO_SEED
         let depth = 1
@@ -145,8 +159,23 @@ const SonarGame = () => {
             held.length = 0
             // #6148: fresh cave, fresh stroke — diver faces right and glides.
             face = 1; moveT = -99; bubbles.length = 0; bubbleAt = 0
+            // #12819: every fresh cave clears the loss feedback — no bleed of
+            // the last dive's flash, shake or dim into the next one.
+            hurtAt = 0; fxAt = 0; dieAt = 0
+            fx.style.opacity = '0'; dim.style.opacity = '0'; canvas.style.transform = ''; shook = false
         }
         loadDepth(1, true)
+
+        // #12819: the flash disc sits over the diver's own cell — the cell the
+        // eel touched is knowledge the player already has (the contact blip
+        // records it), so the flash reveals no truth the ping did not earn.
+        const placeFlash = () => {
+            const sx = canvas.clientWidth / CW, sy = canvas.clientHeight / CH
+            fx.style.left = `${canvas.offsetLeft + (cx(gs.player.c) * TS - TS) * sx}px`
+            fx.style.top = `${canvas.offsetTop + (cy(gs.player.c) * TS - TS) * sy}px`
+            fx.style.width = `${TS * 3 * sx}px`
+            fx.style.height = `${TS * 3 * sy}px`
+        }
 
         const handleEvents = (evts) => {
             // #2365: sonar RETURNS. A contact rings back the instant the
@@ -157,7 +186,7 @@ const SonarGame = () => {
             for (const e of evts) {
                 if (e.type === 'ping') audioController.playSweep(1050, 240, 0.5, 'sine', 0.07)
                 else if (e.type === 'pearl') { audioController.playSweep(880, 1760, 0.14, 'square', 0.07); audioController.playTone(2093, 0.08, 'square', 0.03) }
-                else if (e.type === 'hit') { audioController.playNoise(0.18, 0.1); audioController.playSweep(300, 90, 0.3, 'sawtooth', 0.08); buzz([90, 40, 90]) }   // #2383: the long one — you got touched
+                else if (e.type === 'hit') { audioController.playNoise(0.18, 0.1); audioController.playSweep(300, 90, 0.3, 'sawtooth', 0.08); buzz([90, 40, 90]); hurtAt = performance.now(); fxAt = hurtAt; placeFlash() }   // #2383: the long one — you got touched; #12819: and the bite is SEEN
                 else if (e.type === 'die') audioController.playDeath()
                 else if (e.type === 'pearlEcho') audioController.playTone(155, 0.18, 'sine', 0.06)   // #2601: the ghost's revival — low, flat, below every live sound
                 else if (e.type === 'pearlBonus') { audioController.playSweep(523, 1568, 0.35, 'triangle', 0.08); audioController.playTone(1046, 0.22, 'sine', 0.05); bonusToast = 70 }   // #10749: the cave-clear bonus — rising sweep under a sustained tone, plus its own toast; never a silent jump again
@@ -236,7 +265,14 @@ const SonarGame = () => {
                     if (gs.end === 'descend') {
                         runScore += gs.score; livesCarry = gs.lives
                         loadDepth(nextDepth(depth), false)
-                    } else finish()
+                    } else {
+                        // #12819: the death gets a beat — the tableau holds (the
+                        // sim is frozen once gs.end is set) while the water dims
+                        // and the diver sinks, THEN the card. 700 ms: long enough
+                        // to read as a death, short enough not to stall a run.
+                        if (!dieAt) { dieAt = performance.now(); bubbleBurst() }
+                        if (performance.now() - dieAt >= 700) finish()
+                    }
                 }
             }
             if (gs.tick < prevTick) tickBase += prevTick + 1
@@ -271,6 +307,17 @@ const SonarGame = () => {
             }
         }
 
+        // #12819: the regulator lets go — a burst of bubbles on the death beat
+        // so the frozen tableau still moves (ART.md Rule 2's trailing element).
+        const bubbleBurst = () => {
+            const bx = cx(gs.player.c) * TS + 8, by = cy(gs.player.c) * TS + 8
+            for (let i = 0; i < 12; i++) bubbles.push({
+                x: bx + (Math.random() * 8 - 4), y: by + (Math.random() * 6 - 3),
+                r: 0.8 + Math.random() * 1.2, vy: 26 + Math.random() * 14,
+                ph: Math.random() * Math.PI * 2, life: 0, max: 1200 + Math.random() * 600,
+            })
+        }
+
         const frame = (ts) => {
             raf = requestAnimationFrame(frame)
             if (!last) last = ts
@@ -284,6 +331,23 @@ const SonarGame = () => {
                 }
                 stepBubbles(ft)
             }
+            // #12819: loss feedback, render-only — flash disc, dim plate, shake.
+            // None of it touches the canvas bitmap, so the pixel baselines keep
+            // reading the same pixels; the player's eyes get the impact.
+            const nowFx = performance.now()
+            if (fxAt) {
+                const k = (nowFx - fxAt) / 430
+                if (k < 1) {
+                    fx.style.opacity = (0.95 * (1 - k)).toFixed(3)
+                    fx.style.transform = `scale(${(0.35 + 1.15 * k).toFixed(3)})`
+                } else { fx.style.opacity = '0'; fxAt = 0 }
+            }
+            dim.style.opacity = dieAt ? Math.min(0.55, ((nowFx - dieAt) / 620) * 0.55).toFixed(3) : '0'
+            if (hurtAt && nowFx - hurtAt < 320) {
+                const amp = 5 * (1 - (nowFx - hurtAt) / 320) ** 2
+                canvas.style.transform = `translate(${((Math.random() * 2 - 1) * amp).toFixed(2)}px, ${((Math.random() * 2 - 1) * amp).toFixed(2)}px)`
+                shook = true
+            } else if (shook) { canvas.style.transform = ''; shook = false }
             paint()
             syncHud()
         }
@@ -652,13 +716,21 @@ const SonarGame = () => {
             // pp>30 mean at the player only grows, and the rim fades instead
             // of stepping — the neighbour pixels it used to flat-fill lose
             // light, never gain it.
+            // #12819: the death beat starts at the lamp — the sink, fade and
+            // the pool going dark together read on a DARK board, where a dim
+            // plate over black water would be invisible.
+            const sink = dieAt ? Math.min(1, (performance.now() - dieAt) / 650) : 0
+            const fade = 1 - sink * 0.85
             const pool = ctx.createRadialGradient(pxp + 8, pyp + 8, 1, pxp + 8, pyp + 8, TS)
             pool.addColorStop(0, 'rgba(150,232,255,0.26)')
             pool.addColorStop(0.5, 'rgba(120,220,255,0.13)')
             pool.addColorStop(0.85, 'rgba(120,220,255,0.04)')
             pool.addColorStop(1, 'rgba(120,220,255,0)')
+            ctx.save()
+            ctx.globalAlpha = fade
             ctx.fillStyle = pool
             ctx.beginPath(); ctx.arc(pxp + 8, pyp + 8, TS, 0, Math.PI * 2); ctx.fill()
+            ctx.restore()
             // #6148: facing + kick are RENDER-ONLY (face/moveT written in
             // movePlayer, reset in loadDepth). A landing stroke kicks the fins
             // for a few ticks, then the diver glides; idle adds a slow 1px
@@ -669,6 +741,9 @@ const SonarGame = () => {
             const bob = kicking ? 0 : Math.floor(t / 40) % 2  // idle breath (slow)
             ctx.save()
             ctx.translate(0, bob)
+            // #12819: the sprite sinks and fades over the frozen tableau; the
+            // sim is already over, so this is paint only.
+            if (sink > 0) { ctx.translate(0, sink * 6); ctx.globalAlpha = fade }
             if (face < 0) { ctx.translate(pxp + 8, 0); ctx.scale(-1, 1); ctx.translate(-(pxp + 8), 0) }
             // #6473: 1px-down drop silhouette in the game's hard pixel language
             // (no soft blur): lifts the suit off fresh lit water, and on dark
@@ -728,6 +803,18 @@ const SonarGame = () => {
                 ctx.fillRect(pxp + 1, pyp + 11, 4, 2); ctx.fillRect(pxp + 2, pyp + 13, 3, 1)
             }
             ctx.restore()
+            // #12819: the hurt ring — light, never darkness: a warm 1px square
+            // around the diver's own cell pulses while the grace window from the
+            // last bite is open. It only ADDS light at the player cell, so the
+            // painted-player baseline keeps passing in both directions.
+            if (hurtAt) {
+                const hk = 1 - (performance.now() - hurtAt) / 3800
+                if (hk > 0 && Math.floor((performance.now() - hurtAt) / 170) % 2 === 0) {
+                    ctx.strokeStyle = `rgba(255,120,90,${(0.55 * hk).toFixed(2)})`
+                    ctx.lineWidth = 1
+                    ctx.strokeRect(pxp + 0.5, pyp + 0.5, TS - 1, TS - 1)
+                }
+            }
         }
 
         const hud = hudRef.current
@@ -997,6 +1084,8 @@ const SonarGame = () => {
             window.removeEventListener('resize', resize)
             cancelAnimationFrame(raf)
             canvas.remove()
+            fx.remove()
+            dim.remove()
         }
     }, [setMode])
 
