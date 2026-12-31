@@ -106,9 +106,9 @@
     ]
   },
   "TidalRush": {
-    "last": "2026-12-31T04:48:42Z",
-    "found": 1,
-    "note": "scout (SCOUT TIDAL RUSH round 33, #12754, slot a): played as a player - desktop 1280x720 on real keys (attract live, a clean-start 3-lap SUNNY race ridden to the over card, the pop feed's full vocabulary), phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start at a non-button point, fixed-stick gas + steer throws), and a real-time rAF leg (rocket start + hop) for HUD readability judgments - stepped frames freeze the flashPop banner, a harness artifact never to be filed from a T.step() leg; zero pageerrors on every leg. Content-gap sweep vs Wave Race 64: steering-authority law, drafting/tow (TOW_R/TOW_K), TT_COURSES (3 courses), Championship/TT/Stunt modes - all present; found 1 player-visible gap: the landscape sprint-meter collision, round 32's bullet re-filed where parseGaps sees it (round 32's twin sits under ## The handflip - invisible to the picker; its scout note claimed the first Honest gaps section). Measured both short viewports: 844x390 padLift lands the bar (y182-194) on the rider's head (the pad's top edge IS hull height y202); 568x320 lands the lifted stack (y112-124) on the gate/pop/count band (y76-145). Top gap BUILT same session: class seat on short viewports (bottom-28 + w-36; the padLift effect declines to lift at <=500px) - bar in open water y266-278 x350-494 at 844, in the stick/BRAKE/actzone gap y196-208 x212-356 at 568; portrait still lifts 220px and desktop keeps the class seat, both byte-for-byte untouched (measured). Render-only: tidalcheck 759/759, eslint + lint x3 clean, build green; three phone legs zero pageerrors + measured clearance probe at both short sizes. Ruled out by play, not filed: the persistent 'JUMPED THE GUN' banner in stepped frames (flashPop decays only in the rAF render loop - harness artifact), the transient coach chip grazing the 568 bar seat (opacity 0 except during coaching; the stack paints over it), the ~13.6 m/s phone cruise (round 32's driver-deadband ruling, re-confirmed).",
+    "last": "2026-12-31T14:58:52Z",
+    "found": 3,
+    "note": "scout (SCOUT TIDAL RUSH round 34, #12858, slot d): played as a player - desktop 1280x720 on real keys (attract IS the picker; a full 3-lap SUNNY race to the over card; the storm leg with a rocket start and the squall front; BAY SERIES race 1 + sheet + NEXT RACE; TIME TRIAL solo with GATE SPLITS; the STUNT ring run with HANDSTAND pops; couch 2P split), phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start at open water, fixed-stick gas + weave steer, BOOST/BRAKE/HOP faces held, rocket via a thumb-length A hold = 0.917), zero pageerrors on every leg. Content sweep vs Wave Race 64: modes, series table, TT courses/ghosts, stunt clock, tow, couch seats - all present; found 3 player-visible gaps: (1) the couch split right eye rode the start lights blind (P1 own countdown column at 25%, P2 nothing - WR64 shows the signal to both riders and the rocket start is a timed press AT the light); (2) spray reads as confetti at phone scale (hidden-rounds bullet re-confirmed at 390x844); (3) the couch split reads one sea as two liquids (left eye pale teal, right eye deep blue, same frame). Top gap BUILT same session: the split now carries the same dots + GO stamp at 75% (the right eye centre), painted from the same lightPhase in the same frame - render-only, three tidalcouchcheck pins (rect at the eye centre, lit dots in both eyes, GO in both eyes) + the data-hud attrs the P1 column never wore. Gates: tidalcheck 759/759, tidalcouchcheck GREEN, eslint + lint x3, build. Ruled out by play, not filed: the mode-walk direction (ArrowUp-forward is documented intent at the picker and the chips give a direct pick - my driver confusion, not the game); spectate rooms (URL-only by law, untestable offline); the headland fog-eaten relief (#8564 law); a 10 ms synthetic tap missing the rocket window (driver artifact - a thumb-length hold fires).",
     "issues": [
       "#9831",
       "#9868",
@@ -142,7 +142,8 @@
       "#12374",
       "#12432",
       "#12733",
-      "#12754"
+      "#12754",
+      "#12858"
     ]
   },
   "DoubleDragon": {

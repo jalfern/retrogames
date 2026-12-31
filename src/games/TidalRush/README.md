@@ -3494,6 +3494,24 @@ gameplay change; the census and the 11 rung-45 pins are unaffected.
   hash never see a className. Gates: eslint + lint×3 clean, tidalcheck
   759/759, build ✓; zero pageerrors on the three phone legs; measured
   clearance probe at both short sizes.
+- **Spray reads as confetti at phone scale: discrete white specks parked
+  across half the bay instead of one stream knitted to the foam V.** Round
+  34's 390×844 leg (real CDP touch, stick held through a weave) shows the
+  roost as scattered ticks beside the hull — the hidden rounds 4–6 bullet
+  re-confirmed at the size a phone player actually sees: at chase distance
+  on a small screen the droplet columns (#4569's granular sprite, #8760's
+  stitched base, #9884's roost-direction law) still read as stickers dotted
+  on the water, not as one thrown curtain. The 1280×720 storm leg shows the
+  same fan across the bay. The pinned laws shape launch direction and sprite
+  grain; what is missing is the read at distance — the particles never knit
+  into a coherent roost the way WR64's bow wake does.
+- **The couch split reads the same sea as two different liquids.** At
+  1280×720 in a 2P race the left eye paints the water pale teal and the
+  right eye deep blue — same frame, same sea table, same weather (round 34's
+  couch leg). WR64's split keeps one water read per frame; here the seam
+  cuts the bay in half like weather instead of like a split screen. The sim
+  is one sea (the room hashes agree); the divergence is render-tone between
+  the two eye passes.
 
 ## Spectate (#3244 item 2) — no seat, all sea
 
