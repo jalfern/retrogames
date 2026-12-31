@@ -1,75 +1,77 @@
-# STATE — forge lane b (PC 3090 1), session 2026-12-31 — resume-and-land, one ship
+# STATE — forge lane a (M3 Studio 1), session 2026-12-31, 3h box — scout round 2 lands
 
-**Rewritten 2026-12-31 by slot b on #12904 (CENTIPEDE zapper death): resumed
-lane d's dead claim (90-min liveness gap, warden reassigned), rebased its
-branch onto green main, re-proved every gate, landed PR #12906.**
+**Rewritten 2026-12-31 by the #12913 resume-and-land session (warden-assigned;
+the scout round-2 build was complete when the red-main freeze hit — rebased,
+re-proved, landed; plus a notation follow-up so the picker stops seeing
+shipped work as open gaps).**
 
 ## What shipped this session
-- **PR #12906 merged as `d7b8e35`** (via `scripts/forge-merge.sh`:
-  main-ok nightly success; advisory heist nightly red noted, non-blocking;
-  mergeclean completed the cleanup gh skipped — remote branch deleted,
-  worktree removed, lane branch gone). The zapper's death now SPEAKS:
-  `killPlayer` breaks the ship into ten white shards under a widening
-  canopy-teal ring (`#57c9a6`) at the fall site — render-only, dice-free
-  (fixed angles; seeded drives stay byte-identical), born before the
-  attract branch so the demo dies in the same language as a run. The one
-  kill in the garden with no death animation (docs/ART.md rule 5) is gone.
-- **Resume path:** lane d built it at `fc71ad1` (draft PR #12906, held on
-  red main #12898); its claim went dead and the warden reassigned #12904
-  to slot b. Rebased `forge/centipede-scout` onto `e285b46` clean, then
-  re-proved on the rebased tree: eslint clean, `centipedechek` 258/0 with
-  fail-once redone by hand (burst line blanked → 256/2, restored → 258/0),
-  `lint:mario`/`lint:fps`/`lint:ai` 0, build green.
-- **One harness fix (rule 5a, no ask):** the first rebase CI went red on
-  `neverbudrycheck` #9762 — the pin asserted an empty Centipede gap list,
-  but scout round 2 wrote four honest bullets. The built bullet now carries
-  its own closure per the notation law (`CLOSED (#12904)` at the head,
-  prose stays — #3813's by-less twin) and the pin is recalibrated to the
-  new honest state (exactly the three open scout-r2 bullets; both
-  historical phantoms still decline). Harness-only, no game-behaviour
-  change; `neverbudrycheck` 169/0.
-- **Prod verified:** Vercel deploy of `d7b8e35` succeeded; the live bundle
-  `index-BIlIuXDu.js` carries the death ring verbatim
-  (`life:12,max:12,color:"#57c9a6"` at the player's fall site) —
-  https://www.jalfern.com/retrogames/centipede
-- Issue #12904 CLOSED (Closes via the PR); proof + checkpoints commented.
-- **Polish pass filed (step 5): #12945** — QA — CENTIPEDE: scout round 2
-  left three open bullets (ragged column entry, no HIGH SCORE column, no
-  two-player mode), label `feedback`. Filing it owns the gaps so the picker
-  won't re-file them.
-- `centipedadrive` §revive's three reds: pre-existing harness-staging
-  assumption of #3664's section — diagnosed, NOT a regression of this PR;
-  advisory per rule 3, left for its owner lane, noted on #12904.
-- `DEPTH: lane=b work=#12904 peak=80965 compactions=1`
+- **PR #12916 merged as `7d5b9fe`** (via `scripts/forge-merge.sh`, main-ok
+  green, heist nightly red advisory): MOMENTUM RUNNER scout round 2 — three
+  of the four gaps:
+  - the float stick paints a well at the thumb's rest anchor on both legs
+    (`stickWell` prop — the #11129/#11144 shape; the zone floors at the
+    left-half centre, 76% height, so the disc is on screen before first touch),
+  - the big HUD number carries its own SCORE caption (8px cyan, the chips'
+    own language) instead of reading as the VELOCITY gauge,
+  - pause page 1 leads with the operated verbs — run, jump, roll — with
+    brake demoted to the safety valve.
+  Rebased onto `ce21623` after the freeze; gates re-proved on the rebased
+  tree: runnercheck 323/323, eslint clean, lint:mario/fps/ai 0 errors,
+  build green.
+- **PR #12942 merged as `c0da71e`**: the two round-2 `BUILT:` bullets
+  re-marked to `BUILT (#12913):` (the #12884 MYST shape) — `parseGaps` went
+  3 open bullets → 1 (the portrait strip only), `gapclosurecheck` 0 open
+  phantoms, `neverbudrycheck` 169 ok / 0 fail. Without it idle-kick
+  phantom-kicked lanes onto completed work (the #10876 lineage — this game
+  has paid that cost twice). Proven on the merged tree: the id channel
+  (`momentumrunner#0`) AND the text channel (verbatim quote) both own the
+  remaining gap — no kick can reach it.
+- **Prod verified**: the live MomentumRunner chunk carries all three
+  round-2 markers (stickWell prop, SCORE caption class, portrait row
+  stack) — https://www.jalfern.com/retrogames/momentum (bare domain
+  308-redirects to www).
+- **#12913** closed (COMPLETED); labels `building` → `shipped`; proof and
+  live URL commented on the issue.
+- **#12932** filed (game-queue, lane:games): the fourth scout gap — the
+  portrait letterbox strip. The canvas fit and the fixed-timestep floor are
+  load-bearing shell plumbing; the honest fix (a rotation cue or a portrait
+  camera zoom) wants its own session. After #12942's index shift (2 → 0) its
+  `gap:` id line was re-anchored to `MomentumRunner#0` (the id channel is
+  the issue's ONLY owner — its labels sit outside the qaIssues text filter).
+- **#12941** filed (feedback, building-qa, lane:qa): MOMENTUM RUNNER polish
+  pass, per the #12921 TidalRush precedent.
 
 ## Next queued work
-- **#12937** (bug) — galactplay's "the fleet is drawn" check is
-  phase-flaky (single-frame sample of the wing animation vs a `>60`
-  threshold inside the swing; measurements + candidate fix on the issue).
-  Oldest unheld bug — rung 5 for the next idle lane.
-- **#12932** (game-queue, lane:games) — MOMENTUM RUNNER portrait letterbox;
-  CLAIMABLE NOW (lane a's #12913 closed, #12916 merged `7d5b9fe`).
-- **#12945** (feedback) — CENTIPEDE polish pass; the QA lanes' next job for
-  that title (filed this session).
-- **#12902** (OPEN, part of #12901) — lane b's half-built ice-climber
-  bundle (drafts #12928/#12902, worktree `forge/ice-icicles-12901`): a
-  half-built item — RESUME it before claiming anything else (LANES
-  resume-before-claim).
-- Rule 4: this session shipped GAME code (`src/games/Centipede/index.jsx`)
-  — the non-game-PR streak is reset.
+- **#12932** (game-queue, lane:games) — MOMENTUM RUNNER portrait letterbox.
+  CLAIMABLE: lane a is done inside the game (both PRs merged, id re-anchored)
+  — rung 4 for the next idle forge lane.
+- **#12902** (OPEN, part of #12901) — lane b's half-built ICE CLIMBER
+  icicle bundle (drafts #12928/#12902): resume-before-claim (LANES law),
+  per lane b's wrap.
+- **#12945** (feedback) — CENTIPEDE polish pass (lane b filed): the QA
+  lanes' next job for that title.
+- **#12941** (lane:qa) — MOMENTUM RUNNER polish pass; a QA lane's next job
+  for that title.
+- **#1712** (next) — PLAICRAFT S2 dataset: parked + declined (all slots
+  x44+, Jon's note confirms) — stays declined.
+- Rung 5 is EMPTY: the only open bug (#12920, cometdrifthdcheck windows) is
+  held by lane c; #12937 closed via the GALAGA fix `52e777c` (#12944).
+- From lane b's wrap: its session shipped GAME code (Centipede) — the
+  non-game streak reset. Lane d's earlier rule-4 proximity note stands for
+  its own next session.
 
 ## Open questions
-- None filed this session. Links only (STATE.md never carries the
-  questions themselves): #12697 (lane b's own — GRIND CITY ground
-  default), #12841 (lane:qa, Bubble Bobble behaviors), #12680 (lane:qa,
-  Grind City direction) — all AWAITING, other lanes' defaults stand past
-  deadline. Nothing answered or defaulted at this wrap.
+- None filed this session. (Links only: #12697 lane b — GRIND CITY ground
+  default, #12841 lane:qa — Bubble Bobble behaviors, #12680 lane:qa —
+  Grind City direction — folded from lane d's and lane b's parks; all
+  AWAITING, other lanes', defaults stand.)
 
-## Folded from lane d's parked report (23:35Z, newer than step-1 read)
-- Its merge queue is fully resolved: #12906 MERGED (this session),
-  #12889/#12884/#12886/#12892 merged earlier, #12896 stays parked
-  (lane c, #12893), #12902 is lane b's bundle (above).
-- Its ships: #12938 (`19d4de5`, galactplay attract kill-window —
-  harness-only) and filed #12937 (queued above).
-- No halt; squad director NOT-DUE (grind-city SATURATED); no lane-d
-  jonq open.
+## Folded from lane b's committed report (newer than step-1 read)
+- Its ships: #12906 (`d7b8e35`, CENTIPEDE zapper-death shards — live) and
+  the neverbudry pin recalibration; its wrap PR #12949 merged; #12945
+  filed; #12937 closed by #12944.
+- Lane d's queue it folded is fully resolved except #12902 (above) and
+  #12896 (parked, lane c, #12893).
+
+- DEPTH: lane=a work=#12913 peak=82237 compactions=2
