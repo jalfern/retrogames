@@ -140,6 +140,9 @@ if (MUT) {
         // #8775 item 2 — the sheet alpha dies: the ramp flattens to 1 and the
         // compressed far fan scatters back into loose white ticks.
         sheetalpha: { file: 'src/games/TidalRush/art.js', from: 'sp.col[i * 4 + 3] = t <= 0 ? 1 : t >= 1 ? SPRAY_SHEET_GAIN\n                    : 1 + (SPRAY_SHEET_GAIN - 1) * t', to: 'sp.col[i * 4 + 3] = 1', note: 'the distance-domain sheet alpha dies — the roost curtain un-knits back into loose ticks at chase distance (#8775 bullet 2)' },
+        // #12891 — the curtain's throw dies: sections stand vertical, the thrown
+        // arc is gone and the leg's lean-with-age pin goes red
+        roostcurtain: { file: 'src/games/TidalRush/art.js', from: 'const throwD = s.shear * (0.3 + 0.7 * t)', to: 'const throwD = 0', note: 'the roost curtain\'s throw dies — the sheet stands vertical, the thrown arc gone (#12891)' },
         balloonsize: { file: 'src/games/TidalRush/art.js', from: 'size: 0.30, transparent: true, opacity: 0.9', to: 'size: 0.42, transparent: true, opacity: 0.9', note: '#4569 pool size inflated back — near-camera orbs cover the shot' },
         // #5558: rain drops rasterise as square sprites again — the map comes
         // off and each point is an axis-aligned white square once more.
@@ -2951,6 +2954,73 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     sprayStep(sp3, 1 / 60, cam)
     ok('#8775 sheet alpha: a col-less fixture skips the ramp — no crash, life still ages',
         Math.abs(sp3.life[0] - (1 - 1 / 60)) < 1e-6)
+}
+
+// #12891 — ROOST CURTAIN: the thrown sheet under the grain. The roost's four
+// render laws are pinned and correct, but points do not knit at chase distance:
+// 2–8 droplet bursts project to 1–3 px ticks and additive only accumulates where
+// particles overlap, so the bay read as confetti beside a knitted wake ribbon.
+// The curtain is one surface per emission — base on the water at the burst's
+// stitch point, top thrown along the launch and leaning further aft as the arc
+// falls, brightness fading tip-first on the wake's own (1−t)² law — overlapped
+// along the hull's path into one thrown sheet knitted to the foam V, with the
+// grain (#4569/#8760/#9884/#8775) riding on top byte-identical. Camera-less step
+// keeps the world plane (width = the throw's own perpendicular); the browser
+// passes the lens and the width turns to face it. Fixture idiom: hand-built,
+// house-style (#3342) — the THREE mesh itself is browser-only, like makeSpray's.
+{
+    const { curtainPush, curtainStep, curtainClear } = await import('../src/games/TidalRush/art.js')
+    const mkCur = (n) => ({
+        secs: Array.from({ length: n }, () => ({ x: 0, y: 0, z: 0, dx: 0, dz: -1, hw: 0.5, h: 0.8, shear: 1.4, life: 0.68, age: 1e9, b: 0 })),
+        n, cursor: 0,
+        geo: {
+            attributes: {
+                position: { array: new Float32Array(n * 4 * 3), needsUpdate: false },
+                color: { array: new Float32Array(n * 4 * 3), needsUpdate: false },
+            },
+        },
+    })
+    // 1. the root has WIDTH: one section, one step — the base pair spans 2·hw on the water
+    const cu = mkCur(4)
+    curtainPush(cu, 0, 0.02, 0, 0, -1, 1, { hw: 0.8 })
+    curtainStep(cu, 1 / 60)
+    const pos = cu.geo.attributes.position.array
+    const span = Math.hypot(pos[3] - pos[0], pos[5] - pos[2])
+    ok('#12891 the curtain root spans its rail — a 1.6 m stitched sheet, not a point burst',
+        span > 1.5 && Math.abs(pos[1] - 0.02) < 1e-9 && Math.abs(pos[4] - 0.02) < 1e-9,
+        `span=${span}`)
+    // 2. the throw leans WITH AGE: the top pair travels along the launch, further every step
+    const topOff = () => {
+        const p = cu.geo.attributes.position.array
+        return Math.hypot(p[6] - p[0], p[8] - p[2])
+    }
+    const o1 = topOff()
+    for (let i = 0; i < 30; i++) curtainStep(cu, 1 / 60)
+    const o2 = topOff()
+    ok('#12891 the sheet leans further aft as the arc falls — the throw grows with age',
+        o2 > o1 + 0.2 && o1 > 0, `o1=${o1.toFixed(3)} o2=${o2.toFixed(3)}`)
+    // 3. the tip fades: past its life the section carries zero color — additive
+    //    black adds no light, so the dissolve needs no draw-range surgery
+    for (let i = 0; i < 30; i++) curtainStep(cu, 1 / 60)
+    ok('#12891 a dead section carries zero brightness — the dissolve is light, not geometry',
+        Math.max(...cu.geo.attributes.color.array) === 0)
+    // 4. the ring is bounded: pushing past n recycles, never grows
+    const cu2 = mkCur(4)
+    for (let i = 0; i < 9; i++) curtainPush(cu2, i, 0, 0, 1, 0, 1, {})
+    ok('#12891 the section ring recycles — n sections, never n+pushes',
+        cu2.secs.length === 4 && cu2.cursor === 9 % 4)
+    // 5. the reset parks every section dead beside sprayClear (#10005's law, the curtain's twin)
+    curtainClear(cu2)
+    curtainStep(cu2, 1 / 60)
+    ok('#12891 curtainClear parks every section — the next race opens on clean water',
+        Math.max(...cu2.geo.attributes.color.array) === 0)
+    // 6. the cabinet drives the curtain at exactly the three roost emission
+    //    sites, steps it with the lens, and clears it at both resets
+    const jsx = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'TidalRush', 'index.jsx'), 'utf8')
+    const pushes = jsx.match(/curtainPush\(curtains\[c\.id\]/g) || []
+    ok('#12891 the curtain rides the three roost emission sites and steps with the lens',
+        pushes.length === 3 && /curtainStep\(cu, DT, camera\.position\)/.test(jsx)
+        && (jsx.match(/curtains\.forEach\(curtainClear\)/g) || []).length === 2)
 }
 
 // 6d. the two moments (#3351): launch POP and touchdown ABSORB — cosmetic
