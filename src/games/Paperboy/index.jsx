@@ -1291,8 +1291,8 @@ const PaperboyGame = () => {
                     stageLen: STAGES[gs.si].len, stages: STAGES.length, // #10856 gap 2: the harness can walk to the last stage's end
                     pedal: gs.pedal, lives: gs.lives, score: gs.score, streak: gs.streak, papers: gs.papers,
                     delivered: gs.delivered, end: gs.end, keys: { ...keys }, lastDir,
-                    subs: gs.subs, tips: gs.tips,
-                    houses: gs.houses.map((h) => ({ s: h.s, side: h.side, done: h.done, want: h.want, sub: h.sub })),
+                    subs: gs.subs, tips: gs.tips, broken: gs.broken, breakage: gs.breakage,
+                    houses: gs.houses.map((h) => ({ s: h.s, side: h.side, done: h.done, want: h.want, sub: h.sub, broken: h.broken })),
                     bills: gs.bills.map((b) => ({ s: b.s, x: b.x, amt: b.amt, t0: b.t0, tick: gs.tick })),
                     flights: gs.flights.map((f) => ({ x: +f.x.toFixed(1), s: +f.s.toFixed(1), fwd: !!f.fwd })),
                     dogs: gs.dogs.map((d) => ({ s0: d.s0, x: +d.x.toFixed(1), gone: d.gone })),
