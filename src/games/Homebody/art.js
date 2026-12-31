@@ -2237,8 +2237,13 @@ export function drawWingGhost(ctx, geom, ok) {
 // #2135: the spoken-word bubble — the original showed dialogue over the
 // speakers, not just in a log. A cream plate with a tail, wrapped to two
 // lines, fading on the real clock. Sits in world space so it rides the jolt.
+// #12847: the plate used to sit at full cream for 3.4 s of its 4.2 s life,
+// over the plank floor where the paper boy and the residents walk — it hid
+// the action it narrated. The panel's thought log (drawThoughts) carries the
+// same line for 7 s, so the bubble now fades from the first frame: full at
+// the beat (the words land readable), a ghost for the rest of its life.
 export function drawSay(ctx, b) {
-    const a = Math.min(1, b.life / 0.8)
+    const a = Math.min(1, b.life / 0.8) * (0.28 + 0.72 * Math.min(1, b.life / 4.2))
     ctx.font = '9px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     const lines = []; let cur = ''
     for (const w of b.text.split(' ')) {
