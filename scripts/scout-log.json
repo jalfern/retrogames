@@ -428,12 +428,13 @@
     ]
   },
   "Centipede": {
-    "last": "2026-12-21T20:52:00Z",
-    "found": 0,
-    "note": "scout (slot c never-dry kick, #9762): played as a player - attract card, a desktop run on real keys, the staged crawl-floor endgame (side heads emerging on the floor row), a phone-size frame; every one of the seven #9387 gaps reads shipped on screen (clover/hedge formations, wave-ladder column, crawl-floor slide, side-head emergence, the chew ladder); the touch pad hiding on the keyboard start is #290 by design, not a gap. found: 0 player-visible gaps - the written list is spent, one day after round #9387 closed all seven. The picker's KICK CENTIPEDE 0 weak was the stale shot-cap bullet (#9728 shipped the one-dart law an hour earlier; the bullet never closed); closed here per the notation law so the phantom kick stops.",
+    "last": "2026-12-31T19:54:00Z",
+    "found": 4,
+    "note": "scout (SCOUT CENTIPEDE round 2, #12904, slot d): played as a player — attract over the live demo on desktop 1280x720 (demo ticks ~68/s, pixels move), a full run on real keys + the contract clock to GAME OVER at wave 9 (score 7429, three deaths, 13 side-heads, 30 spider bites), staged spider/scorpion/crawl-floor legs, phone 390x844 + 844x390 on touch (tap-to-start, floating stick, FIRE face); zero pageerrors on every leg. Found 4: (1) the zapper's death was heard but never seen — the ship vanished into an empty pad while every enemy kill pops debris (#3620/#3736/#3749) — BUILT same session: ten white shards + a canopy-teal ring (#57c9a6) at the fall site in killPlayer, render-only and dice-free, born before the attract branch so the demo dies in the same language; centipedechek §#12904 five pins, fail-proven by hand, plus a mutant and a centipedadrive browser leg; (2) the column enters ragged — spawnCentipede seats the body off-screen left so the tail trips the wall-bounce law on tick one and drops a row before the player acts (the original enters one whole column); (3) the marquee carries no HIGH SCORE column and the run's best is never remembered (house pattern arcade.<slug>.top since #12594); (4) no two-player mode (the original cabinet shipped alternating 2P; Jon's multiplayer law shapes any build). Bullets 2-4 logged in the README, not built. Ruled out by play, not filed: the spider's roaming band does reach the player strip (sBottom = height-16), the phone pad carries a FIRE face (the button scan missed it — it is not a <button>), the landscape PAD·STICK pill over the playfield is shell chrome (#4646 family), and the pause-overlay stage captures were a harness artifact, not a game surface.",
     "issues": [
       "#9387",
-      "#9762"
+      "#9762",
+      "#12904"
     ]
   },
   "Defender": {
