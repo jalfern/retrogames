@@ -15,6 +15,11 @@
 //   crossings: {s, P, ph, from} — a cart enters the road every P ticks (phase
 //              ph, measured in ticks; at mid pedal that is a house length)
 //              from side ±1, sweeping across.
+//   bundles:   {s, side} — the route's paper resupply (#12763): the original's
+//              mid-route bundles, stacks of papers standing on the public walk
+//              (sim puts them at side * CFG.bundleX) between doorways. Ride
+//              over one and the stack resets to full. Every s is audited clear
+//              of houses, dogs, carts and crates by papercheck's BUNDLES row.
 
 export const STAGES = [
     {
@@ -31,6 +36,10 @@ export const STAGES = [
             { s: 1600, P: 150, ph: 100, from: -1 },
             { s: 3200, P: 135, ph: 75, from: 1 },
             { s: 4800, P: 120, ph: 40, from: -1 },
+        ],
+        bundles: [
+            { s: 760, side: 1 }, { s: 1960, side: -1 },
+            { s: 3360, side: 1 }, { s: 4360, side: -1 },
         ],
     },
     {
@@ -54,6 +63,10 @@ export const STAGES = [
             { s: 3900, P: 130, ph: 91, from: 1 },
             { s: 4800, P: 140, ph: 70, from: -1 },
         ],
+        bundles: [
+            { s: 1050, side: 1 }, { s: 2310, side: -1 },
+            { s: 3390, side: 1 }, { s: 4650, side: -1 },
+        ],
     },
     {
         name: 'IRON HILL', theme: 'night', len: 6000,
@@ -74,6 +87,10 @@ export const STAGES = [
             { s: 2600, P: 125, ph: 60, from: 1 },
             { s: 3800, P: 140, ph: 84, from: -1 },
             { s: 5000, P: 130, ph: 52, from: 1 },
+        ],
+        bundles: [
+            { s: 925, side: 1 }, { s: 2255, side: -1 },
+            { s: 3585, side: 1 }, { s: 5105, side: -1 },
         ],
     },
 ]

@@ -9,7 +9,8 @@
 // build failure) · engine pins (the door window edge, the lean gate, the cart
 // sweep, the dog lunge, the crash ledger, the F-throw, stage clear) · the
 // breakage layer (#12718: non-want doors are targets — smash, pay, never
-// rebuild the streak) · the proven run (all three stages, at MID) · THE SLACK
+// rebuild the streak) · the route's paper resupply (#12763: bundles on the
+// walk reset the stack to full, witnessed through papers) · the proven run (all three stages, at MID) · THE SLACK
 // RULE (every stage re-solved at FULL THROTTLE and at a CRAWL with the door
 // windows 2px tighter per side AND with zero spare papers) · the coach pins
 // (#10841: door 1's window is unchanged with the coach on, and the miss event
@@ -293,6 +294,99 @@ section('BREAKAGE (#12718) — non-want doors are targets, not deliveries')
     }
 }
 
+// ---------------------------------------------------------------- bundles on the walk ----
+section('BUNDLES (#12763) — paper resupply on the walk')
+{
+    // Every stage carries four bundles standing on the walk between doorways
+    // (the original's mid-route resupply), and every s obeys the same law as
+    // the route audit above: clear of the geometry that could steal a
+    // collection — houses, dogs, carts, crates.
+    for (let si = 0; si < STAGES.length; si++) {
+        const st = STAGES[si]
+        ok((st.bundles || []).length === 4, `${st.name}: four bundles on the route (found ${(st.bundles || []).length})`)
+        const houses = houseList(st)
+        for (const b of st.bundles || []) {
+            ok(b.side === 1 || b.side === -1, `${st.name} bundle@${b.s}: side must be ±1`)
+            for (const h of houses) ok(Math.abs(b.s - h.s) >= 40, `${st.name} bundle@${b.s} is too close to house@${h.s}`)
+            for (const d of st.dogs) ok(Math.abs(b.s - d.s0) >= 80, `${st.name} bundle@${b.s} is too close to dog@${d.s0}`)
+            for (const c of st.crossings) ok(Math.abs(b.s - c.s) >= 80, `${st.name} bundle@${b.s} is too close to crossing@${c.s}`)
+            for (const c of st.crates) ok(Math.abs(b.s - c.s) >= 40, `${st.name} bundle@${b.s} is too close to crate@${c.s}`)
+        }
+        // sides alternate — the ride reads left-right-left-right down the walk
+        const sides = (st.bundles || []).map((b) => b.side)
+        ok(sides.every((sd, i) => i === 0 || sd !== sides[i - 1]), `${st.name}: bundle sides must alternate`)
+        // the stack stands on the WALK: outside the road (54), inside the doors (70)
+        ok(Math.abs(CFG.bundleX) > 54 && Math.abs(CFG.bundleX) < 70, `bundleX ${CFG.bundleX} is not on the walk band`)
+    }
+
+    // the collection itself: MAPLE STREET's first bundle (s=760, side +1).
+    // Spend papers first so the reset is observable, ride the walk line over
+    // it, and the deal snaps back to full with a bundle event naming the spot.
+    {
+        const st = STAGES[0]
+        const b = st.bundles[0]
+        const full = st.houseCount + CFG.sparePapers
+        const g = makeGame(0)
+        g.papers = 3
+        g.x = b.side * CFG.bundleX                  // the walk line — safe all the way in
+        const ev = driveCollect(g, b.s + 20, {})
+        ok(ev.some((e) => e.type === 'bundle' && e.s === b.s && e.x === b.side * CFG.bundleX),
+            'riding over a bundle did not fire the bundle event')
+        ok(g.papers === full, `the bundle did not reset the stack to full: papers=${g.papers} (want ${full})`)
+        ok(g.bundles[0].got === true, 'the collected stack was not marked got')
+        // never recollect: ride the same band again — the stack is gone
+        const papers2 = g.papers
+        g.s = b.s - 16
+        const ev2 = driveCollect(g, b.s + 16, {})
+        ok(!ev2.some((e) => e.type === 'bundle'), 'a collected bundle fired twice')
+        ok(g.papers === papers2, 'a second ride over a collected bundle moved the papers')
+        // a miss costs nothing: a fresh ride on the OPPOSITE side passes the
+        // same s with no event and no paper movement
+        const g2 = makeGame(0)
+        g2.x = -b.side * CFG.bundleX
+        const papers3 = g2.papers
+        const ev3 = driveCollect(g2, b.s + 20, {})
+        ok(!ev3.some((e) => e.type === 'bundle'), 'riding the wrong side collected the bundle')
+        ok(g2.papers === papers3, 'a missed bundle moved the papers')
+    }
+
+    // the reset is a CEILING, never a floor: a full stack stays full (papers
+    // only ever move TOWARD full — a throw spends them, a bundle refills)
+    {
+        const st = STAGES[0]
+        const b = st.bundles[0]
+        const g = makeGame(0)
+        const full = g.papers
+        g.x = b.side * CFG.bundleX
+        const ev = driveCollect(g, b.s + 20, {})
+        ok(ev.some((e) => e.type === 'bundle'), 'a full-stack ride did not fire the bundle event')
+        ok(g.papers === full, `a bundle over a full stack changed the count: ${g.papers} vs ${full}`)
+    }
+
+    // the witness hash stays honest WITHOUT a bundle term: two rides on the
+    // IDENTICAL s/x trace — one takes the stack (papers 3 -> full), one meets
+    // it already collected (papers still 3). The only hash input that moves
+    // is `papers`, so a differing hash proves the collection is witnessed
+    // through the economy, not through a bundle term. (A collection over a
+    // FULL stack is a papers no-op by design — papers only ever move TOWARD
+    // full — and the hash is blind to it on purpose: given the hashed s/x
+    // trace, the got flags are a pure function of it.)
+    {
+        const g1 = makeGame(0)
+        const g2 = makeGame(0)
+        g1.papers = 3
+        g2.papers = 3
+        g1.x = STAGES[0].bundles[0].side * CFG.bundleX
+        g2.x = g1.x                            // same trace — only the stack differs
+        g2.bundles[0].got = true               // met it already collected
+        driveCollect(g1, STAGES[0].bundles[0].s + 20, {})
+        driveCollect(g2, STAGES[0].bundles[0].s + 20, {})
+        ok(g1.papers === STAGES[0].houseCount + CFG.sparePapers && g2.papers === 3,
+            'the witness pair did not diverge the way the pin assumes')
+        ok(stateHash(g1) !== stateHash(g2), 'stateHash is blind to a bundle collection')
+    }
+}
+
 // ------------------------------------------------------------------- the proven run ----
 section('THE PROVEN RUN (the attract demo replays exactly this)')
 let proven = null
@@ -327,6 +421,12 @@ section('SLACK RULE — tighter windows, full throttle, a crawl, zero spare pape
     const g = makeGame(0)
     let crashed = 0, t = 0
     while (!g.end && t < proven.script.length + 400) {
+        // this replay measures the ROUTE'S OWN paper count, so the resupply is
+        // off for it: the solver's kerb-hug line (it rides out to ±62 past a
+        // lunging dog) would collect the walk bundles and refill the stack
+        // mid-audit. The bundle mechanic itself is pinned in the BUNDLES
+        // section; emptying before each step keeps this audit about the budget.
+        g.bundles.length = 0
         step(g, proven.script[t] || {})
         for (const e of g.events) if (e.type === 'crash') crashed++
         g.events.length = 0
@@ -778,6 +878,19 @@ if (MUT) {
         const policy = makeCoursePolicy()
         for (let i = 0; i < 3000 && !g.end; i++) step(g, policy(g))
         return g.end === 'course-clear' && g.score === 5550
+    })
+
+    // 12. the grab band collapses — the bundles stand on the walk but riding
+    //     over one collects nothing (the resupply is scenery again, the #12763
+    //     gap re-broken on purpose)
+    mut('bundleGrabS 12 -> 0 (the resupply is scenery)', { bundleGrabS: 0 }, () => {
+        const st = STAGES[0]
+        const b = st.bundles[0]
+        const g = makeGame(0)
+        g.papers = 3
+        g.x = b.side * CFG.bundleX
+        const ev = driveCollect(g, b.s + 20, {})
+        return ev.some((e) => e.type === 'bundle') && g.papers === st.houseCount + CFG.sparePapers
     })
 }
 

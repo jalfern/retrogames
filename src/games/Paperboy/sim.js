@@ -68,6 +68,15 @@ export const CFG = {
     subEcon: true,                        // want-houses convert to subscribers and throw money
     subBonus: 100,                        // extra points for converting a want-house
     tipR: 16,                             // catch radius: |billX - x| and |billS - s| to scoop a bill
+    // The route's paper resupply (#12763, the original's mid-route bundles):
+    // stacks of papers standing on the public walk between doorways. Riding
+    // over one resets the stack to the stage's full deal — a catch, never a
+    // crash, and papers only ever move TOWARD full (a throw spends them; a
+    // bundle refills), so stateHash carries the collection through `papers`
+    // and needs no bundle term: the proven line never touches one, and the
+    // witness hash stays byte-identical.
+    bundleX: 58,                            // the walk band (road ends 54, kerb 56, houses 70)
+    bundleGrabX: 9, bundleGrabS: 12,       // scoop bands — the bills' tipR is the precedent
     billDelay: 10, billFly: 16,           // the throw: a beat of anticipation, then the arc —
                                           // it must land inside ~30 ticks or a hi-pedal boy
                                           // rides past the landing before the money exists
@@ -123,6 +132,7 @@ function loadStage(g, i) {
     g.crates = st.crates.map((c) => ({ ...c }))
     g.dogs = st.dogs.map((d) => ({ ...d, tL: null, x: d.side * 60, gone: false, vx: 0 }))
     g.crossings = st.crossings.map((c) => ({ ...c, launched: [], nextL: c.ph }))
+    g.bundles = (st.bundles || []).map((b) => ({ s: b.s, x: b.side * CFG.bundleX, got: false }))
     g.flights = []
     g.bills = []
 }
@@ -142,6 +152,7 @@ export function makeGame(stageIdx = 0) {
         type: 'route', y: 0, vy: 0, timeLeft: 0,
         end: null, win: false,
         houses: [], crates: [], dogs: [], crossings: [], flights: [], bills: [],
+        bundles: [],
         targets: [], ramps: [], barriers: [],
         cmds: [], events: [],
     }
@@ -338,6 +349,21 @@ export function step(g, inp = {}) {
         }
     }
 
+    // the route's paper resupply (#12763): the original's bundles on the walk.
+    // A stack stands between doorways; riding over it resets the stack to the
+    // stage's full deal — a catch, never a crash, and a miss costs nothing but
+    // the reset. One chance per stack (the route runs one way), and the reset
+    // can only ever RAISE `papers` (a throw spends them), so the proven line
+    // is untouched by them and stateHash needs no bundle term.
+    for (const b of g.bundles) {
+        if (b.got) continue
+        if (Math.abs(g.s - b.s) < CFG.bundleGrabS && Math.abs(g.x - b.x) < CFG.bundleGrabX) {
+            b.got = true
+            g.papers = STAGES[g.si].houseCount + CFG.sparePapers
+            push(g, { type: 'bundle', s: b.s, x: b.x, t: g.tick })
+        }
+    }
+
     // the sweeper: a live cart closes its swept span while it is on the road
     let hurt = false
     for (const c of g.crossings) {
@@ -418,6 +444,7 @@ export function makeCourse() {
         y: 0, vy: 0, timeLeft: COURSE.time,
         end: null, win: false,
         houses: [], crates: [], dogs: [], crossings: [], flights: [], bills: [],
+        bundles: [],
         targets: COURSE.targets.map((t) => ({ ...t, hit: false })),
         ramps: COURSE.ramps.map((r) => ({ ...r, used: false })),
         barriers: COURSE.barriers.map((b) => ({ ...b })),
