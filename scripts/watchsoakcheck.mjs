@@ -30,6 +30,7 @@ import { decidePad as stDecidePad, padToInp as stPadToInp } from '../src/games/S
 import { makeGame as mkMake, step as mkStep, stateHash as mkHash } from '../src/games/MarioKart/sim.js'
 import { decide as mkDecide } from '../src/games/MarioKart/planner.js'
 import { solveGame as pbSolve } from '../src/games/Paperboy/planner.js'
+import { STAGES as pbSTAGES } from '../src/games/Paperboy/levels.js'
 import { makeGame as icMake, stateHash as icHash } from '../src/games/IceClimber/sim.js'
 import { plan as icPlan, BAIL_PER_MOUNTAIN } from '../src/games/IceClimber/planner.js'
 import { buildLevel as icBuild } from '../src/games/IceClimber/levels.js'
@@ -233,10 +234,15 @@ rep.section && rep.section('paperboy')
     const w = pbSolve({})
     const total = w.receipts ? w.receipts.reduce((n, x) => n + x.delivered, 0) : 0
     rep.check('paperboy: the witness route completes', !!w.ok, w.ok ? '' : w.why)
-    rep.check('paperboy: every street delivers papers (delivered predicate, per stage)',
-        w.ok && w.receipts.every((r) => r.delivered >= 20),
-        w.ok ? w.receipts.map((r) => `s${r.si}:${r.delivered}`).join(' ') : '')
-    rep.check('paperboy: the whole round delivers 70+ papers (soak scale)', total >= 70, `delivered ${total} across ${w.receipts?.length} streets`)
+    // #12718: a delivery is a WANT-house paper — the breakage layer turned the
+    // other doors into smash targets, so the soak scale moved from "70+ papers
+    // at doors" to "every subscription the route planted, and the rest smashed"
+    rep.check('paperboy: every street signs every subscription it planted (exact per stage)',
+        w.ok && w.receipts.every((r) => r.delivered === pbSTAGES[r.si].wantCount),
+        w.ok ? w.receipts.map((r) => `s${r.si}:${r.delivered}/${pbSTAGES[r.si].wantCount}`).join(' ') : '')
+    rep.check('paperboy: the whole round signs all subscriptions and smashes the rest (soak scale)',
+        total === w.wantTotal && total + w.broken === 77,
+        `delivered ${total}+${w.broken} smashed across ${w.receipts?.length} streets`)
     const w2 = pbSolve({})
     rep.check('paperboy: witness receipts are reproducible (determinism)',
         JSON.stringify(w.receipts) === JSON.stringify(w2.receipts), `total ${total}`)
