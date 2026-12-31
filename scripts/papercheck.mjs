@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { CFG, XMAX, PEDAL, makeGame, makeCourse, step, stateHash, cartAt, sweepBlock, houseList } from '../src/games/Paperboy/sim.js'
 import { STAGES, COURSE } from '../src/games/Paperboy/levels.js'
+import { makeCoursePolicy } from '../src/games/Paperboy/witness.js'
 import { solveGame } from '../src/games/Paperboy/planner.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -568,6 +569,28 @@ section('THE TRAINING COURSE (#12724)')
         ok(g.end === 'course-clear' && g.win && g.score === 1000 &&
             ev.some((e) => e.type === 'clear' && e.bonus === 1000),
             'finishing clears the course and pays 100 per second left')
+    }
+
+    // THE WITNESS (slice 2): the shipped plan rides the whole course at MID
+    // pedal — every target struck, both wall ramps launched, no lean, no life
+    // spent — and its ending hashes to a pin, so any physics drift turns red.
+    {
+        const runs = [makeCourse(), makeCourse()]
+        const hashes = []
+        for (const g of runs) {
+            const policy = makeCoursePolicy()
+            for (let i = 0; i < 3000 && !g.end; i++) step(g, policy(g))
+            hashes.push(stateHash(g))
+        }
+        const g = runs[0]
+        ok(g.end === 'course-clear' && g.win && g.tick === 1600 && g.s === COURSE.len &&
+            g.timeLeft === 1101 && g.score === 5550 && g.lives === CFG.lives,
+            'the witness clears at tick 1600 with s=3200, 1101 left, score 5550, lives whole')
+        ok(g.targets.every((t) => t.hit) && !g.events.some((e) => e.type === 'lean') &&
+            g.ramps.filter((r) => r.used).map((r) => r.s).join() === '500,2900',
+            'the witness strikes all 15 targets without leaning, using both wall ramps')
+        ok(hashes[0] === hashes[1] && hashes[0] === '92a1d2b1',
+            'the witness is deterministic and pins its ending hash')
     }
 }
 
