@@ -18,8 +18,9 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { CFG, XMAX, PEDAL, makeGame, step, stateHash, cartAt, sweepBlock, houseList } from '../src/games/Paperboy/sim.js'
-import { STAGES } from '../src/games/Paperboy/levels.js'
+import { CFG, XMAX, PEDAL, makeGame, makeCourse, step, stateHash, cartAt, sweepBlock, houseList } from '../src/games/Paperboy/sim.js'
+import { STAGES, COURSE } from '../src/games/Paperboy/levels.js'
+import { makeCoursePolicy } from '../src/games/Paperboy/witness.js'
 import { solveGame } from '../src/games/Paperboy/planner.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -436,6 +437,163 @@ section('COACH (#10841) — door 1 keeps its window with the coach on')
     }
 }
 
+// ------------------------------------------------- the training course ----
+section('THE TRAINING COURSE (#12724)')
+{
+    // determinism: the same script hashes the same at every tick, and both
+    // runs land on the same ending
+    {
+        const a = makeCourse()
+        const b = makeCourse()
+        let same = true
+        for (let i = 0; i < 400 && !a.end && !b.end; i++) {
+            const inp = { pedal: 1, steer: i % 97 === 0 ? 1 : 0, throw: i % 53 === 0 ? -1 : 0 }
+            step(a, inp)
+            step(b, inp)
+            if (stateHash(a) !== stateHash(b)) { same = false; break }
+        }
+        ok(same && a.end === b.end, 'course: two identical scripts hash identically every tick')
+    }
+
+    // the launch law: grounded contact inside the band launches — once, and
+    // the ride over barrier 1 (16 past the ramp) proves the hang clears it
+    {
+        const g = makeCourse()
+        drive(g, 492, { pedal: 1 })
+        const ev = run(g, { pedal: 1 }, 1)
+        ok(g.ramps[0].used && g.y > 0 && ev.some((e) => e.type === 'launch'),
+            'grounded contact on a ramp launches')
+        const ev2 = run(g, { pedal: 1 }, 30)
+        ok(g.y === 0 && g.vy === 0 && g.end === null && !ev2.some((e) => e.type === 'launch'),
+            'the launch lands, does not re-fire, and clears the wall the ramp exists for')
+    }
+
+    // airborne contact does NOTHING — the law, stated negatively
+    {
+        const g = makeCourse()
+        g.s = 1444
+        g.x = -20
+        g.y = 10
+        g.vy = 2
+        run(g, { pedal: 1 }, 1)
+        ok(!g.ramps[1].used && g.events.every((e) => e.type !== 'launch'),
+            'airborne contact with a ramp does not launch')
+    }
+
+    // a target is struck WITH the paper: grounded side throw, +250 a hit
+    {
+        const g = makeCourse()
+        g.s = 298
+        g.x = -20
+        const ev = run(g, { throw: -1 }, 1)
+        ok(g.score === 250 && g.delivered === 1 && g.targets[0].hit &&
+            ev.some((e) => e.type === 'target' && e.pts === 250),
+            'a side throw strikes the target for +250')
+    }
+
+    // ...and a paper released IN THE AIR strikes exactly like a grounded one
+    // (the flights carry no y — the original's air rule is the geometry)
+    {
+        const g = makeCourse()
+        g.s = 698
+        g.x = 8                                // leaning right — the gate for a right throw
+        g.y = 20
+        g.vy = 5
+        run(g, { throw: 1 }, 1)
+        run(g, {}, 3)
+        ok(g.score === 250 && g.targets[1].hit && g.y > 0,
+            'a paper thrown from the air strikes the target too')
+    }
+
+    // a paper that strikes nothing dies at the kerb, costing nothing
+    {
+        const g = makeCourse()
+        g.s = 298
+        g.x = 8                                // a real throw: leaning right, sweeping away
+        run(g, { throw: 1 }, 1)
+        run(g, {}, 20)                         // then coast — one paper, no more
+        ok(g.score === 0 && g.delivered === 0 && g.flights.length === 0,
+            'a paper that strikes nothing dies at the kerb')
+    }
+
+    // papers are unlimited on the course — the count never moves, the hand
+    // is never empty (and never Infinity: JSON snapshot/restore must work)
+    {
+        const g = makeCourse()
+        g.x = 8
+        run(g, { throw: 1 }, 5)
+        const copy = JSON.parse(JSON.stringify(g))
+        ok(g.papers === 0 && g.flights.length === 5 && copy.tick === 5 &&
+            !g.events.some((e) => e.type === 'empty'),
+            'course papers are unlimited and the state survives a JSON round trip')
+    }
+
+    // the clock: expiry ends the day and costs NO life
+    {
+        const g = makeCourse()
+        g.timeLeft = 3
+        const ev = run(g, {}, 3)
+        ok(g.end === 'course-over' && g.timeLeft === 0 && g.lives === CFG.lives &&
+            ev.some((e) => e.type === 'end' && e.why === 'time'),
+            'the clock ending the course costs no life')
+    }
+
+    // a crash ends the day and costs NO life — crash() is never called here
+    {
+        const g = makeCourse()
+        g.s = 1148
+        g.x = 20
+        const ev = run(g, {}, 1)
+        ok(g.end === 'course-over' && g.lives === CFG.lives &&
+            ev.some((e) => e.type === 'end' && e.why === 'crash'),
+            'crashing on the course ends the day and costs no life')
+    }
+
+    // ...but ride over one (y >= h) and it is scenery
+    {
+        const g = makeCourse()
+        g.s = 1148
+        g.x = 20
+        g.y = 15
+        g.vy = -0.5
+        run(g, {}, 2)
+        ok(g.end === null, 'riding over a barrier at height is scenery')
+    }
+
+    // the finish: course-clear, and 100 points per second left (the original)
+    {
+        const g = makeCourse()
+        g.s = COURSE.len - 2
+        g.timeLeft = 600
+        const ev = run(g, {}, 1)
+        ok(g.end === 'course-clear' && g.win && g.score === 1000 &&
+            ev.some((e) => e.type === 'clear' && e.bonus === 1000),
+            'finishing clears the course and pays 100 per second left')
+    }
+
+    // THE WITNESS (slice 2): the shipped plan rides the whole course at MID
+    // pedal — every target struck, both wall ramps launched, no lean, no life
+    // spent — and its ending hashes to a pin, so any physics drift turns red.
+    {
+        const runs = [makeCourse(), makeCourse()]
+        const hashes = []
+        for (const g of runs) {
+            const policy = makeCoursePolicy()
+            for (let i = 0; i < 3000 && !g.end; i++) step(g, policy(g))
+            hashes.push(stateHash(g))
+        }
+        const g = runs[0]
+        ok(g.end === 'course-clear' && g.win && g.tick === 1600 && g.s === COURSE.len &&
+            g.timeLeft === 1101 && g.score === 5550 && g.lives === CFG.lives,
+            'the witness clears at tick 1600 with s=3200, 1101 left, score 5550, lives whole')
+        ok(g.targets.every((t) => t.hit) && !g.events.some((e) => e.type === 'lean') &&
+            g.ramps.filter((r) => r.used).map((r) => r.s).join() === '500,2900',
+            'the witness strikes all 15 targets without leaning, using both wall ramps')
+        ok(hashes[0] === hashes[1] && hashes[0] === 'e48dd411',
+            'the witness is deterministic and pins its ending hash')
+    }
+}
+
 // ------------------------------------------------------------------ mutations ----
 if (MUT) {
     section('MUTATIONS — each MUST turn an honest probe red')
@@ -532,6 +690,24 @@ if (MUT) {
         g.x = nw.side * 20
         run(g, { throw: nw.side }, 12)
         return g.broken === 1 && g.breakage === 75 && g.score === 75
+    })
+
+    // 9. course targets pay nothing — the hit registers but the score does not
+    mut('targetPts 250 -> 0 (targets are scenery)', { targetPts: 0 }, () => {
+        const g = makeCourse()
+        g.s = 298
+        g.x = -20
+        run(g, { throw: -1 }, 1)
+        return g.score === 250 && g.delivered === 1
+    })
+
+    // 10. gravity quadrupled — the ramp's hang is too short to clear the wall
+    //    it exists for, and the honest probe (launch and ride past 530) goes red
+    mut('grav 0.5 -> 2.0 (the ramp cannot clear its wall)', { grav: 2.0 }, () => {
+        const g = makeCourse()
+        drive(g, 492, { pedal: 1 })
+        run(g, { pedal: 1 }, 40)
+        return g.end === null && g.s > 530
     })
 }
 

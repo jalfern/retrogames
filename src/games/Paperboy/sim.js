@@ -28,7 +28,7 @@
 //   that door to count). F hurls one down the lane — the only answer to a dog
 //   that has already lunged into your path.
 
-import { STAGES } from './levels.js'
+import { STAGES, COURSE } from './levels.js'
 
 export const W = 256
 export const H = 224
@@ -71,6 +71,12 @@ export const CFG = {
     billDelay: 10, billFly: 16,           // the throw: a beat of anticipation, then the arc —
                                           // it must land inside ~30 ticks or a hi-pedal boy
                                           // rides past the landing before the money exists
+    // --- the training course (#12724). Additive: the route never reads these.
+    grav: 0.5,                              // course gravity px/tick^2 — hang ~2*power ticks
+    wallS: 8,                               // barrier depth band, +/- s
+    targetS: 6,                             // a paper strikes a target within +/- s of it
+    targetPts: 250,                         // the issue's contract number per target
+    timeBonus: 100,                         // points per second left at the finish (the original)
 }
 
 export const dStep = (s, i) => s.houseBase + i * s.houseStep
@@ -93,12 +99,14 @@ const hash = (str) => {
 // Everything the future can depend on. Two identical scripts must produce
 // identical hashes at every tick; a dropped input must not.
 export function stateHash(g) {
-    let s = `${g.tick}|${g.si}|${g.s}|${g.x}|${g.pedal}|${g.lives}|${g.score}|${g.streak}|${g.papers}|${g.delivered}|${g.missed}|${g.leaned}|${g.scared}|${g.stun}|${g.inv}|${g.end}|${g.broken}|${g.breakage}`
+    let s = `${g.tick}|${g.si}|${g.s}|${g.x}|${g.pedal}|${g.lives}|${g.score}|${g.streak}|${g.papers}|${g.delivered}|${g.missed}|${g.leaned}|${g.scared}|${g.stun}|${g.inv}|${g.end}|${g.broken}|${g.breakage}|${g.type}|${g.y}|${g.vy}|${g.timeLeft}`
     for (const d of g.dogs) s += `|d${d.s0},${d.side},${d.tL ?? -1},${d.x.toFixed(2)},${d.gone ? 1 : 0},${d.vx}`
     for (const f of g.flights) s += `|f${f.x.toFixed(2)},${f.s.toFixed(2)},${f.side},${f.fwd ? 1 : 0},${f.s0.toFixed(2)}`
     for (const b of g.bills) s += `|b${b.x.toFixed(2)},${b.s.toFixed(2)},${b.t0},${b.amt}`
     for (const h of g.houses) s += h.sub ? 'S' : h.broken ? 'B' : h.done ? 'D' : '.'
     for (const c of g.crossings) s += `|c${c.launched.length},${c.nextL}`
+    for (const t of g.targets) s += t.hit ? 'T' : '.'
+    for (const r of g.ramps) s += r.used ? 'R' : '.'
     return hash(s)
 }
 
@@ -131,8 +139,10 @@ export function makeGame(stageIdx = 0) {
         broken: 0, breakage: 0,
         totalHouses: STAGES.reduce((n, st) => n + st.houseCount, 0),
         stun: 0, inv: 0,
+        type: 'route', y: 0, vy: 0, timeLeft: 0,
         end: null, win: false,
         houses: [], crates: [], dogs: [], crossings: [], flights: [], bills: [],
+        targets: [], ramps: [], barriers: [],
         cmds: [], events: [],
     }
     loadStage(g, stageIdx)
@@ -172,6 +182,7 @@ function crash(g, what) {
 // One tick. inp = { steer: -1|0|1, pedal: 0|1|2, throw: null|-1|1|2 }
 export function step(g, inp = {}) {
     if (g.end) return
+    if (g.type === 'course') return stepCourse(g, inp)
     g.tick++
     g.cmds.push({ t: g.tick, i: inp })
     if (g.inv > 0) g.inv--
@@ -373,5 +384,143 @@ export function step(g, inp = {}) {
             g.end = 'win'; g.win = true
             push(g, { type: 'win' })
         }
+    }
+}
+
+// --------------------------------------------------------------------------
+// THE TRAINING COURSE (#12724) — a sibling stage type, not a route: its own
+// state, its own endings, and NO life economy. A crash or the clock ends the
+// day (the original: it "ends the day, but does not result in the loss of a
+// life") — crash() is never called here, so g.lives cannot move. Papers are
+// unlimited on the course (the original's "almost infinite amount"): the
+// throw never touches `papers`, and never Infinity — JSON snapshot/restore
+// cannot copy that. The route's step() branches to here on g.type and the
+// render layer keeps one call site.
+
+function endCourse(g, end, why) {
+    g.end = end
+    g.win = end === 'course-clear'
+    push(g, { type: 'end', end, why, s: g.s, timeLeft: g.timeLeft })
+}
+
+export function makeCourse() {
+    const g = {
+        tick: 0,
+        si: -1,
+        s: 0, x: 0, pedal: 1,
+        type: 'course',
+        lives: CFG.lives,
+        score: 0, streak: 0, best: 0,
+        papers: 0, delivered: 0, missed: 0, leaned: 0, scared: 0,
+        subs: 0, tips: 0,
+        totalHouses: 0,
+        stun: 0, inv: 0,
+        y: 0, vy: 0, timeLeft: COURSE.time,
+        end: null, win: false,
+        houses: [], crates: [], dogs: [], crossings: [], flights: [], bills: [],
+        targets: COURSE.targets.map((t) => ({ ...t, hit: false })),
+        ramps: COURSE.ramps.map((r) => ({ ...r, used: false })),
+        barriers: COURSE.barriers.map((b) => ({ ...b })),
+        cmds: [], events: [],
+    }
+    return g
+}
+
+export function stepCourse(g, inp = {}) {
+    if (g.end) return
+    g.tick++
+    g.cmds.push({ t: g.tick, i: inp })
+
+    g.pedal = inp.pedal === 0 || inp.pedal === 2 ? inp.pedal : 1
+    g.s += PEDAL[g.pedal]
+
+    // the handlebars: bang-bang, exactly STEER per tick, air or ground
+    g.x = Math.max(-XMAX, Math.min(XMAX, g.x + (inp.steer || 0) * CFG.steer))
+
+    // ramps: grounded contact inside the band launches — once per ramp.
+    // Airborne contact does nothing: the launch law, pinned in papercheck.
+    if (g.y === 0 && g.vy === 0) {
+        for (const r of g.ramps) {
+            if (r.used) continue
+            if (Math.abs(g.s - r.s) <= 6 && Math.abs(g.x - r.x) <= r.w / 2) {
+                r.used = true
+                g.vy = r.power
+                push(g, { type: 'launch', s: r.s, x: r.x, power: r.power })
+            }
+        }
+    }
+
+    // vertical: one gravity step per tick; landing resets. This runs the
+    // same tick as a launch, so the first airborne tick is already off the
+    // deck. Fixed-step and deterministic — Math.random stays banned.
+    if (g.y > 0 || g.vy !== 0) {
+        g.vy -= CFG.grav
+        g.y += g.vy
+        if (g.y <= 0) { g.y = 0; g.vy = 0 }
+    }
+
+    // throws: the lean gate is uniform — side throws still need the lean.
+    if (inp.throw === -1 || inp.throw === 1 || inp.throw === 2) {
+        if (inp.throw === 2) {
+            g.flights.push({ x: g.x, s: g.s + 10, s0: g.s + 10, side: 0, fwd: true })
+        } else if (CFG.leanGate && (inp.throw < 0 ? g.x > -LEAN : g.x < LEAN)) {
+            g.leaned++
+            g.streak = 0
+            push(g, { type: 'lean', x: g.x, side: inp.throw })
+        } else {
+            g.flights.push({ x: g.x, s: g.s, s0: g.s, side: inp.throw, fwd: false })
+            push(g, { type: 'throw', side: inp.throw, x: g.x })
+        }
+    }
+
+    // papers in flight: the route's law — sideways at PAPERSPD until the
+    // kerb, or straight down the lane. A target is struck when the paper is
+    // inside its band; a paper released IN THE AIR strikes exactly like one
+    // released on the ground (flights carry no y — the original's air rule
+    // falls out of the geometry, and papercheck pins it).
+    for (let i = g.flights.length - 1; i >= 0; i--) {
+        const f = g.flights[i]
+        if (f.fwd) f.s += 8
+        else f.x += f.side * PAPERSPD
+        let struck = false
+        for (const t of g.targets) {
+            if (t.hit) continue
+            if (Math.abs(f.x - t.x) <= t.w / 2 && Math.abs(f.s - t.s) <= CFG.targetS) {
+                t.hit = true
+                struck = true
+                g.score += CFG.targetPts
+                g.delivered++
+                g.streak++
+                if (g.streak > g.best) g.best = g.streak
+                push(g, { type: 'target', s: t.s, x: t.x, pts: CFG.targetPts })
+                g.flights.splice(i, 1)
+                break
+            }
+        }
+        if (struck) continue
+        if (f.fwd ? f.s > g.s + 170 : (f.side < 0 ? f.x <= -60 : f.x >= 60)) g.flights.splice(i, 1)
+    }
+
+    // barriers: grounded contact inside the band ends the day — no life is
+    // spent. Ride over one (y >= h) and it is scenery.
+    for (const b of g.barriers) {
+        if (Math.abs(g.s - b.s) < CFG.wallS && g.y < b.h && Math.abs(g.x - b.x) < b.w / 2 + 5) {
+            endCourse(g, 'course-over', 'crash')
+            return
+        }
+    }
+
+    // the clock, then the finish line — a tick that is both counts as a
+    // finish (the original's generosity)
+    if (g.s >= COURSE.len) {
+        const bonus = CFG.timeBonus * Math.floor(g.timeLeft / 60)
+        g.score += bonus
+        push(g, { type: 'clear', bonus, timeLeft: g.timeLeft })
+        endCourse(g, 'course-clear', 'finish')
+        return
+    }
+    if (--g.timeLeft <= 0) {
+        g.timeLeft = 0
+        endCourse(g, 'course-over', 'time')
     }
 }
