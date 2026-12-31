@@ -525,12 +525,19 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // by the named-unit closures (the BAY SERIES bullet, round 33's
     // landscape seat) — and pins the new honest state: exactly those two
     // open bullets remain, and no shipped unit is among them.
+    // AMENDED 2026-12-31 (slot a, #12891): the spray/confetti bullet shipped
+    // as a named-unit closure in this very PR — the roost curtain throws one
+    // sheet at chase distance (`CLOSED by #12891` in the README, the decline
+    // law doing its job) — so the `=== 2` snapshot is stale. Same idiom again:
+    // the pin keeps its original law (a shipped bullet never phantom-kicks;
+    // the named-unit closures decline it) and pins the new honest state:
+    // exactly ONE open bullet remains (the couch split), the closed spray
+    // bullet is declined, and no shipped unit is among the open ones.
     const gaps = parseGaps(read('src/games/TidalRush/README.md'))
-    ok(gaps.length === 2
-        && gaps.some((g) => /spray reads as confetti/i.test(g))
+    ok(gaps.length === 1
         && gaps.some((g) => /two different liquids/i.test(g))
-        && !gaps.some((g) => /BAY SERIES|sprint meter rides/i.test(g)),
-        '#6989: parseGaps(TidalRush README) === the two round-34 open bullets — named-unit closures never phantom-kick the never-dry stage')
+        && !gaps.some((g) => /spray reads as confetti|BAY SERIES|sprint meter rides/i.test(g)),
+        '#6989: parseGaps(TidalRush README) === the one round-34 open bullet left — the spray closure declines; named-unit closures never phantom-kick the never-dry stage')
 }
 {
     // #9705: the phantom that re-kicked MARBLE MADNESS gap 0 every tick. The
