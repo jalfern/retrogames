@@ -28,6 +28,7 @@ const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
 const ART_P = PALETTES[STAGES[0].theme]
 const ROAD_RGB = hexToRgb(ART_P.road)
 const GRASS_RGB = hexToRgb(ART_P.grass)
+const EDGE_RGB = hexToRgb(ART_P.edge) // #12723: the road-edge paint vacates the boy mask
 
 const URL = process.env.PB_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/paperboy`
 await requireDevServer(URL)
@@ -107,7 +108,7 @@ await wait(900)
 // band). The spread of the kept samples is reported with the failure so a
 // renderer quirk reads as a number. The boy must be rear-view: taller than wide.
 {
-    const art = await page.evaluate(([roadC, grassC]) => {
+    const art = await page.evaluate(([roadC, grassC, edgeC]) => {
         const cv = document.querySelector('canvas[data-pb-stage]')
         const g = cv.getContext('2d')
         const lumOf = (R, Gc, B) => 0.299 * R + 0.587 * Gc + 0.114 * B
@@ -156,15 +157,33 @@ await wait(900)
         const road = band([110, 119, 128, 137, 146], 96, 64, roadC)
         // grass: five columns near the left edge (no house/tree/cart reaches x=8)
         const grass = band([8, 16, 24, 32, 40], 96, 124, grassC)
-        // the boy's mask: his own colours inside a 24x28 box around the anchor
+        // the boy's mask: his own colours inside a 24x28 box around the anchor,
+        // with the palette's road-edge colour vacating the mask (#12723). The
+        // edge paint #e8e4d8 sits within 16 of the cream target on every
+        // channel, and its AA blends with the road do too — so a boundary line
+        // grazing the box corner used to inflate the bbox to the whole box
+        // (24x28, h/w 1.17) around a perfectly drawn rear-view bike: the
+        // sampling-time phantom the scout measured on BOTH main and its branch
+        // (#12723, stash-proven). A pixel within 16 of the edge colour is
+        // scenery, at any blend — the measured intruders (edge exact, edge AA)
+        // and the cream flowers both vacate. The boy's own cream paper vacates
+        // with them (it sits within 16 of the edge too) and costs no width the
+        // satchel outline does not already carry: measured over 24 attract
+        // samples the fixed mask reads a steady 12-13 x 23-25 (h/w 1.77-2.00)
+        // where the old one wobbled 12-24 wide and failed 2 of 24. The intent
+        // is untouched: a profile-view bike is still wider than tall and still
+        // fails the 1.2 gate below — only scenery leaves, never the sprite.
         const b = window.__paperTest.probe().boy
         const d2 = g.getImageData(Math.round(b.bx) - 12, Math.round(b.by) - 24, 24, 28).data
+        const wearsEdge = (R, Gc, B) =>
+            Math.abs(R - edgeC[0]) <= 16 && Math.abs(Gc - edgeC[1]) <= 16 && Math.abs(B - edgeC[2]) <= 16
         let minX = 99, maxX = -1, minY = 99, maxY = -1
         for (let y = 0; y < 28; y++) for (let x = 0; x < 24; x++) {
             const i = (y * 24 + x) * 4
             const R = d2[i], Gc = d2[i + 1], B = d2[i + 2]
             const is = (t, tol = 16) => Math.abs(R - t[0]) <= tol && Math.abs(Gc - t[1]) <= tol && Math.abs(B - t[2]) <= tol
-            if (is([232, 68, 58]) || is([46, 111, 216]) || is([232, 176, 136]) || is([242, 242, 242]) || is([28, 32, 39]) || is([245, 242, 232])) {
+            if (!wearsEdge(R, Gc, B) &&
+                (is([232, 68, 58]) || is([46, 111, 216]) || is([232, 176, 136]) || is([242, 242, 242]) || is([28, 32, 39]) || is([245, 242, 232]))) {
                 minX = Math.min(minX, x); maxX = Math.max(maxX, x)
                 minY = Math.min(minY, y); maxY = Math.max(maxY, y)
             }
@@ -173,7 +192,7 @@ await wait(900)
             road, grass,
             boy: maxX > 0 ? { w: maxX - minX + 1, h: maxY - minY + 1 } : null,
         }
-    }, [ROAD_RGB, GRASS_RGB])
+    }, [ROAD_RGB, GRASS_RGB, EDGE_RGB])
     // flat paint: no sustained level (spread) and no alternation (edges) in the
     // MEDIAN column of the band. Threshold 5 sits under the old two-tone steps
     // (6.1 road, 9.3 grass) and above renderer rounding. `solid >= 3` means the
