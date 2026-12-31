@@ -446,11 +446,12 @@
     ]
   },
   "SuperMarioClassic": {
-    "last": "2026-12-23T11:55:00Z",
-    "found": 5,
-    "note": "scout (SCOUT SUPER MARIO BROS (ORIGINAL) round 1, #10349, slot d): played as a player - attract on real keys, desktop run on real keys (stomp/coin beats, three deaths into the col-19 goomba, respawn + game-over flow), phone 390x844 (tap-to-start, stick drag, A-face click) and 844x390 landscape, zero pageerrors. Item/enemy tables compared against the cart: no fire flower in either level (every ? coin but four mushroom slots; the pad's A face even said FIRE), 1-2 pipes inert where the cart has four piranha plants (1-1 plant-free is faithful), no Starman, 1-2 ends on a column tripwire not a pipe entry, no red koopa or lifts. Built the top gap same session: fire flower + Fire Mario + bouncing fireballs on the run button, proven live (form fire -> throws capped at 2 -> hit takes fire to small).",
+    "last": "2026-12-31T15:10:00Z",
+    "found": 4,
+    "note": "scout (SCOUT SUPER MARIO BROS (ORIGINAL) round 2, #12861, slot e): played as a player — desktop 1280x720 real keys (attract cycle: plate swaps + cloud drift; a 1-1 mechanics tour: coin block, brick, variable jump measured +62px tap vs +105px hold, stomp +100, shell-kick sweep +400, flag -> 1-2, plants rising/sinking on their pipes, exit-pipe descent -> coda -> win screen) and phone 390x844 + 844x390 on CDP touch (tap-to-start, stick drag +122px, JUMP face apex 75px, RUN face); zero pageerrors on every leg. Found 4: (1) TOP, built same session — a death did not restart the level pristine: the grid mutated in place and loadLevel never restored it, so spent blocks/star slots stayed spent across deaths AND game-over restarts, and big/fire rode through the death (the cart and the sibling's loadRoom(level, false) both restart small and pristine, score/coins carrying) -> buildLevel snapshots the pristine grid; death + resetGame reload with fresh (grid restored, starTaken reopened, Mario small); smccheck [death] section, 9 pins, fail-once proved by dropping fresh (3 red, 18/21 under the mutant, 21/21 restored); (2) no level music — the levels are sfx-only while the house MUSIC table (original work, never a transcription) carries overworld/underground/star beds the sibling synthesizes via audioController.startMusic, which this build never calls; (3) flat stomp/shell scoring — no cart chain 100->200->400->...->1-UP (#9811's stompChain lifts the pitch, never the price); (4) no skid on a turn at speed (no skid state in the code; the cart's signature feel). Ruled out by play, not filed: the goomba deaths during blind chase legs (goombas bounce off the col-128 pipe and walk right at 0.6 px/t — cart law, driver error, four independent probes timed the same 1.2s arrival), the power-up mechanics (mushroom -> big, flower -> fire for small Mario, star — all live in code and pinned by round 1; the probe failures were goomba traffic), and the game-over -> key -> restart flow (it ran the cart's rule exactly — the tour's 'score zeroed' anomaly was the driver walking Mario into the col-19 goomba three times, then a keypress landing on resetGame). Second SuperMarioClassic round.",
     "issues": [
-      "#10349"
+      "#10349",
+      "#12861"
     ]
   },
   "Galaga": {

@@ -1,6 +1,6 @@
-// Gameplay proofs for SUPER MARIO BROS (ORIGINAL)'s 1-2 end gap (#10428).
+// Gameplay proofs for SUPER MARIO BROS (ORIGINAL).
 //
-// Two rules, two proofs, both read straight off the DEV hook:
+// Three rules, three proofs, all read straight off the DEV hook:
 //
 //   1. The red Koopa patrols the island between the lifts and TURNS at its
 //      ledges — it never walks into the pit, never falls (y constant), and
@@ -11,6 +11,9 @@
 //      rider is CARRIED: Mario planted on the left lift stays glued to its
 //      lip through the full descent AND the wrap jump at the bottom — if the
 //      carry were missing he would be left in mid-air over the pit and die.
+//   3. A death restarts the level PRISTINE (#12861, the cart's rule): spent
+//      blocks come back, Mario is small again, score/coins carry — and a
+//      game over restarts a zeroed, pristine 1-1.
 //
 // Usage:
 //   npm run smccheck
@@ -98,6 +101,101 @@ for (let i = 0; i < 36; i++) {
     r.check('[lifts] the right lift ascends', ride[ride.length - 1].lifts[1] < 200,
         `right lift ${seed.lifts[1]} -> ${ride[ride.length - 1].lifts[1]}`)
 }
+
+// ---- 3. a death restarts the level pristine (#12861) -----------------------
+// The cart's rule: dying restarts the level with every block as it was left
+// the factory and Mario small again — while score and coins carry (they
+// reset only on game over, through resetGame). Every step is deterministic,
+// no blind timing:
+//
+//   1-2: bump the mushroom slot (134,9) from below and chase the mushroom
+//        as it walks right — the col 130/131 goombas bounce off the col-128
+//        pipe and trail at 0.6 px/t while Mario moves at 1.54, so the chase
+//        never meets them. Grow big, then warp-drop into the end gap at
+//        x=2433 (right edge 2447, one pixel clear of the col-153 lift at
+//        2448) — a fall death with nothing else in range.
+//   1-1: bump the coin QUESTION (16,9) so a block is spent, fall into the
+//        col 69-70 pit (x=1110 — no ground, no lifts, goombas seconds away),
+//        then bump (16,9) again: the restart restored it, so the coin pays.
+//        A third pit death ends the run — game over, one keypress, and a
+//        zeroed pristine 1-1.
+const fb = () => page.evaluate(() => window.__feedbackInfo())
+const jump = async (holdMs = 280) => {
+    await page.keyboard.down('Space'); await sleep(holdMs); await page.keyboard.up('Space')
+}
+const waitUntil = async (fn, ms = 8000) => {
+    const t0 = Date.now()
+    for (;;) {
+        const p = await probe()
+        if (fn(p)) return p
+        if (Date.now() - t0 > ms) return null
+        await sleep(100)
+    }
+}
+
+// -- 1-2: mushroom -> big, then a clean fall death ---------------------------
+await page.evaluate(() => window.__smcTest.warp(1, 2140))
+await sleep(300)
+await jump()
+await sleep(600)                        // land; the mushroom has emerged, walking right
+await page.keyboard.down('ArrowRight')  // chase: it walks 0.8, Mario 1.54
+const grown = await waitUntil(p => p.marioH === 28, 5000)
+await page.keyboard.up('ArrowRight')
+r.check('[death] the mushroom grows Mario big', !!grown, grown ? '' : 'never reached h=28 in 5s')
+const before = await fb()
+// the fall death: end gap at x=2433, one pixel clear of the col-153 lift
+await page.evaluate(() => window.__smcTest.warp(1, 2433, 60))
+const respawned = await waitUntil(
+    p => p.state === 'play' && p.lives === before.lives - 1 && p.marioH === 16, 9000)
+r.check('[death] a death restarts Mario small — the cart takes the power back',
+    !!respawned, respawned ? `h=${respawned.marioH}` : 'never respawned small within 9s')
+const after = await fb()
+r.check('[death] score and coins carry across the death',
+    after.score === before.score && after.coins === before.coins,
+    `score ${before.score}->${after.score} coins ${before.coins}->${after.coins}`)
+
+// -- 1-1: a spent QUESTION comes back on the restart -------------------------
+await page.evaluate(() => window.__smcTest.warp(0, 248))   // head under (16,9)
+await sleep(300)
+await jump()
+await sleep(400)
+const spent = await fb()
+r.check('[death] the bumped QUESTION pays its coin',
+    spent.coins === after.coins + 1 && spent.score === after.score + 200,
+    `coins ${after.coins}->${spent.coins} score ${after.score}->${spent.score}`)
+// the second death: the col 69-70 pit
+await page.evaluate(() => window.__smcTest.warp(0, 1110, 60))
+const respawned2 = await waitUntil(p => p.state === 'play' && p.lives === spent.lives - 1, 9000)
+const carried = await fb()
+r.check('[death] the restart keeps score/coins and spends a life',
+    !!respawned2 && carried.score === spent.score && carried.coins === spent.coins,
+    `score ${spent.score}->${carried.score} coins ${spent.coins}->${carried.coins} lives ${spent.lives}->${carried.lives}`)
+// the restored block pays again — the grid came back
+await page.evaluate(() => window.__smcTest.warp(0, 248))
+await sleep(300)
+await jump()
+await sleep(400)
+const rebumped = await fb()
+r.check('[death] a death restarts the level pristine — the QUESTION pays again',
+    rebumped.coins === carried.coins + 1, `coins ${carried.coins}->${rebumped.coins}`)
+
+// -- game over: the restart is a pristine 1-1 with zeroed counters -----------
+await page.evaluate(() => window.__smcTest.warp(0, 1110, 60))   // third death
+const over = await waitUntil(p => p.state === 'gameover', 9000)
+r.check('[death] the third death ends the run', !!over, `state=${over && over.state}`)
+await page.keyboard.press('Space')       // any key restarts from game over
+await sleep(400)
+const freshRun = await probe()
+r.check('[death] game over restarts a fresh run — play, lives 3, back on 1-1',
+    freshRun.state === 'play' && freshRun.lives === 3 && freshRun.levelId === '1-1',
+    `state=${freshRun.state} lives=${freshRun.lives} level=${freshRun.levelId}`)
+await page.evaluate(() => window.__smcTest.warp(0, 248))
+await sleep(300)
+await jump()
+await sleep(400)
+const zeroed = await fb()
+r.check('[death] the fresh 1-1 is pristine — the QUESTION pays and the count starts at 1',
+    zeroed.coins === 1 && zeroed.score === 200, `coins=${zeroed.coins} score=${zeroed.score}`)
 
 await page.screenshot({ path: 'scripts/.shots/smccheck.png' }).catch(() => {})
 r.exit(browser)
