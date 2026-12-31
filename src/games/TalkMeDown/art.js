@@ -208,42 +208,48 @@ function drawWireShape(g, x0, y0, x1, y1, color, lit, pulse, sag = 0, tick = 0) 
         g.beginPath(); g.moveTo(x0 + ox, y0 + oy)
         g.bezierCurveTo(x0 + sag + ox, midY + oy, x1 + sag + ox, midY + oy, x1 + ox, y1 + oy)
     }
+    // #12887: the wire IS the round's signal (the manual says "cut the RED
+    // wire"), so at play scale it reads as insulated hardware, not a stroke:
+    // contact shadow, fat casing, a 5px core with a real cylinder (dark right
+    // edge, pale left sheen, 2px each), and a wider lit halo. Look-only —
+    // color + lit are untouched.
     // contact shadow first: everything else sits ON it, so the wire reads as
     // standing proud of the bed instead of pasted on it
-    g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 4
-    path(2, 1)
+    g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 7
+    path(3, 2)
     g.stroke()
     // #3950: casing sheath for dark wires — draw the fat pale path first, the
     // dark core on top, so BLACK keeps a visible silhouette on the dark plate.
     const cs = lit ? P.wireCaseHi[color] : P.wireCase[color]
     if (cs && !pulse) {
-        g.strokeStyle = cs; g.lineWidth = 5
+        g.strokeStyle = cs; g.lineWidth = 8
         path(0, 0)
         g.stroke()
     }
     // lit halo: two rings in the wire's own hue, breathing slow (look-only)
     if (lit && !pulse) {
         const b = 0.5 + 0.5 * Math.sin(tick / 9)
-        g.strokeStyle = P.wire[color] + '22'; g.lineWidth = 8
+        g.strokeStyle = P.wire[color] + '22'; g.lineWidth = 13
         path(0, 0); g.stroke()
-        g.strokeStyle = P.wire[color] + (b > 0.5 ? '40' : '2e'); g.lineWidth = 5
+        g.strokeStyle = P.wire[color] + (b > 0.5 ? '40' : '2e'); g.lineWidth = 8
         path(0, 0); g.stroke()
     }
     g.strokeStyle = lit ? P.wireHi[color] : P.wire[color]
-    g.lineWidth = 3
-    if (pulse) { g.strokeStyle = '#ffffff'; g.lineWidth = 4 }
+    g.lineWidth = 5
+    if (pulse) { g.strokeStyle = '#ffffff'; g.lineWidth = 6 }
     path(0, 0)
     g.stroke()
     if (!pulse) {
-        // cylinder shading: dark right edge, pale left sheen
-        g.lineWidth = 1
-        g.strokeStyle = 'rgba(0,0,0,0.4)'; path(1, 0); g.stroke()
-        g.strokeStyle = lit ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.32)'
-        path(-1, 0); g.stroke()
+        // cylinder shading: dark right edge, pale left sheen — 2px so the
+        // 5px core reads as a rounded insulated body, not a flat line
+        g.lineWidth = 2
+        g.strokeStyle = 'rgba(0,0,0,0.5)'; path(2, 0); g.stroke()
+        g.strokeStyle = lit ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.4)'
+        path(-2, 0); g.stroke()
     }
-    g.lineWidth = 1
+    g.lineWidth = 2
     if (lit) { // filament glow core
-        g.strokeStyle = 'rgba(255,255,220,0.75)'
+        g.strokeStyle = 'rgba(255,255,220,0.85)'
         path(0, 0)
         g.stroke()
     }
@@ -262,15 +268,19 @@ export function drawNeon(g, r, m, cursorSub, pulseWire, tick) {
     // edges, lifted floor, one-pixel lit lip) so the wire sits IN hardware
     // instead of floating on open steel; the bay's middle stops reading as
     // empty paper at play scale. Look-only: the read (color + lit) is untouched.
+    // #12887: beds deepened and widened to carry the thicker wire — the groove
+    // walls read at play scale, so each lane is a machined channel, not a tint.
     for (let i = 0; i < n; i++) {
         const cxw = r.x + 22 + i * Math.floor((r.w - 56) / Math.max(1, n - 1))
-        g.fillStyle = 'rgba(0,0,0,0.38)'
-        g.fillRect(cxw - 6, top + 1, 2, bot - top - 2)
-        g.fillRect(cxw + 5, top + 1, 2, bot - top - 2)
-        g.fillStyle = 'rgba(158,178,205,0.10)'
-        g.fillRect(cxw - 4, top + 1, 9, bot - top - 2)
-        g.fillStyle = 'rgba(255,255,255,0.05)'
-        g.fillRect(cxw - 4, top + 1, 1, bot - top - 2)
+        g.fillStyle = 'rgba(0,0,0,0.55)'
+        g.fillRect(cxw - 8, top + 1, 3, bot - top - 2)
+        g.fillRect(cxw + 6, top + 1, 3, bot - top - 2)
+        g.fillStyle = 'rgba(158,178,205,0.16)'
+        g.fillRect(cxw - 5, top + 1, 11, bot - top - 2)
+        g.fillStyle = 'rgba(255,255,255,0.09)'
+        g.fillRect(cxw - 5, top + 1, 1, bot - top - 2)
+        g.fillStyle = 'rgba(0,0,0,0.35)'
+        g.fillRect(cxw + 5, top + 1, 1, bot - top - 2)
     }
     // terminal strips top and bottom — #5535: real hardware now: a shadow line
     // off each strip, a bright top edge, and a slotted screw at each end so the
@@ -301,26 +311,29 @@ export function drawNeon(g, r, m, cursorSub, pulseWire, tick) {
         // dark skirt — so each anchor reads at play scale instead of a 7x3
         // smudge; the wire screws into hardware at both ends.
         const sag = ((i * 5 + n) % 7) - 3
+        // #12887: the anchor grew with the wire — a 9x5 grommet with a bright
+        // crown and dark skirt, and a 7px solder flare, so each end reads as
+        // the wire screwed into hardware at play scale.
         g.fillStyle = '#6b7078'
-        g.fillRect(x - 3, top + 2, 7, 4)
-        g.fillRect(x - 3, bot - 6, 7, 4)
+        g.fillRect(x - 4, top + 1, 9, 5)
+        g.fillRect(x - 4, bot - 7, 9, 5)
         g.fillStyle = '#9aa0aa'
-        g.fillRect(x - 3, top + 2, 7, 1)
-        g.fillRect(x - 3, bot - 6, 7, 1)
+        g.fillRect(x - 4, top + 1, 9, 1)
+        g.fillRect(x - 4, bot - 7, 9, 1)
         g.fillStyle = '#22252a'
-        g.fillRect(x - 3, top + 5, 7, 1)
-        g.fillRect(x - 3, bot - 3, 7, 1)
+        g.fillRect(x - 4, top + 5, 9, 1)
+        g.fillRect(x - 4, bot - 3, 9, 1)
         // #10271: solder-pad flare where the wire screws into each strip —
         // the anchor reads as a joint on the bar, not a stroke ending on it.
         g.fillStyle = '#b8bec8'
-        g.fillRect(x - 2, top - 1, 5, 2)
-        g.fillRect(x - 2, bot - 1, 5, 2)
+        g.fillRect(x - 3, top - 1, 7, 2)
+        g.fillRect(x - 3, bot - 1, 7, 2)
         g.fillStyle = 'rgba(0,0,0,0.4)'
-        g.fillRect(x - 2, top + 1, 5, 1)
-        g.fillRect(x - 2, bot + 1, 5, 1)
+        g.fillRect(x - 3, top + 1, 7, 1)
+        g.fillRect(x - 3, bot + 1, 7, 1)
         if (w.cut) { // severed: two stubs + dangling end
             const midY = (top + bot) / 2
-            g.strokeStyle = P.wire[w.color]; g.lineWidth = 3
+            g.strokeStyle = P.wire[w.color]; g.lineWidth = 5
             g.beginPath(); g.moveTo(x, top + 2); g.quadraticCurveTo(x - 4 + sag, midY - 16, x - 3, midY - 6); g.stroke()
             g.beginPath(); g.moveTo(x + 1, bot - 2); g.quadraticCurveTo(x + 6 + sag, midY + 4, x + 5, midY + 10); g.stroke()
             g.lineWidth = 1
