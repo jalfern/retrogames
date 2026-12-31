@@ -403,6 +403,17 @@ const CentipedeGame = () => {
         const playerAlive = () => respawnAt < 0
 
         const killPlayer = () => {
+            // #12904 (scout round 2) — THE DEATH SPEAKS: every other kill in
+            // the garden pops debris (#3620 burst, #3736 sprout ring, #3749
+            // husk halves), but the zapper's own death was sound-only — the
+            // ship vanished into an empty pad for the whole second of
+            // darkness. The fall site now breaks into the ship's white shards
+            // under a ring of its own canopy teal (#57c9a6), render-only and
+            // dice-free like every burst in this garden (fixed angles, no
+            // rand — seeded drives stay byte-identical). Born before the
+            // attract branch so the demo dies in the same language as a run.
+            burst(state.player.x, state.player.y, '#ffffff', 10)
+            state.fx.push({ ring: 1, x: state.player.x + 8, y: state.player.y + 8, life: 12, max: 12, color: '#57c9a6' })
             // #3632 — the death: a static burst, the zapper's engine winding
             // all the way down, and a low thud to land it (three layers, ours).
             audioController.playNoise(0.18, 0.22)

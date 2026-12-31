@@ -369,6 +369,25 @@ console.log('#3632 sound grammar: the munch law and layered cues')
         'audio law: every cue rides audioController (no raw WebAudio in the game)')
 }
 
+// ------------------------------ scout r2: the zapper's death speaks (#12904) ----
+// The garden's juice grammar speaks for every enemy kill; the player's own
+// death was sound-only. These pins hold the death pop: shards at the fall
+// site, the canopy-teal ring, no dice, and the attract demo in the same
+// language as a real run.
+console.log("the zapper's death is seen, not just heard (#12904)")
+{
+    const src = readFileSync('src/games/Centipede/index.jsx', 'utf8')
+    const km = src.match(/const killPlayer = \(\) => \{[\s\S]*?\n        \}/)
+    ok(!!km, 'killPlayer is findable for the death-pop audit')
+    ok(!!km && /burst\(state\.player\.x, state\.player\.y, '#ffffff', 10\)/.test(km[0]),
+        'the zapper breaks into white shards at the fall site (#12904)')
+    ok(!!km && /ring: 1, x: state\.player\.x \+ 8, y: state\.player\.y \+ 8, life: 12, max: 12, color: '#57c9a6'/.test(km[0]),
+        'the canopy-teal ring marks the fall site (#12904)')
+    ok(!!km && !/rand\(/.test(km[0]), 'the death pop draws no dice — seeded drives stay byte-identical')
+    ok(!!km && km[0].indexOf('burst(') > -1 && km[0].indexOf('burst(') < km[0].indexOf('if (isAttractMode)'),
+        "the attract demo's zapper dies in the same language as a real run")
+}
+
 // ------------------------------------------------ #3664 revival (#revive) ----
 // Wikipedia (arcade article, Gameplay, verbatim): "The Bug Blaster is destroyed
 // when hit by any enemy, after which any poisonous or partially damaged
@@ -1020,6 +1039,9 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['#9554: the full cap keeps the teal skin (the violet ladder is gone)', I,
             `4: { cap: '#a86cf5', dark: '#6f3fc0', lite: '#d9c2ff' }`,
             `4: { cap: '#2fd6c3', dark: '#17988a', lite: '#a6f5ec' }`],
+        ['#12904: the zapper\'s death never speaks (no shards at the fall site)', I,
+            `burst(state.player.x, state.player.y, '#ffffff', 10)`,
+            `void 0 // the shards`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

@@ -322,3 +322,40 @@ identical seeded drives answer identically including what was seen en route.
   number; `centipedechek` §#9554 pins the constant and the fire site (mutant:
   the cap reverts to 3). The common account was right and the port was wrong
   — the bare `< 3` let three darts ride the screen at once.
+
+### Scout round 2 (2026-12-31, slot d) — played as a player
+
+Attract over the live demo on desktop 1280x720 (the demo ticks at ~68/s and
+its pixels move), a full run on real keys plus the contract clock to GAME OVER
+at wave 9 (score 7429, three deaths, 13 side-heads emerged, the spider took 30
+bites), staged spider / scorpion / crawl-floor legs, and phone 390x844 +
+844x390 on touch (tap-to-start, floating stick, FIRE face). Zero page errors
+on every leg. Four player-visible bullets:
+
+- **The zapper's death is heard but never seen.** Every other kill in the
+  garden pops debris and digits (#3620, #3736, #3749), but the player's own
+  death — the game's loudest moment — leaves the pad empty for the whole
+  second of darkness: no shards, no flash, no ring, just sound and a blank
+  strip. docs/ART.md rule 5 asks for a death animation; ours is the one kill
+  with none, and a player re-orients after every death instead of watching it
+  land.
+- **The column enters ragged — its tail trips the left wall before the wave
+  begins.** `spawnCentipede` seats the head at width/2 with the body trailing
+  to x=-32, so the last segments start off-screen and meet the wall-bounce
+  law on tick one: they drop a row and flip while the head still rides right,
+  and the wave opens with the tail already a row down and heading back out.
+  The original's centipede enters from the top as one whole column (ten 16px
+  segments fit the 224px field; the machine's exact seat x is UNVERIFIED, but
+  a tail that starts off-screen trips before the player acts). The attract
+  demo enters the same way.
+- **The marquee carries no HIGH SCORE column and the run's best is never
+  remembered.** SCORE is live on the strip; HI is absent, and a 7,429 run
+  evaporates when the tab closes. The cabinet keeps the machine's best across
+  runs, and the shelf's house pattern has since #12594 (`arcade.<slug>.top`,
+  SpaceInvaders / Asteroids): load once at mount, draw-side only, attract
+  never writes.
+- **No two-player mode.** The original cabinet shipped alternating two-player
+  (the Wikipedia infobox lists Modes: single-player, multiplayer); ours is
+  single-seat only. Jon's multiplayer law (2026-10-11 — CPU opponent default,
+  two players a desktop keyboard option, no second on-screen touchpad) shapes
+  any build; filed here as the missing mode, not built.
