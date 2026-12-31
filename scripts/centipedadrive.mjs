@@ -239,6 +239,26 @@ rep.check('§bite: the staged world stays alive — bugs fight each other, not c
 await page.keyboard.press('?') // un-pause
 await new Promise((r) => setTimeout(r, 120))
 
+// ---- #12904 scout r2: the zapper's death speaks in the live browser ----
+// Stage a death through the DEV hook on a parked clock (one driver), then
+// audit the juice layer: the fall site pops shards + ring (pops counts the
+// fx layer) and the run loses exactly one life.
+await page.keyboard.press('?') // park the rAF loop — one driver
+await new Promise((r) => setTimeout(r, 120))
+const deathPop = await page.evaluate(() => {
+    window.__game.reset(4242)
+    const before = window.__game.state().pops
+    window.__cTest.hurt()
+    window.__game.step({}, 1)
+    const after = window.__game.state()
+    return { before, after: after.pops, lives: after.lives, done: after.done }
+})
+rep.check("#12904: the zapper's death pops shards + ring in-browser (the fx layer grows)",
+    deathPop.after > deathPop.before && deathPop.lives === 2 && !deathPop.done,
+    JSON.stringify(deathPop))
+await page.keyboard.press('?') // un-pause
+await new Promise((r) => setTimeout(r, 120))
+
 // ---- the drawn world shows the menagerie (canvas is not blank, sprites paint) ----
 await page.evaluate(() => window.__game.reset(4242))
 await page.evaluate(async () => { for (let i = 0; i < 500; i++) window.__game.step({}, 1) })
