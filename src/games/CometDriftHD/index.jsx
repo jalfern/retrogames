@@ -1018,6 +1018,12 @@ export default function CometDriftHD() {
         let camA = g.karts[0].a
         let camLift = 0
         let shake = 0
+        // #12885: peak-hold witness — the audit grades the shake the spin
+        // FIRED (held from spin start), not a post-first-tick sampling
+        // window: the crash shake decays x0.86/tick from 16, so a window
+        // landing ~6 ticks deep reads the same real shake below any fixed
+        // gate (measured on one M5 machine: 4.8 portrait vs 2.3 landscape).
+        let shakePeak = 0
         // #1690: LINK chain callout state (set from the sim's link event)
         // #8535: every payer counts — the field's chain pays get their own
         // sky-band readout; the twin names each pay, and unnamed the hunt is
@@ -1641,6 +1647,10 @@ export default function CometDriftHD() {
             tmpF.set(fx0, 0, fz0)
             tmpR.crossVectors(tmpF, UP).normalize()
             if (shake > 0.05) {
+                // #12885: hold the peak this tick applied — every shake source
+                // (spin 16, bump 7, rival tier/link) passes through here on
+                // the tick it fires, before the decay below.
+                if (shake > shakePeak) shakePeak = shake
                 const s = shake * 0.55
                 // #9866: the aspect-scaled shake — the lateral jitter spends
                 // the seat's own budget in a narrow slit (measured: shake 13.8
@@ -3861,14 +3871,14 @@ export default function CometDriftHD() {
                     // pinned so the tick's camera is exactly (cx, cz)
                     k.x = sx; k.y = sy; k.a = p.a; k.v = 0; k.spinT = 0; k.boostT = 0
                     k.hint = j; k.idx = j
-                    camA = p.a; fovK = 0; crestK = 0; dipK = 0; shake = 0
+                    camA = p.a; fovK = 0; crestK = 0; dipK = 0; shake = 0; shakePeak = 0
                     return { ok: true, id: e.id, off: e.off, side: e.side, seat: [Math.round(sx), Math.round(sy)], cam: [Math.round(cx), Math.round(cz)], wallLat: Math.round(wallLatAt(j, e.side)) }
                 }
                 return { ok: false, tried }
             },
             fx: () => {
                 const P = g.karts[0]
-                return { sparks: sparks.aliveCount, dust: dust.aliveCount, streaks: streaks.aliveCount, driftT: P.driftT, charge: Math.round(P.charge), boostT: P.boostT, spinT: P.spinT, shake: Math.round(shake * 10) / 10, v: P.v }
+                return { sparks: sparks.aliveCount, dust: dust.aliveCount, streaks: streaks.aliveCount, driftT: P.driftT, charge: Math.round(P.charge), boostT: P.boostT, spinT: P.spinT, shake: Math.round(shake * 10) / 10, shakePeak: Math.round(shakePeak * 10) / 10, v: P.v }
             },
             fxChain: () => ({ mode: chainMode, pipeline: !!post, bloom: bloomGain.value, radial: Math.round(radialAmt.value * 1000) / 1000, backend: backendName }),
             bloom2d: () => ({ mode: chainMode, on: BLOOM2D_ON && chainMode === 'bloom-2d', discs: bloomDiscsLast, frames: bloomFrames, minLuma: BLOOM2D_MIN_LUMA,
@@ -3957,7 +3967,7 @@ export default function CometDriftHD() {
                         // pinned so the tick's camera is exactly the seat pose
                         k.x = sx; k.y = sy; k.a = p.a; k.v = 0; k.spinT = 0; k.boostT = 0
                         k.hint = i; k.idx = i; k.wpress = 0
-                        camA = p.a; fovK = 0; crestK = 0; dipK = 0; camLift = 0; shake = 0
+                        camA = p.a; fovK = 0; crestK = 0; dipK = 0; camLift = 0; shake = 0; shakePeak = 0
                         return { ok: true, i, side, lat: Math.round(lat), wallLat: Math.round(wl), seat: [Math.round(sx), Math.round(sy)] }
                     }
                 }
@@ -3993,7 +4003,7 @@ export default function CometDriftHD() {
                 const p = TRACK.pts[j]
                 k.x = pose.x; k.y = pose.y; k.a = pose.a; k.v = 0; k.spinT = 0; k.boostT = 0
                 k.hint = j; k.idx = j; k.wpress = 0
-                camA = pose.a; fovK = 0; crestK = 0; dipK = 0; camLift = 0; shake = 0
+                camA = pose.a; fovK = 0; crestK = 0; dipK = 0; camLift = 0; shake = 0; shakePeak = 0
                 const n = surfaceAt(pose.x, pose.y, j)
                 return { ok: true, which, i: j, seat: [Math.round(pose.x), Math.round(pose.y)], surf: n.surf, trackA: Math.round(p.a * 100) / 100 }
             },
@@ -4001,7 +4011,9 @@ export default function CometDriftHD() {
             // helper: spinT + the spin event on the sim's channel) — the next
             // rendered frame consumes the event, so the crash shake rides the
             // real path, not forceSpin's silent spinT.
-            spinNow: () => { spin(g.karts[0], g, 'repro', null); return g.karts[0].spinT },
+            // #12885: the peak-hold window opens HERE — the held peak belongs
+            // to the spin this call fires, never a previous one's leftover.
+            spinNow: () => { shakePeak = 0; spin(g.karts[0], g, 'repro', null); return g.karts[0].spinT },
             kartWorld: () => {
                 const m = kartMeshes[0].m
                 return { pos: [m.position.x.toFixed(2), m.position.y.toFixed(2), m.position.z.toFixed(2)],
