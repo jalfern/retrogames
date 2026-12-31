@@ -44,6 +44,10 @@ const rects = (page) => page.evaluate(() => {
         // P2 chip. Solo must carry exactly one (the chip is unmounted);
         // the split carries two, one per eye.
         boost: r('[data-hud="boostwrap"]'), p2boost: r('[data-hud="p2boostwrap"]'),
+        // #12858 scout round 34: the start lights in BOTH eyes — the split
+        // gives P2's eye its own countdown column at 75% (the right eye's
+        // centre); solo must carry none (the column is unmounted with the seat).
+        p2count: r('[data-hud="p2count"]'),
     }
 })
 const hit = (a, b) => a && b && !(a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y)
@@ -136,6 +140,25 @@ try {
     // carries the second bar inside the RIGHT eye. Two bars in the split.
     ok('split sprint bar in left eye', R.boost && R.boost.right < seam && Math.abs(centre(R.boost) - eyeC) < 4, R.boost ? `bar ${R.boost.x.toFixed(0)}-${R.boost.right.toFixed(0)} centre ${centre(R.boost).toFixed(0)} want ${eyeC.toFixed(0)} seam ${seam.toFixed(0)}` : 'no bar')
     ok('split carries a second bar in the right eye', R.p2boost && R.p2boost.x > seam, R.p2boost ? `x ${R.p2boost.x.toFixed(0)} seam ${seam.toFixed(0)}` : 'no P2 bar')
+    // #12858 scout round 34: the right eye reads the START LIGHTS too. The
+    // countdown column was P1's alone, so P2 timed the rocket start by ear;
+    // the split now carries the same dots and GO stamp at 75% — one law,
+    // two eyes. Rect, lit-dot and GO-window legs, in the same frame order.
+    const eyeC2 = R.layer ? R.layer.x + (R.layer.w * 3) / 4 : NaN
+    ok('split lights ride the right eye', R.p2count && R.p2count.x > seam && Math.abs(centre(R.p2count) - eyeC2) < 4, R.p2count ? `centre ${centre(R.p2count).toFixed(0)} want ${eyeC2.toFixed(0)} seam ${seam.toFixed(0)}` : 'no P2 lights')
+    const dotsLit = await page.evaluate(() => {
+        const b = (sel) => { const el = document.querySelector(sel); return el ? getComputedStyle(el).backgroundColor : null }
+        return { p1: b('[data-hud="countDot0"]'), p2: b('[data-hud="p2countDot0"]') }
+    })
+    ok('split countdown lights both eyes', /255, 95, 95/.test(dotsLit.p1 || '') && /255, 95, 95/.test(dotsLit.p2 || ''), JSON.stringify(dotsLit))
+    await page.waitForFunction(() => window.__tidalTest.probe().t > 1.6, { timeout: 8000 })
+    await wait(200)
+    const goBoth = await page.evaluate(() => {
+        const t = (sel) => { const el = document.querySelector(sel); return el ? el.textContent : null }
+        const o = (sel) => { const el = document.querySelector(sel); return el ? +getComputedStyle(el).opacity : null }
+        return { t1: t('[data-hud="countText"]'), t2: t('[data-hud="p2countText"]'), o1: o('[data-hud="count"]'), o2: o('[data-hud="p2count"]') }
+    })
+    ok('split GO reads in both eyes', goBoth.t1 === 'GO' && goBoth.t2 === 'GO' && goBoth.o1 === 1 && goBoth.o2 === 1, JSON.stringify(goBoth))
 
     // --- #10615 feed leg: the P2 bar is LIVE-fed from seat 1's boost — the
     //     place hook writes the meter and the chip's bar must read it back
