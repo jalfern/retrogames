@@ -556,8 +556,13 @@ export function tickSim(g, pad = {}) {
     const dt = DT
 
     // — inputs —
-    const up = !!(pad.up || pad.y > 0.25)
-    const down = !!(pad.down || pad.y < -0.25)
+    // The store's sign law (#12710): the analog y is SCREEN space — the touch
+    // stick's stickVec and the gamepad's stickFromAxes both publish NEGATIVE
+    // for up, and onePad's own quantizer reads that law (up: y < −dead). Read
+    // it backwards and every down drag climbs (up wins the vyTarget ternary),
+    // dive — and with it the winch gate's altitude — is unreachable.
+    const up = !!(pad.up || pad.y < -0.25)
+    const down = !!(pad.down || pad.y > 0.25)
     const turn = clamp((pad.right ? 1 : 0) - (pad.left ? 1 : 0) + (pad.x || 0), -1, 1)
     const motor = !!pad.a
 

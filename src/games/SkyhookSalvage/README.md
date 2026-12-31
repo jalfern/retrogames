@@ -785,3 +785,58 @@ climb was a probe artifact (stale held keys), not a game law.
 SCORE), reload (the attract card shows TOP), fly a worse run and die (TOP shows
 without the tag), localStorage key read back; eslint, `skyhookcheck` and the
 build stay green.
+
+## The stick knows up from down (scout round 2, #12710)
+
+The rung-6 scout round played the game as a player again — a 9-minute desktop
+run on real keys with a ~150 ms state probe (attract live at 60.5 tick/s, the
+run started, the pause rules card up and down, the strike fuse on its cadence
+forty-odd times, a sea death leg to the SPLASHDOWN card and a restart from it),
+and a phone leg at 390×844 on trusted CDP touches (tap-to-start, stick drags,
+the WINCH face held with a second thumb). Two player-visible gaps, one built
+this session and one recorded open below. Found: 2.**
+
+The big one is the stick's vertical sign. The touch stick and the gamepad
+publish the analog vector in SCREEN space — `virtualDir.stickVec` returns
+`y = ny·push` with `ny = (clientY − zone centre)/mag` (thumb BELOW the centre
+is positive), `gamepadMap.stickFromAxes` passes W3C `axes[1]` through (stick UP
+= −1), and onePad's own quantizer reads that law (`up: y < −dead`). This game's
+`simTick` read the opposite — `pad.y > 0.25` as up — so every down drag
+climbed (up wins the `vyTarget` ternary) and dive was unreachable: the phone
+leg measured a drag-down at **+11.25 m of climb**, and from the y=42 start the
+winch gate (`alt < WINCH_ALT 40`) could never open. On the default phone pad
+and on gamepad analog the game was unplayable — you could survey, and nothing
+else. **Built this session (#12710):** `sim.js` and the DEV tick hook read the
+store's law (negative y = up); `skyhookcheck` §22 pins it from both ends — the
+drags a thumb makes, the analog band under the quantizer, the keyboard law
+untouched, the hook source-pinned — plus the `dive-sign` mutant. Fail-once
+proof: 4 red before the fix, 260/260 green after, mutant caught.
+
+- **OPEN — the over-screen re-seeds the dead run. When a run dies, the loop's
+  attract branch (which has no screen check) sees `gs.done` and replaces the
+  dead game with a fresh `ATTRACT_SEED` game, autopiloting it behind the over
+  card: the chase camera snaps (`camInit = false`), the wreck field rebuilds,
+  and the bottom HUD strip keeps painting the demo's live telemetry under the
+  death card — ALT, HDG, SALV and SPD move while the card says you just
+  splashed down. It also makes `state()` and the harness feedback state report
+  a fresh game (hull 100, `done: false`) while `screen === 'over'`, so a QA
+  bot reading the dead run's state gets the next demo's. The re-seed is right
+  for attract ("A done attract sim re-seeds" — the comment's own words) and
+  wrong for over: the card should sit over the graveyard it just made, with
+  the strip frozen at the death values.
+
+**Honest gaps after this:** the sign fix is per-game — a future title reading
+`pad.y` has to read the store's law, and only Skyhook is pinned to it; and the
+gamepad analog was equally broken and rides the same fix (one law, one pin).
+The over-screen re-seed stays open. Ruled out by play, not filed: the pause
+overlay (works — the rules card and RESUME button; the probe's "PAUSED" text
+detection was wrong, the shot shows the card), the strike cadence (on
+schedule), the attract demo (live, 60.5 tick/s), the restart from the over
+card, the over card's own content (title, killer line, score/area/seed, TOP),
+the pad geometry at 390×844 (WINCH face 84×84 under the thumb, stick zone
+180×180, both readable) and the landscape layout.
+
+**Pins:** `skyhookcheck` §22 (six assertions) and the `dive-sign` mutant;
+browser proof — the phone leg's drag-down dives and the touch bot winches a
+wreck on the stick alone; eslint, the three scoped lint gates and the build
+stay green.

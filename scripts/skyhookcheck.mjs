@@ -299,6 +299,9 @@ if (MUT) {
         // #6965: the ring's depth test returns — the strike tell hides under
         // the hull again on close-and-low strikes (the §21 pin goes red).
         striketell: { file: 'src/games/SkyhookSalvage/index.jsx', from: 'depthWrite: false, depthTest: false, fog: false', to: 'depthWrite: false, fog: false', note: "the warn ring's depth test returns — the strike tell hides under the hull again" },
+        // scout round 2 (#12710): the stick's vertical sign reverts — a down
+        // drag climbs again and the §22 pins go red.
+        'dive-sign': { from: 'const up = !!(pad.up || pad.y < -0.25)', to: 'const up = !!(pad.up || pad.y > 0.25)', note: 'the stick reads up as down again — dive unreachable' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -2628,6 +2631,47 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
         src.includes('const ringOn = ringOnFrame(stNow, gs.sea, t, gs.storm, camera, tmpV,') &&
         src.includes('const rim = ringOn ? null : rimTell('),
         'the strike chevron must defer to the ring\'s visible extent')
+}
+
+// — 22. the stick knows up from down (scout round 2, #12710) —
+// The phone leg dragged the stick DOWN and climbed 11.25 m: the touch stick
+// and the gamepad publish the analog vector in SCREEN space — virtualDir's
+// stickVec returns y = ny·push with ny = (clientY − zone centre)/mag (the
+// thumb BELOW the centre is POSITIVE), gamepadMap's stickFromAxes passes W3C
+// axes[1] through (stick UP = −1), and onePad's own quantizer reads that law
+// (up: y < −dead). Skyhook's simTick read the opposite — `pad.y > 0.25` as
+// up — so every down drag climbed (up wins the vyTarget ternary) and dive was
+// unreachable: from the y=42 start the winch gate (alt < WINCH_ALT 40) could
+// never open and the game was unplayable on the default phone pad. The fix
+// reads the store's law; this section pins it from both ends — the sim's
+// answer to the drags a thumb actually makes, and the DEV tick hook's mapping
+// (source-pinned, §13(d)'s precedent: index.jsx needs JSX, plain Node cannot
+// import it).
+{
+    const drag = (pad, seconds) => {
+        const g = makeGame(42)
+        const y0 = g.ship.y
+        const n = Math.round(seconds * 60)
+        for (let i = 0; i < n && !g.done; i++) tickSim(g, pad)
+        return g.ship.y - y0
+    }
+    ok('dive-sign: a DOWN drag dives (the thumb below the zone centre)',
+        drag({ y: 1, down: true }, 1.5) < -2, 'the sim still reads pad.y > 0 as climb — the inverted-y law is live')
+    ok('dive-sign: an UP drag climbs',
+        drag({ y: -1, up: true }, 1.5) > 2, 'the sim still reads pad.y < 0 as dive')
+    ok('dive-sign: the analog-only feed dives and climbs (the DEV tick hook\'s shape)',
+        drag({ y: 1 }, 1.5) < -2 && drag({ y: -1 }, 1.5) > 2, 'analog-only pad.y reads inverted')
+    ok('dive-sign: the analog band under the quantizer dives/climbs (0.3 < DIR_DEAD)',
+        drag({ y: 0.3 }, 1.5) < -2 && drag({ y: -0.3 }, 1.5) > 2, 'the 0.25-0.35 band reads inverted')
+    ok('dive-sign: the keyboard law is untouched (digital fields alone)',
+        drag({ down: true }, 1.5) < -2 && drag({ up: true }, 1.5) > 2, 'the fix moved the keyboard law')
+    {
+        const src = readFileSync(join(root, 'src/games/SkyhookSalvage/index.jsx'), 'utf8')
+        ok('dive-sign: the DEV tick hook reads the store law too',
+            src.includes('up: !!(pad.up || pad.y < -0.25)') &&
+            src.includes('down: !!(pad.down || pad.y > 0.25)'),
+            "index.jsx's tick hook must map pad.y with the store's sign (negative = up)")
+    }
 }
 
 console.log(`\nskyhookcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
