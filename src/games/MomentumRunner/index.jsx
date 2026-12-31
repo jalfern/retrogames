@@ -1973,7 +1973,16 @@ const MomentumGame = () => {
                         <span className="text-[8px] tracking-[0.25em] text-cyan-200/70 font-mono">VELOCITY</span>
                         <div className="w-28 h-2.5 bg-black/60 overflow-hidden border border-cyan-300/30"><div ref={setHud('meter')} className="h-full" style={{ width: '0%' }} /></div>
                     </div>
-                    <span className="text-2xl font-black text-white tracking-wider" style={{ textShadow: '0 0 14px rgba(102,246,255,0.8)' }}><span ref={setHud('score')}>00000</span></span>
+                    {/* scout r2 (#12913): the score number carried no label of its
+                        own and sat hard against the VELOCITY meter, so the HUD read
+                        as "VELOCITY 00400" — the reward signal misread as speed. The
+                        caption rides in the chips' own language (8px cyan, same
+                        tracking) above the number, and the column keeps the portrait
+                        row stack (#10785) intact. */}
+                    <span className="flex flex-col items-end">
+                        <span className="text-[8px] tracking-[0.25em] text-cyan-200/70 font-mono">SCORE</span>
+                        <span className="text-2xl font-black text-white tracking-wider" style={{ textShadow: '0 0 14px rgba(102,246,255,0.8)' }}><span ref={setHud('score')}>00000</span></span>
+                    </span>
                 </div>
                 <div ref={setHud('toast')} data-toast="1" className="absolute inset-x-0 top-[30%] text-center text-amber-200 font-mono font-bold text-2xl tracking-[0.3em] transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 16px #fa0' }} />
             </div>
@@ -2013,7 +2022,12 @@ const MomentumGame = () => {
             )}
 
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'MOMENTUM RUNNER')} onResume={handleResume} />}
-            <VirtualControls visible={play && !paused} />
+            {/* scout r2 (#12913): the float stick's zone is the invisible left half —
+                a thumb has no anchor on a game whose whole verb is "hold right."
+                Opt into the shared stick well (#11144/#11129 shape): the zone floors
+                at the thumb's rest anchor, so the steering verb finally has a place
+                to live. Same opt-in the shelf's steering games already carry. */}
+            <VirtualControls visible={play && !paused} stickWell />
         </div>
     )
 }
