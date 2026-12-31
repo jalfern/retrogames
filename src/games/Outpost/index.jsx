@@ -42,6 +42,20 @@ const POSE = {
     eat: { frames: ['.', ','], col: '#ffd23e' },
 }
 
+// Hunger ramp (#12770): the climb to starvation used to be invisible — the
+// red tint fired only at hunger 100, the exact tick a dwarf either eats or
+// starts its 40-tick countdown. The @ now warms through two bands on the way
+// up (amber from 40, hot from 70), keeps the peak red, and flickers alarm-red
+// while the starve countdown runs. Render-side only: HUNGER_TICK, STARVE_MAX
+// and the eat diversion are the sim's, and stay untouched.
+const hungerInk = (hunger, starve, tick) => {
+    if (starve > 0) return tick % 20 < 10 ? '#ff2626' : '#ff8a70'
+    if (hunger >= CFG.HUNGER_MAX) return '#ff5d5d'
+    if (hunger >= 70) return '#ff6f42'
+    if (hunger >= 40) return '#ff9e4a'
+    return null
+}
+
 // Depth for the rock field (#4396): a wide cool value-ramp plus a proximity
 // halo. The grain stays a pure function of the tile index; the halo band is a
 // pure function of the cave layout (Chebyshev BFS from open ground through
@@ -404,12 +418,13 @@ const OutpostGame = () => {
                 const g = byTile.get(k)
                 if (g) {
                     g.n++
-                    if (d.hunger >= CFG.HUNGER_MAX) g.hungry = true
+                    if (d.hunger > g.hunger) g.hunger = d.hunger
+                    if (d.starve > g.starve) g.starve = d.starve
                     if (d.carryFood || d.carryOre) g.carry = true
                     if (!g.walker && d.act === 'walk') g.walker = d
                     if (!g.worker && d.act === 'work') g.worker = d
                 } else byTile.set(k, {
-                    n: 1, hungry: d.hunger >= CFG.HUNGER_MAX, carry: !!(d.carryFood || d.carryOre),
+                    n: 1, hunger: d.hunger, starve: d.starve, carry: !!(d.carryFood || d.carryOre),
                     walker: d.act === 'walk' ? d : null, worker: d.act === 'work' ? d : null,
                 })
             }
@@ -422,7 +437,7 @@ const OutpostGame = () => {
                     : ((gs.tick + k) % 48 < 24 ? 0 : -1)
                 ctx.fillStyle = 'rgba(4, 6, 10, 0.5)'
                 ctx.fillRect(x * CW + 4, y * CH + CH - 5, CW - 8, 2)
-                ctx.fillStyle = g.hungry ? '#ff5d5d' : g.carry ? '#ffd23e' : '#f2f5ff'
+                ctx.fillStyle = hungerInk(g.hunger, g.starve, gs.tick) || (g.carry ? '#ffd23e' : '#f2f5ff')
                 ctx.fillText('@', x * CW + CW / 2, y * CH + CH - 7 + bob)
                 if (g.worker) {
                     const pose = POSE[g.worker.workKind]
@@ -725,10 +740,12 @@ const OutpostGame = () => {
                 </div>
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/4 text-center text-amber-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #f60' }} />
                 {/* #10494 gap 2: the legend carries the play-scale tints, so a
-                    stranger maps every worker without the footer row: white @ is
-                    a dwarf at rest, gold @ is hauling, red @ is hungry (the sim's
-                    own priority order). The cyan pile-digit stays the depot's ink
-                    — outpostplay pins it (README: "a cyan count-digit"). */}
+                    stranger maps every worker without the footer row. #12770:
+                    the climb reads now — amber @ is warming (hunger 40+), hot
+                    orange from 70, red @ is hungry at the peak, and a
+                    flickering red @ is inside the starve countdown (the sim's
+                    own priority order). The cyan pile-digit stays the depot's
+                    ink — outpostplay pins it (README: "a cyan count-digit"). */}
                 {/* #12766 scout r2: in landscape the pad clusters own the bottom
                     corners (d-pad left, T/A right) and the one-line legend ran
                     under both — the glyph map hid behind the buttons. Below lg
@@ -736,7 +753,7 @@ const OutpostGame = () => {
                     the free middle band; portrait (above the pad) and desktop
                     (no pad) are untouched. */}
                 <div data-op-legend="1" className="absolute inset-x-0 bottom-2 portrait:[bottom:calc(0.5rem+var(--vcpad-h,0px))] max-lg:landscape:mx-auto max-lg:landscape:max-w-[25rem] text-center font-mono text-[11px] leading-4 text-white/70" style={{ textShadow: '0 1px 0 #000, 0 0 6px #000' }}>
-                    <span style={{ color: '#f2f5ff' }}>@</span> dwarf · <span style={{ color: '#ffd23e' }}>@</span> haul · <span style={{ color: '#ff5d5d' }}>@</span> hungry · <span style={{ color: '#7ddc5d' }}>o</span> crop · <span style={{ color: '#ffd23e' }}>&gt;</span> beacon · <span style={{ color: '#2f9e44' }}>*</span> bush · <span style={{ color: '#d8b23e' }}>%</span> ore · <span style={{ color: '#4ad7ff' }}>&amp;</span> depot · <span style={{ color: '#ff7d5d' }}>x</span> dig
+                    <span style={{ color: '#f2f5ff' }}>@</span> dwarf · <span style={{ color: '#ffd23e' }}>@</span> haul · <span style={{ color: '#ff9e4a' }}>@</span> warming · <span style={{ color: '#ff5d5d' }}>@</span> hungry · <span style={{ color: '#7ddc5d' }}>o</span> crop · <span style={{ color: '#ffd23e' }}>&gt;</span> beacon · <span style={{ color: '#2f9e44' }}>*</span> bush · <span style={{ color: '#d8b23e' }}>%</span> ore · <span style={{ color: '#4ad7ff' }}>&amp;</span> depot · <span style={{ color: '#ff7d5d' }}>x</span> dig
                 </div>
             </div>
 
