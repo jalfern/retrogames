@@ -990,6 +990,16 @@ const TenDeepGame = () => {
                 else if (e.type === 'victory') { audioController.playSweep(500, 1600, 0.7, 'square', 0.08); say(e.boss ? '' : 'BATTLE WON') }
                 else if (e.type === 'pickup') { audioController.playTone(880, 0.09, 'square', 0.05); say('A POTION!') }
                 else if (e.type === 'spring') { audioController.playSweep(240, 640, 0.4, 'sine', 0.06); say('THE SPRING RESTORES YOUR POWER') }
+                // #12893 — the spring's refusals were silent: a full-MP party pressing
+                // USE on a visible spring (springFull), the step onto one (seeSpring),
+                // and USE on bare floor (nothing) all read as a dead button, while every
+                // other refusal in the deeps has a voice (doorLocked, broke, noBreathers).
+                // These three answer now. seeSpring fires on EVERY step onto a spring
+                // (the tile persists until drunk), so it stays a whisper — a toast there
+                // would be noise; the whisper is the honest "still water here".
+                else if (e.type === 'springFull') { audioController.playTone(95, 0.09, 'triangle', 0.05); say('THE SPRING KEEPS ITS CHARGE — THE THIRSTY COME FIRST') }
+                else if (e.type === 'seeSpring') { audioController.playTone(330, 0.03, 'sine', 0.016) }
+                else if (e.type === 'nothing') { audioController.playTone(72, 0.05, 'triangle', 0.04) }
                 // #11034 — the plate fires under the rear of the column: a dry
                 // snap, a shake, and the tile is inked on the automap from here
                 // on (hidden until sprung — the ink is earned, never given).

@@ -385,16 +385,18 @@ npm run dev && npm run tendeepplay   # headless Chrome, real key events,
   purse/ledger/holder pins went red (10348 -> three FAILs), restored.
   Behaviour pins: one shot, no re-step coin, clone carries and shares nothing,
   hash rides, worth regenerates identically (10348/10348).
-- **THE SPRING'S REFUSALS ARE SILENT** (scout round 2, #12866 — logged, not
-  built): a player standing on a visible spring with a full-MP party and
-  pressing USE (`springFull`), or merely WALKING onto one (`seeSpring`), or
-  pressing USE on bare floor (`nothing`) gets no toast and no sound — the
-  shimmering pool reads as a dead button exactly when the game means "the
-  spring keeps its charge for the thirsty". Every other refusal in the deeps
-  has a voice (`doorLocked`, `broke`, `noBreathers`, `spellDry`); these three
-  event types have no handler in the shell's event switch. A player-visible
-  readability gap: one `say` + a dull tone on `springFull`, a whisper on
-  `seeSpring`, and the run is honest about its own water.
+- ~~THE SPRING'S REFUSALS ARE SILENT~~ **CLOSED by #12893** (scout round 2,
+  #12866): the deeps' three silent refusals answer now. USE on a visible
+  spring with a full-MP party (`springFull`) books a dull tone and the
+  company's word — `THE SPRING KEEPS ITS CHARGE — THE THIRSTY COME FIRST` —
+  so the shimmering pool stops reading as a dead button exactly when the game
+  means it; the step onto a spring (`seeSpring`, which fires on EVERY step,
+  the tile persisting until drunk) is a whisper, tone-only like the house
+  `walk`/`walkBlocked`/`empty`; bare-floor USE (`nothing`) lands a subtle
+  thud — the button is not dead, the floor is just floor. Shell-only: three
+  handlers in `index.jsx · handleEvents`, the house voice, the sim already
+  emitting all three. tendeepcheck carries three source pins (#1708) — kill
+  a handler and the deeps go silent again, red (10351/10351).
 - **AT PHONE LANDSCAPE THE STAGE COLLAPSES TO A STAMP** (scout round 2,
   #12866 — logged, not built; shell-adjacent): at 844x390 the letterbox
   reserves the pad band and the stage letterboxes to a ~235x170 strip — the
