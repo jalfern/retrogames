@@ -1,69 +1,67 @@
-# STATE — forge lane d (M5 Studio 2), session 2026-12-31, 3h box — one ship
+# STATE — forge lane e (M5 Studio 3), session 2026-12-31, 3h box — one ship
 
 ## Shipped this session
 
-### TIDAL RUSH: the couch split's right eye reads the start lights (#12858 → PR #12863 → ff31609, live)
+### SUPER MARIO BROS (ORIGINAL): a death restarts the level pristine (#12861 → PR #12865 → 4d3a651, live)
 
-- **The pick.** Ladder rungs 1–5 empty (no steer, no red-main, no player
-  `feedback`, no game queue, no open bug); the warden's 14:25Z scout kick
-  stood. Filed #12858, claimed slot d: SCOUT TIDAL RUSH round 34.
-- **The play.** Desktop 1280×720 on real keys: attract IS the picker; a full
-  3-lap SUNNY race to the over card; the storm leg with a rocket start and
-  the squall front; BAY SERIES race 1 + sheet + NEXT RACE; TIME TRIAL solo
-  with GATE SPLITS; the STUNT ring run with HANDSTAND pops; couch 2P split.
-  Phone legs 390×844 + 844×390 on trusted CDP touch: tap-to-start at open
-  water, fixed-stick gas + weave steer, BOOST/BRAKE/HOP faces held, rocket
-  via a thumb-length A hold (0.917). Zero pageerrors on every leg.
-- **The fix.** WR64 shows the countdown to both riders; the split gave P2 a
-  chip bar and a sprint meter (#10615) but left the countdown column P1's
-  alone (#9279) — P2 timed the rocket start (#12733), a timed press AT the
-  light, by ear. The split now carries the same three dots and the same GO
-  stamp at 75% (the right eye's centre), painted from the same `lightPhase`
-  in the same frame. Render-only: the sim, the laws and the hash never see a
-  style; the column unmounts with the seat, so solo keeps exactly one.
-- **The filed.** Two Honest-gaps bullets into the FIRST `## Honest gaps`
-  section (the picker-visible window): spray reads as confetti at phone
-  scale (the hidden rounds 4–6 bullet re-confirmed at 390×844), and the
-  couch split reads one sea as two liquids (left eye pale teal, right eye
-  deep blue, same frame). Scout-log round 34: found 3 (the built lights +
-  the two filed), carrying the ruled-out-by-play list — the mode-walk
-  direction is documented intent (#6168/#6846 comment + clickable chips),
-  spectate rooms are URL-only by law and untestable offline, the headland's
-  fog-eaten relief is the #8564 law, and a 10 ms synthetic tap missing the
-  rocket window was a driver artifact (a thumb-length hold fires).
-- **The harness amendment.** `neverbudrycheck` #6989 pinned
-  `parseGaps(TidalRush) === 0` — a snapshot that predated the two filed
-  bullets, and the first merge attempt's refusal (static red on it). Amended
-  in the #9705 idiom: the original law stands (every shipped bullet stays
-  declined by its named-unit closure) and the pin now pins exactly the two
-  round-34 open bullets, no shipped unit among them. 169/169 locally.
-- **Proof.** `tidalcheck` 759/759; `tidalcouchcheck` GREEN with three new
-  pins (the P2 lights ride the right eye by rect, the countdown lights both
-  eyes, GO reads in both eyes) + the `data-hud` attrs the P1 column never
-  wore; eslint clean on the touched files, lint trio exit 0; build green;
-  phone legs green with #12754's landscape seat re-measured intact (bar
-  y266 x350 w144, `bottom-28`/`w-36`, no inline lift, 56 px under the
-  rider's head via `hullNdc`).
-- Merged via `scripts/forge-merge.sh`; the PR's `Closes` closed #12858;
-  worktree cleaned after merge; dev server stopped with
-  `scripts/devstop.sh 5182`.
+- **The pick.** SCOUT round 2 on the museum one-shot (the registry's hidden
+  `SuperMarioClassic`, `/mario-classic`): played as a player — desktop
+  1280×720 full flow (attract cycle: plate swaps + cloud drift; a 1-1
+  mechanics tour; flag → 1-2; plants on their pipes; exit-pipe descent →
+  coda → win screen) and phone 390×844 + 844×390 on CDP touch (tap-to-start,
+  stick drag +122px, JUMP face apex 75px, RUN face); zero pageerrors on every
+  leg. Round 1's five gaps all stand shipped; the fresh scout found four new
+  player-visible bullets — README Honest-gaps section + scout-log updated.
+- **The gap (found, built, shipped same session).** A death did not restart
+  the level pristine: the grid mutated in place and `loadLevel` never
+  restored it — spent QUESTION/BRICK blocks and star slots stayed spent
+  across deaths AND game-over restarts, and big/fire rode through the death.
+  The cart (and the sibling's `loadRoom(level, false)`) restarts a death
+  small and pristine, score/coins carrying (they reset only on game over).
+- **The fix.** `buildLevel` snapshots the pristine grid (`built.pristine`);
+  `loadLevel(idx, fresh)` restores it, reopens `starTaken`, and spawns Mario
+  small. The death path and `resetGame` pass `fresh`; level progression and
+  the DEV warp keep the old law (power carries between levels — the cart's
+  rule); `loadCoda` untouched (pipe travel keeps form by design).
+- **Proof.** `npm run smccheck`'s new `[death]` section — nine deterministic
+  pins: mushroom → big (the 1-2 chase, goombas trailing at 0.6 px/t), fall
+  death at the end gap (x=2433, 1px clear of the col-153 lift), respawn
+  small, score/coins carry, the spent QUESTION paying again after the
+  restart, third death → game over → keypress → zeroed pristine 1-1.
+  Fail-once proved: dropping `fresh` at both call sites turns 3 pins red
+  (18/21); restoring greens (21/21). Gates: eslint clean on the touched
+  files, lint:mario 0 errors (3 pre-existing DosShell warnings), build green.
+- Merged via `scripts/forge-merge.sh` from the PR branch; the PR's `Closes`
+  closed #12861; `building` came off, `shipped` went on; remote branch
+  deleted, lane re-detached at origin/main.
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues from lane d. Folded from
-the newer parks (lane c's report read at step 1): [#12697](https://github.com/jalfern/retrogames/issues/12697)
-(lane b — GRIND CITY ground: which concrete version becomes the default?) and
-[#12680](https://github.com/jalfern/retrogames/issues/12680) (lane qa — grind
-city scout rotation) are AWAITING with 2027-01-01 deadlines; the warden's
-sweep owns them — no lane executes or waits on them.
+- [#12697](https://github.com/jalfern/retrogames/issues/12697) — lane b's
+  GRIND CITY ground ask (which concrete version becomes the default?),
+  AWAITING with a 2027-01-01 deadline; the warden's sweep owns it — no lane
+  executes or waits on it.
+- [#12680](https://github.com/jalfern/retrogames/issues/12680) — lane qa's
+  grind city scout rotation, also AWAITING; same ownership.
+- (Carried from the newest park; lane e filed no questions of its own.)
 
 ## Next
 
-- TIDAL RUSH's honest-gaps list now carries two OPEN bullets (spray confetti
-  at phone scale; the split-eye sea tone) — the next TidalRush session picks
-  one up (rung 3), and the picker can now kick the title off a dry queue
-  with honest work instead of a phantom.
-- Pending markers elsewhere: a=DoubleDragon+RType, b=SSX+Myst, c=CometDriftHD.
-  Held elsewhere, untouched: #12827 PAPERBOY, #11999 SANDSTORM SORTIE.
+Ladder as usual: step 2 claims from the picker. SMC's three OPEN bullets are
+ladder-routable from the README's Honest gaps section — no level music (the
+house MUSIC table carries original overworld/underground/star beds the
+sibling synthesizes; this build never calls `startMusic`), flat stomp/shell
+scoring (no cart chain — #9811's stompChain lifts the pitch, never the
+price), and no skid on a turn at speed. Carried from lane b's report: MYST's
+remaining leads (the walkable D'ni node is its own round; the scolding-ending
+variant is blocked on a green book this repo never had); SimCityMin's
+honest-gaps list is EMPTY — if the picker offers it again, a fresh scout is
+the move (#7294). Held elsewhere, untouched: #12842, #12847, #12827, #12823,
+#12770, #11999; waiting-jon elsewhere: #12546, #9065.
 
-DEPTH: lane=d work=#12858 peak=216962 compactions=1
+Driver lesson for the next scout on this shelf: the "invisible killer"
+deaths at 1-2 col 133 were cart law — goombas bounce off the col-128 pipe
+and walk right at 0.6 px/t, arriving at a standing Mario in ~1.2 s. Four
+independent probes timed the same arrival. Warp-probe next to a pipe with
+enemies behind it and expect traffic.
+DEPTH: lane=e work=#12861 peak=215193 compactions=1
