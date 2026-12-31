@@ -3473,6 +3473,27 @@ gameplay change; the census and the 11 rung-45 pins are unaffected.
   untouched, only the pixels inside each sprite changed. Pinned by 4 tidalcheck
   pins (profile shape, needle collapse, no `Math.random` in the bake, pooled-draw
   wiring) + mutants `rainsquare`/`rainribbon`.
+- ~~**On a landscape phone the sprint meter rides the pad lift onto the hero**~~
+  **BUILT (#12754, scout round 33, same session).** Round 32 filed this under
+  the handflip section where the picker could not see it — its scout note
+  claimed the first Honest gaps section, and it never landed there. Measured
+  at both short sizes this round: at 844×390 the padLift seat lands the bar
+  (y182–194, x294–550) on the rider's head — the pad's top edge IS hull
+  height (y202) — and at 568×320 the lifted stack (y112–124) lands on the
+  gate/pop/count band (y76–145). The stack now keeps a class seat on short
+  viewports instead of the lift: `[@media(max-height:500px)]:bottom-28 w-36`
+  puts the bar in open water at 844 (y266–278, x350–494 — 44 px under the
+  hull, inside the pad's centre gap: stick ends x192, BRAKE starts x550) and
+  in the stick/BRAKE/actzone gap at 568 (y196–208, x212–356 — 10 px under the
+  hull, 20 px over BRAKE, 14 px left of the A/B zone); the padLift effect
+  declines to lift at ≤500 px so no inline style overrides the seat. This is
+  the fix round 32 asked for — the bar yields to a place that is not the read
+  surface, no new lift. Tall viewports never fire the media query: portrait
+  still lifts 220 px and desktop keeps the class seat with no pad, both
+  byte-for-byte untouched (measured). Render-only — the sim, the laws and the
+  hash never see a className. Gates: eslint + lint×3 clean, tidalcheck
+  759/759, build ✓; zero pageerrors on the three phone legs; measured
+  clearance probe at both short sizes.
 
 ## Spectate (#3244 item 2) — no seat, all sea
 
@@ -3616,15 +3637,16 @@ one leg; the #6513 re-press leg's sign moved with the flip.
   three mutants (`rocketflat`/`rocketany`/`rockethold`) proven red; organic
   leg 6.42 m/s vs 3.67 clean at GO+0.5 s, P1 at 2 s, "ROCKET START — MAX
   POWER" on the pop row. Engine note above.
-- **On a landscape phone the sprint meter rides the pad lift onto the hero**
+- ~~**On a landscape phone the sprint meter rides the pad lift onto the hero**
   — on a 390 px-tall viewport the stack's `padLift` (#9141) lifts the bottom
   band into mid-frame and the boost bar lands on the hull and rider it
   describes: the round-32 scout frame shows the cyan bar crossing the rider's
   head at cruise, exactly the seconds a player reads the bar to decide a
-  sprint. #9141 yielded the LEGEND plate on short viewports; the bar rode the
-  stack up with it. OPEN — the fix wants the bar to yield to a place that is
-  not the read surface (a top-band seat, or fade-with-the-bar's-own-charges),
-  not another lift.
+  sprint.~~ **SHIPPED by scout round 33 (#12754, same session).** The bar
+  yields to a class seat on short viewports (`bottom-28` + `w-36`, and the
+  padLift effect declines to lift at ≤500 px) instead of another lift;
+  measured clear at 844×390 and 568×320. Filed in the first Honest gaps
+  section where the picker reads it.
 
 ## Honest gaps
 
@@ -6026,14 +6048,19 @@ the GO tick.
   mutants proven red by their own pins, 759/759 green; organic leg: clock
   0.617 at GO+0.5 s, 6.42 m/s vs 3.67 clean, P1 at 2 s, toast on the pop
   row. Engine note in the rung-36 section above.
-- **OPEN — the landscape sprint meter on the hero.** On a 390 px-tall
+- ~~**OPEN — the landscape sprint meter on the hero.** On a 390 px-tall
   viewport the stack's `padLift` lifts the bottom band into mid-frame and the
   boost bar crosses the rider's head at cruise (round-32 frame,
   `phone-landscape-play.png`): the meter a player watches to decide a sprint
-  sits on the hull it describes. #9141 yielded the legend plate on short
-  viewports; the bar rode the stack up with it. Filed in the first Honest
-  gaps section for the picker; not built this round (the rocket was the
-  measured top gap — a missing original mechanic beats a HUD seat move).
+  sits on the hull it describes.~~ **SHIPPED by scout round 33 (#12754, same
+  session).** This bullet claimed a filing "in the first Honest gaps section
+  for the picker" — it never landed there: this section's twin sits under
+  `## The handflip`, invisible to `parseGaps`, so the picker re-answered the
+  game with 0 open bullets. Round 33 re-filed it in the first section where
+  the picker reads it, measured both short viewports (844×390: the bar on the
+  rider's head; 568×320: the lifted stack on the gate/pop/count band) and
+  built the class seat the same session — `bottom-28` + `w-36` on short
+  viewports, padLift declines ≤500 px, tall viewports byte-for-byte untouched.
 
 Ruled out this round so round 33 does not re-hunt them:
 
