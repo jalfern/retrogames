@@ -307,8 +307,12 @@ node scripts/worktreepurgecheck.mjs     # #2279: lane worktree auto-cleanup — 
                                         #   sandbox + dirty-guard mutant (all tmp-only, self-cleaning).
                                         #   The tool (scripts/worktreepurge.mjs) removes ONLY provably-
                                         #   landed, clean trees via `git worktree remove` (never --force);
-                                        #   dirty, unpushed, open-PR, detached-off-main, .mutant-running
-                                        #   and lane-sat-in worktrees are kept, capped 6/run. Warden
+                                        #   dirty, unpushed, open-PR, detached-off-main, .mutant-running,
+                                        #   lane-sat-in AND live-session-home worktrees are kept, capped 6/run.
+                                        #   #12788: the opencode store (session_v2.directory) is the session-home
+                                        #   witness — a tree that is the recorded directory of an ALIVE session
+                                        #   (incl. moved-into sessions the cwd witness cannot see) keeps;
+                                        #   stale/archived/idle rows do not. Warden
                                         #   tick step 5c runs it with --run against the main checkout.
 node scripts/muteguardcheck.mjs         # #1359: killed --mutate runs restore every planted file
                                         #   #7465: public/replays/** output is no-man's land
