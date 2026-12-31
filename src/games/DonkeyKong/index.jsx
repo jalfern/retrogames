@@ -372,11 +372,17 @@ const DonkeyKongGame = () => {
             [2, 196, 26, 60], [30, 214, 16, 42], [150, 226, 20, 30],
             [180, 220, 14, 36], [196, 188, 26, 68],
         ]
+        // #12778 art pass (round 8): the unlit pair lifted one notch
+        // (#473213 -> #56401c) — at ~2.5-5 device px per world px the old
+        // pair sat a step under the sodium pool's own floor heat and read as
+        // blank slabs (the round-5 lesson, one step further: the cornice only
+        // lands if the windows inside the block land with it). Still a step
+        // under the girder red; draw-only.
         const BACKDROP_WINDOWS = [
-            [8, 204, '#63441a'], [14, 212, '#473213'], [20, 222, '#63441a'],
-            [6, 232, '#473213'], [34, 222, '#473213'], [156, 232, '#473213'],
-            [184, 228, '#473213'], [202, 196, '#63441a'], [208, 208, '#473213'],
-            [214, 220, '#63441a'], [198, 232, '#473213'],
+            [8, 204, '#63441a'], [14, 212, '#56401c'], [20, 222, '#63441a'],
+            [6, 232, '#56401c'], [34, 222, '#56401c'], [156, 232, '#56401c'],
+            [184, 228, '#56401c'], [202, 196, '#63441a'], [208, 208, '#56401c'],
+            [214, 220, '#63441a'], [198, 232, '#56401c'],
         ]
         const drawBackdrop = () => {
             // #10661 art pass: the grade gets a visible step — the old stops sat
@@ -416,11 +422,21 @@ const DonkeyKongGame = () => {
             ctx.fillRect(0, GH - 96, GW, 96)
             ctx.fillStyle = '#1f2836'
             for (const [bx, by, bw, bh] of BACKDROP_BLOCKS) ctx.fillRect(bx, by, bw, bh)
-            // #11671 round 5: one roof-edge light row per block — the sodium
-            // pool is the city's light source, so each roofline catches a warm
-            // step above the silhouette (#1f2836 -> #4a3d28) and the band's
-            // upper half reads as built blocks, not a muddy field (draw-only).
+            // #12778 art pass (round 8): the round-5 row was ONE 1px #4a3d28
+            // line, but at the block-top heights (y=188-226) the backdrop is the
+            // sodium glow ramp (#241708 -> #402a0e), not the sky — warm on warm,
+            // the row blended into it and the band kept reading as flat slabs on
+            // a dead wash at play scale (third round chasing #10661 / #11671 r5).
+            // The roofline is now a two-row lit cornice in the pool's own tones
+            // (#63441a cap over #4a3d28 body): the cap is a clear step brighter
+            // than both the glow above and the silhouette below, so every
+            // roofline reads as a lit edge at cabinet and phone scale. Both
+            // tones already live in the palette and stay a step under the
+            // girder red, so the steel and ladders keep every bit of their
+            // contrast (draw-only — the sim never reads these tones).
             ctx.fillStyle = '#4a3d28'
+            for (const [bx, by, bw] of BACKDROP_BLOCKS) ctx.fillRect(bx, by + 1, bw, 1)
+            ctx.fillStyle = '#63441a'
             for (const [bx, by, bw] of BACKDROP_BLOCKS) ctx.fillRect(bx, by, bw, 1)
             for (const [wx, wy, wc] of BACKDROP_WINDOWS) {
                 ctx.fillStyle = wc

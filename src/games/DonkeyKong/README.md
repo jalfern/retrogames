@@ -46,7 +46,12 @@
    over a shadowed brim, a skin face with a front eye and a shadowed back
    column, blue overall shoulders under a lit top line, all inside the shared
    1px warm halo — where the old two flat rects said "red over tan" at a
-   glance.
+   glance. The city band's rooflines light at play scale (#12778 round 8):
+   the round-5 single-row `#4a3d28` line sat warm-on-warm against the sodium
+   glow ramp behind the block tops and blended into it, so each roofline is
+   now a two-row cornice — `#63441a` cap over `#4a3d28` body — and the unlit
+   window pair lifted one notch (`#473213` -> `#56401c`); the band reads as
+   built blocks with lit edges, not flat slabs on a dead wash.
 - **The one thing that gets real care:** the girder stack — every 8 px segment
   is lit edge / flange body / shadowed web / shadow line / deep bottom flange
   with a bolted joint and a rivet head, so the steel reads as structure at
