@@ -262,7 +262,7 @@ const IceGame = () => {
                 else if (e.type === 'grab') audioController.playTone(300, 0.05, 'square', 0.04)
                 else if (e.type === 'jump') audioController.playSweep(320, 560, 0.12, 'square', 0.05)
                 else if (e.type === 'land') audioController.playNoise(0.05, 0.04)
-                else if (e.type === 'down') { audioController.playSweep(500, 90, 0.4, 'sawtooth', 0.09); audioController.playDeath(); shake = 9; say(e.cause === 'condor' ? 'CLIMBER DOWN!' : 'LOST!') }
+                else if (e.type === 'down') { audioController.playSweep(500, 90, 0.4, 'sawtooth', 0.09); audioController.playDeath(); shake = 9; say(e.cause === 'condor' ? 'CLIMBER DOWN!' : e.cause === 'icicle' ? 'CRUNCHED!' : 'LOST!') }
                 else if (e.type === 'revive') { audioController.playTone(660, 0.1, 'sine', 0.06); audioController.playTone(990, 0.16, 'sine', 0.05); say('REVIVED — STAY TOGETHER') }
                 // #9983 the get-up kick answers with a scuff and snow at the
                 // feet — the stagger itself is the read; the revive toast owns
@@ -297,6 +297,13 @@ const IceGame = () => {
                 else if (e.type === 'crouch') { audioController.playTone(196, 0.06, 'triangle', 0.045); burst((e.x + 0.5) * CELL, (e.y + 0.85) * CELL, 3, '#c8d8ee') }
                 else if (e.type === 'drop') { audioController.playSweep(420, 150, 0.14, 'square', 0.05); burst((e.x + 0.5) * CELL, (e.y + 0.5) * CELL, 3, '#c8d8ee') }
                 else if (e.type === 'dive') audioController.playSweep(620, 220, 0.16, 'sawtooth', 0.045)
+                // #12901 the ceiling answers: a creak while the spike shakes
+                // loose, a crack at the release, a shatter when the floor (or
+                // a body) takes it — the tell is audible before it is visible,
+                // and the fall never lands in silence.
+                else if (e.type === 'icicleTell') { audioController.playSweep(340, 170, 0.35, 'triangle', 0.05); burst((e.x + 0.5) * CELL, (e.y + 0.3) * CELL, 3, '#eaf6ff') }
+                else if (e.type === 'icicleCrack') { audioController.playNoise(0.04, 0.09); audioController.playTone(1150, 0.05, 'square', 0.045) }
+                else if (e.type === 'icicleBreak') { audioController.playNoise(0.09, 0.12); burst((e.x + 0.5) * CELL, e.y * CELL, 9, '#cfeaff'); shake = 4 }
                 // #12842 the summit blizzard announces itself before it lands:
                 // a rising howl under a wind shove, the screen text, and the
                 // gust itself crossing the frame the way the streaks lean —
@@ -766,6 +773,49 @@ const IceGame = () => {
                 ctx.fillStyle = PAL.crest                                            // kicked snow
                 ctx.fillRect(px - 4, base - 2, 8, 2)
                 ctx.fillRect(px - 6, base - 1, 12, 1)
+            }
+            // falling icicles (#12901): the corridor ceiling answers. Hang is
+            // inert scenery — an ink-edged spike with the snow's own glint
+            // racing down it (the hammer post's language, pointed at one
+            // object); the shake is the tell — the bear's jitter idiom plus
+            // glitter falling off the tip; the fall is committed — streaks
+            // above the spike the way the bear's sweep leans into its lane.
+            // Same moonlit-rim-over-ink family as every hazard here, and the
+            // same rule: a hazard reads as a hazard at a glance.
+            if (CFG.icicle) {
+                for (const ic of gs.icicles) {
+                    if (ic.state === 'gone') continue
+                    const jitter = ic.state === 'shake' ? (Math.floor(gs.tick / 3) % 2 ? 1 : -1) : 0
+                    const px = ic.x * CELL + jitter
+                    const by = ic.y * CELL                        // the root — at the ceiling until it lets go
+                    const ty = by + CFG.icicleLen * CELL          // the tip
+                    if (ic.state === 'fall') {
+                        ctx.strokeStyle = 'rgba(195,211,242,0.5)'; ctx.lineWidth = 1.5
+                        for (let s = 0; s < 3; s++) {
+                            ctx.beginPath(); ctx.moveTo(px, by - 6 - s * 5); ctx.lineTo(px, by - 11 - s * 5); ctx.stroke()
+                        }
+                    }
+                    ctx.fillStyle = '#2a2330'                                          // ink edge
+                    ctx.beginPath(); ctx.moveTo(px - 3.5, by); ctx.lineTo(px + 3.5, by); ctx.lineTo(px, ty + 1.5); ctx.closePath(); ctx.fill()
+                    ctx.fillStyle = ic.state === 'shake' ? '#eaf6ff' : '#cfeaff'       // glacier fill
+                    ctx.beginPath(); ctx.moveTo(px - 2.5, by); ctx.lineTo(px + 2.5, by); ctx.lineTo(px, ty); ctx.closePath(); ctx.fill()
+                    ctx.strokeStyle = 'rgba(195,211,242,0.75)'; ctx.lineWidth = 1      // moon rim, the lit side
+                    ctx.beginPath(); ctx.moveTo(px - 2.5, by); ctx.lineTo(px, ty); ctx.stroke()
+                    ctx.fillStyle = '#8a9cc9'; ctx.fillRect(px - 3.5, by - 2, 7, 2)    // the root collar
+                    if (ic.state === 'hang') {
+                        const gp = (gs.tick % 44) / 44
+                        ctx.globalAlpha = 0.8
+                        ctx.fillStyle = '#ffffff'
+                        ctx.fillRect(px - 1, by + gp * (ty - by), 2, 2)                // the slow glint race
+                        ctx.globalAlpha = 1
+                    } else if (ic.state === 'shake') {
+                        ctx.fillStyle = '#eaf6ff'
+                        for (let s = 0; s < 3; s++) {
+                            const ph = (gs.tick / 9 + s / 3) % 1
+                            ctx.fillRect(px - 3 + ((s * 7) % 6), ty + ph * 10, 1.5, 1.5)  // glitter off the tip
+                        }
+                    }
+                }
             }
             // condors — #4666: at patrol altitude the ink silhouette sat on the
             // night gradient (#0a1030→#1d2e63) at ~5% contrast — the hazard read
@@ -1294,6 +1344,7 @@ const IceGame = () => {
                         })),
                         birds: gs.birds.map(b => ({ x: Math.round(b.x * 100) / 100, dir: b.dir })),
                         beasts: gs.beasts.map(e => ({ x: Math.round(e.x * 100) / 100, y: e.y, dir: e.dir, stun: e.stun, kind: e.kind, tell: e.tell, charge: e.charge })),
+                        icicles: gs.icicles.map(i => ({ col: i.col, y: Math.round(i.y * 100) / 100, state: i.state, t: i.t })),
                         hammer: { taken: gs.hammerTaken, who: gs.hammerWho, t: gs.hammerT, swingT: gs.swingT, post: gs.hammer ? [...gs.hammer] : null },
                         boreRows: bore, evLog: evLog.slice(-90),
                     }
@@ -1330,6 +1381,9 @@ const IceGame = () => {
                         `screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end}`,
                         ...(CFG.hammer && gs.hammerT > 0
                             ? [`hammer: P${gs.hammerWho + 1} carries — ${(gs.hammerT / 60).toFixed(1)}s left, next swing in ${gs.swingT}t`]
+                            : []),
+                        ...(CFG.icicle && gs.icicles.length
+                            ? [`icicles: ${gs.icicles.map(i => `col${i.col}:${i.state}${i.state === 'shake' ? `(${i.t})` : ''}`).join(' ')}`]
                             : []),
                     ]
                 },
