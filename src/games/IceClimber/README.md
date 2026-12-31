@@ -78,8 +78,9 @@ and the audit pins it (`revive=false` must fail the forced-accident pin).
   bail was 60000). Entry-relative so a PROGNOSIS clone aged deep into a
   session still gets its full remaining budget; `icecheck` pins all three
   properties (trimmed value, scaling loop, aged-state resume).
-- `scripts/icecheck.mjs` — the Node audit (88 checks, 7 mutants).
-- `scripts/iceplay.mjs` — the browser proof (17 checks): simultaneous keys,
+- `scripts/icecheck.mjs` — the Node audit (212 checks, 20 mutants — every
+  `--mutate` MUST die; a green one means a check stopped touching the code).
+- `scripts/iceplay.mjs` — the browser proof (18 checks): simultaneous keys,
   tiles deleted by real keystrokes, paint-follows-physics, a stack-jump win
   won with real fingers, condor down, partner revive, pause door.
 
@@ -99,6 +100,17 @@ and the audit pins it (`revive=false` must fail the forced-accident pin).
   invulnerability against the animal that downed the body. The reviver keeps
   full control: walking into the band to revive is still the co-op gamble,
   answered by the hop gate and the hammer, not by the kick.
+- **The ceiling answers (#12901).** An icicle hangs inert from the corridor
+  ceiling — the massif's underside, row 29 — until a body is under it BELOW
+  the ceiling line (`c.y > 30`) or the tile it hangs from is punched away.
+  Then the bear's own law, widened: a 40-tick shake (creak + jitter +
+  glitter, audible and visible before the fall), then a committed fall under
+  the mountain's gravity, then a hit that names its cause (`icicle`, one
+  shared life) or a shatter on the floor. The trigger is the ceiling LINE,
+  not the column — the shelf walks and the stack sit 24 cells above it and
+  can never trip a corridor spike — and the placements flank the taught bore
+  column 8, so the proven route walks clean and an off-column punch is the
+  gamble. FIRST FROST carries none: the teach mountain is no-hazard doctrine.
 - **DOWN is a verb (#3151).** Off a partner's head it dismounts; on a PLAT
   shelf it drops through (the classic); on solid ground it answers with a
   crouch tell; held while climbing it cuts the grip into a dive (`CFG.dive`,
@@ -388,10 +400,24 @@ plus phone portrait 390×844 and landscape 844×390 with trusted CDP touch
   seats the watcher, the same seat the pill fires 180 ms after Space.
   `watchcheck` proves Y-on-attract seats (and the bore / takeover / re-seat
   / release checks still pass). Tap-to-start is untouched (phone safe).
-- **OPEN (deep, unscheduled).** The original's falling icicles, swooping
-  Nitpickers, screen-pushing bear, floor variety and the bonus stage all
-  remain unbuilt; the three-mountain bar keeps them at rung 7+, not this
-  round.
+- **SHIPPED (#12901, this PR).** The original's falling icicles — the deep-gap
+  bundle's first item. The corridor under the massif IS the climb's ceiling
+  (row 29's underside): CONDOR PASS and THE STACK each hang two spikes (cols
+  6 and 9) flanking the taught bore column 8. Hang is inert; a body below the
+  ceiling line in the trigger column starts the 40-tick shake (creak, jitter,
+  glitter — the tell is audible and visible before the fall), and the spike
+  then commits under the mountain's own gravity: a body in its column is
+  CRUNCHED (cause `icicle`, one shared life), the floor takes the miss.
+  Punching the tile it hangs from shakes it loose too — the bore law and the
+  ceiling answer each other. FIRST FROST stays the no-hazard teach mountain;
+  the shelf walks and the stack never trip one (the trigger law is the
+  ceiling line, not the column). `icecheck` pins placement, the inert hang,
+  the tell, the readable dodge, the hit, the dig trigger, the clone law and
+  the `icicle=false` mutant; the browser drive proves the paint at hang,
+  shake and gone, and `iceplay` stays 18/18.
+- **OPEN (deep, unscheduled).** The bundle's remaining four — swooping
+  Nitpickers, the screen-pushing bear, floor variety and the bonus stage —
+  the three-mountain bar keeps them at rung 7+, not this round.
 
 ## Silhouettes & the walk band (#10111, QA gpu3090, 2026-12-22)
 
