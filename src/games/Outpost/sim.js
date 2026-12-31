@@ -1,7 +1,8 @@
 // OUTPOST — the pure colony sim. step(gs, input) is the whole outpost:
 // procedurally carved depths (./cave.js), autonomous colonists who claim
 // WORK OFF A PRIORITY QUEUE and A-star to it, a hunger clock that eats from
-// the depot, and a descent that carries the survivors downward.
+// the depot, a forge that turns mined ore into sharpened picks (#12786),
+// and a descent that carries the survivors downward.
 // Zero Math.random anywhere below this line — the only dice are the seeded
 // generator, frozen-and-proven in scripts/outpostcheck.mjs. Ids belong to
 // the game (gs.nextId), never to the module.
@@ -9,7 +10,8 @@
 // The job queue is the contract: every job is pending -> claimed -> resolved
 // exactly once; a death RETURNS its claim; nothing is double-claimed, and
 // the ledger (depot + carried + eaten + rotten == start + harvested)
-// balances to every unit every tick.
+// balances to every unit every tick. Ore mirrors it (mined == depot +
+// carried-alive + spent-on-anvils, #12786).
 
 import { W, H, ROCK, FLOOR, STAIRS, gen, mulberry32 } from './cave.js'
 
@@ -18,7 +20,9 @@ export { W, H, ROCK, FLOOR, STAIRS }
 export const CFG = {
     MOVE: 6,             // ticks per walked tile
     DIG: 20,             // ticks of pickwork per rock
+    DIG_FORGED: 13,      // ...with an anvil standing on this depth (#12786)
     FARMWORK: 12,
+    FORGEWORK: 16,       // ticks to raise an anvil
     PICK: 10,
     EAT: 8,
     HAUL: 2,
@@ -26,6 +30,7 @@ export const CFG = {
     HUNGER_MAX: 100,
     STARVE_MAX: 40,      // ticks at full hunger with no food -> death
     FARM_GROW: 520,      // a plot ripens N ticks after planting/reaping
+    FORGE_COST: 4,       // ore the depot spends per anvil (two seams)
     DWARVES: 4,
     FOOD0: 6,
     BUSH_FOOD: 3,
@@ -81,8 +86,11 @@ export function astar(gs, start, goal) {
 }
 
 // -------------------------------------------------------------- job queue ----
-export const JOB_KINDS = ['dig', 'farm', 'pick']
-const PRIORITY = { eat: 0, haul: 0, rally: 1, pick: 2, dig: 3, farm: 4 }
+export const JOB_KINDS = ['dig', 'farm', 'pick', 'forge']
+// forge (3) outranks the background tunnel (dig 4): a craft the foreman
+// asked for is built before the rock keeps drilling itself. pick still feeds
+// the colony first; rally still assembles above all work.
+const PRIORITY = { eat: 0, haul: 0, rally: 1, pick: 2, forge: 3, dig: 4, farm: 5 }
 
 function addJob(gs, kind, x, y) {
     const job = { id: gs.nextId++, kind, x, y, claim: null, born: gs.tick }
@@ -101,12 +109,19 @@ function desigValid(gs, tool, x, y) {
         if (jobAt(gs, 'dig', x, y)) return 'DUP'
         if (!N4.some(([dx, dy]) => inB(x + dx, y + dy) && walkable(gs, idx(x + dx, y + dy)))) return 'SEALED'
     } else if (tool === 'farm') {
-        if (gs.cave.t[i] !== FLOOR || gs.cave.bush[i] || gs.farm[i]) return 'NOTGROUND'
+        if (gs.cave.t[i] !== FLOOR || gs.cave.bush[i] || gs.farm[i] || gs.forge[i]) return 'NOTGROUND'
         if (x === gs.cave.depot[0] && y === gs.cave.depot[1]) return 'DEPOT'
         if (jobAt(gs, 'farm', x, y)) return 'DUP'
     } else if (tool === 'rally') {
         if (gs.cave.t[i] !== STAIRS) return 'NOTSTAIRS'
         if (gs.rally) return 'DUP'
+    } else if (tool === 'forge') {
+        // an anvil stands on dug ground only: floor, clear of bush/crop/anvil,
+        // never the depot, never the beacon stairs (stairs are not FLOOR).
+        if (gs.cave.t[i] !== FLOOR || gs.cave.bush[i] || gs.farm[i]) return 'NOTGROUND'
+        if (gs.forge[i]) return 'BUILT'
+        if (x === gs.cave.depot[0] && y === gs.cave.depot[1]) return 'DEPOT'
+        if (jobAt(gs, 'forge', x, y)) return 'DUP'
     } else return 'TOOL'
     return null
 }
@@ -137,7 +152,7 @@ function die(gs, d) {
     gs.rotten += d.carryFood       // the pack rots where the dwarf fell — the
     d.carryFood = 0                // ledger counts it, never forgets it
     gs.ore += d.carryOre           // ore drops where they fell (audit: mined
-    d.carryOre = 0                 // == ore + carried-alive, always)
+    d.carryOre = 0                 // == ore + carried-alive + spent, always)
     if (d.jobId !== null) {        // THE claim returns to the queue — leak
         const j = gs.jobs.find((jj) => jj.id === d.jobId)
         if (j && !j.done) j.claim = null
@@ -168,10 +183,10 @@ function claimFor(gs, d) {
     if (gs.rally) {
         // Rally is absolute: the stairs are the only destination. A dwarf
         // already standing ON them waits — a ripe plot must not pull it off
-        // the rally point (pick priority 2 outranks dig 3, and before #10510
-        // fixed the farmAge wrap there were no pick jobs to steal with, so
-        // the hole stayed hidden). Hunger still outranks everything above:
-        // survival first, then assemble.
+        // the rally point (pick priority 2 outranks forge 3, dig 4 and farm
+        // 5, and before #10510 fixed the farmAge wrap there were no pick
+        // jobs to steal with, so the hole stayed hidden). Hunger still
+        // outranks everything above: survival first, then assemble.
         if (gs.cave.t[idx(d.x, d.y)] === STAIRS) return null
         const p = astar(gs, [d.x, d.y], gs.cave.stairs)
         if (p) return { kind: 'rally', x: gs.cave.stairs[0], y: gs.cave.stairs[1], path: p, job: null }
@@ -182,7 +197,11 @@ function claimFor(gs, d) {
         const i = idx(j.x, j.y)
         if (j.kind === 'pick' && !(gs.cave.bush[i] || gs.farm[i] === 2)) continue
         if (j.kind === 'dig' && gs.cave.t[i] !== ROCK) continue
-        if (j.kind === 'farm' && (gs.cave.t[i] !== FLOOR || gs.cave.bush[i] || gs.farm[i])) continue
+        if (j.kind === 'farm' && (gs.cave.t[i] !== FLOOR || gs.cave.bush[i] || gs.farm[i] || gs.forge[i])) continue
+        if (j.kind === 'forge' && (gs.cave.t[i] !== FLOOR || gs.forge[i])) continue
+        // The depot holds the ore: a forge job WAITS unclaimed until the seam
+        // hauls land — no wasted trips and no silent spending (#12786).
+        if (j.kind === 'forge' && gs.ore < CFG.FORGE_COST) continue
         // a dig targets ROCK: nobody can stand on stone. The digger paths
         // to the NEAREST adjacent open cell and swings from there.
         let p = null
@@ -219,8 +238,27 @@ function sendHome(gs, d) {   // carry -> depot or eat -> depot
 
 function resolve(gs, d) {
     const kind = d.workKind
-    if (kind === 'dig' || kind === 'farm' || kind === 'pick') release(gs, d)
     const i = idx(d.x, d.y)
+    if (kind === 'forge') {
+        // A rival claim can drain the depot in the same tick: the hammer
+        // falls on nothing — a SEEN refusal, the claim returns and the
+        // designation WAITS in the queue for ore that may yet be hauled.
+        if (gs.ore < CFG.FORGE_COST) {
+            gs.events.push({ type: 'deny', why: 'NOORE', x: d.x, y: d.y })
+            returnJob(gs, d)
+            d.act = 'idle'; d.workKind = null
+            return
+        }
+        release(gs, d)
+        gs.ore -= CFG.FORGE_COST
+        gs.spent += CFG.FORGE_COST      // the ledger: mined == ore + carried + spent
+        gs.forge[i] = 1
+        gs.forgeN++
+        gs.events.push({ type: 'forge', x: d.x, y: d.y })
+        d.act = 'idle'; d.workKind = null
+        return
+    }
+    if (kind === 'dig' || kind === 'farm' || kind === 'pick') release(gs, d)
     if (kind === 'eat') {
         if (gs.food > 0) {
             gs.food--; gs.eaten++
@@ -282,7 +320,7 @@ function resolve(gs, d) {
     d.act = 'idle'; d.workKind = null
 }
 
-const DWELL = { dig: CFG.DIG, farm: CFG.FARMWORK, pick: CFG.PICK, eat: CFG.EAT, haul: CFG.HAUL, rally: 1 }
+const DWELL = { dig: CFG.DIG, farm: CFG.FARMWORK, pick: CFG.PICK, eat: CFG.EAT, haul: CFG.HAUL, rally: 1, forge: CFG.FORGEWORK }
 
 function dwarfTick(gs, d) {
     if (!d.alive) return
@@ -335,7 +373,11 @@ function dwarfTick(gs, d) {
     }
     if (d.act === 'work') {
         d.dwell++
-        if (d.dwell >= (DWELL[d.workKind] || 1)) resolve(gs, d)
+        // An anvil standing on this depth sharpens every pick: the dig swings
+        // in DIG_FORGED ticks instead of DIG (#12786). The queue rhythm IS the
+        // feedback — no bar, no number, the tunnel simply bites faster.
+        const need = d.workKind === 'dig' && gs.forgeN > 0 ? CFG.DIG_FORGED : (DWELL[d.workKind] || 1)
+        if (d.dwell >= need) resolve(gs, d)
     }
 }
 
@@ -345,6 +387,8 @@ export function newDepth(gs, depth) {
     gs.t0 = Uint8Array.from(gs.cave.t)
     gs.farm = new Uint8Array(W * H)
     gs.farmAge = new Uint16Array(W * H)   // must hold FARM_GROW (520) — Uint8 wrapped at 255 and plots never ripened (#10510)
+    gs.forge = new Uint8Array(W * H)      // anvils stand per depth: the ore economy restarts at every beacon (#12786)
+    gs.forgeN = 0
     gs.jobs = []
     gs.designated = []
     gs.rally = false
@@ -361,7 +405,7 @@ export function newRun(baseSeed = 0, opts = {}) {
     const gs = {
         baseSeed, tick: 0, depth: 1, depthTick: 0,
         dwarfCap, food: food0, food0, eaten: 0, harvested: 0, rotten: 0,
-        ore: 0, minedOre: 0, dug: 0,
+        ore: 0, minedOre: 0, spent: 0, dug: 0, forgeN: 0,
         dwarves: [], jobs: [], designated: [], nextId: 1,
         events: [], end: null, endWhy: null, farm: null, farmAge: null, cave: null, t0: null, rally: false,
     }
@@ -414,9 +458,9 @@ export function step(gs, input = {}) {
 export function stateHash(gs) {
     const cells = []
     for (let i = 0; i < W * H; i++) {
-        if (gs.cave.t[i] !== gs.t0[i] || gs.cave.bush[i] || gs.cave.ore[i] || gs.farm[i]) cells.push(`${i}:${gs.cave.t[i]}/${gs.cave.bush[i]}/${gs.cave.ore[i]}/${gs.farm[i]}`)
+        if (gs.cave.t[i] !== gs.t0[i] || gs.cave.bush[i] || gs.cave.ore[i] || gs.farm[i] || gs.forge[i]) cells.push(`${i}:${gs.cave.t[i]}/${gs.cave.bush[i]}/${gs.cave.ore[i]}/${gs.farm[i]}/${gs.forge[i]}`)
     }
-    return [gs.tick, gs.depth, gs.food, gs.eaten, gs.harvested, gs.rotten, gs.ore, gs.minedOre, gs.dug, gs.rally ? 1 : 0, gs.end, gs.endWhy,
+    return [gs.tick, gs.depth, gs.food, gs.eaten, gs.harvested, gs.rotten, gs.ore, gs.minedOre, gs.spent, gs.dug, gs.forgeN, gs.rally ? 1 : 0, gs.end, gs.endWhy,
         gs.dwarves.map((d) => `${d.id}:${d.alive ? d.x : 'x'}/${d.alive ? d.y : 'x'}/${d.hunger}/${d.starve}/${d.act}/${d.jobId}/${d.carryFood}/${d.carryOre}`).join(';'),
         gs.jobs.map((j) => `${j.id}:${j.kind}@${j.x},${j.y}/${j.claim}`).join(';'),
         cells.join(',')].join('|')

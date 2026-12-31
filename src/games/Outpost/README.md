@@ -1,8 +1,8 @@
 # OUTPOST — three depths of dwarf-style colony sim
 
 Route `/outpost`. You are the **foreman**: you never touch a dwarf. You
-designate jobs (DIG / FARM / RALLY) and the colony runs itself — idle
-colonists claim work off a priority queue and A-star to it.
+designate jobs (DIG / FARM / RALLY / FORGE) and the colony runs itself —
+idle colonists claim work off a priority queue and A-star to it.
 
 ## The look — RETRO
 
@@ -17,6 +17,9 @@ colonists claim work off a priority queue and A-star to it.
   the base warm hue; gold carries workers, ore and the beacon, and a hungry
   `@` is the colony's one readable famine signal — it warms amber → orange →
   red as hunger climbs and flickers inside the starve countdown (#12770).
+  The anvil (#12786) is the one cool structure: a steel-blue `H` with an
+  ember wash that stays inside its own tile — the glow never bleeds onto
+  neighbouring rock, so the cool-rock / warm-zero pixel pins hold.
 - **The one thing that gets real care:** the carved edge. Every dug tile that
   touches rock carries a warm lit rim sliver, so the colony reads as one
   carved mass instead of scattered pockets.
@@ -52,7 +55,14 @@ colonists claim work off a priority queue and A-star to it.
   the live per-tick scan, not the win.
 - **The food ledger balances to the unit every tick**:
   `depot + carried + eaten + rotten == start + harvested`. Ore mirrors it
-  (`mined == ore + carried`).
+  (`mined == ore + carried + spent`) — `spent` is the anvil currency.
+- **The anvil is a currency, not a score** (#12786): FORGE spends 4 depot
+  ore on a dug floor tile; while an anvil stands on a depth every pick is
+  sharpened — dig dwell 20 → 13. A forge claim gated on ore ≥ 4 waits in
+  the queue (no wasted trips), and a same-tick drain is answered by a SEEN
+  `NOORE` refusal with the designation back in the queue. The autopilot
+  never posts forge — the proven runs and the attract replay stay
+  byte-identical; the anvil is the PLAYER's spine.
 - **Rally resolves from STATE**: `gs.rally && every living dwarf ON the
   stairs` — the only state that descends. Rally is absolute: a dwarf on
   the stairs waits there and pick jobs may not pull it off (#10510 — once
@@ -85,7 +95,7 @@ fails.
 
 ```bash
 npm run outpostcheck              # ~20 s, Node only
-npm run outpostcheck -- --mutate  # +7 mutants, each MUST die
+npm run outpostcheck -- --mutate  # +10 mutants, each MUST die
 npm run dev                       # another terminal
 npm run outpostplay               # Chrome, real keys, pixels vs state
 ```
@@ -95,8 +105,17 @@ npm run outpostplay               # Chrome, real keys, pixels vs state
 - Bush density is generous: the autopilot never faces a famine, so
   starvation is only visible via losses, the DebugKit, or the harness.
 - Dwarves share tiles (no body blocking) — corridors fill up visually.
-- Ore is score only; no crafting spine (the issue named job queue + A* as
-  the muscles; a tech tree is its own issue).
+- **CLOSED (#12786): ore was score only — the mined currency bought nothing.**
+  The issue named the job queue + A* as the muscles and asked for one craft
+  use: the FORGE tool spends 4 depot ore on an anvil on dug ground, and while
+  an anvil stands on a depth every pick is sharpened (dig dwell 20 → 13) —
+  the mined ore feeds the dig itself. The anvil rides the same priority
+  queue (kind `forge`, between pick and dig) with an ore gate in the claim
+  and a SEEN `NOORE` refusal on a same-tick drain; the ore ledger grew a
+  `spent` term (`mined == ore + carried + spent`), the HUD chip reads
+  `ORE 6 · 8 FORGED`, and `outpostcheck` proves the gate, the spend and the
+  sharpness. Autopilot never forges — the proven runs are untouched. A tech
+  tree stays its own issue.
 - The autopilot's tunnel is shortest-first, not prettiest-first; you will
   see it drill straight through a seam instead of around a room.
 - **CLOSED (#11003): phone portrait — the ledger row and the glyph legend sat
