@@ -618,6 +618,44 @@ section('THE PROVEN RUNS (attract replays these; every depth must DIG)')
     }
 }
 
+// -------------------------------------------------------- body blocking ----
+section('BODY BLOCKING (#12770 bullet 5) — corridors queue, rooms gather')
+{
+    // Replay every proven run and watch the crowd. Rooms — the beacon, the
+    // depot, the entrance (spawn) — are where the colony gathers, so they
+    // never block and are not sampled; the law applies to corridors and work
+    // sites: an open tile never holds three dwarves at once (the push-through
+    // valve allows a transient pair, never a mass), and open-ground sharing
+    // stays rare. With the valve defused (BLOCK_PASS=1) sharing runs ~20% of
+    // ticks — this section is what turns that red.
+    let pairTicks = 0, totalTicks = 0, worst = 0, crowded = 0
+    for (const seed of SIM_SEEDS) {
+        const r = plan(seed)
+        const gs = newRun(seed)
+        let i = 0
+        while (!gs.end && i < r.script.length) {
+            step(gs, r.script[i++])
+            totalTicks++
+            const spawnI = gs.cave.spawn[1] * W + gs.cave.spawn[0]
+            const depotI = gs.cave.depot[1] * W + gs.cave.depot[0]
+            const seen = new Map()
+            for (const d of gs.dwarves) {
+                if (!d.alive) continue
+                const ti = d.y * W + d.x
+                if (gs.cave.t[ti] === STAIRS || ti === depotI || ti === spawnI) continue
+                seen.set(ti, (seen.get(ti) || 0) + 1)
+            }
+            for (const n of seen.values()) {
+                if (n > worst) worst = n
+                if (n >= 2) { pairTicks += n - 1; crowded++ }
+            }
+        }
+    }
+    ok(worst <= 2, `three dwarves stood on one open tile — body blocking leaked (worst ${worst})`)
+    ok(pairTicks * 20 < totalTicks, `open-ground sharing ran ${pairTicks}/${totalTicks} tick-pairs (>=5%) — the crowd mass is back`)
+    console.log(`  ..    pair-ticks ${pairTicks}/${totalTicks} (${(100 * pairTicks / totalTicks).toFixed(2)}%), worst-per-tile ${worst}, crowded tile-ticks ${crowded}`)
+}
+
 // ------------------------------------------------------------ slack rule ----
 section('SLACK RULE — one fewer dwarf AND one fewer ration, every seed')
 {

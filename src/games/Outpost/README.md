@@ -113,7 +113,15 @@ npm run outpostplay               # Chrome, real keys, pixels vs state
 
 - Bush density is generous: the autopilot never faces a famine, so
   starvation is only visible via losses, the DebugKit, or the harness.
-- Dwarves share tiles (no body blocking) — corridors fill up visually.
+- **CLOSED (#12770): dwarves shared tiles — corridors filled up visually
+  and a crowd read as one mass.** Body blocking now: a dwarf never steps
+  onto a tile another dwarf holds; blocked, it waits, then re-routes around
+  the crowd (A* with the crowd as walls), and a dead-end squeeze finally
+  pushes through — onto a tile held by exactly one — so nothing can
+  deadlock. Rooms stay open: the beacon, the depot and the entrance are
+  where the colony gathers. Measured over every proven run, open-ground
+  sharing fell from ~20% of ticks (valve defused) to ~1.9%, and no open
+  tile ever holds three dwarves; `outpostcheck` asserts both.
 - **CLOSED (#12786): ore was score only — the mined currency bought nothing.**
   The issue named the job queue + A* as the muscles and asked for one craft
   use: the FORGE tool spends 4 depot ore on an anvil on dug ground, and while
