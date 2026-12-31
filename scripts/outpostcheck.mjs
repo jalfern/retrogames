@@ -6,7 +6,8 @@
 // Sections: Math.random is banned at import · generator audit (every seed:
 // the beacon room IS sealed, every bush is actionable, the walker's world is
 // one component) · A* optimality == BFS · the deny matrix · the forge (ore
-// gate, exact spend, the sharpened dig) · job-queue
+// gate, exact spend, the sharpened dig) · the un-build (a designation taken
+// back, #12770) · job-queue
 // integrity DURING a live run (claims unique, claims belong to working
 // dwarves, resolved jobs leave the queue, a death RETURNS its claim) ·
 // the food ledger to the unit every tick · starvation really kills inside
@@ -161,7 +162,16 @@ section('THE DENY MATRIX — every wrong click answered by the SIM')
     }
     ok(rock.length > 0, 'this cave has no diggable rock next to open floor — audit is vacuous')
     ok(deny('dig', ...rock[0]) === null, 'the first legal dig was refused')
-    ok(deny('dig', ...rock[0]) === 'DUP', 'the same rock was designated twice without a DUP')
+    // #12770 bullet 3: the second tap TAKES THE DESIGNATION BACK instead of
+    // answering DUP — no deny, exactly one job leaves the queue, the rock
+    // stays rock (the UN-BUILD section proves both queue states).
+    {
+        const before = gs.jobs.length
+        ok(deny('dig', ...rock[0]) === null, 're-tapping a marked rock was denied instead of cancelled')
+        ok(gs.jobs.length === before - 1, 'the re-tap did not clear exactly one dig job')
+        ok(gs.events.some((e) => e.type === 'undesignate' && e.kind === 'dig' && e.x === rock[0][0] && e.y === rock[0][1]), 'the cancel pushed no undesignate event')
+        ok(gs.cave.t[idx(rock[0][0], rock[0][1])] === ROCK, 'the cancelled dig still cut the rock')
+    }
     ok(deny('farm', ...rock[0]) === 'NOTGROUND', 'a farm was accepted on stone')
     ok(deny('farm', gs.cave.depot[0], gs.cave.depot[1]) === 'DEPOT', 'a farm was accepted on the depot')
     ok(deny('rally', gs.cave.spawn[0], gs.cave.spawn[1]) === 'NOTSTAIRS', 'rally accepted a floor tile')
@@ -213,7 +223,13 @@ section('THE FORGE — ore buys an anvil, and the anvil sharpens the pick (#1278
     const deny = (tool, x, y) => { step(gs, { tool, designate: [x, y] }); const e = gs.events.find((ev) => ev.type === 'deny'); return e ? e.why : null }
     const [sx, sy] = gs.cave.spawn
     ok(deny('forge', sx, sy) === null, 'a forge on dug floor was refused')
-    ok(deny('forge', sx, sy) === 'DUP', 'the same ground was forged twice without a DUP')
+    // #12770 bullet 3: the re-tap cancels instead of answering DUP (the ore
+    // gate keeps this job pending; the UN-BUILD section proves both states).
+    {
+        const before = gs.jobs.length
+        ok(deny('forge', sx, sy) === null, 're-tapping a marked ground was denied instead of cancelled')
+        ok(gs.jobs.length === before - 1, 'the re-tap did not clear exactly one forge job')
+    }
     ok(deny('forge', gs.cave.depot[0], gs.cave.depot[1]) === 'DEPOT', 'an anvil was accepted on the depot')
     ok(deny('forge', gs.cave.stairs[0], gs.cave.stairs[1]) === 'NOTGROUND', 'an anvil was accepted on the beacon stairs')
     let rockCell = null
@@ -288,6 +304,106 @@ section('THE FORGE — ore buys an anvil, and the anvil sharpens the pick (#1278
     const plain = forgeDigSpan(false), shod = forgeDigSpan(true)
     ok(plain === CFG.DIG, `the unshod dig took ${plain} ticks, want ${CFG.DIG}`)
     ok(shod === CFG.DIG_FORGED, `the shod dig took ${shod} ticks, want ${CFG.DIG_FORGED}`)
+}
+
+// -------------------------------------------------------------- un-build ----
+// #12770 bullet 3: the foreman takes a designation back — the 1994
+// original's build-and-un-build. Pending AND claimed; rally toggles; the
+// autopilot never rides the cancel branch, so the proven runs stay the runs.
+section('THE UN-BUILD — a designation can be taken back (#12770 bullet 3)')
+{
+    const gs = newRun(0)
+    // 1. the PENDING branch: the ore-gated forge waits unclaimed, so the
+    //    cancel runs on a job no dwarf holds — deterministically.
+    const f = [gs.cave.spawn[0] + 1, gs.cave.spawn[1]]
+    const fi = idx(f[0], f[1])
+    gs.cave.t[fi] = FLOOR
+    gs.cave.bush[fi] = 0
+    step(gs, { tool: 'forge', designate: f })
+    const jf = gs.jobs.find((j) => j.kind === 'forge')
+    ok(!!jf && jf.claim === null, 'the forge job was not pending — the pending-cancel proof is vacuous')
+    step(gs, { tool: 'forge', designate: f })
+    ok(!gs.jobs.some((j) => j.id === jf.id), 'the re-tap did not remove the pending forge job')
+    ok(gs.events.some((e) => e.type === 'undesignate' && e.kind === 'forge' && e.x === f[0] && e.y === f[1]), 'the pending cancel pushed no undesignate event')
+    ok(!gs.events.some((e) => e.type === 'deny'), 'the cancel answered a deny instead of succeeding')
+
+    // 2. the CLAIMED branch: step until a digger holds the job, cancel —
+    //    the claimant is freed (idle, unbound), the rock stays rock.
+    const open = flood(gs.cave.t, gs.cave.spawn)
+    let rock = null
+    for (let y = 1; y < H - 1 && !rock; y++) for (let x = 1; x < W - 1; x++) {
+        if (gs.cave.t[idx(x, y)] === ROCK && N4.some(([dx, dy]) => open.has(idx(x + dx, y + dy)))) { rock = [x, y]; break }
+    }
+    ok(!!rock, 'no diggable rock — the claimed-cancel proof is vacuous')
+    step(gs, { tool: 'dig', designate: rock })
+    let jd = null
+    for (let t = 0; t < 300 && !jd; t++) {
+        step(gs, {})
+        jd = gs.jobs.find((j) => j.kind === 'dig' && j.x === rock[0] && j.y === rock[1] && j.claim !== null) || null
+    }
+    ok(!!jd, 'the dig job was never claimed in 300 ticks — the claimed-cancel proof is vacuous')
+    const claimId = jd.claim
+    step(gs, { tool: 'dig', designate: rock })
+    ok(!gs.jobs.some((j) => j.id === jd.id), 'the re-tap did not remove the claimed dig job')
+    const dw = gs.dwarves.find((d) => d.id === claimId)
+    ok(!!dw && dw.jobId === null && dw.act === 'idle' && dw.workKind === null && dw.path === null,
+        'the cancel left the claimant bound to a gone job — still walking or working on it')
+    ok(gs.cave.t[idx(rock[0], rock[1])] === ROCK, 'the cancelled dig still cut the rock')
+    ok(gs.dug === 0, 'the cancelled dig still counted as dug')
+    ok(gs.events.some((e) => e.type === 'undesignate' && e.kind === 'dig'), 'the claimed cancel pushed no undesignate event')
+
+    // 3. the freed claimant is whole again: whatever it takes next tick is
+    //    a claim that IS in the queue — never the job that was cancelled.
+    step(gs, {})
+    const dw3 = gs.dwarves.find((d) => d.id === claimId)
+    ok(dw3.jobId === null || gs.jobs.some((j) => j.id === dw3.jobId),
+        'the freed dwarf holds a claim that is not in the queue — the contract broke')
+
+    // 4. RALLY toggles: post, call off, post again. The sealed beacon keeps
+    //    the descent check out of the way — this is the state flag alone.
+    const [bx, by] = gs.cave.stairs
+    step(gs, { tool: 'rally', designate: [bx, by] })
+    ok(gs.rally === true, 'the rally post failed')
+    step(gs, { tool: 'rally', designate: [bx, by] })
+    ok(gs.rally === false, 'the re-tap did not call the rally off')
+    ok(gs.events.some((e) => e.type === 'unrally'), 'the rally cancel pushed no unrally event')
+    step(gs, { tool: 'rally', designate: [bx, by] })
+    ok(gs.rally === true, 'the rally could not be re-posted after a cancel')
+    step(gs, { tool: 'rally', designate: [bx, by] })   // called off again: leave the world clean
+
+    // 5. the cancel is SAME-TOOL: a dig tap on farm-marked ground answers
+    //    NOTROCK and the farm mark survives.
+    step(gs, { tool: 'farm', designate: f })
+    const farmJob = gs.jobs.find((j) => j.kind === 'farm' && j.x === f[0] && j.y === f[1])
+    ok(!!farmJob, 'the farm designation on cleared ground did not post')
+    step(gs, { tool: 'dig', designate: f })
+    ok(gs.jobs.some((j) => j.id === farmJob.id), 'a dig tap cancelled a FARM mark — the undo must be same-tool')
+    ok(!!gs.events.find((e) => e.type === 'deny' && e.why === 'NOTROCK'), 'the dig tap on farmed ground answered no NOTROCK')
+
+    // 6. world-posted pick jobs are the colony's foraging, not the foreman's
+    //    orders: the pick tool is not in the player's vocabulary — a stray
+    //    tool='pick' input still answers TOOL and the job survives. Force a
+    //    ripe plot on the cleared tile so the pick job exists by construction.
+    gs.farm[fi] = 1; gs.farmAge[fi] = CFG.FARM_GROW
+    step(gs, {})
+    const pickJob = gs.jobs.find((j) => j.kind === 'pick' && j.x === f[0] && j.y === f[1])
+    ok(!!pickJob, 'the forced ripe plot posted no pick job — the pick-stays proof is vacuous')
+    step(gs, { tool: 'pick', designate: f })
+    ok(gs.jobs.some((j) => j.id === pickJob.id), 'a stray pick input cancelled a world-posted pick job')
+    ok(!!gs.events.find((e) => e.type === 'deny' && e.why === 'TOOL'), 'the stray pick input answered no TOOL')
+
+    // 7. the autopilot never rides the cancel branch: no two consecutive
+    //    inputs designate the same tile with the same tool, so the proven
+    //    runs and the attract replay stay byte-identical with this change.
+    const run = plan(0)
+    ok(run.ok, `the proven run no longer wins after the un-build change: ${run.receipts.why}`)
+    let reTap = 0
+    for (let k = 1; k < run.script.length; k++) {
+        const a = run.script[k - 1], b = run.script[k]
+        if (a.tool && b.tool && a.tool === b.tool && a.designate && b.designate
+            && a.designate[0] === b.designate[0] && a.designate[1] === b.designate[1]) reTap++
+    }
+    ok(reTap === 0, `the autopilot re-designated a marked tile ${reTap} times — the proven run now rides the cancel branch`)
 }
 
 // ------------------------------------------------ job integrity (LIVE run) ----

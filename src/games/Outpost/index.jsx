@@ -276,6 +276,11 @@ const OutpostGame = () => {
                 }
                 else if (e.type === 'eat') audioController.playTone(240, 0.04, 'triangle', 0.03)
                 else if (e.type === 'rally') { say('ALL TO THE BEACON'); audioController.playSweep(300, 700, 0.4, 'square', 0.06) }
+                // #12770 bullet 3: the un-build answers too — the mark lifts
+                // off the map (render reads gs.jobs) and the toast + a falling
+                // sweep say the order was withdrawn.
+                else if (e.type === 'undesignate') { say('DESIGNATION CLEARED'); audioController.playSweep(440, 220, 0.16, 'square', 0.05) }
+                else if (e.type === 'unrally') { say('RALLY CALLED OFF'); audioController.playSweep(520, 260, 0.22, 'square', 0.055) }
                 else if (e.type === 'descend') { bgDirty = true; demoSeed = gs.baseSeed; audioController.playSweep(600, 120, 0.8, 'sawtooth', 0.08) }
                 else if (e.type === 'die') {
                     say('A DWARVE FELL'); audioController.playSweep(200, 60, 0.7, 'sawtooth', 0.09)

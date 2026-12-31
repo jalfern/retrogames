@@ -53,6 +53,15 @@ idle colonists claim work off a priority queue and A-star to it.
 - **A resolved job leaves the queue** (`release`). The first version leaked
   claims on every resolve; the run still WON — which is why the probe is
   the live per-tick scan, not the win.
+- **The foreman can take a designation back** (#12770 bullet 3): re-tapping
+  a tile its own tool already marked cancels it — pending OR claimed (a
+  cancel frees the claimant: `jobId` null, idle, the work stops where it
+  stands) — and RALLY re-taps the beacon stairs to call the order off.
+  World-posted pick jobs stay: they are the colony's foraging, not the
+  foreman's orders, and the pick tool is not in the player's vocabulary. The
+  autopilot never re-designates a marked tile (it skips queued tiles), so
+  the proven runs and the attract replay stay byte-identical — `outpostcheck`
+  pins that invariant.
 - **The food ledger balances to the unit every tick**:
   `depot + carried + eaten + rotten == start + harvested`. Ore mirrors it
   (`mined == ore + carried + spent`) — `spent` is the anvil currency.
@@ -134,11 +143,22 @@ npm run outpostplay               # Chrome, real keys, pixels vs state
   worded button on the pad. The registry pad now declares `aLabel: 'POST'`
   (the #11970/#12060 face-label family) and outpostplay pins the face on a
   real touch page.
-- **A designation cannot be taken back.** dig / farm / pick / rally are
-  permanent once posted: a mis-tapped RALLY walks the whole colony toward the
-  beacon with no cancel, and a mis-dug tile stays claimed on the queue until
-  it resolves. The colony sims this one is modelled on let the foreman remove
-  a designation; here the first tap is the last word.
+- **A designation cannot be taken back — CLOSED (#12770 bullet 3).** dig /
+  farm / pick / rally are permanent once posted: a mis-tapped RALLY walks the
+  whole colony toward the beacon with no cancel, and a mis-dug tile stays
+  claimed on the queue until it resolves. The colony sims this one is modelled
+  on let the foreman remove a designation; here the first tap was the last
+  word. **Built in this PR:** the same-tool re-tap cancels a designation —
+  pending or claimed (a claimed job frees its dwarf: the work stops where it
+  stands, the claim was never the dwarf's private property) — and RALLY
+  re-taps the beacon stairs to call the order off (`RALLY CALLED OFF`). The
+  cancel answers with a `DESIGNATION CLEARED` toast and a falling sweep; the
+  mark lifts off the map because the render reads `gs.jobs`. World-posted
+  pick jobs stay — the colony's foraging, not the foreman's orders. The
+  autopilot never re-designates a marked tile, so the proven runs and the
+  attract replay are byte-identical; `outpostcheck`'s UN-BUILD section proves
+  the cancel on both queue states, the freed claimant, the rally toggle and
+  the autopilot invariant.
 - **CLOSED (#12766): landscape hid half the glyph legend.** At 844x390 the
   one-line legend ran under the d-pad's right arm and the T / A buttons —
   "@ dwarf" at the head and "x dig" at the tail were the glyphs a landscape
