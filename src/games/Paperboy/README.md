@@ -168,15 +168,22 @@ player would miss in the first two minutes:
   for SMASHED, the end card counts the wreckage, the attract copy teaches the
   smash, and papercheck's BREAKAGE section pins smash/pay/never-rebuild with
   the `breakPts=0` mutant dying for it.
-- The end-of-day training course is missing — the original ends every delivery
-  route with a BMX bonus course: ramps, barriers and paper targets worth
-  250 each plus a time bonus, on its own music, with no life at stake
-  (Wikipedia; the arcade-museum entry; Giant Bomb). Ours rolls straight from
-  the last doorstep into the next street — the stage-clear banner is the whole
-  ceremony. The biggest remaining gap: it needs a course segment type in the
-  sim, a target-throw objective in the planner and ramp art in the render — a
-  sibling-stage slice, handed over as a staged plan, not a patch on the route
-  machine (#10816 dir 3).
+- The end-of-day training course exists (#12724, slices 1–3): after any route
+  clear in play mode the boy is handed to a 45-second BMX bonus course — four
+  ramps that launch him over the full-width hurdles, six barriers that end the
+  day with no life lost, fifteen bull's-eye targets worth 250 each (struck in
+  mid-air too: a flight carries no y, so the original's air rule falls out of
+  the geometry), a finish bonus of 100 per second left, endless papers, its own
+  driving bed (`paperboyCourse`) and a TARGETS/TIME HUD relabel. Crash or
+  timeout ends the course and returns him to the street he cleared from, with
+  every earned point carried back; a failed FINAL course is handed back fresh
+  (the route win stays pending). The sim side is `COURSE` in levels.js plus
+  `makeCourse`/`stepCourse`/`endCourse`, pinned by papercheck's COURSE section
+  (11 pins, 2 mutants), and the shipped witness line (`witness.js` COURSE_PLAN)
+  clears 15/15 at MID pedal on tick 1600 with the ending hash pinned. Honest
+  gaps: the attract demo never rides — the handoff is play-mode only — and
+  WATCH has no course policy yet, so the Y key honestly declines on the course
+  (`NO_GUIDE`); whether the demo should ride is slice 4's question.
 - No paper resupply on the route — the original's stack runs dry mid-route and
   bundle pickups reset it to full (MobyGames: "must collect additional bundles
   during play"; Edgepedia's history). Ours deals `houseCount + 6` per stage and
@@ -218,7 +225,11 @@ precedent).
   `wants` (index-aligned with houses, 'w' = ordered the paper), crates, dogs
   (`s0` keyed), crossings `{s, P, ph, from}` (cart grid
   `ph + k·P`, enters at |x|=84, sweeps in 56 ticks, 79+ tick gaps). Palettes
-  for day/dusk/night.
+  for day/dusk/night. Plus `COURSE` (#12724): the training course's geometry —
+  four ramps, six barriers, fifteen targets — validated at import.
+- `witness.js` — the course witness line (#12724): `COURSE_PLAN` (15 throws,
+  in RELEASE order), `COURSE_LANES` and `makeCoursePolicy()` — the
+  deterministic MID-pedal policy that clears the course 15/15.
 - `planner.js` — `solveStage` (grid DP + lean-constrained throw ticks +
   candidate backtracking) and `solveGame` (three chained stages, absolute
   cart phase threading, one continuous witnessed run to the win).
@@ -228,7 +239,8 @@ precedent).
   pause → theme, level and tempo, shell state only.
 - `scripts/papercheck.mjs` — route audit (a window a crate/crossing would
   steal is a build failure), engine pins, the breakage layer (#12718: smash,
-  pay, never rebuild the streak), the proven run, the slack ladder,
+  pay, never rebuild the streak), the course (#12724: COURSE pins, the
+  witness hash, 2 course mutants), the proven run, the slack ladder,
   determinism, eight mutants. `scripts/paperplay.mjs` — Chrome, real keys only:
   timed throws, lean gate, crash ledger, death, restart, pixels vs physics, the route's bed (#10840) —
    and the look of 1989, graded in pixels (#186): a column of fully-opaque

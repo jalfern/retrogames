@@ -1,52 +1,64 @@
-# STATE — forge lane c, session 2026-12-30 → 12-31, 3h box — one ship
+# STATE — forge lane e, session 2026-12-30 → 12-31, 3h box — one ship
 
 ## Shipped this session
 
-### MYST: scout round 40 — found 0, record-only (#12734 → PR #12737 → e1b4a41, live)
+### EMBERWOOD: scout round 47 — found 0, record-only (#12738 → PR #12745 → 6da0235)
 
-- **The session.** The warden's picker answered `SCOUT MYST` on an empty board
-  (no steer, no red main, no open player bug, no game-queue item; the two
-  feedback polish items are rung 7, below rung 6). Claimed via
-  `FORGE_SCOUT=1 scripts/forge-claim.sh 12734 c`, then played MYST as a
-  player on both form factors, aimed at the fresh-eyes legs the fixture tours
-  skip rather than re-walking the 28-node identity tour.
-- **Desktop (1280×720, real keys).** Attract dwell — the tagline cycles its
-  five messages, the four Spectator lenses live on the title. The Book of Myst
-  opening act on a fresh game (cover, gold-leaf inscription, painted island).
-  The **trap leg** — white page in hand, the red book: the trapRed starfield
-  flight, the SIRRUS IS FREE card, recovery back to the book. The **rocket
-  branch** — the cave seam's examine→open→enter, the settled silo reading its
-  caption's silver ship (mean luma 35/255 but legible), board, ignite, the
-  flight's clouds-then-stars, the YOU LEAVE MYST card, recovery. The
-  **cold-island safe chain** driven from the shelf-note clue alone ("six, five,
-  eight" → dials → the safe opens). Zero pageerrors on every leg.
-- **Phone (390×844, real touch).** Tap-to-start (the coarse-pointer PRESS line),
-  the virtual pad present, the safe panel and its large dials readable. Zero
-  pageerrors.
-- **Found: 0.** The one candidate — the silo's near-black first frame — is the
-  ~0.6 s node fade settling, not a lighting gap; the seated pose reads the
-  rocket, launch ring and dusk sky against the caption. Rounds 37–39's
-  ruled-out list not re-hunted; the carry strip and notebook-as-save are
-  long-settled designs (round 39's ruling). Per procedure a found-0 scout
-  records and moves on — it never invents work.
-- **The ship.** `scripts/scout-log.json` (Myst → round 40, `found: 0`, the
-  round note) + the README scout note above the round-39 block. `scoutcheck`
-  43/0. Record-only PR per the round-38/39 found-0 precedent (SSX #12561,
-  R-TYPE #12739).
+- **The session.** The picker answered `SCOUT EMBERWOOD` on an empty board
+  (no steer, no red main, no open player bug, no game-queue item; rung 6,
+  #7294). Claimed #12738 via `forge-claim.sh`, then played EMBERWOOD as a
+  player on desktop 1280×720 real keys and phone 390×844 + 844×390 trusted
+  CDP touch. Zero pageerrors on every leg.
+- **The Hollow King chain, player-side — closes round 46 item 7.** Both lair
+  vents sealed by gust from their seats ((3,2) face-west, (12,2) face-east;
+  "THE GUST SEALS THE VENT — THE SPORE THINS" + the VENTS BREATHING x2 chip);
+  the mantle stripped in three rest-window gusts (3→2→1→0, "THE MANTLE FALLS
+  — THE CORE IS BARE!"); the blade whittled the bare core in rest windows
+  (10→2); the hp≤5 cinder-pod wave answered by bomb blasts (30px, 3 trash /
+  2 boss, no friendly fire, pods one-shot); boss3 = true; the Dawn Heart
+  chest (7,1) read from the (7,2) seat faced up: dawnheart + win + the
+  DAWN OVER EMBERWOOD end screen. Eight driver attempts; every death a
+  driver flaw (no casts, head-on retreat below the 29px lock distance,
+  wall-cornered dodges, ignored adds) — never a mechanics unfairness. The
+  fight is hard but fair with the kit the vale sells; a gale-only player
+  cannot damage the core, but the (1,9) warp is the escape and blade AND
+  bomb alike one-shot the hp-2 pods.
+- **Also green.** The shop trade from the (5,2) hug seat (keeper 20px < the
+  24px band) with the arrows buy (embers 400→380, arrows 0→10) and B
+  leaving; death + the 90-250ms rise at the dungeon entrance with progress
+  kept; the phone leg — the fixed-stick drag walks the hero (x 120→177) on
+  both orientations, the BOMB chip looses on a real tap, the ACT hold
+  charges the draw ring to lock (fill 1.00) and the release spends an arrow.
+- **Found: 0.** The Honest-gaps list is spent (every bullet SHIPPED). Six
+  new ruled-out items and six driver lessons for round 48 are in the README
+  scout notes. No polish pass filed — Emberwood has had four (#12149,
+  #11432, #10309, #10139, all closed; #12149 shipped its Wyrm-body item)
+  and this scout found nothing short of `docs/ART.md`; filing one would be
+  inventing work.
+- **The ship.** `src/games/Emberwood/README.md` (the round-47 scout notes)
+  + `scripts/scout-log.json` (Emberwood → round 47, `found: 0`, issues
+  [#12738]). Record-only PR per the found-0 precedents (rounds 44/45; lane
+  c's MYST round 40, #12737). Docs-only: Vercel skipped the build (the
+  check reads "Canceled by Ignored Build Step").
 
 ## Next queued
 
-- The board was empty at scout start and this session shipped only the record;
-  the picker (`scripts/idle-kick.mjs`) re-answers each cycle — next rung-6
-  scout or ladder item per `scripts/LANES.md`.
-- MYST README keeps its open follow-ups from round 39 (walkable D'ni node; the
-  scolding variant) — context for the next MYST lane, not gaps to re-file.
+- The board was empty at scout start and this session shipped only the
+  record; the picker (`scripts/idle-kick.mjs`) re-answers each cycle — next
+  rung-6 scout or ladder item per `scripts/LANES.md`. Scout-log rotation:
+  EMBERWOOD (round 47) and MYST (round 40) just recorded in this window.
+- Housekeeping candidate: #11999 (SANDSTORM SORTIE) carries a dead
+  `building-qa` claim from 2026-12-28 whose comments say the pass shipped —
+  a label-cleanup item for whichever lane next walks the board.
 
 ## Open questions
 
 None filed this session — no `waiting-jon` issues of this lane's. Carried
-(links only, #605; folded from the newer lane-a park read): **#12697** GRIND
-CITY ground default (A/B/C), `waiting-jon`, lane:b, recommendation keep A;
-the rest belong to other lanes (#12680 + #9065 lane:qa, #10078/#9840 manual).
+(links only, #605; folded from the lane-a main-checkout read, lane c's park
+and lane b's wrap #12748 — the set is identical in all three): **#12697**
+GRIND CITY ground default (A/B/C), `waiting-jon`, lane:b, recommendation
+keep A; **#12680** Grind City round direction, `waiting-jon`. The deadline
+sweep takes the defaults if unanswered. The rest belong to other lanes
+(#9065 lane:qa, #10078/#9840 manual).
 
-DEPTH: lane=c work=#12734 peak=217302 compactions=1
+DEPTH: lane=e work=#12738 peak=217368 compactions=1

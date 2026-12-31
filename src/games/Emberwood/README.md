@@ -2378,3 +2378,92 @@ before it reads the screen; (3) read `progress.*` (chests, doors, switches,
 ventsOff), never `msg` — messages expire in under a second; (4) goto-seat every
 interaction, then face and press at 180 ms; (5) a crack seat is the open tile
 above the map `C`, faced down.
+
+## Scout notes (SCOUT EMBERWOOD rotation #47, #12738, slot e, 2026-12-30): found: 0
+
+Played as a player on desktop 1280x720 real keys and phone 390x844 + 844x390
+trusted CDP touch; zero pageerrors on every leg. Surfaces: the attract over the
+live demo and a fresh journey in town; the town walk, the (6,2) post read from
+its own seat, the north walk into ow-10 and the pause pager (1/5 RESUME GAME);
+the Hollow King lair end to end (below); death and the rise — the ASH FALLS
+card only past the 90-tick window and a 90-250 ms press rising at the dungeon
+entrance with progress kept (round 45's law, re-confirmed); the shop trade from
+the (5,2) hug seat (keeper at 20 px < the 24 px band, face up, A opens the
+card), the arrows buy (embers 400 -> 380, arrows 0 -> 10) and B leaving; and
+the phone verbs on both orientations — the pad up at portrait (vcpad 212 px),
+the fixed-stick drag walking the hero (x 120 -> 177) on portrait and
+landscape alike, the BOMB chip loosing a bomb on a real tap (3 -> 2), the ACT
+hold charging the draw ring to its lock (fill 1.00) and the release spending
+an arrow (12 -> 11). **found: 0** — the written list is spent, and the one
+thread round 46 left open is now closed from the player side.
+
+**Round 46 item 7 CLOSED — the full Hollow King chain, player-side.** Eight
+driver attempts; the winning run (prepared kit: gale + blade + bombs + potions,
+what the vale sells) completed every stage with the teach lines firing:
+
+1. Both lair vents seal by gust from their seats — (3,2) face-west and (12,2)
+   face-east, hold KeyX 320 ms and release — "THE GUST SEALS THE VENT — THE
+   SPORE THINS" each time, and the HUD chip reads VENTS BREATHING x2.
+2. The mantle strips in three gusts — 3 -> 2 -> 1 -> 0 — with "A LAYER OF
+   CINDER PEELS AWAY" per layer and "THE MANTLE FALLS — THE CORE IS BARE!".
+   The cast discipline that lands it: cast in the king's 50-tick rest (he is
+   still), from the 55-90 px band, with loose row alignment (|dy| <= 16 — the
+   strip radius is 20 px). Round 46's "the gust seat must follow his x" is
+   this law.
+3. The bare core falls to the blade in rest windows (10 -> 8 -> 6 -> 4 -> 2)
+   and at hp <= 5 the king summons two cinder pods at +-14 px; the bomb wave
+   answers them — 30 px blast, 3 dmg to trash (pods are hp 2, one-shot), 2 to
+   the boss, no friendly fire — and the second wave ends him: boss3 = true.
+4. The Dawn Heart chest (7,1) reads from the (7,2) seat faced up (the 28.8 px
+   range): dawnheart = true, win = true, and the end screen reads DAWN OVER
+   EMBERWOOD — "The Hollow King is ash, and the Dawn Heart rises. The vale is
+   free."
+
+The fight is hard but fair, and every death across the eight attempts was a
+driver flaw, never a mechanics unfairness: gale alone cannot damage the core
+(it strips the mantle, then the player leaves by the (1,9) warp — an
+exploration gate, the vale's law); a blade-only player also wins (blade 2 dmg
+one-shots the hp-2 pods); potions are full heals; the charge locks at
+wind-up end and a committed perpendicular dodge through wind-up + charge
+(~1.07 s) always whiffs unless the hero is cornered against a wall.
+
+Ruled out for round 48 (new, not on rounds 45/46's lists):
+
+1. The king's "glue" at contact range — he sits at 9-24 px through retreats,
+   but his approach is 0.72 px/tick against the hero's 1.45: the hero outruns
+   him on any open axis, and the charge (2.3 px/tick) locks at wind-up end at
+   dist+43 px, so a committed perpendicular dodge escapes it. Standard boss
+   kite law, not a stuck enemy.
+2. The pod wave as an attrition wall — bombs and blade alike one-shot the
+   hp-2 pods; a driver that ignores the adds reads as unfair, a player who
+   sweeps them does not.
+3. The chest "not opening" after boss3 — the gate is the live `after: 'boss3'`
+   flag and works the moment the king falls; a failed read was a driver that
+   never reached the seat (walk budget), not the game.
+4. The mantle teach — the chain is complete and legible: steel clanks with
+   "CINDER MANTLE — LOOSE THE WIND TO STRIP IT", a gust while vents breathe
+   answers "THE MANTLE HOLDS — SEAL THE SPORE VENTS FIRST", each peel has its
+   line, and the regrow (every 300 ticks) only runs while a vent breathes.
+   Nothing here is unlearnable at play distance.
+5. The town water (cols 6-8, rows 3-4) blocking a straight north walk — level
+   design with a column-5/9 detour; the east-margin close is #7294's shipped
+   verdict, not re-hunted.
+6. The 0 ms press lesson a third time: three synthetic down+up presses were
+   swallowed between ticks at the shop (the fourth fired on alignment luck),
+   while every 90-250 ms hold fired first try. Rounds 45/46's law stands.
+
+Driver lessons for round 48: (1) every press is a 90-250 ms hold — a 0 ms
+synthetic tap is swallowed by the tick sampler; (2) the phone move surface is
+`[data-vc="fixedstick"]` (ring + knob) in BOTH orientations, not the floating
+`[data-vc="stick"]` — Emberwood renders the fixed stick, chips are a/b/c
+(ACT/BOMB/POTION); (3) the king discipline that wins: rest-window casts at
+55-90 px with |dy| <= 16, wall-aware perpendicular dodge (lair walkable box
+x[24,232] y[24,152]) committed 950 ms through every wind-up, drinks taken in
+rest (full heals), head-on retreat below 29 px lock distance is caught;
+(4) bombs are a short KeyX tap (the gale conversion needs the >=12-tick hold);
+(5) the keeper's npc id is `shop`, and `npcs()` gives his live tile — the (5,2)
+seat catches his (5,1)/(6,1) wander tiles inside the 24 px hug band; (6) an
+evaluate-heavy driver can freeze the frame it is reading — the attempt-1 "world
+freeze" (king `charging=21` constant ~4 s) was the driver's own artifact, the
+tick ledger showed the world stepping healthily the whole time; correlate a
+freeze with the hero-death window and never chase it.
