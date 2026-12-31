@@ -4950,8 +4950,8 @@ if (MUTANT) {
         },
         {
             name: 'depth-blind',
-            anchor: 'b.z <= 8 && Math.abs(e.x - b.x) <= def.reach + 4 && Math.abs(e.y - b.y) <= 8',
-            plant: 'b.z <= 8 && Math.abs(e.x - b.x) <= def.reach + 4 && Math.abs(e.y - b.y) <= 400 /* MUTANT(depth-blind): the belt axis stops mattering */',
+            anchor: 'zRel && Math.abs(e.x - b.x) <= def.reach + 4 && Math.abs(e.y - b.y) <= 8 && b.state !== \'grabbed\'',
+            plant: 'zRel && Math.abs(e.x - b.x) <= def.reach + 4 && Math.abs(e.y - b.y) <= 400 /* MUTANT(depth-blind): the belt axis stops mattering */',
             harm: async (mod) => {
                 const gs = mod.makeGame(2)
                 gs.billy.inv = 0
@@ -4966,8 +4966,8 @@ if (MUTANT) {
         },
         {
             name: 'charge-blind',
-            anchor: 'b.z <= 6 && Math.abs(e.x - b.x) <= 16 && Math.abs(e.y - b.y) <= 8',
-            plant: 'b.z <= 6 && Math.abs(e.x - b.x) <= 16 && Math.abs(e.y - b.y) <= 400 /* MUTANT(charge-blind): the body-check ignores the belt */',
+            anchor: 'b.z <= baseZ(b) + 6 && (b.lvl || 0) === (e.lvl || 0) && Math.abs(e.x - b.x) <= 16 && Math.abs(e.y - b.y) <= 8',
+            plant: 'b.z <= baseZ(b) + 6 && (b.lvl || 0) === (e.lvl || 0) && Math.abs(e.x - b.x) <= 16 && Math.abs(e.y - b.y) <= 400 /* MUTANT(charge-blind): the body-check ignores the belt */',
             harm: async (mod) => {
                 const gs = mod.makeGame(13)
                 gs.billy.inv = 0
@@ -4998,8 +4998,8 @@ if (MUTANT) {
         },
         {
             name: 'blade-blind',
-            anchor: 'if (p.inv <= 0 && p.z <= 6 && Math.abs(pr.x - p.x) <= 10 && Math.abs(pr.y - p.y) <= 7)',
-            plant: 'if (p.inv <= 0 && p.z <= 6 && Math.abs(pr.x - p.x) <= 10 && Math.abs(pr.y - p.y) <= 400 /* MUTANT(blade-blind): thrown steel ignores the belt */)',
+            anchor: 'if (p.inv <= 0 && p.z <= 6 && (pr.lvl || 0) === (p.lvl || 0) && Math.abs(pr.x - p.x) <= 10 && Math.abs(pr.y - p.y) <= 7)',
+            plant: 'if (p.inv <= 0 && p.z <= 6 && (pr.lvl || 0) === (p.lvl || 0) && Math.abs(pr.x - p.x) <= 10 && Math.abs(pr.y - p.y) <= 400 /* MUTANT(blade-blind): thrown steel ignores the belt */)',
             harm: async (mod) => {
                 const gs = mod.makeGame(41)
                 gs.billy.inv = 0
@@ -5303,7 +5303,7 @@ if (MUTANT) {
         },
         {
             name: 'leather-short',
-            anchor: '? b.z <= 8 && Math.abs(e.x - b.x) <= CFG.whip.reach && Math.abs(e.y - b.y) <= CFG.whip.depth && b.state !== \'grabbed\'',
+            anchor: '? zRel && Math.abs(e.x - b.x) <= CFG.whip.reach && Math.abs(e.y - b.y) <= CFG.whip.depth && b.state !== \'grabbed\'',
             plant: '? false /* MUTANT(leather-short): the whip\'s line goes dark */',
             harm: async (mod) => {
                 const gs = mod.makeGame(5)
@@ -5484,8 +5484,8 @@ if (MUTANT) {
             // #7775 gap 3: the fight's first answer — a man in the lane owns the
             // press. Blind the priority and the hoist eats the swing.
             name: 'lane-blind',
-            anchor: "    if (kind === 'punch' && p.z === 0 && !p.weapon && !enemyInLane(gs, p, CFG.punch.reach, CFG.punch.depth + 2)) {",
-            plant: "    if (kind === 'punch' && p.z === 0 && !p.weapon /* MUTANT(lane-blind): the hoist steals the punch from the fight — no man ever owns the press */) {",
+            anchor: "    if (kind === 'punch' && p.z === baseZ(p) && !p.weapon && !enemyInLane(gs, p, CFG.punch.reach, CFG.punch.depth + 2)) {",
+            plant: "    if (kind === 'punch' && p.z === baseZ(p) && !p.weapon /* MUTANT(lane-blind): the hoist steals the punch from the fight — no man ever owns the press */) {",
             harm: async (mod) => {
                 const gs = mod.makeGame(101)
                 gs.waveIdx = 99
@@ -5598,7 +5598,7 @@ if (MUTANT) {
         {
             // #8969: the meter never slices — every blow is the lethal lie again
             name: 'gauge-blind',
-            anchor: 'function hitSeat(gs, p, dmg) {\n    if (gs.mode !== \'play\' || p.inv > 0 || p.state === \'dying\' || p.state === \'down\') return false\n    p.hp -= dmg\n    // #2882 rides the meter: a slice is still a blow eaten — the shared board\n    // cools its chain and the seat\'s own punch chain cools with it, exactly\n    // as the full stop did before the gauge.\n    gs.chain = 0; gs.chainT = 0\n    p.chain = 0; p.chainT = 0\n    if (p.hp > 0) {\n        // #9084: the breath — a surviving blow buys a flicker, the cabinet\'s\n        // one-at-a-time cadence made flesh. Without it a surround ate the\n        // meter on consecutive ticks (two goons, two units, inv never leaving\n        // zero — the scout\'s head-on probe); with it the pair\'s second swing\n        // flies past and the seat gets a beat to answer. The respawn flicker\n        // (#2874) is the same language, a shorter sentence.\n        p.inv = Math.max(p.inv, CFG.hitIFrames)\n        return true\n    }\n    p.hp = 0\n    playerDies(gs, p)\n    return true\n}',
+            anchor: 'function hitSeat(gs, p, dmg) {\n    if (gs.mode !== \'play\' || p.inv > 0 || p.state === \'dying\' || p.state === \'down\') return false\n    // #12691: a blow on the wood drops the man — detach and snap to the\n    // street BEFORE the wear (the fall IS the hit\'s cost; the seat lands on\n    // the asphalt with the inv flicker, never mid-air over the plane).\n    if (p.onLadder) {\n        p.onLadder = false; p.climb = 0\n        p.lvl = 0; p.z = 0; p.zv = 0\n        p.x = LADDER_X; p.y = 164\n        p.state = \'idle\'; p.stateT = 0\n    }\n    p.hp -= dmg\n    // #2882 rides the meter: a slice is still a blow eaten — the shared board\n    // cools its chain and the seat\'s own punch chain cools with it, exactly\n    // as the full stop did before the gauge.\n    gs.chain = 0; gs.chainT = 0\n    p.chain = 0; p.chainT = 0\n    if (p.hp > 0) {\n        // #9084: the breath — a surviving blow buys a flicker, the cabinet\'s\n        // one-at-a-time cadence made flesh. Without it a surround ate the\n        // meter on consecutive ticks (two goons, two units, inv never leaving\n        // zero — the scout\'s head-on probe); with it the pair\'s second swing\n        // flies past and the seat gets a beat to answer. The respawn flicker\n        // (#2874) is the same language, a shorter sentence.\n        p.inv = Math.max(p.inv, CFG.hitIFrames)\n        return true\n    }\n    p.hp = 0\n    playerDies(gs, p)\n    return true\n}',
             plant: 'function hitSeat(gs, p, dmg) { if (gs.mode !== \'play\' || p.inv > 0 || p.state === \'dying\' || p.state === \'down\') return false; p.hp = 0; playerDies(gs, p); return true /* MUTANT(gauge-blind): the meter never slices — one blade and the bank pays */ }',
             harm: async (mod) => {
                 const gs = mod.makeGame(3)
