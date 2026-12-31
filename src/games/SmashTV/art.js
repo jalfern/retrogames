@@ -309,17 +309,23 @@ export function buildFloor(roomIdx, seed, w = 256) {
     // warm spotlight pool centered on the board: strong enough to carve the
     // stage out of the concrete, with house-light falloff at the wings so the
     // pool reads as stage light from above, not an even wash (#8570)
-    const pool = g.createRadialGradient(w / 2, 112, 10, w / 2, 112, Math.max(w, 224) * 0.58)
-    pool.addColorStop(0, 'rgba(255,236,190,0.40)')
-    pool.addColorStop(0.45, 'rgba(255,236,190,0.16)')
-    pool.addColorStop(1, 'rgba(255,236,190,0)')
+    // #12856 art pass: the pool was a whisper — at play distance the board read
+    // as an even dim grey and the look page's "warm spotlight pool on dark
+    // studio concrete" vanished. The pool now carries real value with a warm
+    // tungsten core and a visible falloff ring, so the stage is carved out of
+    // the concrete at a glance while the wings stay house-dark.
+    const pool = g.createRadialGradient(w / 2, 108, 8, w / 2, 108, Math.max(w, 224) * 0.62)
+    pool.addColorStop(0, 'rgba(255,236,190,0.58)')
+    pool.addColorStop(0.30, 'rgba(255,224,168,0.34)')
+    pool.addColorStop(0.62, 'rgba(255,205,140,0.12)')
+    pool.addColorStop(1, 'rgba(255,205,140,0)')
     g.fillStyle = pool
     g.fillRect(0, 0, w, 224)
     const wing = g.createLinearGradient(0, 0, w, 0)
-    wing.addColorStop(0, 'rgba(5,6,10,0.42)')
+    wing.addColorStop(0, 'rgba(5,6,10,0.34)')
     wing.addColorStop(0.16, 'rgba(5,6,10,0)')
     wing.addColorStop(0.84, 'rgba(5,6,10,0)')
-    wing.addColorStop(1, 'rgba(5,6,10,0.42)')
+    wing.addColorStop(1, 'rgba(5,6,10,0.34)')
     g.fillStyle = wing
     g.fillRect(0, 0, w, 224)
     // seeded grain: fewer, lighter motes that read as dust in the spotlight
@@ -327,7 +333,7 @@ export function buildFloor(roomIdx, seed, w = 256) {
     for (let i = 0; i < Math.round(460 * w / 256); i++) {
         const x = Math.floor(rnd() * w), y = Math.floor(rnd() * 224)
         const b = rnd()
-        px(g, x, y, 1, 1, b < 0.55 ? 'rgba(255,236,190,0.10)' : '#1b1b26')
+        px(g, x, y, 1, 1, b < 0.55 ? 'rgba(255,236,190,0.16)' : '#1b1b26')
     }
     // concrete expansion joints: sparse seeded seams with a lit lip — the old
     // uniform cyan grid read as graph paper over the stage, and cyan is the
@@ -336,7 +342,7 @@ export function buildFloor(roomIdx, seed, w = 256) {
     for (let x = 24 + Math.floor(rnd() * 24); x < w; x += 56 + Math.floor(rnd() * 32)) {
         g.strokeStyle = 'rgba(5,6,10,0.30)'
         g.beginPath(); g.moveTo(x + 0.5, 16); g.lineTo(x + 0.5, 224); g.stroke()
-        px(g, x + 1, 16, 1, 208, 'rgba(255,236,190,0.05)') // joint lip catches the pool
+        px(g, x + 1, 16, 1, 208, 'rgba(255,236,190,0.09)') // joint lip catches the pool
     }
     for (let y = 44 + Math.floor(rnd() * 24); y < 224; y += 64 + Math.floor(rnd() * 32)) {
         g.strokeStyle = 'rgba(5,6,10,0.26)'
@@ -345,7 +351,7 @@ export function buildFloor(roomIdx, seed, w = 256) {
     // painted stage graphics in the centre decal's language: a cream boundary
     // line inset from the board edge, taped cable runs at the wings, and
     // rubber scuff arcs where the contestants drift (#8570)
-    g.strokeStyle = 'rgba(255,236,190,0.10)'
+    g.strokeStyle = 'rgba(255,236,190,0.16)'
     g.strokeRect(8.5, 24.5, w - 17, 176)
     for (const cy of [30, 190]) {
         px(g, 0, cy, w, 2, '#10131d') // cable jacket lies against the wing
@@ -376,21 +382,31 @@ export function buildFloor(roomIdx, seed, w = 256) {
     const halfAt = (y) => (y < dMid
         ? Math.round((dHalf * (y - dTop)) / up)
         : Math.round((dHalf * (dBot - y)) / dn))
+    // #12856 art pass: a soft red glow under the paint so the emblem catches the
+    // house lights like a painted decal under a spotlight — the look page's
+    // "cracked SMASH diamond with a soft glow". The glow sits UNDER the paint
+    // field, so the paint edges stay hard and the pixel language unbroken.
+    const lg = g.createRadialGradient(mx, dMid, 4, mx, dMid, dHalf + 14)
+    lg.addColorStop(0, 'rgba(255,93,93,0.16)')
+    lg.addColorStop(0.7, 'rgba(255,93,93,0.07)')
+    lg.addColorStop(1, 'rgba(255,93,93,0)')
+    g.fillStyle = lg
+    g.fillRect(mx - dHalf - 14, dTop - 14, (dHalf + 14) * 2, dBot - dTop + 29)
     // worn paint field: flat red laid row by row, edges never blurred — value
-    // enough to read as a painted surface at play distance (#11768)
+    // enough to read as a painted surface at play distance (#11768, lifted #12856)
     for (let y = dTop; y <= dBot; y++) {
         const hw = halfAt(y)
-        if (hw > 0) px(g, mx - hw, y, hw * 2, 1, 'rgba(255,93,93,0.20)')
+        if (hw > 0) px(g, mx - hw, y, hw * 2, 1, 'rgba(255,93,93,0.30)')
     }
     // stepped double rim: the outer paint line plus a 1px echo stripe inside it,
     // stage-marking style; the vertex rows hw=0 cap the points
     for (let y = dTop; y <= dBot; y++) {
         const hw = halfAt(y)
-        px(g, mx - hw, y, 1, 1, 'rgba(255,93,93,0.55)')
-        px(g, mx + hw, y, 1, 1, 'rgba(255,93,93,0.55)')
+        px(g, mx - hw, y, 1, 1, 'rgba(255,93,93,0.80)')
+        px(g, mx + hw, y, 1, 1, 'rgba(255,93,93,0.80)')
         if (hw > 2) {
-            px(g, mx - hw + 2, y, 1, 1, 'rgba(255,93,93,0.30)')
-            px(g, mx + hw - 2, y, 1, 1, 'rgba(255,93,93,0.30)')
+            px(g, mx - hw + 2, y, 1, 1, 'rgba(255,93,93,0.42)')
+            px(g, mx + hw - 2, y, 1, 1, 'rgba(255,93,93,0.42)')
         }
     }
     // chipped nicks: the paint wears off in seeded bites that show the local
