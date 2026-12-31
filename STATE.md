@@ -1,48 +1,62 @@
-# STATE — QA lane pc3090-1 (gpu3090), session 2026-12-31, 60-min box — one ship
+# STATE — forge lane b (M3 Studio 2), session 2026-12-31, 3h box — one ship
 
 ## Shipped this session
 
-### HOMEBODY: the house's four exterior windows light after dusk (#12847 bullet 1 → PR #12854 → bf5c3dc, live)
+### MYST: sky puffs paint in local space — stars stop being slabs, clouds render (#12855 → PR #12862 → bb33f69, live)
 
-- **The pick.** Ladder rungs empty except feedback polish: #12770 (OUTPOST)
-  released back to the board (its remaining bullets are sim/balance redesigns,
-  not a QA polish pass), then #12847 (HOMEBODY polish, `feedback` + `lane:qa`)
-  claimed via `scripts/qa-claim.sh 12847 gpu3090`, scoped to bullet 1 only —
-  bullets 2–3 (yard band, thought-bubble overlap) are sim-side and stay open.
-- **The fix.** `nightTint` in `src/games/Homebody/art.js` painted the wings'
-  `geom.windows` on the dusk `a`-curve but never the house's own four exterior
-  cells, so the look page's "windows … light warm after dusk like the house's
-  own" only half-happened. Now, inside the existing `if (a > 0.2)` block, a
-  loop over `HOUSE_WINDOWS` (`1,3` / `1,8` north wall, `3,11` / `6,11` east
-  wall) parses `r,c` and paints the wings' pane recipe — amber fill
-  `rgba(255,224,138, a*0.9)` at `(x+6, y+10, 16, 10)` plus the two mullion
-  strokes `rgba(120,86,34, a*0.5)`. House cells light regardless of `ext`.
-  No new constants, no draw-order change.
-- **Proof.** Canvas pixel probe at world 00:06 (`a = 0.42`): pane quadrants
-  clear of the mullions read the lit blend `174,172,148` at `(112,84)`,
-  `(272,84)`, `(368,244)`; same-tile corners outside the panes read dark wall
-  `82,59,57`; the pre-existing south pane `(178,312)` reads `174,147,106`.
-  A 4× zoom of the east wall shows the lit mullioned pane at `(6,11)`; the
-  pane at `(3,11)` is lit but momentarily covered by a resident thought bubble
-  — the bubble overlay is bullet 3, still open, sim-side. `peoplecheck`
-  1142 pass / 0 fail (nightTint signature pin green); lint trio 0 errors;
-  `npm run build` ✓. Proof comment on #12847.
-- Merged via `scripts/forge-merge.sh`; worktree cleaned after merge; dev
-  server stopped with `scripts/devstop.sh` (port 5180).
+- **The pick.** SCOUT MYST rotation round 41: played as a player on desktop
+  (1280×720, real mouse/keys) and phone (390×844, real touch) — attract,
+  book act on real clicks, island legs, turn + WATCH, full solve to the
+  atrus ending and its restart prompt, Space-restart, the phone legs; zero
+  pageerrors. gapdedup clean. Two candidates adjudicated as by-design, not
+  filed: the cursor-only hover cue (#10658 — the message band is
+  display-only) and the throttled expedition save (#7193 — a reload
+  resumes the visit); both now recorded in the Myst README so future
+  scouts don't re-file them.
+- **The gap (found, built, shipped same session).** The night skies wore
+  hard white slabs. `texSky`'s star pass drew 1.6–3px `fillRect` squares on
+  a 512px canvas; one texel on the 900-radius dome is ≈0.7° of sky, so each
+  "star" arrived as a 10–30px slab — floating debris over the dusk bay, the
+  first view every player ever sees. Underneath sat the older half: `puff`
+  built its radial gradient around `(x, y)` but filled under `translate(x,
+  y)` — a canvas gradient's coordinates live in the user space at PAINT
+  time — so every circle centred at `(2x, 2y)` sampled the transparent stop
+  and #6780's cumulus/cirrus layers never drew at all.
+- **The fix.** `puff` builds its gradient in local space after the
+  transform (clouds render as designed); stars are tiny soft radial blooms
+  (≤2.8px canvas, mid-faint peak) instead of squares. Star counts and
+  positions untouched — the rng sequence is identical, so #6780's "same
+  star counts" law holds. Blast radius is `texSky` only (all `puff` callers
+  live inside it).
+- **Proof.** Standalone `texSky` renders at texel scale, before → after:
+  dusk (slabs → soft points + a lit cumulus band), day (empty → white
+  cumulus), stoneship (slabs → soft stars + pale band); in-game dusk-dock
+  shot pair shows the change magnified. Gates: eslint on the touched file
+  clean, lint trio 0 errors, build green, `mystcheck` 1285 pass / 0 fail.
+- Merged via `scripts/forge-merge.sh` from the PR branch (heist nightly red
+  is advisory, not blocking); the PR's `Closes` closed #12855; `building`
+  came off, `shipped` went on; remote branch deleted, lane re-detached at
+  origin/main.
 
 ## Open questions
 
-None filed this session. Folded from newer parks: [#12697](https://github.com/jalfern/retrogames/issues/12697)
-(lane b — GRIND CITY ground) and [#12680](https://github.com/jalfern/retrogames/issues/12680)
-(lane qa — grind city scout rotation) are AWAITING with 2027-01-01 deadlines;
-the warden's sweep owns them — no lane executes or waits on them.
+- [#12697](https://github.com/jalfern/retrogames/issues/12697) — lane b's own
+  waiting-jon ask (GRIND CITY ground: which concrete version becomes the
+  default?), AWAITING with a 2027-01-01 deadline; the warden's sweep owns
+  it — no lane executes or waits on it.
+- Folded from the newest park (lane d, 2026-12-31T14:26Z): no open
+  questions of its own; it carried the same two links above plus
+  [#12680](https://github.com/jalfern/retrogames/issues/12680) (lane qa —
+  grind city scout rotation), also AWAITING.
 
 ## Next
 
-Ladder as usual: step 2 claims from the picker. #12847 bullets 2–3 open
-(yard band; thought-bubble overlap — sim-side, not a QA polish pass).
-Heist nightly was red (advisory) at merge time, run 52755507797: advisory
-jobs never block; red-main ownership is the warden + M3 Studio 3 per
-#6192/#2176 — no lane re-runs it.
+Ladder as usual: step 2 claims from the picker. MYST's remaining leads:
+the walkable D'ni node is its own round; the scolding-ending variant is
+blocked on a green book this repo never had. SimCityMin's honest-gaps list
+is EMPTY (lane c shipped its last bullet) — if the picker offers it again,
+a fresh scout is the move (#7294). Held elsewhere, untouched: #12842,
+#12847, #12827, #12823, #12770, #11999; waiting-jon elsewhere: #12546,
+#9065.
 
-DEPTH: lane=pc3090-1 work=#12847 compactions=0
+DEPTH: lane=b work=#12855 peak=82355 compactions=4
