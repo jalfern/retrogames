@@ -1,6 +1,6 @@
 // Gameplay proofs for SUPER MARIO BROS (ORIGINAL).
 //
-// Three rules, three proofs, all read straight off the DEV hook:
+// Four rules, four proofs, all read straight off the DEV hook:
 //
 //   1. The red Koopa patrols the island between the lifts and TURNS at its
 //      ledges — it never walks into the pit, never falls (y constant), and
@@ -14,6 +14,10 @@
 //   3. A death restarts the level PRISTINE (#12861, the cart's rule): spent
 //      blocks come back, Mario is small again, score/coins carry — and a
 //      game over restarts a zeroed, pristine 1-1.
+//   4. The rooms ride the house beds (#12890): overworld on 1-1, underground
+//      on 1-2, the Starman's bed swaps in on the grab and the room's bed
+//      returns on expiry, and death stops the music outright — the jingles
+//      ride silence, the restart brings the bed back.
 //
 // Usage:
 //   npm run smccheck
@@ -196,6 +200,59 @@ await sleep(400)
 const zeroed = await fb()
 r.check('[death] the fresh 1-1 is pristine — the QUESTION pays and the count starts at 1',
     zeroed.coins === 1 && zeroed.score === 200, `coins=${zeroed.coins} score=${zeroed.score}`)
+
+// ---- 4. the rooms ride the house beds (#12890) -----------------------------
+// Every read comes off __smcTest.musicState() (the house _musicState()):
+// playing + track, nothing else. dropStar plants the star entity right in
+// front of Mario — the real overlap fires the real takeStar — so the swap
+// is proven without a blind chase past the level's goombas. The expiry poll
+// is safe by construction: for the whole window Mario holds the star, and
+// 1-1's early goombas reach him in ~2 s and die on contact, so nothing is
+// left to interrupt the 600-tick countdown.
+const music = () => page.evaluate(() => window.__smcTest.musicState())
+
+await page.evaluate(() => window.__smcTest.warp(0, 248))   // fresh 1-1
+await sleep(200)
+let m = await music()
+r.check('[music] 1-1 loads the overworld bed', m.playing && m.track === 'overworld',
+    `playing=${m.playing} track=${m.track}`)
+
+await page.evaluate(() => window.__smcTest.warp(1, 2416))  // 1-2: the minor bed
+await sleep(200)
+m = await music()
+r.check('[music] 1-2 loads the underground bed', m.playing && m.track === 'underground',
+    `playing=${m.playing} track=${m.track}`)
+
+await page.evaluate(() => window.__smcTest.warp(0, 248))   // back to 1-1 for the star
+await page.evaluate(() => window.__smcTest.dropStar())
+await sleep(300)
+m = await music()
+r.check('[music] the star window swaps in the star bed', m.playing && m.track === 'star',
+    `playing=${m.playing} track=${m.track}`)
+
+// expiry: 600 ticks (~10 s of world time). Poll — the poll absorbs slow
+// frames; the timeout is the window plus margin.
+{
+    const t0 = Date.now()
+    do { await sleep(500); m = await music() }
+    while (m.track !== 'overworld' && Date.now() - t0 < 16000)
+    r.check('[music] expiry hands the room\'s bed back', m.playing && m.track === 'overworld',
+        `after ${((Date.now() - t0) / 1000).toFixed(1)} s playing=${m.playing} track=${m.track}`)
+}
+
+// death: the bed dies with Mario (the jingle rides silence), and the
+// pristine restart brings it back. The dying state lasts 120 ticks, so the
+// poll lands inside the stop window every time.
+await page.evaluate(() => window.__smcTest.warp(0, 1110, 60))   // the col 69-70 pit
+const dying = await waitUntil(p => p.state === 'dying', 5000)
+m = await music()
+r.check('[music] death stops the bed — the jingle rides silence',
+    !!dying && !m.playing, `dying=${!!dying} playing=${m.playing}`)
+const reborn = await waitUntil(p => p.state === 'play' && p.levelId === '1-1', 6000)
+m = await music()
+r.check('[music] the restart brings the bed back — pristine 1-1, overworld',
+    !!reborn && m.playing && m.track === 'overworld',
+    `state=${reborn && reborn.state} playing=${m.playing} track=${m.track}`)
 
 await page.screenshot({ path: 'scripts/.shots/smccheck.png' }).catch(() => {})
 r.exit(browser)
