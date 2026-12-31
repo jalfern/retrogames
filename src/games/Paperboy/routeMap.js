@@ -39,6 +39,7 @@ export function routeMapFor(day) {
         crates: st.crates.map((c) => ({ s: c.s, x: c.x, w: c.w })),
         crossings: st.crossings.map((c) => ({ s: c.s, from: c.from })),
         dogs: st.dogs.map((d) => ({ s0: d.s0, side: d.side })),
+        riders: (st.riders ?? []).map((r) => ({ s: r.s, side: r.side })), // #12827 gap 1: the map reads the same trigger list the sim rides
         weekDays: CFG.weekDays,
     }
 }

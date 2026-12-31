@@ -110,6 +110,33 @@ section('ROUTE AUDIT')
                 ok(doorOk, `stage ${i}: crate at s=${c.s} sits inside the door window of house s=${near.s} (that paper is unthrowable)`)
             }
         }
+        // riders (#12827 gap 1): the skateboarder parks on a clean stretch —
+        // far enough from doors, crates and the other hazard families that its
+        // roll has room to cross, and no door window of its OWN side inside the
+        // trigger (the boy answers the roll, not the paper)
+        for (const r of st.riders ?? []) {
+            ok(r.s >= 400 && r.s <= st.len - 200, `stage ${i}: rider at s=${r.s} has no run-out on the street`)
+            ok(r.side === -1 || r.side === 1, `stage ${i}: rider at s=${r.s} has side=${r.side} — the kerb is -1 or +1`)
+            for (const h of hs) {
+                ok(Math.abs(h.s - r.s) >= 60, `stage ${i}: rider at s=${r.s} is ${Math.abs(h.s - r.s)}px from house s=${h.s} (need >= 60)`)
+                ok(!(Math.abs(h.s - r.s) <= CFG.wwin && h.side === r.side), `stage ${i}: rider at s=${r.s} waits inside the door window of house s=${h.s} on its own side`)
+            }
+            for (const c of st.crates) {
+                ok(Math.abs(c.s - r.s) >= 60, `stage ${i}: rider at s=${r.s} is ${Math.abs(c.s - r.s)}px from crate s=${c.s} (need >= 60)`)
+            }
+            for (const d of st.dogs) {
+                ok(Math.abs(d.s0 - r.s) >= 80, `stage ${i}: rider at s=${r.s} is ${Math.abs(d.s0 - r.s)}px from dog s=${d.s0} (need >= 80)`)
+            }
+            for (const c of st.crossings) {
+                ok(Math.abs(c.s - r.s) >= 80, `stage ${i}: rider at s=${r.s} is ${Math.abs(c.s - r.s)}px from crossing s=${c.s} (need >= 80)`)
+            }
+            for (const b of st.bundles) {
+                ok(Math.abs(b.s - r.s) >= 80, `stage ${i}: rider at s=${r.s} is ${Math.abs(b.s - r.s)}px from bundle s=${b.s} (need >= 80)`)
+            }
+            for (const o of st.riders) {
+                if (o !== r) ok(Math.abs(o.s - r.s) >= 100, `stage ${i}: riders at s=${r.s} and s=${o.s} share the street too closely (need >= 100)`)
+            }
+        }
         // crossings: a sweep is 2*84/carSpd ticks; the gap between carts must be
         // long enough to enter, and spawns must not land inside a door window
         const sweep = (2 * 84) / CFG.carSpd
@@ -213,6 +240,32 @@ section('ENGINE PINS')
         g2.x = -25                                  // its body owns 3..45 at band time; the left is free
         drive(g2, d.s0 + 12, {})
         ok(g2.lives === CFG.lives, 'the far side of a crossing dog got bitten anyway')
+    }
+    // 6b. THE SKATEBOARDER (#12827 gap 1): the s-trigger commits the roll, the
+    //     roll sweeps the whole road and is GONE past the far kerb (it does not
+    //     park like the dog), and the sweep owns a lane — a boy mid-band at the
+    //     rider's x pays a life. The trigger has an EDGE: 4px outside the lead,
+    //     the kid waits at the kerb. Dodge-only: no scare reaches the rider.
+    {
+        const r = STAGES[0].riders[0]              // side -1: rolls from the LEFT kerb
+        const g = makeGame(0)
+        g.s = r.s - 60                             // a clean stretch: no crate, dog or cart in between
+        g.x = 0
+        g.inv = 0
+        drive(g, r.s - 44, {})                     // in the street, outside the lead
+        ok(g.riders[0].tC === null && g.riders[0].x === r.side * 60,
+            `a rider 4px outside the lead rolled anyway (tC=${g.riders[0].tC}, x=${g.riders[0].x}) — the trigger has no edge`)
+        g.events.length = 0
+        const ev = []
+        while (g.s < r.s + 40 && !g.end) ev.push(...run(g, {}))   // drive() drops events — capture them here
+        ok(ev.some((e) => e.type === 'roll' && e.s === r.s && e.side === r.side),
+            'the rider committed with no roll event — the close-range tell is a lie')
+        ok(!ev.some((e) => e.type === 'scare'),
+            'a forward scare reached the skateboarder — the fwd-scare loop is dogs-only by design')
+        ok(g.lives < CFG.lives,
+            `pedalling into the rider's sweep at x=0 paid no life (lives=${g.lives}) — the roll is a decoration`)
+        ok(g.riders[0].gone && Math.abs(g.riders[0].x) > 60,
+            `the rider never left the road after the sweep (gone=${g.riders[0].gone}, x=${g.riders[0].x}) — it parks like a dog, and #12827 says it does not`)
     }
     // 7. THE CRASH LEDGER: a crash costs a life, kills the streak, freezes the
     //    scroll (stun) and hops the boy off the hazard.
@@ -612,6 +665,8 @@ section('THE ROUTE MAP (#12807) — the day\'s plan, read from the ride\'s own d
             `day ${d}: the map's crossings are the route's (${m.crossings.length})`)
         ok(m.dogs.length === st.dogs.length && m.dogs.every((g2, i) => g2.s0 === st.dogs[i].s0 && g2.side === st.dogs[i].side),
             `day ${d}: the map's dog lines are the route's (${m.dogs.length})`)
+        ok(m.riders.length === (st.riders ?? []).length && m.riders.every((r, i) => r.s === st.riders[i].s && r.side === st.riders[i].side),
+            `day ${d}: the map's skateboarders are the route's (${m.riders.length})`)
         ok(m.crates.length === st.crates.length && m.crates.every((c, i) => c.s === st.crates[i].s && c.x === st.crates[i].x),
             `day ${d}: the map's wrecks are the route's (${m.crates.length})`)
         ok(m.weekDays === CFG.weekDays, `day ${d}: the map carries the week's own length`)
@@ -1287,6 +1342,19 @@ if (MUT) {
         for (let i = 0; i < 30 && g.flights.length; i++) ev.push(...run(g, {}))
         const d = ev.find((e) => e.type === 'deliver')
         return !!d && !d.mb
+    })
+
+    // 18. #12827 gap 1: the skateboarder stops rolling — the trigger becomes
+    //     curb scenery, the kid waits at the kerb forever and the sweep lane is
+    //     a decoration no boy ever pays for
+    mut('riderRoll=false (kerb potatoes)', { riderRoll: false }, () => {
+        const r = STAGES[0].riders[0]
+        const g = makeGame(0)
+        g.s = r.s - 60
+        g.x = 0
+        g.inv = 0
+        drive(g, r.s + 40, {})
+        return g.lives < CFG.lives
     })
 }
 

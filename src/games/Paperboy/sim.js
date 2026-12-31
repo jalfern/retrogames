@@ -58,6 +58,15 @@ export const CFG = {
                                            // dog's own kerb after it launches.
     dogSpd: 2.4, dogTicks: 50,             // the lunge crosses the road in 120 px
     dogHit: 9,                             // |dogX - x| hitbox
+    // #12827 gap 1 — the SKATEBOARDER: the original's third street hazard.
+    // A kid rolls off the kerb when your s gets close and sweeps across the
+    // road at riderSpd, gone once past the far kerb (unlike the dog, which
+    // parks at the kerb). Dodge-only: papers don't scare him. The s-anchor
+    // (like the dog's) keeps the planner exact — it knows v, so it knows the
+    // tick the roll starts and where the kid will be at every s you can be.
+    riderLead: 40,                         // the roll starts this far before r.s
+    riderSpd: 3.6,                         // px/tick across the road
+    riderHit: 9,                           // |riderX - x| hitbox
     carW: 14, carBand: 12, carSpd: 3, carAhead: 26,   // the sweeper
     crateW: 12, crateS: 11,
     stun: 45, iframes: 120, lives: 3, sparePapers: 6,
@@ -82,6 +91,7 @@ export const CFG = {
     // `papercheck --mutate` can prove each rule load-bearing.
     leanGate: true,                        // you must LEAN to throw that way
     dogLunge: true,                        // dogs actually leave the kerb
+    riderRoll: true,                       // skateboarders actually roll off the kerb (#12827 gap 1)
     carSweep: true,                        // the road behind a cart's front is closed
     crashReset: true,                      // a crash resets the streak
     subEcon: true,                        // want-houses convert to subscribers and throw money
@@ -135,6 +145,7 @@ const hash = (str) => {
 export function stateHash(g) {
     let s = `${g.tick}|${g.si}|${g.day}|${g.s}|${g.x}|${g.pedal}|${g.lives}|${g.score}|${g.streak}|${g.papers}|${g.delivered}|${g.missed}|${g.leaned}|${g.scared}|${g.stun}|${g.inv}|${g.end}|${g.broken}|${g.breakage}|${g.type}|${g.y}|${g.vy}|${g.timeLeft}`
     for (const d of g.dogs) s += `|d${d.s0},${d.side},${d.tL ?? -1},${d.x.toFixed(2)},${d.gone ? 1 : 0},${d.vx}`
+    for (const r of g.riders) s += `|r${r.s},${r.side},${r.tC ?? -1},${r.x.toFixed(2)},${r.gone ? 1 : 0}`
     for (const f of g.flights) s += `|f${f.x.toFixed(2)},${f.s.toFixed(2)},${f.side},${f.fwd ? 1 : 0},${f.s0.toFixed(2)}`
     for (const b of g.bills) s += `|b${b.x.toFixed(2)},${b.s.toFixed(2)},${b.t0},${b.amt}`
     for (const h of g.houses) s += h.sub ? 'S' : h.broken ? 'B' : h.done ? 'D' : '.'
@@ -156,6 +167,7 @@ function loadStage(g, i) {
     g.houses = houseList(st).map((h) => ({ ...h, done: false, sub: false, broken: false }))
     g.crates = st.crates.map((c) => ({ ...c }))
     g.dogs = st.dogs.map((d) => ({ ...d, tL: null, x: d.side * 60, gone: false, vx: 0 }))
+    g.riders = (st.riders ?? []).map((r) => ({ ...r, tC: null, x: r.side * 60, gone: false }))
     g.crossings = st.crossings.map((c) => ({ ...c, launched: [], nextL: c.ph }))
     g.bundles = (st.bundles || []).map((b) => ({ s: b.s, x: b.side * CFG.bundleX, got: false }))
     g.flights = []
@@ -178,7 +190,7 @@ export function makeGame(stageIdx = 0, mult = 1, day = stageIdx) {
         stun: 0, inv: 0,
         type: 'route', y: 0, vy: 0, timeLeft: 0,
         end: null, win: false,
-        houses: [], crates: [], dogs: [], crossings: [], flights: [], bills: [],
+        houses: [], crates: [], dogs: [], riders: [], crossings: [], flights: [], bills: [],
         bundles: [],
         targets: [], ramps: [], barriers: [],
         cmds: [], events: [],
@@ -261,6 +273,24 @@ export function step(g, inp = {}) {
         } else {
             const k = Math.min(g.tick - d.tL, CFG.dogTicks)
             d.x = d.side * (60 - CFG.dogSpd * k)
+        }
+    }
+
+    // riders (#12827 gap 1): the skateboarder commits when your s enters
+    // riderLead before r.s, sweeps across at riderSpd, and is GONE once past
+    // the far kerb — it does not park there like a dog. Dodge-only: the
+    // scare branch above is the dogs', a forward paper does not stop a kid.
+    for (const r of g.riders) {
+        if (r.gone) continue
+        if (r.tC === null) {
+            if (CFG.riderRoll && g.s >= r.s - CFG.riderLead && g.s < r.s + 30) {
+                r.tC = g.tick
+                push(g, { type: 'roll', s: r.s, side: r.side })
+            }
+        } else {
+            const k = g.tick - r.tC
+            r.x = r.side * (60 - CFG.riderSpd * k)
+            if (Math.abs(r.x) > 60) r.gone = true
         }
     }
 
@@ -454,6 +484,11 @@ export function step(g, inp = {}) {
         if (d.gone) continue
         if (Math.abs(d.s0 - g.s) < 10 && Math.abs(d.x - g.x) < CFG.dogHit) { crash(g, 'dog'); break }
     }
+    // skateboarders mid-sweep (#12827 gap 1) — gone riders are off the road
+    for (const r of g.riders) {
+        if (r.gone) continue
+        if (Math.abs(r.s - g.s) < 10 && Math.abs(r.x - g.x) < CFG.riderHit) { crash(g, 'rider'); break }
+    }
 
     // the end of the route
     if (g.s >= STAGES[g.si].len) {
@@ -511,7 +546,7 @@ export function makeCourse(mult = 1) {
         stun: 0, inv: 0,
         y: 0, vy: 0, timeLeft: COURSE.time,
         end: null, win: false,
-        houses: [], crates: [], dogs: [], crossings: [], flights: [], bills: [],
+        houses: [], crates: [], dogs: [], riders: [], crossings: [], flights: [], bills: [],
         bundles: [],
         targets: COURSE.targets.map((t) => ({ ...t, hit: false })),
         ramps: COURSE.ramps.map((r) => ({ ...r, used: false })),

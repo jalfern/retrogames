@@ -394,6 +394,7 @@ const PaperboyGame = () => {
                 else if (e.type === 'crash') { audioController.playNoise(0.25, 0.1); audioController.duckMusic(0.45, 0.5); shake = 7; say('CRASH!') } // #10840 the CRASH peaks over the bed (Emberwood's duck law); door blips and tips stay readable through the bus contract itself
                 else if (e.type === 'scare') audioController.playSweep(900, 500, 0.14, 'sawtooth', 0.05)
                 else if (e.type === 'lunge') audioController.playTone(220, 0.08, 'sawtooth', 0.03)
+                else if (e.type === 'roll') audioController.playSweep(520, 240, 0.14, 'triangle', 0.04) // #12827 gap 1: the skateboarder's commit tell — a descending whoosh, dogs never make this sound
                 // #12724 the course's own events — the route never emits these
                 // types and the course never emits deliver/miss/crash, so the
                 // branches above stay untouched.
@@ -903,6 +904,10 @@ const PaperboyGame = () => {
                 const dy = d.s0 - gs.s
                 if (dy <= LOOK && dy > -20 && !d.gone) props.push({ kind: 'dog', dy, x: d.x })
             }
+            for (const r of gs.riders) {                         // #12827 gap 1: skateboarders mid-street
+                const dy = r.s - gs.s
+                if (dy <= LOOK && dy > -20 && !r.gone) props.push({ kind: 'rider', dy, x: r.x, side: r.side })
+            }
             for (const b of gs.bundles) {                       // #12763: the route's paper resupply
                 const dy = b.s - gs.s
                 if (dy <= LOOK && dy > -20 && !b.got) props.push({ kind: 'bundle', dy, x: b.x })
@@ -1192,6 +1197,28 @@ const PaperboyGame = () => {
                 ctx.fillStyle = '#6b4519'
                 ctx.fillRect(dx + (headSide > 0 ? -9.6 : 7.4) * k, dy - 5.4 * k, 1.7 * k, 2.6 * k)
                 ctx.fillRect(dx + (headSide > 0 ? 5.6 : -8.6) * k, dy - 10.2 * k, 1.5 * k, 1.5 * k)
+            } else if (p.kind === 'rider') {
+                // #12827 gap 1: a kid on a skateboard mid-sweep. Our own art
+                // (docs/ART.md): rects only, the same pixel language as the dog
+                // and the crate, at the same proj() scale. The bright shirt is
+                // the read at distance; the dark deck is the tell up close.
+                const [rx, ry, k] = proj(p.x, p.dy)
+                const dir = p.side >= 0 ? -1 : 1                 // rolls side*60 → -side*60
+                shadow(rx, ry + 0.5 * k, 9 * k, 2 * k)
+                ctx.fillStyle = '#20242c'                        // deck + wheels
+                ctx.fillRect(rx - 8 * k, ry - 2.4 * k, 16 * k, 1.6 * k)
+                ctx.fillRect(rx - 6 * k, ry - 1 * k, 2.4 * k, 1.4 * k)
+                ctx.fillRect(rx + 3.6 * k, ry - 1 * k, 2.4 * k, 1.4 * k)
+                ctx.fillStyle = '#3d5a80'                        // legs, jeans
+                ctx.fillRect(rx - 3.4 * k, ry - 6.2 * k, 2.6 * k, 4 * k)
+                ctx.fillRect(rx + 0.8 * k, ry - 6.2 * k, 2.6 * k, 4 * k)
+                ctx.fillStyle = '#e8c170'                        // shirt — bright on asphalt
+                ctx.fillRect(rx - 4 * k, ry - 12.2 * k, 8 * k, 6.2 * k)
+                ctx.fillStyle = '#d9a066'                        // head
+                ctx.fillRect(rx - 2.6 * k, ry - 16.6 * k, 5.2 * k, 4.6 * k)
+                ctx.fillStyle = '#b03a30'                        // cap, bill toward the sweep
+                ctx.fillRect(rx - 3 * k, ry - 17.8 * k, 6 * k, 1.8 * k)
+                ctx.fillRect(rx + (dir > 0 ? 3 : -5.4) * k, ry - 17 * k, 2.4 * k, 1 * k)
             } else if (p.kind === 'bundle') {
                 // the route's paper resupply (#12763): a tied stack of papers
                 // standing on the walk between doorways — cream sheets in the
@@ -1456,6 +1483,12 @@ const PaperboyGame = () => {
                 const dy = d.side < 0 ? 65 : 100
                 ctx.fillStyle = '#a8712e'; ctx.fillRect(dx - 2, dy, 5, 2)
                 ctx.fillStyle = '#6b4519'; ctx.fillRect(dx + (d.side < 0 ? 2 : -3), dy - 1, 2, 2)
+            }
+            // skateboarder triggers on the asphalt (#12827 gap 1)
+            for (const r of m.riders) {
+                const rx = Math.round(X(r.s))
+                ctx.fillStyle = '#20242c'; ctx.fillRect(rx - 2, 81, 5, 1)   // deck
+                ctx.fillStyle = '#e8c170'; ctx.fillRect(rx - 1, 77, 3, 3)   // the kid's bright shirt
             }
             // distance ticks + the START label under the strip
             ctx.font = 'bold 6px monospace'
@@ -1891,6 +1924,7 @@ const PaperboyGame = () => {
                     bills: gs.bills.map((b) => ({ s: b.s, x: b.x, amt: b.amt, t0: b.t0, tick: gs.tick })),
                     flights: gs.flights.map((f) => ({ x: +f.x.toFixed(1), s: +f.s.toFixed(1), fwd: !!f.fwd })),
                     dogs: gs.dogs.map((d) => ({ s0: d.s0, x: +d.x.toFixed(1), gone: d.gone })),
+                    riders: gs.riders.map((r) => ({ s: r.s, side: r.side, tC: r.tC, x: +r.x.toFixed(1), gone: r.gone })), // #12827 gap 1
                     carts: gs.crossings.flatMap((c) => c.launched.filter((t0) => t0 <= gs.tick).map((t0) => ({ s: c.s, x: +(c.from * (84 - (gs.tick - t0) * CFG.carSpd)).toFixed(1) }))),
                     boy: (() => { const [bx, by0, bk] = proj(gs.x, 0); const by = cg ? by0 - cg.y * bk : by0; return { bx: +bx.toFixed(1), by: Math.round(by) } })(), // #12724: the boy rides the air on the course
                     evLog: evLog.slice(-100),
@@ -1922,6 +1956,7 @@ const PaperboyGame = () => {
                     if (opts.inv !== undefined) gs.inv = opts.inv
                     if (opts.quiet) for (const c of gs.crossings) { c.launched.length = 0; c.nextL = gs.tick + 100000 }
                     if (opts.dogsOff) for (const d of gs.dogs) if (!d.gone && opts.dogsOff.includes(d.s0)) { d.gone = true; d.vx = 0 }
+                    if (opts.ridersOff) for (const r of gs.riders) if (!r.gone && opts.ridersOff.includes(r.s)) r.gone = true // #12827 gap 1
                     evLog.length = 0
                     return true
                 },
@@ -1933,7 +1968,7 @@ const PaperboyGame = () => {
                     cg ? `TRAINING COURSE  s=${gs.s.toFixed(0)}/${COURSE.len}  targets ${cg.delivered}/${COURSE.targets.length}  time ${Math.ceil(cg.timeLeft / 60)}`
                         : `${DAYS[gs.day]} · ${STAGES[gs.si].name}  s=${gs.s.toFixed(0)}/${STAGES[gs.si].len}  served ${gs.delivered}/${STAGES[gs.si].wantCount}  smashed ${gs.broken}  papers ${gs.papers}`,
                     `score ${gs.score}  streak x${gs.streak}  lives ${gs.lives}  pedal ${['crawl', 'cruise', 'mash'][gs.pedal]}  x ${gs.x.toFixed(1)}`,
-                    `flights ${gs.flights.length}  dogs ${gs.dogs.map((d) => (d.gone ? 'x' : Math.round(d.x))).join(',')}  carts ${gs.crossings.flatMap((c) => c.launched.filter((t0) => t0 <= gs.tick).length)}`,
+                    `flights ${gs.flights.length}  dogs ${gs.dogs.map((d) => (d.gone ? 'x' : Math.round(d.x))).join(',')}  riders ${gs.riders.map((r) => (r.gone ? 'x' : Math.round(r.x))).join(',')}  carts ${gs.crossings.flatMap((c) => c.launched.filter((t0) => t0 <= gs.tick).length)}`,
                     `screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end}  G=${G}`,
                 ],
                 actions: [

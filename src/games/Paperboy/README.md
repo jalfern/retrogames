@@ -296,8 +296,28 @@ player would miss in the first two minutes:
   dies for the lie.
 - The hazard roster is thin — the original fields cars, dogs, skateboarders,
   breakdancers, construction workers, rolling tires, lawnmowers, drunkards and
-  a tornado (Wikipedia; MobyGames). Ours has three families — dogs, crossing
+  a tornado (Wikipedia; MobyGames). Ours had three families — dogs, crossing
   carts, crates — and the scout's skilled run died to exactly those three.
+  ~~The roster's second family~~ SHIPPED (#12827 gap 1): the skateboarder is
+  on the street. One rider per stage (`riders: [{ s, side }]` in levels.js),
+  s-triggered like the dog's crossing but with its own rules: the s-trigger
+  commits the roll (`riderLead` px before the trigger, then the kid sweeps the
+  full road at `riderSpd` px/tick), the sweep owns a lane (`riderHit` px half-
+  width — a boy mid-band at the rider's x pays a life), the rider emits a
+  `roll` event at commit (the close-range tell, a triangle sweep in index.jsx)
+  and is GONE past the far kerb — it does not park at the kerb like the dog,
+  so the lane it crossed is clear again. Dodge-only: the forward-scare loop
+  stays dogs-only by design, so a rider is never startled into a different
+  path. The planner blocks the union of the commit tick and the tick before
+  (the sim's accumulated `s` can cross the lead one tick later than
+  `ceil(lead/pedal)` says — a rider exactly one tick ahead made CRAWL fail
+  until the union), skips riders gone at `riderSpd * k > 120`, and the route
+  map draws the kid at its own `s` (papercheck pins the data link). Placement
+  is locked by the audit row: ≥60px from houses and crates, ≥80px from dogs,
+  crossings and bundles, no door window of its OWN side inside the trigger —
+  MAPLE s=2540 (left), RADISH s=3220 (right), IRON HILL s=2800 (left).
+  Still open: cars/breakdancers/tires/mowers from the original's list, and
+  the doorstep juice audit (#12827 gap 3).
 - ~~One target per house — the original accepts a paper at the mailbox OR the
   doorstep, the mailbox worth more (MobyGames: "delivering to a mailbox is
   worth more than landing a paper on a porch"). Ours has a single door-window
@@ -389,7 +409,10 @@ precedent).
 ## Knobs worth knowing
 
 `CFG`: `wwin` (16), `steer` (2.4), `PEDAL` [1.2, 2.0, 2.8], `dogR` (30),
-`carAhead` (26), `carSpd` (3), `stun` (45), `iframes` (120), `subEcon` (true),
+`carAhead` (26), `carSpd` (3), `riderRoll` (true — the engine-switch knob: it
+exists ONLY so the mutant `riderRoll=false` can turn the skateboarder
+(#12827 gap 1) into kerb scenery), `riderLead` (40), `riderSpd` (3.6),
+`riderHit` (9), `stun` (45), `iframes` (120), `subEcon` (true),
 `subBonus` (100), `breakPts` (75), `tipR` (16), `billDelay` (10), `billFly`
 (16), `payMult` (true — the engine-switch knob: it exists ONLY so the
 mutant `payMult=false` can turn the street choice (#12774) into scenery). Grid `G`=0.8

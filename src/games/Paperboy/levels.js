@@ -12,6 +12,9 @@
 //              catch by riding over it. '.' = no sign, delivery as usual.
 //   crates:    {s, x, w} — wrecked furniture on the road (w defaults to CFG.crateW)
 //   dogs:      {s, side} — lunge across the road when your s enters range
+//   riders:    {s, side} — #12827 gap 1: a kid on a skateboard rolls off the
+//              kerb when your s comes within CFG.riderLead, sweeps across at
+//              riderSpd and is gone past the far kerb. Dodge-only.
 //   crossings: {s, P, ph, from} — a cart enters the road every P ticks (phase
 //              ph, measured in ticks; at mid pedal that is a house length)
 //              from side ±1, sweeping across.
@@ -43,6 +46,7 @@ export const STAGES = [
             { s: 3500, x: 6 }, { s: 4400, x: -14 },
         ],
         dogs: [{ s0: 1250, side: 1 }, { s0: 2200, side: 1 }, { s0: 2950, side: -1 }],
+        riders: [{ s: 2540, side: -1 }], // #12827 gap 1: one skateboarder per street
         crossings: [
             { s: 1600, P: 150, ph: 100, from: -1 },
             { s: 3200, P: 135, ph: 75, from: 1 },
@@ -67,6 +71,7 @@ export const STAGES = [
             { s0: 700, side: 1 }, { s0: 1800, side: -1 }, { s0: 2690, side: 1 },
             { s0: 4450, side: -1 },
         ],
+        riders: [{ s: 3220, side: 1 }], // #12827 gap 1
         crossings: [
             { s: 1200, P: 140, ph: 84, from: -1 },
             { s: 2100, P: 130, ph: 65, from: 1 },
@@ -93,6 +98,7 @@ export const STAGES = [
             { s0: 1050, side: -1 }, { s0: 1900, side: 1 }, { s0: 3050, side: -1 },
             { s0: 3930, side: 1 }, { s0: 4950, side: -1 },
         ],
+        riders: [{ s: 2800, side: -1 }], // #12827 gap 1
         crossings: [
             { s: 1400, P: 135, ph: 95, from: -1 },
             { s: 2600, P: 125, ph: 60, from: 1 },
