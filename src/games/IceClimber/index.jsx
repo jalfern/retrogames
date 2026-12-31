@@ -259,7 +259,7 @@ const IceGame = () => {
                 else if (e.type === 'vegStolen') { audioController.playSweep(900, 180, 0.35, 'sawtooth', 0.08); say('STOLEN!') }
                 // #9556 the hammer answers: a grab jingle, the swing's thock
                 // with ice chips at the popped cell, the drop, the fade.
-                else if (e.type === 'hammer') { audioController.playTone(440, 0.07, 'square', 0.07); audioController.playTone(660, 0.12, 'square', 0.06); say('HAMMER!') }
+                else if (e.type === 'hammer') { audioController.playTone(440, 0.07, 'square', 0.07); audioController.playTone(660, 0.12, 'square', 0.06); say('HAMMER!'); burst((e.x + 0.5) * CELL, (e.y - 0.5) * CELL, 6, '#ffdc78') }
                 else if (e.type === 'swing') {
                     audioController.playNoise(0.05, 0.07)
                     if (e.broke > 0) burst((e.x + 0.5) * CELL, (e.y - 2.2) * CELL, 5, '#cfeaff')
@@ -686,18 +686,48 @@ const IceGame = () => {
                     ctx.beginPath(); ctx.moveTo(px, py - 5); ctx.lineTo(px - 3, py - 11); ctx.moveTo(px, py - 5); ctx.lineTo(px + 3, py - 11); ctx.stroke()
                 }
             }
-            // the hammer post (#9556): the power-up waits at the trailhead,
-            // head up in the snow — a soft pulse so it reads as pickable, the
-            // same-era steel-and-wood read as everything else on the frame
+            // the hammer post (#9556, readability #12836): the power-up waits
+            // at the trailhead. The scout's read at play scale: a small pale
+            // slab on a stick reads as scenery next to a walking body — no
+            // edge, no motion, a halo too faint to see. It now reads as a
+            // PICKUP: an ink-edged mallet raised clear of the snow band (steel
+            // head, moon rim on top, wood handle), a warm halo pulse, and a
+            // moon-glint racing across the head on a tick phase — the snow's
+            // own sparkle language, pointed at one object. A climber inside the
+            // approach band makes the glint race and the halo lean bright: the
+            // post answers the body, so the grab zone teaches itself. Draw-only
+            // — sim.js's grab law, fence and difficulty are untouched.
             if (CFG.hammer && gs.hammer && !gs.hammerTaken) {
                 const [hx, hy] = gs.hammer
                 const px = hx * CELL + 8, base = (hy + 1) * CELL
+                let near = 0
+                for (const c of gs.climbers) if (!c.down && Math.abs(c.x - (hx + 0.5)) < 3) near = 1
                 const glow = 0.5 + 0.5 * Math.sin(gs.tick / 14)
-                ctx.fillStyle = `rgba(255,220,120,${(0.09 + 0.07 * glow).toFixed(3)})`
-                ctx.beginPath(); ctx.arc(px, base - 9, 11, 0, Math.PI * 2); ctx.fill()
-                ctx.fillStyle = '#8a5a2e'; ctx.fillRect(px - 1.5, base - 13, 3, 13)   // handle
-                ctx.fillStyle = '#c3d3f2'; ctx.fillRect(px - 6, base - 18, 12, 5)     // head
-                ctx.fillStyle = '#7d8db4'; ctx.fillRect(px - 6, base - 15, 12, 2)     // head shade
+                const halo = (near ? 0.30 : 0.18) * (0.75 + 0.25 * glow)
+                const hg = ctx.createRadialGradient(px, base - 15, 2, px, base - 15, 16)
+                hg.addColorStop(0, `rgba(255,220,120,${halo.toFixed(3)})`)
+                hg.addColorStop(1, 'rgba(255,220,120,0)')
+                ctx.fillStyle = hg
+                ctx.fillRect(px - 16, base - 31, 32, 32)
+                ctx.fillStyle = '#2a1d16'; ctx.fillRect(px - 2.5, base - 21, 5, 21)  // handle ink
+                ctx.fillStyle = '#8a5a2e'; ctx.fillRect(px - 1.5, base - 20, 3, 20)  // handle wood
+                ctx.fillStyle = '#2a2330'; ctx.fillRect(px - 8, base - 29, 16, 9)    // head ink
+                ctx.fillStyle = '#8fa3cc'; ctx.fillRect(px - 7, base - 28, 14, 7)    // steel
+                ctx.fillStyle = '#c3d3f2'; ctx.fillRect(px - 7, base - 28, 14, 2)    // moon rim
+                ctx.fillStyle = '#5a6b94'; ctx.fillRect(px - 7, base - 22, 14, 1)    // under shade
+                ctx.fillStyle = '#6a7ba6'                                            // strike faces
+                ctx.fillRect(px - 6, base - 26, 1, 4); ctx.fillRect(px + 5, base - 26, 1, 4)
+                const period = near ? 20 : 44
+                const gp = (gs.tick % period) / period
+                const gx = px - 6 + gp * 12
+                ctx.globalAlpha = near ? 0.95 : 0.65
+                ctx.fillStyle = '#ffffff'
+                ctx.fillRect(gx, base - 26, 2, 2)
+                ctx.fillRect(gx - 1, base - 24, 4, 1)
+                ctx.globalAlpha = 1
+                ctx.fillStyle = PAL.crest                                            // kicked snow
+                ctx.fillRect(px - 4, base - 2, 8, 2)
+                ctx.fillRect(px - 6, base - 1, 12, 1)
             }
             // condors — #4666: at patrol altitude the ink silhouette sat on the
             // night gradient (#0a1030→#1d2e63) at ~5% contrast — the hazard read
