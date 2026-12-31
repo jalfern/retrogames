@@ -1398,7 +1398,10 @@ for (const t of SEEDLESS) {
 // STATE.md parked for exactly this law variant.
 const DECO = {
     Galaga: [/stars\.push/, /sp = 0\.6 \+ Math\.random/, /\* shake : 0/],
-    IceClimber: [/starSeed\.push/, /sp = 0\.6 \+ Math\.random/, /\* shake : 0/, /fillRect\(-2 \+ \(Math\.random/],
+    IceClimber: [/starSeed\.push/, /sp = 0\.6 \+ Math\.random/, /\* shake : 0/, /fillRect\(-2 \+ \(Math\.random/,
+        // #12842 the blizzard announce's gust burst — pure decoration (the sim
+        // never reads `parts`), same family as the audited wind streaks above.
+        /parts\.push\(\{ x: -10 - Math\.random/],
     Polarity: [/stars\.push/, /sp = 0\.6 \+ Math\.random/, /\* shake : 0/, /0\.25 \+ 0\.5 \* a \* Math\.random/],
     Dogfight: [/camGoal\.[xy] \+= \(Math\.random\(\) - 0\.5\) \* shake/],
     SuperMarioClassic: [/anim: Math\.random\(\) \* 6/, /vy: -3 - Math\.random\(\) \* 2/],
