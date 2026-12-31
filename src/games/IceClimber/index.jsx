@@ -246,7 +246,12 @@ const IceGame = () => {
                 // the moment, so the kick speaks in motion and sound only.
                 else if (e.type === 'kick') { audioController.playNoise(0.05, 0.05); audioController.playTone(180, 0.07, 'triangle', 0.05); burst((e.x + 0.5) * CELL, (e.y + 0.8) * CELL, 4, '#cfeaff') }
                 else if (e.type === 'respawn') { audioController.playSweep(300, 640, 0.3, 'triangle', 0.06); say('BACK ON THE FLOOR!') }
-                else if (e.type === 'carrot') { audioController.playSweep(620, 1560, 0.45, 'square', 0.09); say('CARROT!') }
+                else if (e.type === 'carrot') {
+                    audioController.playSweep(620, 1560, 0.45, 'square', 0.09)
+                    if (e.veg === 'CORN') { audioController.playTone(880, 0.12, 'square', 0.07); audioController.playTone(1320, 0.16, 'square', 0.06); say('CORN! +1 CLIMBER') }
+                    else if (e.veg === 'EGGPLANT') say('EGGPLANT!')
+                    else say('CARROT!')
+                }
                 // #9940 the thief answers: the swoop whistle at the grab, the
                 // banked-veg jingle or the theft screech at the landing.
                 else if (e.type === 'steal') { audioController.playSweep(1400, 300, 0.5, 'sawtooth', 0.06); say('THIEF INBOUND — MOVE!') }
@@ -650,14 +655,36 @@ const IceGame = () => {
                     }
                 }
             }
-            // the carrot
+            // the condor's vegetable — three kinds rotate with the peak
+            // (#7294 scout r3): the trailhead carrot, the middle peak's corn
+            // (the life), the eggplant crown. Same bob, same scale, own shape.
             if (gs.carrot && !gs.carrotTaken) {
                 const [cx, cy] = gs.carrot
                 const px = cx * CELL + 8, py = cy * CELL + 8 + Math.sin(gs.tick / 18) * 1.5
-                ctx.fillStyle = '#ff8c1a'
-                ctx.beginPath(); ctx.moveTo(px - 4, py - 5); ctx.lineTo(px + 4, py - 5); ctx.lineTo(px, py + 8); ctx.closePath(); ctx.fill()
-                ctx.strokeStyle = '#54d15a'; ctx.lineWidth = 2
-                ctx.beginPath(); ctx.moveTo(px, py - 5); ctx.lineTo(px - 3, py - 11); ctx.moveTo(px, py - 5); ctx.lineTo(px + 3, py - 11); ctx.stroke()
+                if (gs.veg === 'CORN') {
+                    ctx.fillStyle = '#f2c94c'
+                    ctx.beginPath(); ctx.ellipse(px, py, 4, 8, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.strokeStyle = '#d9a92e'; ctx.lineWidth = 1
+                    ctx.beginPath()
+                    for (let i = -1; i <= 1; i++) { ctx.moveTo(px + i * 2.4, py - 6); ctx.lineTo(px + i * 2.4, py + 6) }
+                    ctx.stroke()
+                    ctx.strokeStyle = '#54d15a'; ctx.lineWidth = 2
+                    ctx.beginPath(); ctx.moveTo(px - 3, py + 6); ctx.lineTo(px - 6, py + 1); ctx.moveTo(px + 3, py + 6); ctx.lineTo(px + 6, py + 1); ctx.stroke()
+                } else if (gs.veg === 'EGGPLANT') {
+                    ctx.fillStyle = '#7b3fa0'
+                    ctx.beginPath(); ctx.ellipse(px, py + 2, 5, 7, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.fillStyle = '#a06cc4'
+                    ctx.beginPath(); ctx.ellipse(px - 1.6, py, 1.6, 3.4, -0.4, 0, Math.PI * 2); ctx.fill()
+                    ctx.fillStyle = '#54d15a'
+                    ctx.beginPath(); ctx.moveTo(px - 3, py - 4); ctx.lineTo(px + 3, py - 4); ctx.lineTo(px, py - 7); ctx.closePath(); ctx.fill()
+                    ctx.strokeStyle = '#3fa04a'; ctx.lineWidth = 2
+                    ctx.beginPath(); ctx.moveTo(px, py - 6); ctx.lineTo(px + 1, py - 10); ctx.stroke()
+                } else {
+                    ctx.fillStyle = '#ff8c1a'
+                    ctx.beginPath(); ctx.moveTo(px - 4, py - 5); ctx.lineTo(px + 4, py - 5); ctx.lineTo(px, py + 8); ctx.closePath(); ctx.fill()
+                    ctx.strokeStyle = '#54d15a'; ctx.lineWidth = 2
+                    ctx.beginPath(); ctx.moveTo(px, py - 5); ctx.lineTo(px - 3, py - 11); ctx.moveTo(px, py - 5); ctx.lineTo(px + 3, py - 11); ctx.stroke()
+                }
             }
             // the hammer post (#9556): the power-up waits at the trailhead,
             // head up in the snow — a soft pulse so it reads as pickable, the
@@ -1054,6 +1081,7 @@ const IceGame = () => {
             if (h.lives) h.lives.textContent = String(gs.lives).repeat(1)
             if (h.score) h.score.textContent = String(gs.score).padStart(5, '0')
             if (h.veg) h.veg.textContent = String(gs.vegTally || 0)
+            if (h.vegIcon) h.vegIcon.textContent = gs.veg === 'CORN' ? '🌽' : gs.veg === 'EGGPLANT' ? '🍆' : '🥕'
             if (h.time) {
                 const secs = Math.max(0, Math.ceil((gs.timeLeft ?? 0) / 60))
                 h.time.textContent = `⏱ ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
@@ -1304,7 +1332,7 @@ const IceGame = () => {
                 <div ref={hudRowRef} className="absolute flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(4.9rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <span ref={setHud('level')} className="border border-sky-300/60 text-sky-200 px-2 py-0.5 rounded bg-black/40" />
                     <span className="text-red-300 text-sm font-bold">♥ <span ref={setHud('lives')}>3</span></span>
-                    {CFG.steal && <span className="text-orange-300">🥕 <span ref={setHud('veg')}>0</span></span>}
+                    {CFG.steal && <span className="text-orange-300"><span ref={setHud('vegIcon')}>🥕</span> <span ref={setHud('veg')}>0</span></span>}
                     {CFG.time && <span ref={setHud('time')} className="border border-sky-300/40 text-sky-100 px-2 py-0.5 rounded bg-black/40" />}
                     <span className="ml-auto text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}><span ref={setHud('score')}>00000</span></span>
                 </div>
@@ -1323,7 +1351,7 @@ const IceGame = () => {
             {screen === 'over' && end && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-sky-50 font-mono px-6">
                     <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-amber-300' : 'text-sky-400'}`}>{end.win ? 'SUMMITS CLEARED!' : 'FROZEN OUT'}</h2>
-                    <p className="text-lg mb-4">{end.score} pts{end.win ? ' — both climbers, every carrot' : end.cause === 'time' ? ' — the blizzard closed the pass' : ''}</p>
+                    <p className="text-lg mb-4">{end.score} pts{end.win ? ' — both climbers, every vegetable' : end.cause === 'time' ? ' — the blizzard closed the pass' : ''}</p>
                     <div className="bg-black/50 border border-sky-500/40 rounded-lg p-4 w-80 max-w-full text-sm">
                         <div className="text-sky-300 font-bold mb-1 tracking-widest">SUMMIT LOG</div>
                         {board().map((r, i) => (

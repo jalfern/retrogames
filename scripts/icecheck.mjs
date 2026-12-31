@@ -25,7 +25,7 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { LEVELS, buildLevel } from '../src/games/IceClimber/levels.js'
 import * as sim from '../src/games/IceClimber/sim.js'
-import { plan, replay, BAIL_PER_MOUNTAIN } from '../src/games/IceClimber/planner.js'
+import { plan, replay, nextMountain, BAIL_PER_MOUNTAIN } from '../src/games/IceClimber/planner.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
 const args = process.argv.slice(2)
@@ -499,6 +499,22 @@ section('THE THIEF & THE CLOCK (#9940: the carrot is cargo, the clock is the law
     }
     ok(stolen, 'standing in the impact column let the condor take it')
     ok(stood.end === 'clear' && stood.vegTally === 0, 'a stolen vegetable still clears the stage — worth nothing, worth the climb')
+
+    // The rotating prize (#7294 scout r3): the middle peak's vegetable is the
+    // original's CORN — the ear that buys a climber back — and the swap rides
+    // nextMountain into the run. M1 stays the carrot; THE STACK is eggplant.
+    ok(LEVELS.map((l) => l.veg).join(',') === 'CARROT,CORN,EGGPLANT',
+        `the condor's prize rotates with the peak: ${LEVELS.map((l) => l.veg).join(', ')}`)
+    const cornG = sim.makeGame(buildLevel(1))
+    ok(cornG.veg === 'CORN' && cornG.lives === sim.CFG.lives, 'CONDOR PASS carries the corn at the trailhead')
+    cornG.climbers[0].x = 10.5
+    cornG.climbers[0].y = 6
+    sim.step(cornG, {})
+    ok(cornG.lives === sim.CFG.lives + 1, `the corn grab bought a climber back (lives=${cornG.lives})`)
+    ok(cornG.events.some((e) => e.type === 'carrot' && e.veg === 'CORN'), 'the grab event names the vegetable')
+    const before = cornG.lives
+    nextMountain(cornG)
+    ok(cornG.veg === 'EGGPLANT' && cornG.lives === before, `nextMountain swapped the prize and kept the life (veg=${cornG.veg})`)
 
     // The clock: an idle run ends — and only the clock ends it (quiet mountain:
     // no beast, no bird, so the ONLY hazard left is the time).
@@ -1006,6 +1022,30 @@ if (MUT) {
         try {
             const child = spawnSync(process.execPath, [process.argv[1]], { encoding: 'utf8' })
             ok(child.status !== 0, `attract mutant SURVIVED: ${name}`)
+        } finally {
+            pull(path)
+        }
+    }
+}
+if (MUT) {
+    const simPath = new URL('../src/games/IceClimber/sim.js', import.meta.url).pathname
+    const planPath = new URL('../src/games/IceClimber/planner.js', import.meta.url).pathname
+    const simOrig = readFileSync(simPath, 'utf8')
+    const planOrig = readFileSync(planPath, 'utf8')
+    const cornMutants = [
+        ['the corn stops buying a climber back', simPath, simOrig,
+            "if (CFG.cornLife && g.veg === 'CORN') g.lives++",
+            'if (false && CFG.cornLife && g.veg === \'CORN\') g.lives++'],
+        ['nextMountain forgets the prize rotation', planPath, planOrig,
+            "g.veg = meta.veg || 'CARROT'",
+            "g.veg = 'CARROT'"],
+    ]
+    for (const [name, path, orig, from, to] of cornMutants) {
+        if (!orig.includes(from)) { ok(false, `corn mutant anchor: ${name}`); continue }
+        plant(path, orig.replace(from, to))
+        try {
+            const child = spawnSync(process.execPath, [process.argv[1]], { encoding: 'utf8' })
+            ok(child.status !== 0, `corn mutant SURVIVED: ${name}`)
         } finally {
             pull(path)
         }

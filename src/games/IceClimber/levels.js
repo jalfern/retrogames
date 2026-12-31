@@ -70,12 +70,17 @@ function mountain(extra = {}) {
     return c.g
 }
 
+// The condor's vegetables (#7294 scout round 3): the original rotates ten of
+// them and one ear of corn buys a climber back. This clone rotates three —
+// the trailhead carrot, the middle peak's CORN (the life, carried to the last
+// mountain), and the eggplant crown on THE STACK. `veg` rides the level meta
+// into makeGame; the sim grants the life at the grab, nextMountain swaps it.
 export const LEVELS = [
     {
         // Teach the cut: walk the corridor, punch the massif, ride the flank
         // out onto the shelf, take the carrot. No hazard, one muscle.
         name: 'FIRST FROST',
-        spawn: { x: 2.5, y: 32 }, carrot: [10, 5], hammer: [1, 31],
+        spawn: { x: 2.5, y: 32 }, carrot: [10, 5], hammer: [1, 31], veg: 'CARROT',
         beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.025, dir: -1 }],
         proves: ['dig'],
         build: () => mountain(),
@@ -86,7 +91,7 @@ export const LEVELS = [
         // pocket to carrot while its back is turned. The audit waits for the
         // bird at the far fence rather than gambling on luck.
         name: 'CONDOR PASS',
-        spawn: { x: 2.5, y: 32 }, carrot: [10, 5], hammer: [1, 31],
+        spawn: { x: 2.5, y: 32 }, carrot: [10, 5], hammer: [1, 31], veg: 'CORN',
         birds: [{ x: 12.6, y: 4.5, min: 8.9, max: 13.2, spd: 0.04, dir: -1 }],
         beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.035, dir: -1, kind: 'bear' }],
         proves: ['dig', 'dodge'],
@@ -100,7 +105,7 @@ export const LEVELS = [
         // carrot sits at the FAR end of that shelf so even a climber riding
         // a head (two cells up, short arm) cannot lean the last step.
         name: 'THE STACK',
-        spawn: { x: 2.5, y: 32 }, carrot: [10, 1], hammer: [1, 31],
+        spawn: { x: 2.5, y: 32 }, carrot: [10, 1], hammer: [1, 31], veg: 'EGGPLANT',
         beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.035, dir: -1, kind: 'bear' }],
         proves: ['dig', 'shoulder'],
         build: () => mountain({ high: true, stack: true }),

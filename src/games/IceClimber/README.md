@@ -297,6 +297,49 @@ against the NES original (Ice Climber, 1984), worst first:
   `icecheck` pins both laws end-to-end, the two regression guards, and the
   `shaftPen=false` / `shaftFall=false` mutants.
 
+## Honest gaps (scout play-as-player round, 2026-12-31, #12813)
+
+Played as a player on desktop (1280×720, real keys, both key sets): the full
+three-mountain run end to end — trailhead hammer, topi band, bore, shelf,
+thief dodge on CONDOR PASS, the WATCH takeover, the shoulder stack on THE
+STACK, win board, down/revive, blizzard — 26 screenshots, 0 page errors —
+plus phone portrait 390×844 and landscape 844×390 with trusted CDP touch
+(tap-to-start, stick, both face buttons). Against the NES original
+(Ice Climber, 1984), worst first:
+
+- **SHIPPED (this PR).** Every mountain's prize was the same orange carrot.
+  The original rotates the condor's vegetable — ten of them — and one ear of
+  CORN buys a climber back, the run's only life source. **Built this round:**
+  the rotation, three kinds. FIRST FROST keeps the trailhead carrot, CONDOR
+  PASS carries the CORN (+1 life at the grab, and `nextMountain` carries the
+  life into THE STACK — the middle peak's ear is the last mountain's
+  insurance), THE STACK's crown is the eggplant. Per-kind canvas draw, grab
+  toast (`CORN! +1 CLIMBER`), the HUD glyph and the win line follow the kind.
+  `icecheck` pins the rotation law, the corn grant, the event naming and the
+  `nextMountain` swap; both mutants (`lives++` off, rotation forgotten) die.
+- **OPEN.** The trailhead spawn is a totem: P1 starts ON P2's head, so the
+  first frame of every run — and of the attract demo — shows one figure, not
+  two climbers (shots 04/05; it resolves on the first input). The original
+  starts both bodies side by side.
+- **OPEN.** The hammer post is hard to read at a glance: a small pedestal
+  with the head half-buried reads as scenery, not pickup, next to a body
+  that walks past it (shot 05).
+- **OPEN (phone, portrait).** The P2 cross + JUMP face (y 728–812) sit on
+  top of the canvas floor band where the opening walk happens — translucent
+  pads over the action the pads exist to control (#4646/#4331 family;
+  landscape is clean).
+- **OPEN.** The blizzard's last quarter announces itself with a red chip and
+  faint snow streaks only — the most dangerous minute of a mountain is the
+  quietest-looking (shot 26).
+- **OPEN.** The attract hint "Y — WATCH THE PROVEN ROUTE" is a dead key on
+  desktop: any key on attract starts play BEFORE the watch check, so only
+  the touch ▶ WATCH button (Space→Y) ever watches. The hint promises a
+  control that does nothing.
+- **OPEN (deep, unscheduled).** The original's falling icicles, swooping
+  Nitpickers, screen-pushing bear, floor variety and the bonus stage all
+  remain unbuilt; the three-mountain bar keeps them at rung 7+, not this
+  round.
+
 ## Silhouettes & the walk band (#10111, QA gpu3090, 2026-12-22)
 
 Draw-only pass on the two flat surfaces #10107 left open. The beasts were

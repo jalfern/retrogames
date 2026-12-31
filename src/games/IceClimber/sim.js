@@ -86,6 +86,7 @@ export const CFG = {
     bearSpd: 0.11,             // sweep speed — the march is 0.02-0.035, so the sweep reads as a sweep
     hammer: true,              // #9556 the hammer power-up
     steal: true,               // #9940 the thief condor: the carrot is CARGO until its dive resolves
+    cornLife: true,            // #7294 scout r3: the original's corn buys a climber back (lives carry)
     stealWindow: 180,          // ticks the dive takes to land (3 s from the grab)
     stealImpact: 60,           // …it lands when the countdown reaches this (2 s of warning)
     stealHit: 0.45,            // half-width of the committed impact column
@@ -526,7 +527,11 @@ function stepClimber(g, c, inp, partner) {
         const [kx, ky] = g.carrot
         if (Math.abs(c.x - (kx + 0.5)) < 0.5 + CFG.hw && c.y > ky && c.y - CFG.h < ky + 1) {
             g.carrotTaken = true
-            g.events.push({ type: 'carrot', x: kx, y: ky, who: c.id })
+            // The condor's prize rotates per mountain (#7294 scout r3): the
+            // ear of corn on CONDOR PASS buys a climber back — the original's
+            // rule — and nextMountain carries the spent-run life forward.
+            if (CFG.cornLife && g.veg === 'CORN') g.lives++
+            g.events.push({ type: 'carrot', x: kx, y: ky, who: c.id, veg: g.veg })
             if (CFG.steal) {
                 g.steal = { who: c.id, tx: c.x, ty: c.y, t: CFG.stealWindow, impact: CFG.stealImpact, resolved: false }
                 g.events.push({ type: 'steal', x: kx, y: ky, who: c.id })
@@ -697,6 +702,7 @@ export function makeGame(level) {
         spawn: { x: level.spawn.x, y: level.spawn.y },
         grid: Uint8Array.from(level.grid),
         carrot: level.carrot ? [...level.carrot] : null,
+        veg: level.veg || 'CARROT',
         carrotTaken: false,
         climbers: [newClimber(level.spawn.x, level.spawn.y, 0), newClimber(level.spawn.x, level.spawn.y, 1)],
         birds: (level.birds || []).map((b, i) => ({ id: i, ...b, dir: b.dir || 1 })),
