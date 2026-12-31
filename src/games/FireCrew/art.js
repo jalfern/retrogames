@@ -47,6 +47,17 @@ export function makeBackdrop() {
             g.fillRect(px, py + T - 2, T, 2)
             g.fillRect(px + T - 1, py, 1, T)
             if (hash(x, y, 3) < 0.3) { g.fillStyle = '#66492c'; g.fillRect(px + 2, py + 3, T - 4, 3) } // knot board
+            // Rung-7 art pass (#12800): walls read as STRUCTURE, not floor.
+            // The boards run across the room; a stud runs down the tile, so
+            // orientation separates wall from floor even where the darkness
+            // cap flattens value. Cap highlight over the stud, shadow beside
+            // it: a wall line reads as a line at a glance, lit or not.
+            g.fillStyle = '#6d4d2f'
+            g.fillRect(px + 3, py + 2, 3, T - 4) // stud face
+            g.fillStyle = '#33220f'
+            g.fillRect(px + 6, py + 2, 1, T - 4) // stud shadow
+            g.fillStyle = '#7a5836'
+            g.fillRect(px, py, T, 2) // cap highlight
         } else if (tile === FUEL) {
             // Loft decking is laid by the continuous-board pass below (#9591):
             // the same cool dark family as #8631 gap 2, but in planks that run
@@ -56,6 +67,15 @@ export function makeBackdrop() {
                 g.fillRect(px, py, T, T)
                 g.fillStyle = '#6b4a26' // crate
                 g.fillRect(px + 2, py + 2, T - 4, T - 4)
+                // Rung-7 art pass (#12800): outline + lit top slat — a crate
+                // is an object standing on the floor, not a patch of it.
+                g.fillStyle = '#241809'
+                g.fillRect(px + 1, py + 1, T - 2, 1)
+                g.fillRect(px + 1, py + T - 2, T - 2, 1)
+                g.fillRect(px + 1, py + 1, 1, T - 2)
+                g.fillRect(px + T - 2, py + 1, 1, T - 2)
+                g.fillStyle = '#8a6434'
+                g.fillRect(px + 2, py + 2, T - 4, 2)
                 g.fillStyle = '#523a1e'
                 g.fillRect(px + 2, py + 7, T - 4, 2)
                 g.fillStyle = '#805a30'
@@ -107,8 +127,18 @@ export function makeBackdrop() {
         }
     }
     // roof edge + door frame
-    g.fillStyle = '#241708'
-    g.fillRect(0, LOFT_Y1 * T + T * 0, VW, 0)
+    // Rung-7 art pass (#12800): rim joist — the loft edge reads as a beam and
+    // the two-storey structure is legible at a glance even unlit. Dark band
+    // under a warm underside highlight; brackets at the pillar spacing echo
+    // the supports below. (Replaces a zero-height fill that drew nothing.)
+    g.fillStyle = '#160d05'
+    g.fillRect(0, (LOFT_Y1 + 1) * T - 3, VW, 3)
+    g.fillStyle = '#5d452c'
+    g.fillRect(0, (LOFT_Y1 + 1) * T - 4, VW, 1)
+    for (let x = 4; x < W - 1; x += 7) {
+        g.fillStyle = '#241708'
+        g.fillRect(x * T + 5, (LOFT_Y1 + 1) * T, 6, 3) // bracket head under the joist
+    }
     g.fillStyle = '#1a1008'
     g.fillRect(14 * T, 15 * T, 2 * T, T)
     g.fillStyle = '#0d0805'
