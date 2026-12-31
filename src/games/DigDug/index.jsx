@@ -63,7 +63,7 @@ const DigDugGame = () => {
         const pops = []
 
         const say = (m, ticks = 110) => { if (screenRef.current === 'attract') return; toastMsg = m; toast = ticks }
-        const pop = (px, py, msg) => { if (screenRef.current === 'attract') return; pops.push({ x: px, y: py, t: 0, msg }) }
+        const pop = (px, py, msg, col) => { if (screenRef.current === 'attract') return; pops.push({ x: px, y: py, t: 0, msg, col: col || '#ffd23f' }) }
         const burst = (px, py, n, col, s = 2) => {
             for (let i = 0; i < n; i++) {
                 const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 2.4
@@ -93,7 +93,13 @@ const DigDugGame = () => {
                 else if (e.type === 'tell') audioController.playSweep(150, 640, 0.34, 'sawtooth', 0.045)
                 else if (e.type === 'fire') audioController.playNoise(0.3, 0.05)
                 else if (e.type === 'flee') { say('LAST ONE RUNS!'); tintT = 60 }
-                else if (e.type === 'escaped') say('IT ESCAPED!')
+                // #12615 — the cabinet docks the kill's potential points: a red
+                // delta at the exit corner and a down-sweep, against the flee's
+                // warm flash. No pop when the floor ate the penalty (score 0).
+                else if (e.type === 'escaped') {
+                    say('IT ESCAPED!')
+                    if (e.pts > 0) { pop(e.x, e.y, `-${e.pts}`, '#ff5d2f'); audioController.playSweep(880, 220, 0.28, 'square', 0.07) }
+                }
                 else if (e.type === 'death') { say('LOST!'); audioController.playDeath(); shake = 8 }
                 else if (e.type === 'roundClear') { say(`${roundName(e.round)} CLEAR +${e.pts}`); audioController.playTone(523, 0.12, 'square', 0.08); audioController.playTone(659, 0.12, 'square', 0.08, 0.12); audioController.playTone(784, 0.22, 'square', 0.08, 0.24) }
                 // the beat that drops the READY board and starts the dig
@@ -715,7 +721,7 @@ const DigDugGame = () => {
                     }
                     if (px === null) px = home // band fully packed: fade in place
                     taken.push({ a: px - half, b: px + half, py })
-                    text(q.msg, px, py, 8, '#ffd23f', 2)
+                    text(q.msg, px, py, 8, q.col, 2)
                     ctx.globalAlpha = 1
                 }
             }

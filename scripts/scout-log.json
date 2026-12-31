@@ -60,9 +60,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-30T10:24:03Z",
+    "last": "2026-12-31T02:32:02Z",
     "found": 0,
-    "note": "scout round 44 (#12590, slot a): played as a player \u2014 desktop 1280x720 real keys (attract, ~100 s organic run: #7982 teach-curve deaths x3, arm cycle VULCAN->LASER->VULCAN on live caps, LEG 1->2 at 43 s, final 24,700, zero pageerrors) + verb sheet on a living hull (POD deploy/recall, WEAR tail, BOMB 3->2 + burst, PHASE-1 gate at station, '?' ops card and resume) + phone 390x844/844x390 trusted CDP touch (ten chips live in play: 100x100 d-pad + FIRE/POD/THROW/WEAR/BOMB; d-pad touch flew the hull y 120->55; POD deploy/recall, THROW docked 2->fly 2, WEAR, BOMB 3->2 all answered on a guaranteed-live hull; landscape kept all ten chips). found 0: every surface answered on both form factors vs the cabinet. Four driver artifacts closed with confirming probes: a stale-seat fixture tour (setup() returns false off-play), phone chips dumped at attract where the pad is hidden by design plus verbs tapped on a dying hull (lives=0 ignores verbs), the throw misread through msls (the missile lane \u2014 the throw lives in opts/optsDocked/optsFly), and page.setViewport absent in this puppeteer (the repo's drivers use setViewportSize).",
+    "note": "scout round 45 (#12730, slot a): played as a player \u2014 desktop 1280x720 real keys (attract, ~100 s organic run: #7982 teach-curve deaths x3 in the opening pocket again, lives 3->1 at s=6 and ->0 at s=10, then the CPU wing scores on to 31,000 by s=105 with the dead seat reading PILOT OUT, zero pageerrors) + verb sheet on a living hull (WAVE ten-shot line, missile lane at spd 2 with trails, THROW docked 0->fly 2, WEAR shell flip, BOMB spend + burst, eight-capsule roster each spawned and glanced legible) + phone 390x844/844x390 trusted CDP touch (ten chips live in play, hidden at attract by design, zero pageerrors). found 0: every surface answered on both form factors vs the cabinet. Four anomalies closed as design or harness, recorded so no later round re-hunts them: PILOT OUT at lives 0 with climbing score is the co-op wing (seat 2, the default CPU seat) continuing the run, not a stuck game; opts 2->0 within ~2.4 s of THROW on a cleared field is the documented disposable-throw law (sim.js optDrones spends flying drones on ram/strain/horizon exit); the setup capsule label lagging its pickup is a harness sample lag, the pickup reads on screen; the landscape stick riding over the canvas is the #3986 height-leg overlay zone.",
     "issues": [
       "#9996",
       "#10002",
@@ -225,9 +225,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-30T14:05:32Z",
-    "found": 1,
-    "note": "Round 39 (#12619, slot b): played as a player on both form factors \u2014 desktop 1280\u00d7720 real keys + real mouse, phone 390\u00d7844 real touch; cold-load attract, real-key start, the book opening on both, then a full 28-node world tour (every scene screenshotted and read for identity) plus the solver line driven to the white-page win; zero pageerrors everywhere. Found 1: the true ending was a narration line, not a journey \u2014 the 1993 original carries the white page to Atrus in D'ni and the meeting is the only 'true' ending (reach D'ni without the page and he scolds you), while this repo seated the page, wrote one dock-at-dawn line and fired the fanfare in place, so the player never saw D'ni or met Atrus. BUILT same session: the pedestal now opens the journey \u2014 seating the white page parks the meeting in `pending` on a link with no title and the starfield carries it under on D'ni's own green (new `dni` entry in LINK_PALETTE: deep-green ink/floor, a green tint no Age borrows, mixed hard like the trap flights), the #838 flight machinery turned from a trap into a delivery; the meeting lands on the tick the field clears and the card reads as the meeting in D'ni (black water, a ring of carved stone, Atrus at the dock of the deep taking the page with both hands) with the dock-at-dawn echo kept under the unchanged 'ATRUS COMES HOME' headline; the flight refuses every input like the trap flight, lands on endGood, and runSolver drains it with the loop's own ticks so the proven route, watchResume and every win assertion answer with the ending they won. Verified: mystcheck 1285/0 with a new pure-law block (the pedestal parks the meeting, the flight wears D'ni green from the first tick, the field ignores turn/move/click/restart mid-flight, the starfield clears exactly as the meeting lands, the card reads as the D'ni meeting); mystplay 60/60; flight + landing card screenshotted; build + lint clean. OPEN follow-ups: a walkable D'ni node, and the scolding variant (reach D'ni without the page), which waits with the green book this repo never had.",
+    "last": "2026-12-31T02:30:14Z",
+    "found": 0,
+    "note": "Round 40 (#12734, slot c): played as a player on both form factors \u2014 desktop 1280x720 real keys: attract dwell (tagline cycles, four Spectator lenses live), the Book-of-Myst opening act, island legs, the trap leg (whitePage then the red book: trapRed flight, SIRRUS card, recovery to the book), the rocket branch (cave seam examine-open-enter, settled silo reads its silver ship, board, ignite, flight clouds-then-stars, YOU LEAVE MYST card, recovery), and the cold-island safe chain driven from the shelf-note clue ('six, five, eight' -> dials -> safe opens); phone 390x844 real touch: tap-to-start, virtual pad, safe panel and dials readable. Zero pageerrors on every leg. Found 0: the fresh-eyes surfaces the fixture tours skip (trap leg, rocket branch, puzzle readability, resume, phone ergonomics) all play and read clean against the 1993 original and ART.md; the near-black silo arrival frame is a ~0.6s fade transient that settles bright, not a gap.",
     "issues": [
       "#10011",
       "#10012",
@@ -251,7 +251,8 @@
       "#11798",
       "#11901",
       "#11978",
-      "#12619"
+      "#12619",
+      "#12734"
     ]
   },
   "BigLoop": {

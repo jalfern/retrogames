@@ -669,21 +669,29 @@ const BritanniaGame = () => {
                     ctx.fillRect(sx + (k % 2) * (TILE / 2), sy + Math.floor(k / 2) * (TILE / 2), TILE / 2, TILE / 2)
                 }
                 ctx.globalAlpha = 1
-                // boulders: body fill, then lit rim arc (left→top) and shadow
-                // arc (right→bottom) — guarded, a flattened stub has no boulders
+                // boulders (#12736): raised masses, not craters — ground-contact
+                // shadow offset down-right first so the mass sits ON the slab,
+                // body lighter than the slab, lit rim top-left, and the shadow
+                // arc confined to the bottom-right quadrant (the old pair of arcs
+                // wrapped the whole perimeter and hollowed every mass into a
+                // dark-rimmed hole). Guarded: a flattened stub has no boulders.
                 ctx.lineWidth = 1
                 for (const b of g.boulders || []) {
+                    ctx.fillStyle = b.shadowC
+                    ctx.beginPath()
+                    ctx.ellipse(sx + b.x + 1, sy + b.y + 1.5, b.r, b.r * b.ry, 0, 0, Math.PI * 2)
+                    ctx.fill()
                     ctx.fillStyle = b.body
                     ctx.beginPath()
-                    ctx.ellipse(sx + b.x, sy + b.y, b.r, b.r * 0.8, 0, 0, Math.PI * 2)
+                    ctx.ellipse(sx + b.x, sy + b.y, b.r, b.r * b.ry, 0, 0, Math.PI * 2)
                     ctx.fill()
                     ctx.strokeStyle = b.litC
                     ctx.beginPath()
-                    ctx.ellipse(sx + b.x, sy + b.y, b.r - 0.5, b.r * 0.8 - 0.5, 0, Math.PI * 0.95, Math.PI * 1.85)
+                    ctx.ellipse(sx + b.x, sy + b.y, b.r - 0.5, b.r * b.ry - 0.5, 0, Math.PI * 0.95, Math.PI * 1.8)
                     ctx.stroke()
                     ctx.strokeStyle = b.darkC
                     ctx.beginPath()
-                    ctx.ellipse(sx + b.x, sy + b.y, b.r - 0.5, b.r * 0.8 - 0.5, 0, -0.15, Math.PI * 0.75)
+                    ctx.ellipse(sx + b.x, sy + b.y, b.r - 0.5, b.r * b.ry - 0.5, 0, -0.1, Math.PI * 0.55)
                     ctx.stroke()
                 }
                 if (g.wedge) {

@@ -100,17 +100,25 @@ export function stoneGrain(tx, ty, v = 3) {
     // shadowed body bottom-right. Deterministic and per-tile seeded like the
     // rest of the grain, so britanniacheck's variety law still bites.
     const boulders = []
-    // mixHex takes (hex, rgb[], t) — lo is a hex string, so parse it once
-    const loRgb = [1, 3, 5].map(i => parseInt(lo.slice(i, i + 2), 16))
+    // mixHex takes (hex, rgb[], t) — hi is a hex string, so parse it once
+    const hiRgb = [1, 3, 5].map(i => parseInt(hi.slice(i, i + 2), 16))
     for (let i = 0; i < 3; i++) {
+        // Raised-mass language (#12736): the body sits LIGHTER than the slab it
+        // stands on — a mass darker than its ground reads as a hole (the crater
+        // look this replaced). Tint still seeded per boulder so a cluster is not
+        // three clones; ry gives each mass its own settle so no two are ovals.
+        const body = mixHex(mid, hiRgb, 0.35 + hash2(tx, ty, 79 + i) * 0.4)
         boulders.push({
             x: 7 + hash2(tx, ty, 61 + i) * (TILE - 14),
             y: 7 + hash2(tx, ty, 67 + i) * (TILE - 14),
             r: 5 + hash2(tx, ty, 73 + i) * 4,
-            // per-boulder tint so a cluster is not three clones (seeded)
-            body: mixHex(mid, loRgb, 0.3 + hash2(tx, ty, 79 + i) * 0.35),
-            litC: mixHex(hi, [240, 244, 235], 0.18),
-            darkC: mixHex(lo, [0, 0, 0], 0.5),
+            ry: 0.68 + hash2(tx, ty, 89 + i) * 0.24,
+            body,
+            litC: mixHex(hi, [240, 244, 235], 0.22),
+            darkC: mixHex(body, [14, 16, 20], 0.5),
+            // ground-contact shadow: the slab's dark tone, drawn offset down-right
+            // under the mass so the boulder sits ON the rock instead of in it
+            shadowC: mixHex(lo, [0, 0, 0], 0.45),
         })
     }
     const cracks = []

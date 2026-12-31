@@ -392,6 +392,30 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #40, #12734, slot c, 2026-12-31): found: 0
+
+Played as a player on desktop (1280×720, real keys) and phone (390×844, real
+touch), aimed at the fresh-eyes legs the fixture tours skip rather than
+re-walking the 28-node identity tour: the attract (the tagline cycles, the four
+Spectator lenses live on the title), the Book of Myst opening act on a fresh
+game, island legs, then the **trap leg** (white page in hand, the red book: the
+trapRed starfield flight, the SIRRUS card, recovery back to the book), the
+**rocket branch** (the cave seam's examine→open→enter, the settled silo reading
+its caption's silver ship, board, ignite, the flight's clouds-then-stars, the
+YOU LEAVE MYST card, recovery), the **cold-island safe chain** driven from the
+shelf-note clue alone ("six, five, eight" → dials → the safe opens), and the
+**phone legs** (tap-to-start, the virtual pad, the safe panel and its dials
+readable at 390×844). Zero pageerrors and zero console errors on every leg.
+
+Found nothing player-visible, so nothing is filed. The one thing that looked
+like a gap is not: the silo's first ~0.6 s frame is near-black, but that is the
+node fade settling, not a lighting gap — the seated pose reads the rocket, the
+launch ring and the dusk sky against the caption. The trap, rocket, puzzle-
+readability, resume and phone surfaces all hold against the 1993 original and
+the ART.md bar. The carry strip and the notebook-as-save are long-settled
+designs (round 39's ruling), not gaps, and rounds 37–39's ruled-out list is not
+re-hunted. Rotation records found: 0 and moves on.
+
 Scout notes (SCOUT MYST rotation #39, #12619, slot b, 2026-12-30): found: 1
 
 Played as a player on desktop (1280×720, real keys, real mouse) and phone

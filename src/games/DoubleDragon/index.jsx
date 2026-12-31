@@ -14,7 +14,7 @@ import { initAutoRecord, askConsent, beginRun, endRun, startBusy, setStartBusy }
 import { slotPad, slotActive, connectedSlots } from '../../utils/onePad'
 import { rumble, rumbleSlot } from '../../components/gamepadMap'
 import { p2Merge, p2Seat, isReSeat } from './p2pad.js'
-import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, enterStage3, enterStage4, INTRO, endIntro, TIP, TIP_TOUCH, continueRun, WAVES_S3, wavesFor, bedFor, ENDING, skipEnding, endingPages } from './sim.js'
+import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, enterStage3, enterStage4, INTRO, endIntro, TIP, TIP_TOUCH, continueRun, WAVES_S3, wavesFor, bedFor, ENDING, skipEnding, endingPages, LADDER_X, FACADE_Y } from './sim.js'
 import { drawBackground, drawBilly, drawJimmy, drawGrabPrompt, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, PROPS_SITE, PROPS_FACTORY, drawHud, drawGoCue, drawBanner, drawContinue, drawScores, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
 
 const SIM_MS = 1000 / 60
@@ -173,6 +173,12 @@ export default function DoubleDragon() {
             grabbed: () => audioController.playTone(90, 0.16, 'sawtooth', 0.14),
             struggle: () => audioController.playNoise(0.03, 0.05),
             escape: () => audioController.playSweep(300, 700, 0.12, 'square', 0.12),
+            // #12691: the wood's own voices — the grab is a short grip snap
+            // under a low tone (hands closing on steel/wood), the dismount a
+            // step-down sweep (feet finding the level again). Both seats and
+            // both directions share the pair: the climb is one commitment.
+            climb_grab: () => { audioController.playTone(120, 0.06, 'square', 0.11); audioController.playNoise(0.04, 0.06) },
+            climb_off: () => audioController.playSweep(320, 160, 0.09, 'square', 0.09),
             // #8288: the close play's own voices — the hair-grab snaps tight
             // on the contact, the knee is a short snap under the hold, the
             // shoulder's release is a heavy sweep out, the uppercut RISES with
@@ -994,6 +1000,13 @@ export default function DoubleDragon() {
                     mode: gs.mode, waveIdx: gs.waveIdx, enemies: gs.enemies.length,
                     scoreFlash: gs.scoreFlash ? gs.scoreFlash.v : 0,
                     enemyKinds: gs.enemies.map((e) => e.kind + ':' + e.state).join(','),
+                    // #12691: the billboard tells — the seat's climb, the
+                    // climbers on the wood (with their ride progress), and
+                    // the bat's standing.
+                    billyLvl: gs.billy.lvl || 0,
+                    billyClimb: gs.billy.onLadder ? 1 : 0,
+                    climbers: gs.enemies.filter((e) => e.onLadder || (e.lvl || 0) === 1).map((e) => `${e.kind}:${e.onLadder ? 'ladder' : 'roof'}:${Math.round(e.climb * 100)}`).join(','),
+                    batGoon: gs.enemies.some((e) => e.hasBat && e.state !== 'dying') ? 1 : 0,
                     billyState: gs.billy.state, camX: Math.round(gs.camX),
                     barrels: gs.barrels.length, projectiles: gs.projectiles.length,
                     pickups: gs.pickups.map((p) => p.kind).join(','),
@@ -1145,6 +1158,19 @@ export default function DoubleDragon() {
                     if (opts.knifeGoon) {
                         gs.enemies.push({ id: gs.nextId++, kind: 'williams', x: gs.billy.x + 70, y: gs.billy.y, face: -1, hp: 4, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: true, castCooldown: 20, attackCooldown: 999, inv: 0, spinHit: false })
                     }
+                    // #12691: the billboard, on demand — Billy stands at the
+                    // wood's foot (the camera seated with him so the frame
+                    // clamp holds the spot) and the bat goon walks in beside
+                    // him: the two-level fight without waiting on the third
+                    // wave's trigger. The grab strip is the sidewalk in front
+                    // of the facade; the wave table's own man, issued here so
+                    // a leg can watch him answer a climb on tap.
+                    if (opts.billboard) {
+                        gs.camX = LADDER_X - 166
+                        gs.billy.x = LADDER_X
+                        gs.billy.y = FACADE_Y + 6
+                        gs.enemies.push({ id: gs.nextId++, kind: 'williams', x: LADDER_X + 40, y: FACADE_Y + 6, face: -1, hp: 4, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasBat: true, lvl: 0, onLadder: false, climb: 0, climbDest: 0, z: 0, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
+                    }
                     if (opts.duel) {
                         gs.enemies.push({ id: gs.nextId++, kind: 'duel', x: gs.billy.x + 90, y: gs.billy.y, face: -1, hp: CFG.duelHp, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: true, knifeUser: true, castCooldown: 40, attackCooldown: 60, inv: 0, spinHit: false })
                     }
@@ -1228,6 +1254,7 @@ export default function DoubleDragon() {
                     { label: 'GIVE CARTON', run: () => { gs.billy.weapon = 'carton'; return 'the floor\u2019s carton in hand — PUNCH bounces it' } },
                     { label: 'SPAWN BARREL', run: () => { gs.barrels.push({ id: 90 + gs.barrels.length, x: gs.billy.x + 24, y: gs.billy.y, hp: 3, shake: 0 }); return 'a barrel rolls in' } },
                     { label: 'TO ABOBO', run: () => { window.__ddTest.setup({ warp: 'abobo' }); return 'before the giant' } },
+                    { label: 'TO THE BILLBOARD', run: () => { window.__ddTest.setup({ billboard: true }); return 'the wood stands ahead — climb, and the bat answers' } },
                     { label: 'TO THE STRONGMAN', run: () => { window.__ddTest.setup({ bolo: true }); return 'the street closer steps into the light' } },
                     { label: 'TO THE SITE', run: () => { window.__ddTest.setup({ warp: 'site' }); return 'stage 2 — the pour goes on' } },
                     { label: 'TO THE FACTORY', run: () => { window.__ddTest.setup({ warp: 'factory' }); return 'stage 3 — the night shift answers' } },
@@ -1294,6 +1321,13 @@ export default function DoubleDragon() {
                     chain: gs.chain, chainT: gs.chainT,   // #2882: QA legs can read the streak
                     x: Math.round(gs.billy.x), y: gs.billy.y, z: Math.round(gs.billy.z),
                     billyState: gs.billy.state, weapon: gs.billy.weapon || '-',
+                    // #12691: the billboard fight — the level read a bot needs
+                    // to answer the two-level street: the seat's own climb,
+                    // the climbers on the wood, and whether the bat lives.
+                    billyLvl: gs.billy.lvl || 0,
+                    billyClimb: gs.billy.onLadder ? 1 : 0,
+                    climbers: gs.enemies.filter((e) => e.onLadder || (e.lvl || 0) === 1).map((e) => e.kind + ':' + (e.onLadder ? 'ladder' : 'roof')).join(','),
+                    batGoon: gs.enemies.some((e) => e.hasBat && e.state !== 'dying') ? 1 : 0,
                     waveIdx: gs.waveIdx, enemies: gs.enemies.length,
                     barrels: gs.barrels.length, projectiles: gs.projectiles.length,
                     stage: gs.stage,
