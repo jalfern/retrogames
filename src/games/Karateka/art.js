@@ -482,6 +482,16 @@ function drawEnemy(ctx, e, t) {
     // the body goes with the bridge (#12075): once the falling flag is set the
     // downed pose sinks below the deck line into the gorge, out of the frame.
     ctx.translate(x, DECK + (e.falling ? Math.round(e.fallY) : 0))
+    // Dusk backlight (#12823 art pass): the maroon gi sits at the same value
+    // as the horizon band behind it, so at cabinet scale the enforcer read as
+    // a smudge at the duel's focus. A warm halo behind the silhouette separates
+    // him from any backdrop in any pose; the sun-edge on the legs/torso then
+    // reads as the halo's source. Poses untouched — this is behind the pixels.
+    const halo = ctx.createRadialGradient(0, -11, 2, 0, -11, 15)
+    halo.addColorStop(0, 'rgba(255,150,70,0.20)')
+    halo.addColorStop(1, 'rgba(255,150,70,0)')
+    ctx.fillStyle = halo
+    ctx.fillRect(-16, -27, 32, 30)
     if (e.face < 0) ctx.scale(-1, 1)
 
     if (st === 'downed') {
