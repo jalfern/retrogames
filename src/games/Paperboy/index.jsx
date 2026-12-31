@@ -332,6 +332,14 @@ const PaperboyGame = () => {
                     say(`TIP +$${e.amt}`)
                     const [px, py] = proj(e.x, Math.max(0, e.s - gs.s))
                     burst(px, py, 8, '#7CFC9A')
+                } else if (e.type === 'bundle') {
+                    // the resupply (#12763): a paper rustle under a lifting
+                    // blip, the toast names the reset, cream sheets off the stack
+                    audioController.playNoise(0.12, 0.05)
+                    audioController.playSweep(620, 1240, 0.13, 'triangle', 0.05)
+                    say('PAPERS RESTOCKED')
+                    const [px, py] = proj(e.x, Math.max(0, e.s - gs.s))
+                    burst(px, py, 8, '#f2ead8')
                 } else if (e.type === 'miss') {
                     audioController.playTone(150, 0.07, 'square', 0.05)
                     // #10841: say WHY, in the player's voice — the sim names
@@ -850,6 +858,10 @@ const PaperboyGame = () => {
                 const dy = d.s0 - gs.s
                 if (dy <= LOOK && dy > -20 && !d.gone) props.push({ kind: 'dog', dy, x: d.x })
             }
+            for (const b of gs.bundles) {                       // #12763: the route's paper resupply
+                const dy = b.s - gs.s
+                if (dy <= LOOK && dy > -20 && !b.got) props.push({ kind: 'bundle', dy, x: b.x })
+            }
             for (const c of gs.crossings) {
                 for (const t0 of c.launched) {
                     if (t0 > gs.tick) continue
@@ -1125,6 +1137,26 @@ const PaperboyGame = () => {
                 ctx.fillStyle = '#6b4519'
                 ctx.fillRect(dx + (headSide > 0 ? -9.6 : 7.4) * k, dy - 5.4 * k, 1.7 * k, 2.6 * k)
                 ctx.fillRect(dx + (headSide > 0 ? 5.6 : -8.6) * k, dy - 10.2 * k, 1.5 * k, 1.5 * k)
+            } else if (p.kind === 'bundle') {
+                // the route's paper resupply (#12763): a tied stack of papers
+                // standing on the walk between doorways — cream sheets in the
+                // light, a shaded bottom sheet, the red strap that ties it.
+                // Our own drawing (docs/ART.md): rects only, the same pixel
+                // language as the crate and the dog, at the same proj() scale.
+                const [bx, by, bk] = proj(p.x, p.dy)
+                shadow(bx, by + 0.8 * bk, 7.5 * bk, 2.2 * bk)
+                ctx.fillStyle = '#c9c2ae'
+                ctx.fillRect(bx - 6.5 * bk, by - 3.4 * bk, 13 * bk, 3.4 * bk)
+                ctx.fillStyle = '#8f8878'
+                ctx.fillRect(bx - 6 * bk, by - 4.2 * bk, 12 * bk, 0.8 * bk)
+                ctx.fillStyle = '#f2ead8'
+                ctx.fillRect(bx - 6 * bk, by - 6.8 * bk, 12 * bk, 2.6 * bk)
+                ctx.fillStyle = '#fbf6ea'
+                ctx.fillRect(bx - 5.2 * bk, by - 7.8 * bk, 10.4 * bk, 1.2 * bk)
+                ctx.fillStyle = '#b03a30'
+                ctx.fillRect(bx - 1.7 * bk, by - 8.2 * bk, 3.4 * bk, 8.2 * bk)
+                ctx.fillStyle = 'rgba(255,255,255,0.35)'
+                ctx.fillRect(bx - 1.7 * bk, by - 8.2 * bk, 3.4 * bk, 1 * bk)
             } else if (p.kind === 'cart') {
                 const [cx, cy, k] = proj(p.x, p.dy)
                 shadow(cx, cy + 1 * k, 14 * k, 3 * k)

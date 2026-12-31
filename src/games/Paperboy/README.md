@@ -190,13 +190,27 @@ player would miss in the first two minutes:
   and the pill mirrors the rule. papercheck's slice-4 section pins the
   JSX-resident handoff/seat rules (source regexes) and adds the witness-line
   mutant (gravity up: the line cannot ride — caught).
-- No paper resupply on the route — the original's stack runs dry mid-route and
+- ~~No paper resupply on the route — the original's stack runs dry mid-route and
   bundle pickups reset it to full (MobyGames: "must collect additional bundles
   during play"; Edgepedia's history). Ours deals `houseCount + 6` per stage and
   answers `empty` when the stack is out — the naive scout run hit 13 `empty`
-  events before it learned. Partially mitigated (a stage's supply now exactly
-  fits its doors, so a clean run never runs dry), but a messy run still ends
-  its route in silence where the cabinet had bundles on the grass.
+  events before it learned.~~ SHIPPED (#12763) — the cabinet's bundles are back:
+  four tied stacks of papers stand on the walk between doorways on every route
+  (alternating sides, spread across the ride), and riding over one resets the
+  stack to the stage's full deal. A catch, never a crash, one chance per stack,
+  and papers only ever move TOWARD full (a throw spends them; a bundle
+  refills) — so `stateHash` carries the collection through `papers` with no
+  bundle term, and the witness hashes stay byte-identical. The stacks draw in
+  the crate's pixel language (cream sheets, shaded bottom, red strap) at the
+  same proj() scale; the collect is a rustle under a lifting blip, a
+  PAPERS RESTOCKED toast and cream sheets off the stack, and the attract copy
+  teaches it. papercheck's BUNDLES section pins the route clearance (houses,
+  dogs, carts, crates), the alternation, collect/never-recollect/miss-costs-
+  nothing/full-is-a-ceiling, the papers-witnessed hash, and the
+  `bundleGrabS=0` mutant dying for it. One honest note: the zero-spare slack
+  audit runs with resupply OFF — the solver's kerb-hug line would otherwise
+  collect a bundle mid-audit and the budget proof would measure the refuel,
+  not the route.
 - No week structure, no difficulty choice, no route map — the original is a
   Monday-to-Sunday week across three streets with score multipliers (Easy
   Street 1x, Middle Road 2x, Hard Way 3x) and a daily street-overview map
