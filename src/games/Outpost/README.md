@@ -156,7 +156,7 @@ npm run outpostplay               # Chrome, real keys, pixels vs state
   from 70, keeps the peak red, and flickers alarm-red while the starve
   countdown runs — render-side only, the sim's clock is untouched; the
   legend gained a `warming` entry.
-- **A FARM designation leaves no mark on the map — CLOSED for FARM (#12770
+- **A FARM designation leaves no mark on the map — CLOSED (#12770, FARM
   bullet 2); RALLY still toast-only.** DIG posts an `x` on the rock while it
   waits in the queue; FARM posted nothing on the soil until a dwarf plants
   it — a thin `"` at 53% alpha vanished at play scale, and the JOBS count
