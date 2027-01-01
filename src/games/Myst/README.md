@@ -392,6 +392,44 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #42, #12986, slot e, 2027-01-01): found: 1
+
+Played as a player on desktop (1280×720, real mouse first) and phone
+(390×844, real touch): the cold attract (title, the four Spectator lenses
+riding their own clock, the cycling tagline), the Book of Myst opening act on
+real mouse clicks (cover → page → the foot of the dock), a **cursor-only**
+island walk — the 1993 way, no arrow keys: sweep the canvas until the cursor
+turns to a pointer, click, follow where it leads (dock → cliffPath on clicks
+alone) — the mechRoom leg with a real click on the shaft plate, and fresh
+eyes on the dock and the beach. Phone: tap-to-start, the book act under a
+finger, the dock arrival, the press-cue language (a held thumb shows the
+spot's label, the release commits — the marker at the pier's head answered
+it), and the pad geometry audited in view. Zero pageerrors on every leg.
+Not walked this round, recorded as not walked rather than as fine: the
+Spectator panel leg and in-game panel operation on both form factors (the
+driver's sweep clicked past the sphere and past the panel spots) — the next
+rotation owes those legs. Ruled out by play, not filed: the phone's black
+band above the letterboxed stage (the #1211 contain law, settled), the stale
+caption a `goto` hook leaves behind (a dev door, never player-facing), the
+pad row (every chip in view at 390×844).
+
+1. **The cage shaft window was a black void — the cage rose inside the slab.**
+   The mechRoom mouth's own promise is "watch the cage answer the shaft
+   plate", and the plate's message promises the cage "jumps onto the lift
+   cable and rises to the gantry" — but the brass cage and the dark back-wall
+   slab shared a centre (3.6, ·, −3.8): a 0.1-thick box rising inside a
+   0.12-thick box never draws in front of it, so the mouth stayed flat black
+   on every press, in every state, for forty-one rotations. The player's
+   promise had no visual answer. **SHIPPED (#12986, scout round 42, slot
+   e)**: the cage rides 0.3 radially in front of the slab (3.39, ·, −3.58) —
+   down it hides under the floor and the mouth stays dark between calls, up
+   it reads brass on dark exactly when the plate calls it. Proof: a real
+   click on the shaft plate with the window cropped before and after (black
+   slab before; brass on dark after), and `mystcheck`'s new
+   [cage shaft] section — the ordering law (cage radially in front of the
+   back wall, rise into the mouth band, sink out below, both mech markers
+   worn) read off the scene source; proved red by re-colliding the cage.
+
 Scout notes (SCOUT MYST rotation #41, #12855, slot b, 2026-12-31): found: 1
 
 Played as a player on desktop (1280×720, real mouse and keys) and phone

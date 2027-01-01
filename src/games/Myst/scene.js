@@ -2794,10 +2794,15 @@ const BUILDERS = {
     glow.userData.flicker = true
     forgeLamp(g, 'mechRoom') // the gear-wall behind the Spectator breathes too
     forgeSparksPool(g, 'mechRoom', 10)
-    // the cage shaft window: watch the cage answer the shaft plate
+    // the cage shaft window: watch the cage answer the shaft plate. The dark
+    // slab is the shaft's back wall; the brass cage rides 0.3 OUT in front of
+    // it (radially inward from the shell), because a cage sharing the slab's
+    // centre sits INSIDE its 0.12 volume and the rise never draws — the mouth
+    // stayed a black void however many times the plate was pressed (#12986,
+    // scout round 42). Down it hides under the floor; up it reads brass on dark.
     const win = mesh(new THREE.BoxGeometry(1.6, 2.2, 0.12), new THREE.MeshStandardMaterial({ color: 0x1a1420, roughness: 0.9 }), 3.6, 1.6, -3.8, g)
-    win.rotation.y = -0.6; win.userData.noPick = true
-    const wcage = mesh(new THREE.BoxGeometry(1.3, 1.8, 0.1), mat(TX.brass, { metalness: 0.6 }), 3.6, -1.4, -3.8, g)
+    win.rotation.y = -0.6; win.userData.noPick = true; win.userData.mech = 'shaftBack'
+    const wcage = mesh(new THREE.BoxGeometry(1.3, 1.8, 0.1), mat(TX.brass, { metalness: 0.6 }), 3.39, -1.4, -3.58, g)
     wcage.rotation.y = -0.6; wcage.userData.mech = 'cageShaft'; wcage.userData.noPick = true
     const rpipe = mesh(new THREE.CylinderGeometry(0.14, 0.14, 4.4, 8), mat(TX.mech, { metalness: 0.5 }), -3.6, 0.16, -1.5, g)
     rpipe.rotation.z = Math.PI / 2; rpipe.userData.noPick = true

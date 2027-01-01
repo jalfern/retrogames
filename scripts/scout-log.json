@@ -203,7 +203,7 @@
   "GrindCity": {
     "last": "2027-01-01T01:35:00Z",
     "found": 0,
-    "note": "scout (SQUADSCOUT round 26, slot d \u2014 the dry-shelf kick on the squad's own game): played as a player \u2014 cold attract on desktop 1280x720 (demo tick advances, tour cam), the lobby picker by real keys (ArrowDown x2 seats STAGE 19/20 \u00b7 THE BATHS LINE, FIRST LINE? coach card), a 60 s ridden CAMPUS line (mean 9.88 m/s, 0 stall samples, 8200 banked) + a 48 s straight ride + a 30 s trick ride with a camera-to-rig distance probe (min 3.59 m, median 4.25 m \u2014 the lens-clip read refuted by measurement), phone 390x844 trusted touch (tap card \u2192 RUN, PUMP + OLLIE faces, stick zone); zero pageerrors on every leg. Steady-state frames hold the frozen set's qualities (signage, standers at the line, skyline, board in frame, banked combos). Ruled out, not filed: board smallness (#12804), ground monochrome (#12697 Jon's ball), look/crowd (rounds 22-25), feel (gcstall), levels (Jon frozen 2026-12-25), reachability (#10839), phone controls (#7803 item 4), standees idle pose (round 21 LAW 2), zero grinds on my line (round 17 artifact). found: 0 \u2014 no slice filed; record-only PR.",
+    "note": "scout (SQUADSCOUT round 26, slot d — the dry-shelf kick on the squad's own game): played as a player — cold attract on desktop 1280x720 (demo tick advances, tour cam), the lobby picker by real keys (ArrowDown x2 seats STAGE 19/20 · THE BATHS LINE, FIRST LINE? coach card), a 60 s ridden CAMPUS line (mean 9.88 m/s, 0 stall samples, 8200 banked) + a 48 s straight ride + a 30 s trick ride with a camera-to-rig distance probe (min 3.59 m, median 4.25 m — the lens-clip read refuted by measurement), phone 390x844 trusted touch (tap card → RUN, PUMP + OLLIE faces, stick zone); zero pageerrors on every leg. Steady-state frames hold the frozen set's qualities (signage, standers at the line, skyline, board in frame, banked combos). Ruled out, not filed: board smallness (#12804), ground monochrome (#12697 Jon's ball), look/crowd (rounds 22-25), feel (gcstall), levels (Jon frozen 2026-12-25), reachability (#10839), phone controls (#7803 item 4), standees idle pose (round 21 LAW 2), zero grinds on my line (round 17 artifact). found: 0 — no slice filed; record-only PR.",
     "issues": []
   },
   "SSX": {
@@ -229,9 +229,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-31T15:20:00Z",
+    "last": "2027-01-01T03:45:00Z",
     "found": 1,
-    "note": "Round 41 (#12855, slot b): played as a player on both form factors — desktop 1280x720 real mouse/keys: both attract taglines, the book act on real clicks (cover -> page -> dock), island legs, turn + WATCH, a full solve to the atrus ending with its visible restart prompt, Space-restart reopening the book; phone 390x844 real touch: tap-to-start, cover/page taps, the pad, dock spots. Zero pageerrors on every leg. Two adjudicated by-design, not gaps: the mouse hover cue is cursor-only by law (#10658 — the message band is display-only), and the expedition save is throttled so a reload resumes the visit, not the last beat (#7193). Found 1, built + shipped same session: the night skies wore hard white slabs AND the clouds never drew — texSky's star pass drew 1.6-3px fillRect squares on a 512px canvas and one texel on the 900-radius dome is ~0.7 degrees of sky, so every 'star' arrived on screen as a 10-30px slab of floating debris in the dusk bay (every player's first view) and the selenitic/mechanical/stoneship skies; underneath, puff() built its radial gradient around (x,y) but filled under translate(x,y) — a canvas gradient's coordinates live in user space at paint time — so every circle centred at (2x,2y) sampled the transparent stop and #6780's cumulus/cirrus never drew. Fixed: puff builds its gradient in local space after the transform (clouds render as designed) and stars are tiny soft radial blooms (<=2.8px canvas, mid-faint peak), same counts and positions (rng sequence untouched, #6780's law kept). Proof: standalone texSky('dusk'/'day'/'stoneship') renders before/after plus the in-game dusk-dock shot pair.",
+    "note": "Round 42 (#12986, slot e): played as a player on desktop 1280x720 mouse-first and phone 390x844 real touch - cold attract with the four live lenses, the Book of Myst act on real mouse clicks, a cursor-only island walk (sweep for the pointer cursor, click, follow: dock -> cliffPath on clicks alone), the mechRoom shaft-plate leg on a real click, fresh eyes on dock and beach; phone tap-to-start, book taps, press-cue language (held thumb labels, release commits) and the pad in view. Zero pageerrors on every leg. Found 1: the mechRoom cage shaft window was a black void - the brass cage and the dark back-wall slab shared a centre, so the 0.1-thick cage rose inside the 0.12-thick slab and never drew; BUILT same session: the cage rides 0.3 radially in front of the slab, down it hides under the floor, up it reads brass on dark when the plate calls it; proof = real-click crop pair + mystcheck's new [cage shaft] ordering-law section, proved red by re-colliding the cage. Not walked this round (recorded as owed): the Spectator panel leg and in-game panel operation on both form factors. Ruled out by play: the phone letterbox top band (#1211 law), the goto hook's stale caption (dev door), the pad row (in view). Second slot-e Myst round.",
     "issues": [
       "#10011",
       "#10012",
@@ -257,7 +257,8 @@
       "#11978",
       "#12619",
       "#12734",
-      "#12855"
+      "#12855",
+      "#12986"
     ]
   },
   "BigLoop": {
