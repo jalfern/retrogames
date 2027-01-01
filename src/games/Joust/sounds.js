@@ -81,6 +81,19 @@ export const SFX = {
     over: [
         { k: 'death' },
     ],
+    // the troll's grip closes (#13198): a wet low grab — noise under a falling
+    // sawtooth, shorter and lower than the death crash (the mount is caught,
+    // not killed, yet)
+    grip: [
+        { k: 'noise', d: 0.1, v: 0.12 },
+        { k: 'sweep', f0: 140, f1: 60, d: 0.18, w: 'sawtooth', v: 0.09 },
+    ],
+    // the grip breaks (#13198): a rising whoosh under a bright blip — the
+    // only threat sound that CLIMBS like the ptero cry but lands on a note
+    gripbreak: [
+        { k: 'sweep', f0: 400, f1: 1100, d: 0.12, w: 'triangle', v: 0.07 },
+        { k: 'tone', f: 1760, d: 0.05, w: 'square', v: 0.05 },
+    ],
     // the wing-beat (#11056 rule 4): the most-frequent action in the game was
     // silent. A short soft whoosh per flap PRESS — quieter and drier than the
     // death crash (half the length, a third the volume), a falling triangle

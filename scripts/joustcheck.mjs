@@ -10,7 +10,7 @@
 // and every run must be hash-for-hash deterministic.
 
 import {
-    makeGame, step, stateHash, WAVES, CFG,
+    makeGame, step, stateHash, WAVES, CFG, LAVA_TOP,
 } from '../src/games/Joust/sim.js'
 import { plan, simCourse, bestCourse } from '../src/games/Joust/planner.js'
 import { SFX, SFX_IDS } from '../src/games/Joust/sounds.js'
@@ -554,23 +554,31 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     r.check('the cap holds — the fifth egg still pays 1000', gs.players[0].score === 3500, `score=${gs.players[0].score}`)
 }
 {
-    // A death resets the chain: the next egg pays 250 again. The hand test's
-    // own pattern kills the rider (tick 30 pins hand0 mid-rise), then the
-    // respawn loop runs neutral until the mount is back.
+    // A death resets the chain: the next egg pays 250 again. The grip test
+    // below burns the rider over the well (tick 30 pins the hand mid-rise),
+    // then the respawn loop runs neutral until the mount is back.
     const gs = makeGame({ players: 1 })
     toPlay(gs)
     gs.tick = 30
-    const h = gs.hands[0]
     play(gs)
     gs.eggs.push({ kind: 'bounder', x: 30, y: 100, fall: 0, rest: true, touched: true, bounces: 0, timer: 100000, got: false })
     Object.assign(gs.players[0].rider, { x: 30, y: 100, vx: 0, vy: 0, a: 0, invuln: 0 })
     play(gs)
     r.check('one egg banks 250 before the death', gs.players[0].score === 250, `score=${gs.players[0].score}`)
-    Object.assign(gs.players[0].rider, { x: h.x, y: h.y + 4, vx: 0, vy: 0, a: 0, invuln: 0 })
+    // #13198: the hand catches, it does not kill — the reset test needs a real
+    // death, so the grip is closed over the lava WELL (wave 1's columns stand
+    // on solid ground): a rider who never fights is dragged in and burns.
+    gs.hands = [{ x: 128, period: 360, phase: 0, outY: 150, y: LAVA_TOP + 6, out: false }]
+    gs.tick = 30
     play(gs)
-    r.check('the hand takes the rider (the reset test needs a real death)', gs.players[0].rider.state === 'dead', `state=${gs.players[0].rider.state}`)
-    r.check('the death pays the cabinet mercy 50 (#10913)', gs.players[0].score === 300, `score=${gs.players[0].score}`)
+    Object.assign(gs.players[0].rider, { x: 128, y: gs.hands[0].y + 4, vx: 0, vy: 0, a: 0, invuln: 0 })
+    play(gs)
+    r.check('the hand catches the rider — the grip, not the kill (#13198)', gs.players[0].rider.state === 'grip', `state=${gs.players[0].rider.state}`)
     let guard = 0
+    while (gs.players[0].rider.state !== 'dead' && guard++ < 250 && !gs.end) play(gs)
+    r.check('the grip burns the rider who never fights (dragged into the well)', gs.players[0].rider.state === 'dead', `guard=${guard}`)
+    r.check('the death pays the cabinet mercy 50 (#10913)', gs.players[0].score === 300, `score=${gs.players[0].score}`)
+    guard = 0
     while (gs.players[0].rider.state !== 'alive' && guard++ < 400 && !gs.end) play(gs)
     r.check('the rider respawns', gs.players[0].rider.state === 'alive', `guard=${guard}`)
     gs.eggs.push({ kind: 'bounder', x: 30, y: 100, fall: 0, rest: true, touched: true, bounces: 0, timer: 100000, got: false })
@@ -591,7 +599,61 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     const rd = gs.players[0].rider
     Object.assign(rd, { x: h.x, y: tip + 4, vx: 0, vy: 0, a: 0, invuln: 0 })
     play(gs)
-    r.check('the troll hand eats a rider below its tip', rd.state === 'dead', `cause=hand`)
+    // #13198: the catch is the grip — the cabinet draws the mount toward the
+    // lava and lets the rider fight free; death only comes from the well.
+    r.check('the troll hand catches a rider below its tip — the grip, not the kill', rd.state === 'grip', `state=${rd.state}`)
+    play(gs) // the hang is applied on the first gripStep tick after the catch
+    r.check('the gripped rider hangs under the tip', Math.abs(rd.y - (h.y + CFG.gripHang)) < 1 && rd.x === h.x, `y=${rd.y.toFixed(1)} tip=${h.y.toFixed(1)}`)
+}
+{ // #13198 — four flap presses break the grip (the arcade walkthrough:
+    // "escape the troll's grip by repeatedly pressing the Flap button").
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    gs.tick = 30
+    const h = gs.hands[0]
+    play(gs)
+    Object.assign(gs.players[0].rider, { x: h.x, y: h.y + 4, vx: 0, vy: 0, a: 0, invuln: 0 })
+    play(gs)
+    r.check('the grip closes before the presses', gs.players[0].rider.state === 'grip')
+    for (let i = 0; i < 3; i++) { play(gs, { f: true }); play(gs, {}) } // 3 press edges
+    r.check('three presses are not yet enough', gs.players[0].rider.state === 'grip', `presses=${gs.players[0].rider.gripPress}`)
+    play(gs, { f: true })
+    r.check('the fourth press breaks the grip (#13198)', gs.players[0].rider.state === 'alive', `presses=${gs.players[0].rider.gripPress}`)
+    r.check('the freed rider is thrown up and briefly protected', gs.players[0].rider.vy < 0 && gs.players[0].rider.invuln > 0, `vy=${gs.players[0].rider.vy}`)
+    r.check('the grip break is heard and seen (gripbreak event)', gs.events.some((e) => e.t === 'gripbreak'))
+}
+{ // #13198 — a caught foe struggles for its kind's budget and flies free:
+    // the cabinet's hand takes enemy knights too, and the Pterodactyl Hunters
+    // exploit lives on a foe stuck in the grip.
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    gs.tick = 30
+    const h = gs.hands[0]
+    play(gs)
+    gs.riders.push({ kind: 'bounder', x: h.x, y: h.y + 4, vx: 0, vy: 0, a: 0, onGround: false, state: 'hunt', deadT: 0, invuln: 0, flapT: 0, flapCd: 0, sitT: 0, delay: 0, entryVY: 0, gripT: 0, gripPress: 0, gripHand: -1, prevF: false })
+    play(gs)
+    const foe = gs.riders[gs.riders.length - 1]
+    r.check('the hand catches a foe knight too', foe.state === 'grip', `state=${foe.state}`)
+    let guard = 0
+    while (foe.state === 'grip' && guard++ < 200) play(gs)
+    r.check('a bounder struggles free inside its 36-tick budget', foe.state === 'alive', `guard=${guard}`)
+}
+{ // #13198 — a shadow lord caught late in the sink has no window left: the
+    // 72-tick budget outlives the drag and the well takes it (terrain credit,
+    // no egg — the grip is not a joust).
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    gs.hands = [{ x: 128, period: 360, phase: 0, outY: 150, y: LAVA_TOP + 6, out: false }]
+    gs.tick = 110 // hold phase: the sink begins at p=120
+    play(gs)
+    gs.riders.push({ kind: 'shadow', x: 128, y: gs.hands[0].y + 4, vx: 0, vy: 0, a: 0, onGround: false, state: 'hunt', deadT: 0, invuln: 0, flapT: 0, flapCd: 0, sitT: 0, delay: 0, entryVY: 0, gripT: 0, gripPress: 0, gripHand: -1, prevF: false })
+    const before = gs.players[0].score
+    let guard = 0
+    const foe = gs.riders[gs.riders.length - 1]
+    while (foe.state !== 'dead' && guard++ < 200) play(gs)
+    r.check('a shadow lord caught in the sink burns in the well', foe.state === 'dead', `guard=${guard}`)
+    r.check('the burn pays the terrain 50 to the live rider', gs.players[0].score === before + 50, `score=${gs.players[0].score - before}`)
+    r.check('a grip burn drops no egg — the grip is not a joust', gs.eggs.length === 0)
 }
 { // #4206 — the cabinet's hand catches the FEET: a sinking rider above the
     // tip with feet past it is grabbed; the tip-only centre rule let riders
@@ -605,7 +667,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     const rd = gs.players[0].rider
     Object.assign(rd, { x: h.x, y: tip - 8, vx: 0, vy: 0.5, a: 0, invuln: 0 }) // centre 8 above, feet 2 below
     play(gs)
-    r.check('#4206 the hand grabs a sinking rider whose feet cross the tip', rd.state === 'dead', `cause=hand y=${rd.y.toFixed(1)} tip=${h.y.toFixed(1)}`)
+    r.check('#4206 the hand grabs a sinking rider whose feet cross the tip', rd.state === 'grip', `grip y=${rd.y.toFixed(1)} tip=${h.y.toFixed(1)}`)
 }
 {
     const gs = makeGame({ players: 1 })

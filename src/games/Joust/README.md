@@ -61,11 +61,21 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
    hard way: net lift while steering pinned the autopilot to the ceiling for
    a whole wave while eggs fell past it.
 4. **Hazards.** Lava kills anything with feet past y=212 over a pit; troll
-   hands eat riders below their tip — and (since #4206) *sinking* riders
+   hands CATCH riders below their tip — and (since #4206) *sinking* riders
    whose feet cross the tip, because the cabinet's hand catches the feet, not
-   the centre; riders rising through the column stay legal. Landing crooked
-   (>0.87*0.6 rad ≈ 30°) is a crash; ledges marked crumble fall 100 ticks
-   into any ride.
+   the centre; riders rising through the column stay legal. The catch is the
+   **grip** (#13198, scout round 4): the cabinet does not kill on contact, it
+   draws the mount toward the lava and lets the rider fight free ("escape by
+   flying away fast and breaking his grip" — 7800 manual; "repeatedly
+   pressing the 'Flap' button" — the arcade walkthrough). A gripped rider
+   hangs upside down under the tip while the hand keeps its cycle; over a pit
+   the drag ends in the well unless the grip breaks — four flap presses for a
+   player, a deterministic struggle budget per foe kind (bounder 36 / hunter
+   54 / shadow 72 ticks); a hand that retracts empty-handed throws the rider
+   down. Foe knights are caught too ("if any player or enemy knight flies too
+   close to the lava, the troll's hand will emerge") — the pterodactyl never
+   lands and is never caught. Landing crooked (>0.87*0.6 rad ≈ 30°) is a
+   crash; ledges marked crumble fall 100 ticks into any ride.
 5. **Credit.** A terrain kill pays 50 **only while a rider is alive** to be
    the hand's target (`targetOf`); the kill event carries the amount actually
    credited, so the popup and the score can never disagree (#4206 — a bounder
@@ -112,12 +122,15 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
 ## Verifying
 
 ```bash
-npm run joustcheck    # Node, no browser: 168 checks — physics literals, joust
+npm run joustcheck    # Node, no browser: 182 checks — physics literals, joust
                       # rule, egg chain + egg score chain, the egg's ledge
                       # bounce (#11095 — damped restitution, damp-out,
                       # point-blank settle, no mid-air bonus after the touch),
-                      # wrap, hands (tip kill, sinking feet-grab,
-                      # feet-clear + rising crossings, terrain credit #4206), lava,
+                      # wrap, hands (the catch is the grip #13198: hang under
+                      # the tip, four presses break it, the well burns the
+                      # rider who never fights, foe struggle budgets, sinking
+                      # feet-grab, feet-clear + rising crossings, terrain
+                      # credit #4206), lava,
                       # crumble, wave ledger recomputed event-by-event, the
                       # endless-schedule loop audit (#10911 — a forced-clear
                       # pilot cycles the whole schedule by hand: letters
