@@ -156,6 +156,49 @@ untouched: a tell, never a rule.
 
 ## Honest gaps
 
+- **CLOSED (#13152 gap 1, forge M5 Studio 1, 2027-01-01): the deck never
+  answered the kill fall.** Jon's QA pass: the sim announced the kill fall
+  (the `wreck` event at deadT 20) and the renderer dropped it — a bandit
+  shot out of the sky simply stopped existing over the patchwork: no trail,
+  no fire, no ground answer, the field forgetting every crash it ever took.
+  The fix gives the fall its own story in both halves. Sim: one `impact`
+  event per fall, fired in `flyPlane`'s dead branch the tick a dead airframe
+  crosses `CFG.deck` — events-only, so `stateHash` never sees it and replays
+  and receipts are untouched; a wing that crashed ALIVE at the deck starts
+  its dead branch below the deck line and never double-announces. Renderer:
+  on `wreck` the airframe becomes a burning wreck — one heavy dark puff per
+  SIM tick, latched off `gs.tick` (a 60 fps frame that ran no tick must not
+  double-spawn at a frozen position), with an additive fire glow riding the
+  airframe down; on `impact` the ground answers at the fall's own
+  coordinates: a dirt plume, a flattened warm ground flash (an ellipse on
+  the patchwork, never the kill boom's airburst sphere), a distance-gated
+  thud (a crash 600 m out is a whisper), and a lingering smoke column —
+  source ON the ground, the rise carrying the smoke to ~25 m, leaning with a
+  steady wind drift — that outlives the boom three times over, so a pilot
+  250 m out can point at where the wreck landed. Fixed in the same handler:
+  the `down` boom looked the foe up by `e.victim` (a faction STRING), so the
+  find never matched and every kill boom sat on foes[0]; it reads `e.who`
+  now. The WRECK section of `dogfightcheck` pins the rule — event order, the
+  crossing tick, the frozen landing spot, two-run determinism with hash
+  equality, ledger and finite state intact, faction-1 only, and the
+  no-double-report deck-crash law: 128 pins, was 115, proven red (5 FAIL)
+  when the rule was cut. Staged with the `wreck()` / `place()` cheats in the
+  `tail()` family (DEV-only); captured at 1280×720 and 390×844. One honest
+  edge: a win/'time' end freezes the sim mid-fall, so the last bandit's
+  impact never fires — the after-sortie beat below owns that hole.
+
+- **OPEN (#13152 gaps 2–4, carried from Jon's 2027-01-01 QA list): the
+  world only answers the fall, not the fight.** (2) The ground never answers
+  gunfire — `stepBullets` spends rounds reaching y≤0 as `'dirt'` and the
+  renderer ignores them, so every short burst leaves the field unmarked.
+  (3) Rounds pass silently — no distance-gated, rate-limited near-miss
+  crack; the golden-angle discipline and the no-`Math.random`-in-sim-facing-
+  behaviour rule carry over from gap 1. (4) No after-sortie beat —
+  `finishRun` goes straight to the numbers panel, so the last crash's column
+  is cut off by the win/loss card and the sky forgets in an instant (the
+  freeze-edge above lives here too). Gap 1's `impact` event and the column
+  record are the hooks these three need.
+
 - **CLOSED (#13106 scout b 2027-01-01): the gunsight had no lead cue — a
   human flying straight at a crossing bandit could not hit anything.**
   Player-measured on desktop and phone: ~0.6 s of bullet flight at 200 m

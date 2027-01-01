@@ -168,9 +168,19 @@ const all = (g) => [g.p, ...g.foes]
 function flyPlane(g, pl, inp) {
     if (!pl.alive) {
         // a downed scout falls: nose heavy, no authority, until the deck
+        const y0 = pl.y
         pl.y -= (52 + pl.deadT * 6) * FIXED_DT
         pl.pitch = Math.max(-1.1, pl.pitch - 0.5 * FIXED_DT)
         pl.deadT++
+        // #13152: the wreck call (deadT 20) told the sky this airframe was
+        // falling; the deck crossing tells the ground WHERE it landed — the
+        // other half of the kill story, and the only half the player can
+        // point at. Events only: stateHash never sees them, so replays stay
+        // law. The crossing is the law — exactly once per fall, because from
+        // the crossing tick on, y0 is already at or below the deck. A wing
+        // that crashed ALIVE into the deck ('crash' path below) starts its
+        // dead branch under the deck line, so it never double-announces.
+        if (y0 > CFG.deck && pl.y <= CFG.deck) g.events.push({ type: 'impact', who: pl.id, faction: pl.faction })
         return
     }
     const i = inp || { roll: 0, pitch: 0, throttle: pl.throttle, fire: false }

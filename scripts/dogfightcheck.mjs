@@ -557,6 +557,79 @@ section('TAIL — the six-o\'clock geometry: one pure read the light and the pil
     ok(stateHash(g) === h0, `tail: tailThreat must be pure — the state hash moved under it`)
 }
 
+section('WRECK — the kill fall answers the ground: the wreck call tells the sky, the deck crossing tells the earth (#13152)')
+{
+    // A bandit shot down at 300 m must tell the whole story: the wreck call
+    // (deadT 20) announces the fall, and the deck crossing announces the
+    // landing — exactly once each, in that order, the impact on the crossing's
+    // OWN tick, at the spot where the fall began (the dead branch freezes
+    // x/z). Two identical runs must print the identical story, and the story
+    // must leave the ledger and the finite contract intact.
+    const run = () => {
+        const g = newGame(0)
+        const f = g.foes[0]
+        // an empty sky around the witness: the wingmen park far off with dry
+        // belts, so the win condition cannot fire mid-fall
+        g.foes.slice(1).forEach((q, k) => { q.x = 6000 + k * 50; q.z = 6000; q.belt = q.total = 0 })
+        f.x = g.arena.cx + 220; f.z = g.arena.cz; f.y = 300
+        const x0 = f.x, z0 = f.z
+        f.hp = 0; f.alive = false; f.deadT = 0 // the shape a killing blow leaves
+        const story = []
+        let prevY = f.y
+        let wreckTick = -1, impactTick = -1, impactFaction = -1
+        for (let t = 0; t < 200 && !g.end; t++) {
+            step(g, { roll: 0, pitch: 0, throttle: 1, fire: false })
+            for (const e of g.events) {
+                if (e.type === 'wreck' && e.who === f.id) { wreckTick = g.tick; story.push(`wreck@${g.tick}`) }
+                if (e.type === 'impact' && e.who === f.id) { impactTick = g.tick; impactFaction = e.faction; story.push(`impact@${g.tick}`) }
+            }
+            if (prevY > CFG.deck && f.y <= CFG.deck) story.push(`crossed@${g.tick}`)
+            prevY = f.y
+            g.events.length = 0
+        }
+        return { g, f, story, x0, z0, wreckTick, impactTick, impactFaction }
+    }
+    const a = run(), b = run()
+    ok(a.wreckTick > 0, `wreck: a bandit shot down at 300 m never printed the wreck call`)
+    ok(a.impactTick > 0, `wreck: the fall from 300 m never answered the deck — no impact event`)
+    ok(a.wreckTick < a.impactTick, `wreck: the ground answered (tick ${a.impactTick}) before the sky was told (tick ${a.wreckTick}) — the fall must be announced first`)
+    ok(a.story.filter((s) => s.startsWith('impact')).length === 1, `wreck: ${a.story.filter((s) => s.startsWith('impact')).length} impact events — the crossing must announce exactly once`)
+    const crossed = Number((a.story.find((s) => s.startsWith('crossed')) || 'x@-1').split('@')[1])
+    ok(a.impactTick === crossed, `wreck: impact fired at tick ${a.impactTick}, the deck was crossed at ${crossed} — the ground must answer on the crossing's own tick`)
+    ok(a.impactFaction === 1, `wreck: the impact event carried faction ${a.impactFaction} — a bandit's fall must read faction 1`)
+    ok(Math.abs(a.f.x - a.x0) < 1e-9 && Math.abs(a.f.z - a.z0) < 1e-9,
+        `wreck: the landing spot drifted (${a.f.x.toFixed(2)},${a.f.z.toFixed(2)}) from where the fall began (${a.x0},${a.z0}) — the dead branch must freeze x/z`)
+    ok(a.f.y <= CFG.deck, `wreck: the witness came to rest at y=${a.f.y.toFixed(1)} — it must be at or below the deck`)
+    ok(a.story.join(',') === b.story.join(',') && stateHash(a.g) === stateHash(b.g),
+        `wreck determinism: two identical runs printed ${a.story.join(',')} vs ${b.story.join(',')}`)
+    ok(ledgerOk(a.g) && finiteOk(a.g), `wreck: the fall broke the rounds ledger or the finite contract`)
+
+    // the no-double-report law: a wing that crashed ALIVE into the deck (the
+    // 'crash' path) starts its dead branch under the deck line — the crash
+    // already answered the ground, and the fall must not announce it twice.
+    // One tick above the deck, nose down at min speed: the crash is forced
+    // on the first tick whatever the bandit autopilot commands (one tick of
+    // elevator cannot climb what gravity takes in a third of a second).
+    const g2 = newGame(0)
+    const f2 = g2.foes[0]
+    g2.foes.slice(1).forEach((q, k) => { q.x = 6000 + k * 50; q.z = 6000; q.belt = q.total = 0 })
+    f2.x = g2.arena.cx + 220; f2.z = g2.arena.cz
+    f2.y = CFG.deck + 0.05; f2.pitch = -1.2; f2.v = CFG.minSpeed
+    let crashes = 0, impacts = 0, wrecks = 0
+    for (let t = 0; t < 90 && !g2.end; t++) {
+        step(g2, { roll: 0, pitch: 0, throttle: 1, fire: false })
+        for (const e of g2.events) {
+            if (e.type === 'crash' && e.who === f2.id) crashes++
+            if (e.type === 'impact' && e.who === f2.id) impacts++
+            if (e.type === 'wreck' && e.who === f2.id) wrecks++
+        }
+        g2.events.length = 0
+    }
+    ok(crashes === 1, `wreck: a wing one tick above the deck, nose down, crashed ${crashes} times — the crash path must fire exactly once`)
+    ok(impacts === 0, `wreck: a deck crash double-announced — ${impacts} impact events after the crash; the ground was already answered`)
+    ok(wrecks === 0, `wreck: a crashed wing (hp intact) printed the wreck call — wreck is for airframes shot down, not for the deck's own kills`)
+}
+
 console.log(`\ndogfightcheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
 console.log(`receipts: ${JSON.stringify(receipts)}`)
 fails.forEach((f) => console.log(`  FAIL  ${f}`))

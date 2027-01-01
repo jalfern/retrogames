@@ -995,12 +995,20 @@ const DogfightGame = () => {
             x.fillStyle = g; x.fillRect(0, 0, w, w)
         }))
         const puffs = []
-        const PUFF_MAX = 56
-        const spawnPuff = (x, y, z, sc) => {
+        // #13152: the budget grew with the emitters — a burning wreck's trail
+        // and a crash column are sustained users, and the graceful cap (early
+        // return) is the safety, not the design point.
+        const PUFF_MAX = 72
+        const spawnPuff = (x, y, z, sc, opt) => {
             if (puffs.length >= PUFF_MAX) return
-            const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0.5 }))
+            const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: opt?.opacity ?? 0.5 }))
+            if (opt?.color !== undefined) s.material.color.set(opt.color)
             s.position.set(x, y, z); s.scale.set(sc, sc, 1)
-            scene.add(s); puffs.push({ s, t: 0, life: 1.1 + ((puffs.length * 7) % 5) / 10, grow: sc * 3.2 })
+            scene.add(s); puffs.push({
+                s, t: 0, op: opt?.opacity ?? 0.5,
+                life: opt?.life ?? (1.1 + ((puffs.length * 7) % 5) / 10), grow: sc * 3.2,
+                rise: opt?.rise ?? 0, dx: opt?.dx ?? 0, dz: opt?.dz ?? 0,
+            })
         }
 
         // Wound wisps ride the airframe (#11230). A world-space trail sweeps
@@ -1127,6 +1135,68 @@ const DogfightGame = () => {
         }
         const cTexTint = keep(sparkTex())
 
+        // #13152 — the ground's answer to the kill fall. The sim announces the
+        // fall (wreck, deadT 20) and the landing (impact, the deck crossing);
+        // the renderer pays both halves: a burning trail + fire glow while the
+        // airframe comes down, then dirt, a distant flash, and a smoke column
+        // that lingers past the boom. WWI dogfights are made of burning
+        // aeroplanes coming down — the player must be able to point at where
+        // one landed. Every offset here is golden-angle off gs.tick or the
+        // impact's own index: no Math.random in anything the eye can compare
+        // against a receipt.
+        const burning = new Set() // foe ids the wreck call has claimed
+        const trailAt = [-1, -1, -1] // #13152: last sim tick each slot trailed on —
+        // one puff per SIM tick, latched: a 60 fps frame that ran no tick must
+        // not double-spawn at the same frozen position
+        const columns = []        // lingering crash-site columns: { x, z, t, acc, seed }
+        const groundFlashes = []  // { s, t } — the warm flattened flash at an impact
+        const spawnGroundFlash = (x, z) => {
+            if (groundFlashes.length >= 6) return
+            const s = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: cTexTint, transparent: true, depthWrite: false,
+                blending: THREE.AdditiveBlending, color: 0xffa858, opacity: 0.9,
+            }))
+            // flattened: a ground fire reads as an ellipse on the patchwork,
+            // never as the airburst sphere the kill boom is
+            s.position.set(x, 1.8, z); s.scale.set(8, 5, 1)
+            scene.add(s)
+            groundFlashes.push({ s, t: 0 })
+        }
+        // one fire glow per bandit slot (ids run 1..n over the foe list) —
+        // additive smoke-tex orange: a soft fire, not a spark
+        const wreckFires = [0, 1, 2].map(() => {
+            const s = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: smokeTex, transparent: true, depthWrite: false,
+                blending: THREE.AdditiveBlending, color: 0xff7a30, opacity: 0,
+            }))
+            scene.add(s)
+            return s
+        })
+        const groundAnswer = (x, z) => {
+            // dirt plume: earth-coloured puffs at the fall's own coordinates,
+            // rising and drifting outward — the field kicks dust back up
+            for (let i = 0; i < 6; i++) {
+                const a = gs.tick * GOLD + i * GOLD * 2
+                const r = 1.2 + i * 0.8
+                spawnPuff(x + Math.cos(a) * r, 0.7 + (i % 3) * 0.6, z + Math.sin(a) * r, 3.0 + (i % 3) * 0.8, {
+                    color: 0xb08a5a, opacity: 0.55, life: 1.9,
+                    rise: 1.4 + (i % 3) * 0.5, dx: Math.cos(a) * 1.6, dz: Math.sin(a) * 1.6,
+                })
+            }
+            spawnGroundFlash(x, z)
+            // the column that lingers past the boom — the field remembers
+            columns.push({ x, z, t: 0, acc: 0, seed: (columns.length * 37 + gs.tick * 7) % 97 })
+            if (columns.length > 3) columns.shift()
+            // the thud: distance-gated — a crash 600 m out is a whisper, not
+            // a boom, and the pilot's own shake is reserved for the pilot's
+            // own bad day
+            const d = Math.hypot(x - gs.p.x, z - gs.p.z)
+            const vol = Math.max(0.015, 0.12 * (1 - Math.min(1, d / 1400)))
+            audioController.playNoise(0.3, vol)
+            audioController.playTone(62, 0.4, 'sine', vol * 0.9)
+            if (d < 160) shake = Math.min(0.35, shake + 0.2 * (1 - d / 160))
+        }
+
         let raf = 0, last = 0, acc = 0
         let gs = newGame(0)
         let mission = 0
@@ -1184,7 +1254,11 @@ const DogfightGame = () => {
                     else { audioController.playTone(130, 0.08, 'square', 0.06); say('DIRECT HIT') }
                 } else if (e.type === 'down') {
                     spawnBoom(...(e.who === 0 ? [gs.p.x, gs.p.y, gs.p.z] : (() => {
-                        const f = gs.foes.find((q) => q.id === e.victim) || gs.foes[0]
+                        // #13152: the boom sits on the airframe that actually
+                        // went down — this used to look the foe up by e.victim,
+                        // a faction STRING, so the find never matched and every
+                        // kill bloomed on foes[0] instead
+                        const f = gs.foes.find((q) => q.id === e.who) || gs.foes[0]
                         return [f.x, f.y, f.z]
                     })()))
                     if (e.victim === 'bandit') { audioController.playSweep(300, 700, 0.4, 'square', 0.08); say('BANDIT DOWN') } else audioController.playSweep(300, 40, 0.8, 'sawtooth', 0.1)
@@ -1204,6 +1278,24 @@ const DogfightGame = () => {
                     }
                 }
                 else if (e.type === 'crash') { audioController.playNoise(0.3, 0.12); shake = 0.8 }
+                else if (e.type === 'wreck') {
+                    // #13152: the sim told the sky this airframe is falling —
+                    // from now it is a burning wreck: trail + fire until the
+                    // deck answers. A fall that crossed the deck before
+                    // deadT 20 (a kill at tree-top height) is already
+                    // answered; a landed wreck must not trail.
+                    const f = gs.foes.find((q) => q.id === e.who)
+                    if (f && f.y > CFG.deck) burning.add(e.who)
+                } else if (e.type === 'impact') {
+                    // #13152: the ground's turn — and only the bandits' falls
+                    // are the player's story; the scout's own end belongs to
+                    // the over panel.
+                    if (e.faction === 1) {
+                        burning.delete(e.who)
+                        const f = gs.foes.find((q) => q.id === e.who)
+                        if (f) groundAnswer(f.x, f.z)
+                    }
+                }
             }
         }
 
@@ -1213,6 +1305,12 @@ const DogfightGame = () => {
             setEnd({ end: gs.end, why: gs.why, ticks: gs.tick, mission, belt: [gs.p.belt, gs.p.total], hp: gs.p.hp })
             overAtRef.current = performance.now()
             audioController[gs.end === 'win' ? 'playSweep' : 'playDeath'](...(gs.end === 'win' ? [330, 990, 0.9, 'square', 0.09] : []))
+            // #13152: the sim freezes at the over panel — no fire may stay
+            // lit on a frozen airframe behind it (the columns may smolder:
+            // they run on render time, and a field still burning under the
+            // win card is the point)
+            for (const f of wreckFires) f.material.opacity = 0
+            burning.clear()
             setMode('over')
         }
 
@@ -1226,6 +1324,14 @@ const DogfightGame = () => {
             keys.clear()
             overheatSeen = 0
             tailCalled = false
+            // #13152: a new sortie starts with a quiet field — the previous
+            // one's wrecks, columns and flashes belong to the last sky
+            burning.clear()
+            trailAt.fill(-1)
+            columns.length = 0
+            for (const b of groundFlashes) { scene.remove(b.s); b.s.material.dispose() }
+            groundFlashes.length = 0
+            for (const f of wreckFires) f.material.opacity = 0
             setMode('play')
             say('ALTI-SPEED FOR HEIGHT — CLIMB AND FIND THEM')
             audioController.playSweep(220, 660, 0.3, 'square', 0.07)
@@ -1361,6 +1467,30 @@ const DogfightGame = () => {
                         spawnPuff(q.x - Math.sin(q.yaw) * 2 + Math.cos(a) * 0.6, q.y + 0.3, q.z - Math.cos(q.yaw) * 2 + Math.sin(a) * 0.6, 2.2)
                     }
                 }
+                // #13152: the burning wreck's own fall — one heavy dark puff
+                // per sim tick (latched off gs.tick), and the fire rides the
+                // airframe down, flickering off gs.tick. The airframe falls
+                // at 172→330 m/s through the burn, so the ribbon goes from
+                // continuous to ragged as the wreck comes apart — the field
+                // gets the last word anyway. The impact event retires the
+                // wreck; the deck gate is the belt-and-braces for a sim
+                // frozen mid-fall.
+                for (const q of gs.foes) {
+                    const fire = wreckFires[q.id - 1]
+                    if (!burning.has(q.id) || q.y <= CFG.deck) { if (fire) fire.material.opacity = 0; continue }
+                    if (trailAt[q.id - 1] !== gs.tick) {
+                        trailAt[q.id - 1] = gs.tick
+                        const a = gs.tick * GOLD + q.id
+                        spawnPuff(q.x + Math.cos(a) * 0.9, q.y + 0.4, q.z + Math.sin(a) * 0.9, 3.8,
+                            { color: 0x3f3b36, opacity: 0.5, life: 1.0, rise: 0.5 })
+                    }
+                    if (fire) {
+                        const fl = 4.0 + Math.sin(gs.tick * 0.9 + q.id * 2.1) * 1.0
+                        fire.position.set(q.x, q.y + 0.2, q.z)
+                        fire.scale.set(fl, fl * 0.8, 1)
+                        fire.material.opacity = q.y > 3 ? 0.8 : 0
+                    }
+                }
                 // ...and the scout answers for itself (#11230): at two of its
                 // four crosses the tail trails the same dirty smoke, and at
                 // one cross left the trail doubles in cadence and weight. The
@@ -1391,8 +1521,54 @@ const DogfightGame = () => {
                 b.t += ft / 1000
                 const k = b.t / b.life
                 b.s.scale.set(b.grow * (0.5 + k), b.grow * (0.5 + k), 1)
-                b.s.material.opacity = Math.max(0, 0.5 * (1 - k))
+                b.s.material.opacity = Math.max(0, b.op * (1 - k))
+                // #13152: plumes rise, crash dust drifts — the puff family's
+                // first motion, so dirt and smoke carry upward instead of
+                // blooming in place
+                if (b.rise) b.s.position.y += b.rise * ft / 1000
+                if (b.dx) b.s.position.x += b.dx * ft / 1000
+                if (b.dz) b.s.position.z += b.dz * ft / 1000
                 if (k >= 1) { scene.remove(b.s); b.s.material.dispose(); puffs.splice(i, 1) }
+            }
+            // #13152: the ground flash — a warm flattened bloom, gone in half
+            // a second: distant by the time the eye settles on it
+            for (let i = groundFlashes.length - 1; i >= 0; i--) {
+                const b = groundFlashes[i]
+                b.t += ft / 1000
+                const k = b.t / 0.55
+                b.s.scale.set(8 + k * 14, 5 + k * 8, 1)
+                b.s.material.opacity = Math.max(0, 0.9 * (1 - k))
+                if (k >= 1) { scene.remove(b.s); b.s.material.dispose(); groundFlashes.splice(i, 1) }
+            }
+            // #13152: the lingering column — fire-lit at the base while the
+            // wreck's fire feeds it, dark above, widening and rising with
+            // age. It outlives the boom (1.6 s) three times over: the field
+            // remembers the crash long after the flash is gone.
+            for (let i = columns.length - 1; i >= 0; i--) {
+                const c = columns[i]
+                c.t += ft / 1000
+                c.acc += ft
+                const EMIT_MS = LITE ? 260 : 130 // the software-rendered CI gets a thinner column
+                const EMIT_FOR = 5.0
+                if (c.t < EMIT_FOR) {
+                    while (c.acc >= EMIT_MS) {
+                        c.acc -= EMIT_MS
+                        const age = c.t / EMIT_FOR
+                        const a = gs.tick * GOLD + c.seed + c.t * 2.7
+                        const spread = 0.9 + age * 1.5
+                        // the source is ON THE GROUND (the fire burns there) and
+                        // the RISE carries the smoke up: a connected stack from
+                        // the dirt to ~25 m, leaning with the wind drift. The
+                        // earlier ramp-the-source-up model made the puffs
+                        // converge into a floating band — smoke does not do that.
+                        // 25 m at 250 m out is a pilot-pointable column; a WWI
+                        // crash column was visible for kilometres, this is the
+                        // arena's honest scale
+                        spawnPuff(c.x + Math.cos(a) * spread, 0.9 + (c.seed % 3) * 0.5, c.z + Math.sin(a) * spread,
+                            4.0 + age * 3.0, { color: age < 0.3 ? 0x7a4a30 : 0x4a4640, opacity: 0.5, life: 4.5, rise: 5.5, dx: 1.4, dz: 0.6 })
+                    }
+                }
+                if (c.t > EMIT_FOR + 4.8) columns.splice(i, 1) // keep the record until the last puff fades
             }
             for (let i = booms.length - 1; i >= 0; i--) {
                 const b = booms[i]
@@ -1622,6 +1798,12 @@ const DogfightGame = () => {
                     p: { x: gs.p.x, y: gs.p.y, z: gs.p.z, yaw: gs.p.yaw, pitch: gs.p.pitch, roll: gs.p.roll, v: gs.p.v, belt: gs.p.belt, hp: gs.p.hp, alive: gs.p.alive, stalled: gs.p.stalled, heat: gs.p.heat, jam: gs.p.jamT, throttle },
                     foes: gs.foes.map((q) => ({ x: q.x, y: q.y, z: q.z, v: q.v, alive: q.alive, hp: q.hp })),
                     bullets: gs.bullets.length,
+                    // #13152: the renderer's half of the kill story, countable —
+                    // a harness grades the ground answer, not just the sky
+                    burning: burning.size, columns: columns.length, puffs: puffs.length, gflashes: groundFlashes.length,
+                    // #13152: the newest puff heads — world pos, opacity, scale —
+                    // so a harness can grade WHERE the ground answer lands
+                    puffHeads: puffs.slice(-6).map((b) => ({ x: Math.round(b.s.position.x), y: Math.round(b.s.position.y), z: Math.round(b.s.position.z), o: +b.s.material.opacity.toFixed(2), s: +b.s.scale.x.toFixed(1) })),
                     ledger: ledgerOk(),
                     total: gs.p.total,
                     foeFired: gs.foes.reduce((s, f) => s + f.fired, 0),
@@ -1629,6 +1811,13 @@ const DogfightGame = () => {
                     cmds: gs.cmds.length,
                     demoTick: screenRef.current === 'attract' ? gs.tick : null,
                 }),
+                // #13152: screen pixel of ANY world point — the pixels-vs-state
+                // audit's general form, so a staged effect can be graded at the
+                // pixel it is supposed to land on
+                look: (x, y, z) => {
+                    const v = new THREE.Vector3(x, y, z).project(camera)
+                    return { x: Math.round((v.x * 0.5 + 0.5) * wrap.clientWidth), y: Math.round((-v.y * 0.5 + 0.5) * wrap.clientHeight), behind: v.z > 1 }
+                },
                 // client-space pixel of a live bandit — the pixels-vs-state audit
                 project: (i) => {
                     const q = gs.foes[i]
@@ -1656,11 +1845,38 @@ const DogfightGame = () => {
                 // the patrol box — the BOX light's lit/dark/arrow arc pinned on
                 // demand, the tail() family's shape: the cue graded on geometry,
                 // not waited for on fuel.
-                place: (x, z, yaw) => {
+                place: (x, z, yaw, y) => {
                     gs.p.x = x
                     gs.p.z = z
                     if (yaw !== undefined) gs.p.yaw = yaw
-                    return `scout at ${Math.round(x)},${Math.round(z)} d=${Math.round(Math.hypot(x - gs.arena.cx, z - gs.arena.cz))}m fence=${Math.round(gs.arena.r * 0.82)}m`
+                    // #13152: an optional altitude — staging a ground-answer
+                    // photo needs the pilot LOW, or the crash site sits below
+                    // the chase cam's cone
+                    if (y !== undefined) gs.p.y = y
+                    return `scout at ${Math.round(x)},${Math.round(y ?? gs.p.y)},${Math.round(z)} d=${Math.round(Math.hypot(x - gs.arena.cx, z - gs.arena.cz))}m fence=${Math.round(gs.arena.r * 0.82)}m`
+                },
+                // #13152: put a bandit in the burning-fall story on demand —
+                // the tail()/place() family's shape: the wreck trail, the
+                // fire and the ground's answer graded on geometry, not
+                // waited for on a merge. The fall itself runs on the real
+                // step(): wreck at deadT 20, impact at the deck crossing.
+                // The default distance keeps the whole story inside the
+                // chase cam's cone — at 150 m spawn altitude a crash site
+                // under ~220 m out sits below the 72° frame.
+                wreck: (i, alt, dist = 300, lat = 0) => {
+                    const f = gs.foes[i] || gs.foes.find((q) => q.alive)
+                    if (!f) return 'no bandit to down'
+                    const s = Math.sin(gs.p.yaw), c = Math.cos(gs.p.yaw)
+                    // lat: a lateral offset keeps the staged fall clear of the
+                    // player's own airframe silhouette — straight ahead, the
+                    // wreck passes BEHIND the scout mesh and the newest puffs
+                    // hide inside it
+                    f.x = gs.p.x + s * dist + c * lat; f.z = gs.p.z + c * dist - s * lat
+                    f.y = alt ?? Math.max(CFG.deck + 80, gs.p.y + 30)
+                    f.hp = 0; f.alive = false; f.deadT = 0
+                    gs.events.push({ type: 'down', who: f.id, victim: 'bandit' })
+                    handleEvents(gs.events.splice(0))
+                    return `bandit ${f.id} down at ${Math.round(f.y)}m, ${dist}m ahead — the fall, the fire and the ground answer are all on camera`
                 },
                 // #11205: synchronous sim chunks for the play check (the
                 // #10928 idiom) — the real pilot on the real step(), no rAF
@@ -1737,6 +1953,7 @@ const DogfightGame = () => {
                     { label: 'FORCE JAM', run: () => { gs.p.jamT = 150; gs.p.heat = 1; return 'gear seized for 5 s — the trigger is dead until the stopper comes out' } },
                     { label: 'HIT ME', run: () => { gs.p.hp--; if (gs.p.hp <= 0) { gs.p.alive = false; gs.p.deadT = 0; gs.events.push({ type: 'crash', who: 0 }) } return `hp ${gs.p.hp}` } },
                     { label: 'BANDIT ON TAIL', run: () => window.__dogTest.tail(true) },
+                    { label: 'DOWN A BANDIT', run: () => window.__dogTest.wreck() },
                 ],
             })
         }
@@ -1762,6 +1979,8 @@ const DogfightGame = () => {
             for (const b of booms) scene.remove(b.s)
             for (const b of flashes) { scene.remove(b.s); b.s.material.dispose() }
             for (const b of puffs) { scene.remove(b.s); b.s.material.dispose() }
+            for (const b of groundFlashes) { scene.remove(b.s); b.s.material.dispose() }
+            for (const f of wreckFires) { scene.remove(f); f.material.dispose() }
             scene.remove(glow); glow.material.dispose()
             disposables.forEach((d) => { if (d.dispose) d.dispose() })
             renderer.forceContextLoss()
