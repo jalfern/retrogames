@@ -924,6 +924,21 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 47 (2027-01-01, scout #13160, slot a, played as a player) — one
+  gap, built here. The stage-clear banner's next-stage line rode on the
+  street's own signage: "TO THE BUILDING SITE" and friends draw at game
+  y=122, the exact band of the WALNUTS board (y=118–140, letters at 122 in
+  the cabinet's scale-2 face), so on every stage-1 clear the two text faces
+  interleaved and neither read clean. The caption now rides below the board
+  (y=146), over the facade's own brick, and the sign reads alone. Played:
+  desktop 1280×720 on real keys — attract, movie, stage-1 waves, the P2
+  drop-in co-op brawl (F joins the red seat, both seats trade), the stage-2
+  weapons wall walked on keys (walk-over steel, dynamite at x=340); phone
+  390×844 trusted CDP touch — tap-start, whole-box dpad walk, punch/kick
+  chips, a full stage-1 clear by thumb (6700, 3 lives), the clear banner
+  re-shot after the fix. Zero pageerrors on every leg. Friendly fire checked
+  in source: `hitSeat` is only ever called from enemy-side sources — the
+  seats cannot trade, as the cabinet never let them. Found: 1.**
 - **Round 46 (2026-12-31, scout #12943, slot d, played as a player) — no new
   player-visible delta; the run's two payoffs were verified end to end and
   every anomaly the round chased turned out to be the harness's own. Found: 0.**
