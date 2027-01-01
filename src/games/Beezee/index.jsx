@@ -1382,8 +1382,14 @@ const BeeGame = () => {
                 // vertical gradient now — darker at the top and bottom bands where
                 // the title and copy sit, almost clear across the sky the look page
                 // promises — so the attract opens on the meadow it advertises.
+                // #13121: the vertical band still laid 10-16% black across the whole
+                // sky and mid-field, so the first paint read grey-brown, not the
+                // pastel meadow the look page declares. Nothing sits in the top or
+                // bottom bands (shell chrome and cockpit own those), so the tint is
+                // now ONLY a soft radial pool behind the copy stack: the sky and
+                // field keep declared saturation everywhere else.
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 pointer-events-none" style={{
-                    background: 'linear-gradient(180deg, rgba(8,12,22,0.34) 0%, rgba(8,12,22,0.10) 30%, rgba(8,12,22,0.16) 55%, rgba(8,12,22,0.32) 100%)',
+                    background: 'radial-gradient(ellipse 58% 42% at 50% 48%, rgba(8,12,22,0.32) 0%, rgba(8,12,22,0.18) 50%, rgba(8,12,22,0) 75%)',
                     textShadow: '0 2px 10px rgba(0,0,0,0.85)',
                 }}>
                     {/* #10478: the copy stack is justify-center — it rides the
