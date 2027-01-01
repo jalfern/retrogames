@@ -419,6 +419,16 @@ const PaperboyGame = () => {
                     // only audible near its street. No other hazard makes this.
                     if (Math.abs(e.s - gs.s) < 720) audioController.playSweep(130, 75, 0.16, 'square', 0.045)
                 }
+                else if (e.type === 'carhorn') {
+                    // #12827 family five: the car's horn — the two-tone chord no
+                    // other hazard sounds like. TWO stages: the commit horn (soft,
+                    // the drive begins autoLead before the anchor) and the
+                    // close-range horn (loud and lower, the car within 90px). The
+                    // s-trigger IS the distance guarantee — no filter needed, the
+                    // horn only ever fires near the boy's street.
+                    if (e.close) { audioController.playTone(392, 0.16, 'square', 0.06); audioController.playTone(311, 0.16, 'square', 0.05) }
+                    else audioController.playTone(392, 0.1, 'square', 0.035)
+                }
                 // #12724 the course's own events — the route never emits these
                 // types and the course never emits deliver/miss/crash, so the
                 // branches above stay untouched.
@@ -942,6 +952,11 @@ const PaperboyGame = () => {
                 const dy = m.s - gs.s
                 if (dy <= LOOK && dy > -20) props.push({ kind: 'mower', dy, x: mowerX(m, gs.tick) })
             }
+            for (const c of gs.cars) {                              // #12827 family five: the oncoming car — only a committed one is on the street
+                if (c.gone || c.tC === null) continue
+                const dy = c.s - gs.s
+                if (dy <= LOOK && dy > -20) props.push({ kind: 'car', dy, x: c.x })
+            }
             for (const b of gs.bundles) {                       // #12763: the route's paper resupply
                 const dy = b.s - gs.s
                 if (dy <= LOOK && dy > -20 && !b.got) props.push({ kind: 'bundle', dy, x: b.x })
@@ -1346,6 +1361,28 @@ const PaperboyGame = () => {
                 ctx.fillStyle = '#3a4150'                        // exhaust stack + handlebar crossbar
                 ctx.fillRect(mx + 1.4 * k, my - 13.4 * k, 1.8 * k, 2.6 * k)
                 ctx.fillRect(mx - 5 * k, my - 12.2 * k, 10 * k, 1.2 * k)
+            } else if (p.kind === 'car') {
+                // #12827 family five: the oncoming car — the fastest hazard on
+                // the roster, coming straight at the boy down his own street.
+                // Our own art (docs/ART.md): rects only, the same pixel language
+                // as the tire at the same proj() scale. The FRONT VIEW is the
+                // read at distance: two bright headlights over a dark grille —
+                // no other hazard carries two bright dots. The bumper and hood
+                // catching light are the tell up close, with the horn's second
+                // stage carrying the same warning in sound.
+                const [cx, cy, k] = proj(p.x, p.dy)
+                shadow(cx, cy + 0.5 * k, 10 * k, 2.4 * k)
+                ctx.fillStyle = '#141821'                        // the body — bumper block, then cabin
+                ctx.fillRect(cx - 10 * k, cy - 5 * k, 20 * k, 5.4 * k)
+                ctx.fillRect(cx - 8.6 * k, cy - 10 * k, 17.2 * k, 5 * k)
+                ctx.fillStyle = '#20242c'                        // windshield — the dark band over the hood
+                ctx.fillRect(cx - 7 * k, cy - 9.4 * k, 14 * k, 3.2 * k)
+                ctx.fillStyle = '#f5e9c8'                        // the headlights — the bright read at distance
+                ctx.fillRect(cx - 8.2 * k, cy - 4.2 * k, 3.6 * k, 2.4 * k)
+                ctx.fillRect(cx + 4.6 * k, cy - 4.2 * k, 3.6 * k, 2.4 * k)
+                ctx.fillStyle = '#3a4150'                        // grille between the lights, bumper under them
+                ctx.fillRect(cx - 3.8 * k, cy - 3.9 * k, 7.6 * k, 1.8 * k)
+                ctx.fillRect(cx - 10 * k, cy - 1.7 * k, 20 * k, 1.7 * k)
             } else if (p.kind === 'bundle') {
                 // the route's paper resupply (#12763): a tied stack of papers
                 // standing on the walk between doorways — cream sheets in the
@@ -1634,6 +1671,16 @@ const PaperboyGame = () => {
                 const mx = Math.round(X(mw.s))
                 ctx.fillStyle = '#d8542f'; ctx.fillRect(mx - 2, 77, 5, 3)   // the deck
                 ctx.fillStyle = '#20242c'; ctx.fillRect(mx - 1, 76, 3, 1)   // the engine block
+            }
+            // car anchors on the asphalt (#12827 family five) — same strip, the
+            // car's own glyph: its lane as a short bright dash, the car itself
+            // as a bright body with two headlight dots on the line
+            for (const ca of m.cars) {
+                const lx = Math.round(X(ca.x))
+                ctx.fillStyle = 'rgba(245,233,200,0.5)'; ctx.fillRect(lx - 3, 79, 6, 1)   // the lane
+                const mx = Math.round(X(ca.s))
+                ctx.fillStyle = '#f5e9c8'; ctx.fillRect(mx - 2, 77, 5, 3)   // the body
+                ctx.fillStyle = '#20242c'; ctx.fillRect(mx - 1, 78, 1, 1); ctx.fillRect(mx + 1, 78, 1, 1)   // the headlights
             }
             // distance ticks + the START label under the strip
             ctx.font = 'bold 6px monospace'
@@ -2081,6 +2128,7 @@ const PaperboyGame = () => {
                     riders: gs.riders.map((r) => ({ s: r.s, side: r.side, tC: r.tC, x: +r.x.toFixed(1), gone: r.gone })), // #12827 gap 1
                     tires: gs.tires.map((t) => ({ s0: t.s0, x: t.x, tC: t.tC, s: +t.s.toFixed(2), gone: t.gone })), // #12827: the tire's live s — proofs pin the roll
                     mowers: gs.mowers.map((m) => ({ s: m.s, x0: m.x0, x1: m.x1, x: +mowerX(m, gs.tick).toFixed(2) })), // #12827 family four: the machine's live x — the same closed form the sim reads
+                    cars: gs.cars.map((c) => ({ s0: c.s0, x: c.x, tC: c.tC, s: +c.s.toFixed(2), horned: c.horned, gone: c.gone })), // #12827 family five: the car's live s — proofs pin the drive
                     carts: gs.crossings.flatMap((c) => c.launched.filter((t0) => t0 <= gs.tick).map((t0) => ({ s: c.s, x: +(c.from * (84 - (gs.tick - t0) * CFG.carSpd)).toFixed(1) }))),
                     boy: (() => { const [bx, by0, bk] = proj(gs.x, 0); const by = cg ? by0 - cg.y * bk : by0; return { bx: +bx.toFixed(1), by: Math.round(by) } })(), // #12724: the boy rides the air on the course
                     evLog: evLog.slice(-100),

@@ -198,6 +198,42 @@ section('ROUTE AUDIT')
                 if (o !== m) ok(Math.abs(o.s - m.s) >= 100, `stage ${i}: mowers at s=${m.s} and s=${o.s} share the street too closely (need >= 100)`)
             }
         }
+        // cars (#12827 family five): the car's anchor sits on a clean stretch —
+        // its drive runs autoAhead up the street and autoTail back down it, the
+        // lane is fully on the road, and the family-spacing laws match the
+        // tire's (the horn commits autoLead BEFORE the anchor, so the run-out
+        // floor carries the lead too)
+        for (const c of st.cars ?? []) {
+            ok(c.s >= 400 + CFG.autoLead && c.s <= st.len - 200, `stage ${i}: car at s=${c.s} has no run-out on the street`)
+            ok(Math.abs(c.x) + CFG.autoHit < XMAX, `stage ${i}: car lane x=${c.x} is not fully on the road`)
+            for (const h of hs) {
+                ok(Math.abs(h.s - c.s) >= 60, `stage ${i}: car at s=${c.s} is ${Math.abs(h.s - c.s)}px from house s=${h.s} (need >= 60)`)
+            }
+            for (const w of st.crates) {
+                ok(Math.abs(w.s - c.s) >= 60, `stage ${i}: car at s=${c.s} is ${Math.abs(w.s - c.s)}px from crate s=${w.s} (need >= 60)`)
+            }
+            for (const d of st.dogs) {
+                ok(Math.abs(d.s0 - c.s) >= 80, `stage ${i}: car at s=${c.s} is ${Math.abs(d.s0 - c.s)}px from dog s=${d.s0} (need >= 80)`)
+            }
+            for (const x of st.crossings) {
+                ok(Math.abs(x.s - c.s) >= 80, `stage ${i}: car at s=${c.s} is ${Math.abs(x.s - c.s)}px from crossing s=${x.s} (need >= 80)`)
+            }
+            for (const b of st.bundles) {
+                ok(Math.abs(b.s - c.s) >= 80, `stage ${i}: car at s=${c.s} is ${Math.abs(b.s - c.s)}px from bundle s=${b.s} (need >= 80)`)
+            }
+            for (const r of st.riders ?? []) {
+                ok(Math.abs(r.s - c.s) >= 80, `stage ${i}: car at s=${c.s} is ${Math.abs(r.s - c.s)}px from rider s=${r.s} (need >= 80)`)
+            }
+            for (const t of st.tires ?? []) {
+                ok(Math.abs(t.s - c.s) >= 80, `stage ${i}: car at s=${c.s} is ${Math.abs(t.s - c.s)}px from tire s=${t.s} (need >= 80)`)
+            }
+            for (const m of st.mowers ?? []) {
+                ok(Math.abs(m.s - c.s) >= 80, `stage ${i}: car at s=${c.s} is ${Math.abs(m.s - c.s)}px from mower s=${m.s} (need >= 80)`)
+            }
+            for (const o of st.cars ?? []) {
+                if (o !== c) ok(Math.abs(o.s - c.s) >= 100, `stage ${i}: cars at s=${c.s} and s=${o.s} share the street too closely (need >= 100)`)
+            }
+        }
         // crossings: a sweep is 2*84/carSpd ticks; the gap between carts must be
         // long enough to enter, and spawns must not land inside a door window
         const sweep = (2 * 84) / CFG.carSpd
@@ -424,6 +460,57 @@ section('ENGINE PINS')
         ok(!ev3.some((e) => e.type === 'crash'),
             `a boy outside the band paid a life at the mower's anchor (${ev3.filter((e) => e.type === 'crash').map((e) => e.what).join(',') || 'nothing'}) — the band owns more road than it mows`)
         ok(g3.lives === CFG.lives, 'the dodge leg lost a life somewhere else on the clean stretch')
+    }
+    // 6e. THE ONCOMING CAR (#12827 family five): the fastest hazard on the
+    //     roster, and the only one with a TWO-STAGE sound — the commit horn
+    //     (soft) fires autoLead before the anchor, the car spawns autoAhead past
+    //     it and comes back at autoSpd, and the second, louder horn fires once
+    //     it is within 90px. Dodge-only like the tire: a boy outside the lane
+    //     pedals past free, a boy parked in the lane pays a life.
+    {
+        const c = STAGES[2].cars[0]                  // IRON HILL: the car owns the x=18 lane
+        // the edge: 4px outside the lead, the car waits at the top of the hill
+        // — dormant, no horn, no drive (the collision guards on tC keep it off
+        // the road until the commit)
+        const g = makeGame(2)
+        g.s = c.s - CFG.autoLead - 4
+        g.x = 0
+        g.inv = 0
+        run(g, {}, 1)
+        ok(g.cars[0].tC === null && g.cars[0].s === c.s + CFG.autoAhead,
+            `a car 4px outside the lead drove anyway (tC=${g.cars[0].tC}, s=${g.cars[0].s}) — the trigger has no edge`)
+        // the two-stage horn: the first fires AT the commit (close: false), the
+        // second once the car is within 90px (close: true) — both on the car's
+        // own anchor and lane
+        g.events.length = 0
+        const ev = driveCollect(g, c.s + 200, {})
+        const horns = ev.filter((e) => e.type === 'carhorn')
+        ok(horns.length >= 2 && horns[0].close === false && horns.some((h) => h.close === true),
+            `the car's two-stage horn did not fire (horns=${horns.length}, first close=${horns[0] && horns[0].close}) — the close-range tell is a lie`)
+        ok(horns.every((h) => h.s === c.s && h.x === c.x),
+            "the car's horn is not its own anchor/lane")
+        ok(g.cars[0].tC !== null,
+            'the car committed but tC never got set — the collision guard would keep it off the road forever')
+        // the dodge leg: outside the lane the pedal past is free, and the car
+        // is GONE past its tail (it does not park on the hill)
+        const g2 = makeGame(2)
+        g2.s = c.s - CFG.autoLead - 4
+        g2.x = 0
+        g2.inv = 0
+        drive(g2, c.s + 240, {})
+        ok(g2.lives === CFG.lives,
+            `pedalling past the car's lane at x=0 paid a life (lives=${g2.lives}) — the car hits whoever it likes, and #12827 says it hits a lane`)
+        ok(g2.cars[0].gone,
+            `the car never left the hill after driving its tail (gone=${g2.cars[0].gone}) — it parks like a dog, and #12827 says it does not`)
+        // the pay leg: parked in the lane, the car takes a life
+        const g3 = makeGame(2)
+        g3.s = c.s - CFG.autoLead - 4
+        g3.x = c.x
+        g3.inv = 0
+        const ev3 = driveCollect(g3, c.s + 80, {})
+        const cr = ev3.find((e) => e.type === 'crash' && e.what === 'car')
+        ok(!!cr && g3.lives < CFG.lives,
+            `parked in the car's lane at x=${c.x} and nothing happened (lives=${g3.lives}) — the drive is a decoration`)
     }
     // 7. THE CRASH LEDGER: a crash costs a life, kills the streak, freezes the
     //    scroll (stun) and hops the boy off the hazard.
@@ -829,6 +916,8 @@ section('THE ROUTE MAP (#12807) — the day\'s plan, read from the ride\'s own d
             `day ${d}: the map's tires are the route's (${m.tires.length})`)
         ok(m.mowers.length === (st.mowers ?? []).length && m.mowers.every((m2, i) => m2.s === st.mowers[i].s && m2.x0 === st.mowers[i].x0 && m2.x1 === st.mowers[i].x1),
             `day ${d}: the map's mowers are the route's (${m.mowers.length})`)
+        ok(m.cars.length === (st.cars ?? []).length && m.cars.every((c, i) => c.s === st.cars[i].s && c.x === st.cars[i].x),
+            `day ${d}: the map's cars are the route's (${m.cars.length})`)
         ok(m.crates.length === st.crates.length && m.crates.every((c, i) => c.s === st.crates[i].s && c.x === st.crates[i].x),
             `day ${d}: the map's wrecks are the route's (${m.crates.length})`)
         ok(m.weekDays === CFG.weekDays, `day ${d}: the map carries the week's own length`)
@@ -1542,6 +1631,19 @@ if (MUT) {
         g.x = mowerX(m, 34)
         g.inv = 0
         drive(g, m.s + 40, { pedal: 0 })
+        return g.lives < CFG.lives
+    })
+
+    // 21. #12827 family five: the car stops driving — with autoDrive off the
+    //     hill keeps its car as inert scenery (no horn, no collision), so a
+    //     boy parked in the car's own lane pays nothing
+    mut('autoDrive=false (the hill keeps its car)', { autoDrive: false }, () => {
+        const c = STAGES[2].cars[0]
+        const g = makeGame(2)
+        g.s = c.s - 60
+        g.x = c.x
+        g.inv = 0
+        drive(g, c.s + 160, {})
         return g.lives < CFG.lives
     })
 }

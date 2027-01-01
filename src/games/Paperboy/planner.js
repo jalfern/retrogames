@@ -80,6 +80,26 @@ function blocksAt(stage, v, t, t0, pad) {
             out.push([tire.x - CFG.tireHit - pad, tire.x + CFG.tireHit + pad])
         }
     }
+    // the oncoming car (#12827 family five): the same LIVE-s law as the tire —
+    // it commits at autoLead, enters autoAhead past the anchor and drives back
+    // at autoSpd. The DP closes the lane only on the ticks where the car's s
+    // and the boy's s are within autoS of each other, and frees again once it
+    // passes (dodge-only: the car never turns toward the kerb).
+    for (const car of stage.cars ?? []) {
+        if (!CFG.autoDrive) continue                          // inert: never enters the world
+        const cC = Math.ceil((car.s - CFG.autoLead) / v)      // s-driven, like the sim
+        // Same float-late-commit law as the tire above: the sim's g.s
+        // accumulates in floats, so the commit can land a tick LATER — block
+        // the union of both commit ticks.
+        const k = t - cC
+        for (const kk of [k, k - 1]) {
+            if (kk < 0) continue
+            const cs = car.s + CFG.autoAhead - CFG.autoSpd * kk
+            if (cs < car.s - CFG.autoTail) continue           // driven past its tail: gone
+            if (Math.abs(cs - s) >= CFG.autoS + pad) continue
+            out.push([car.x - CFG.autoHit - pad, car.x + CFG.autoHit + pad])
+        }
+    }
     // the lawn mower (#12827 family four): the hazard with NO trigger — its x
     // at the DP's absolute tick (t0 + t) is mowerX's closed form, the same one
     // the sim reads, so there is no commit and no union: while the boy's s is

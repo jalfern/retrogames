@@ -323,8 +323,8 @@ player would miss in the first two minutes:
   is locked by the audit row: ≥60px from houses and crates, ≥80px from dogs,
   crossings and bundles, no door window of its OWN side inside the trigger —
   MAPLE s=2540 (left), RADISH s=3220 (right), IRON HILL s=2800 (left).
-  Still open: cars/breakdancers from the original's list (the mower shipped as
-  family four, below).
+  Still open: breakdancers from the original's list (the car shipped as
+  family five, below).
 - ~~The rolling tire~~ SHIPPED (#12827): the original's one hazard that moves
   ALONG the street toward the boy — every family before it crosses or stands.
   `tires: [{ s, x }]` in levels.js (IRON HILL s=4500, x=-18, the only tire):
@@ -342,7 +342,7 @@ player would miss in the first two minutes:
   never enters the world, and the mutant dies for the roll. The audit row
   locks the placement: fully on the road, run-out both ways, ≥60px from
   houses and crates, ≥80px from dogs, crossings and bundles. Still open: the
-  rest of the original's list — cars, breakdancers, drunkards, tornado.
+  rest of the original's list — breakdancers, drunkards, tornado.
 - ~~The lawn mower~~ SHIPPED (#12827 family four): the hazard with NO trigger —
   every family before it waits on the boy's s (the dog's lunge, the rider's
   commit, the tire's roll); the mower mows whether or not he is there. One per
@@ -363,6 +363,27 @@ player would miss in the first two minutes:
   with run-out, ≥60px from houses and crates, ≥80px from dogs, crossings,
   bundles, riders and tires, same-family ≥100. The route map draws the band as
   a thin line with the machine's deck on it (papercheck pins the data link).
+- ~~The oncoming car~~ SHIPPED (#12827 family five): the fastest hazard on the
+  roster, and the only one with a TWO-STAGE sound. `cars: [{ s, x }]` in
+  levels.js (MAPLE s=4550 x=20 right lane, RADISH s=5000 x=-20 left lane,
+  IRON HILL s=5550 x=18 right lane — each stage's car owns the lane the mower
+  does NOT): the s-trigger commits the drive `autoLead` px BEFORE the anchor
+  (the horn — first stage, soft), the car enters the world `autoAhead` px past
+  the anchor and comes back down the street at `autoSpd` px/tick, and the
+  second, louder horn (a two-tone square chord — `carhorn` with `close: true`)
+  fires once the car is within 90px, latched once per car. The keys are `auto*`
+  because `carSpd`/`carAhead` already belong to the cart family. Dodge-only
+  like the tire: the car never turns toward the kerb, a dormant car (never
+  committed) is not on the road — the collision guards on `tC` — and
+  `autoDrive: false` keeps the street's car inert scenery (the mutant dies for
+  the drive). The planner rides the same LIVE-s law as the tire (block the
+  union of the commit tick and the tick before, close the lane only while the
+  car is within `autoS + pad` of the boy), so the proven run routes around it.
+  The audit row locks the placement: fully on the road, run-out both ways,
+  ≥60px from houses and crates, ≥80px from dogs, crossings, bundles, riders,
+  tires and mowers, same-family ≥100. The route map draws the lane as a bright
+  dash with the car's body and headlight dots on it (papercheck pins the data
+  link).
 - ~~One target per house — the original accepts a paper at the mailbox OR the
   doorstep, the mailbox worth more (MobyGames: "delivering to a mailbox is
   worth more than landing a paper on a porch"). Ours has a single door-window
