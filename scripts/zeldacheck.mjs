@@ -1459,5 +1459,31 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     ok(!/label:\s*'FIRE'/.test(entry), 'FACE-VERB: no FIRE face rides the /zelda pad — fire lives nowhere in this game')
 }
 
+// ---- 22. a fresh cart wears the start screen's loot (#13084) ---------------
+{
+    // Scout round 2: makeGame spawns the START cast's monsters but not its
+    // ground loot — enterRoom (every re-entry, and wakeAtHome) spawns the
+    // rupees and hearts. The same screen therefore wore two states: a fresh
+    // cart's START lawn was empty where the authored (5,8)/(14,1) rupees
+    // live, and die once and they were there. The room-entry law is one law:
+    // the cast — monsters AND loot — spawns on entry, fresh or re-entered.
+    const s = makeGame()
+    ok(s.scr === '1,1' && s.items.length >= 2, 'a fresh cart spawns the START screen\'s authored ground loot with its cast')
+    ok(s.items.some((it) => it.kind === 'rupee' && it.x === 5 * 16 && it.y === 8 * 16),
+        'the (5,8) rupee is on the fresh START lawn')
+    ok(s.items.some((it) => it.kind === 'rupee' && it.x === 14 * 16 && it.y === 1 * 16),
+        'the (14,1) rupee is on the fresh START lawn')
+    // and it books like any other pickup
+    const r = s.items.find((it) => it.x === 5 * 16 && it.y === 8 * 16)
+    s.px = r.x; s.py = r.y - 2
+    for (let i = 0; i < 6; i++) step(s, {})
+    ok(s.rupees === 1 && s.ledger.rupeeGot === 1, 'the fresh-start rupee books into the purse like any other')
+    // parity: wakeAtHome rebuilds the same cast (the law it already claims)
+    const w = makeGame()
+    w.hearts = 0; w.dieT = 1
+    for (let i = 0; i < 240 && w.dieT > 0; i++) step(w, {})
+    ok(w.scr === '1,1' && w.items.length >= 2, 'death rebuilds the START cast with its loot — fresh and re-woken agree')
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

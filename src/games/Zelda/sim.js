@@ -145,7 +145,25 @@ export function makeGame(opts = {}) {
     }
     const scr = screenOf(st.scr)
     st.enemies = (scr.enemies || []).filter((d) => ENEMY[d.type]).map(makeEnemy)
+    spawnLoot(st, scr, st.scr) // #13084: the fresh cart wears the START screen's loot with its cast
     return st
+}
+
+// The ground-loot law (#13084): a room's authored drops are worn on EVERY
+// entry — fresh cart included. enterRoom and makeGame both call this, so the
+// START lawn wears its rupees and hearts identically fresh and re-entered
+// (scout round 2 found it wore two states: makeGame spawned only the cast).
+function spawnLoot(s, scr, id) {
+    s.items = []
+    for (const d of (scr.enemies || [])) {
+        if (d.type === 'rupee' || d.type === 'heart') {
+            if (s.slack && d.type === 'heart' && id === '1,0') continue
+            s.items.push({ kind: d.type, worth: d.worth || 2, x: d.x * TILE, y: d.y * TILE, t: 0 })
+        }
+    }
+    if (scr.container && !s.flags.container[id]) {
+        if (!s.slack) s.items.push({ kind: 'container', x: scr.container[0] * TILE, y: scr.container[1] * TILE, t: 0 })
+    }
 }
 
 // room entry: rebuild the per-visit cast (respawn, like the original), keep
@@ -161,16 +179,7 @@ function enterRoom(s, id, spawnC, spawnR, dir, kind = 'wipe') {
         s.pots = findPots(scr).map((p, i) => ({ ...p, loot: (POT_LOOT[id] || [])[i] || null }))
         if (!s.blocks.length) s.blocks = findBlocks(screenOf('D1'))
     }
-    s.items = []
-    for (const d of (scr.enemies || [])) {
-        if (d.type === 'rupee' || d.type === 'heart') {
-            if (s.slack && d.type === 'heart' && id === '1,0') continue
-            s.items.push({ kind: d.type, worth: d.worth || 2, x: d.x * TILE, y: d.y * TILE, t: 0 })
-        }
-    }
-    if (scr.container && !s.flags.container[id]) {
-        if (!s.slack) s.items.push({ kind: 'container', x: scr.container[0] * TILE, y: scr.container[1] * TILE, t: 0 })
-    }
+    spawnLoot(s, scr, id)
     if (!s.visited[id]) { s.visited[id] = true; s.events.push({ e: 'discover', scr: id }) }
     s.events.push({ e: 'enter', scr: id })
     // solid-spawn: slide inward until not inside geometry
