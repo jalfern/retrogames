@@ -95,8 +95,9 @@ idle colonists claim work off a priority queue and A-star to it.
 
 `plan(seed)` is the autopilot: farms first (2+depth plots), then the
 tunnel — ONE path, prettiest-first (#12770 bullet 7): the 0-1-BFS says how
-far the front is, but once a bore exists it is extended (never paralleled),
-must beat the bore's frontier, and grazes the ore seams it passes; then the
+far the front is and the stroke count IS the score — once a bore exists it
+is extended (never paralleled) and always grows from the point nearest the
+beacon, grazing the ore seams it passes; then the
 hunger-gated rally — the foreman holds it while any living dwarf runs hunger
 >= 90 (the breach is done; the colony forages and eats first) so the colony
 never assembles hungry and starves the round trip. Its proven run IS the
@@ -148,13 +149,28 @@ npm run outpostplay               # Chrome, real keys, pixels vs state
   `ORE 6 · 8 FORGED`, and `outpostcheck` proves the gate, the spend and the
   sharpness. Autopilot never forges — the proven runs are untouched. A tech
   tree stays its own issue.
+- **FIXED (#13187): one hand-dug pocket froze the autopilot's tunnel.**
+  The frontier rule (#12907) demanded every new front BEAT the bore's
+  frontier — but the rock around ANY bore sits exactly one stroke deeper
+  than the bore itself (the only way in is through it), so a bore dug by
+  hand off the optimal wall could never be extended: every candidate was
+  rejected, the colony foraged in place forever, and `outpostplay`'s driven
+  run livelocked at depth 1 (the harness digs one rock near spawn before
+  it drives; the proven runs, which dig no hand pockets, were untouched).
+  The stroke-count score was already the real anti-wander — a dead-end
+  front loses it every time — so the frontier rule is gone: the tunnel
+  still extends ONE connected path and still grazes the seams, and the
+  score is stroke-dominated, so a legal front always beats a deeper one
+  (the proven runs pick identical cells, tick for tick). 8/8 seeds win
+  proven + slack; the driven run wins after the manual dig.
 - **CLOSED (#12770 bullet 7): the autopilot's tunnel was shortest-first, not
   prettiest-first.** It drilled scattered warrens (seed 3: a 16-cell race
   along row 0, the map edge), parallel bores with the stone between them
   never touched (seed 1: rows 7 AND 9), and cut perpendicular through ore
   seams without ever mining one (`minedOre=0` on every proven seed). The
   tunnel is now one intentional path: a bore is extended, never paralleled;
-  a front must beat the bore's frontier; among equals it grazes the seams.
+  the stroke count is the score, so the tunnel always grows toward the
+  beacon; among equals it grazes the seams.
   The fast bore also exposed what the old slow dig accidentally hid: a
   colony that rallied hungry ate the larder dry off the stairs and starved
   the round trip (seed 5). The rally is now hunger-gated — held while any
