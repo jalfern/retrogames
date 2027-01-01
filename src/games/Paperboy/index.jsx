@@ -26,6 +26,13 @@ import WatchButton, { WatchToast, AttractWatchButton } from '../../components/Wa
 import { PRESS, MESSAGES } from './attract.js'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 
+// #12827 gap 3: the stick silhouette (#10842) is a thumb hint — on a
+// keyboard/mouse pointer it is a ghost. Retire it on fine pointers; the SSX
+// TOUCH precedent (#844's ?touchpad=1 hatch is not needed here: no Paperboy
+// harness check drives the stick, steering is held keys or the shared pad).
+const COARSE_POINTER = typeof window !== 'undefined' &&
+    (window.matchMedia?.('(pointer: coarse)')?.matches === true || 'ontouchstart' in window)
+
 const SIM_MS = 1000 / 60
 // #1637 batch 7: world ticks a stage may have elapsed and STILL be the junction
 // the fixed-v script was proven at. 3 s is generous for a slow CI box pressing
@@ -1879,14 +1886,21 @@ const PaperboyGame = () => {
             // #5542 art pass: pin the progress track to the canvas box (centered
             // column) so it rides the bottom edge of the playfield instead of
             // reading as a dark seam across the sky.
+            const margin = Math.max(0, (r.width - W * sc) / 2)
             const track = hudRef.current.progTrack
             if (track) {
-                const margin = Math.max(0, (r.width - W * sc) / 2)
                 const cr = canvas.getBoundingClientRect()
                 track.style.left = `${margin + 10}px`
                 track.style.right = `${margin + 10}px`
                 track.style.bottom = `${Math.max(0, r.bottom - cr.bottom + 10)}px`
             }
+            // #12827 gap 3: the full-height wood chrome rail (~8rem) ate the
+            // stage chip at 1280×720 — the week's day·street name is the
+            // palette-swap readout and it must read. Pin the row's left edge
+            // to the canvas column like the track; on phones the canvas spans
+            // the viewport so margin ~ 0 and nothing moves.
+            const row = hudRef.current.hudRow
+            if (row) row.style.left = `${Math.max(12, margin + 8)}px`
         }
         window.addEventListener('resize', resize)
         resize()
@@ -2073,17 +2087,24 @@ const PaperboyGame = () => {
                     PAUSE/PADS right sit at 0.75-4.75rem) — at top-2 the MAPLE STREET pill landed on
                     ARCADE and the score printed over PAUSE. Score rides the left cluster as well;
                     the right corner belongs to the WATCH dock (#1656). */}
-                <div className="absolute left-3 right-3 flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
+                {/* #12827 gap 3 (audit finding 3): at 390×844 the one-line row clipped
+                    SMASHED and the score/hiscore at the viewport edge, and the WATCH dock
+                    (112px wide, right 0.75rem, top 7rem) sat on the row's tail. The row now
+                    wraps instead of clipping (gap-y-1) and three secondary readouts retire
+                    below sm — route difficulty, SMASHED count, hiscore — so the wrapped
+                    second row's tail ends well left of the WATCH column on a phone.
+                    Desktop (sm+) is byte-identical: the row fits one line there. */}
+                <div ref={setHud('hudRow')} className="absolute left-3 right-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-white font-mono text-xs" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
                     <span ref={setHud('stage')} className="border border-lime-300/60 text-lime-200 px-2 py-0.5 rounded bg-black/40">MAPLE STREET</span>
-                    <span ref={setHud('route')} className="border border-amber-300/60 text-amber-200 px-2 py-0.5 rounded bg-black/40">EASY ×1</span>
+                    <span ref={setHud('route')} className="hidden sm:inline border border-amber-300/60 text-amber-200 px-2 py-0.5 rounded bg-black/40">EASY ×1</span>
                     <span className="text-amber-200">PAPERS <b ref={setHud('papers')}>29</b></span>
                     <span className="text-red-300">LIVES <b ref={setHud('lives')}>x3</b></span>
                     <span className="text-cyan-200"><span ref={setHud('doorsLabel')}>SERVED</span> <b ref={setHud('doors')}>0/0</b></span>
-                    <span className="text-orange-300">SMASHED <b ref={setHud('broken')}>0</b></span>
+                    <span className="hidden sm:inline text-orange-300">SMASHED <b ref={setHud('broken')}>0</b></span>
                     <span className="text-orange-200" ref={setHud('timeWrap')} style={{ display: 'none' }}>TIME <b ref={setHud('time')}>45</b></span>
                     <span ref={setHud('streak')} className="text-yellow-300 font-bold" />
                     <span className="text-2xl font-bold tracking-wider" style={{ color: '#fff3c4', textShadow: '0 2px 0 #000, 0 0 8px rgba(0,0,0,0.85), 0 3px 10px #000' }}><span ref={setHud('score')}>000000</span></span>
-                    <span className="text-yellow-200/80"><span ref={setHud('hiscore')}>000000</span></span>
+                    <span className="hidden sm:inline text-yellow-200/80"><span ref={setHud('hiscore')}>000000</span></span>
                 </div>
                 {/* #5542 art pass (QA): the track rides the CANVAS, not the viewport --
                     the canvas is a centered column (~823px in a 1280px viewport), so a
@@ -2193,8 +2214,9 @@ const PaperboyGame = () => {
             )}
             {/* #10842: the floating stick is invisible until a thumb lands on the left
                 half — this faint joystick silhouette (base + stem + knob: a stick, not
-                a button) shows where steering lives, and retires on the first steer. */}
-            {play && !paused && (
+                a button) shows where steering lives, and retires on the first steer.
+                #12827 gap 3: thumb-only — a fine pointer never sees the ghost hint. */}
+            {play && !paused && COARSE_POINTER && (
                 <div aria-hidden="true" className="absolute z-40 pointer-events-none flex flex-col items-center transition-opacity duration-500" style={{ left: '16%', bottom: '24%', opacity: steered ? 0 : 1 }}>
                     <div className="w-10 h-10 rounded-full bg-white/20 ring-1 ring-white/40" />
                     <div className="w-1.5 h-8 bg-white/25 -mt-1" />
