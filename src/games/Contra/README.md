@@ -21,6 +21,12 @@ everything generated in code. Filed and built as #2779, one PR per stage:
   over open water, dark by design.
 - **Ours:** the heroes' and soldiers' two-tone pixel bodies are our own design;
   the 1987 cabinet is the bar for feel and depth, never a model sheet.
+- **The interior (#12993):** beyond the gate the palette turns to the
+  machine's own flesh — plum-charcoal plating over a near-black void, cyan
+  conduit veins, and a crimson heart behind an armored shutter (SHUT = plates
+  with a glowing seam, OPEN = the core bleeds light). It must not look like
+  the jungle (no viridian anywhere inside) and not like IRONKEEP (no grey
+  stone): organic machinery, dark by design, one accent hue per element.
 
 - **S1 — the jungle** (merged `8b6dd17`): horizontal scroll, 8-way run-and-gun,
   SPREAD capsule, soldiers/turrets/TNT, attract, `contracheck`.
@@ -1556,7 +1562,11 @@ lane. Every soldier in this port was grounded. The canopy gives him back:
   `battery-blind`/`bastion-flat` pair is owed if the family grows a third
   member. (3) The hull's finale boss is NOT this entry: the #2885 cascade
   fiction already calls the gate's core "the heart", so the hull finale rides
-  the roster table when lane c builds the hull area (#12993's slice).
+  the roster table when lane c builds the hull area (#12993's slice) —
+  post-merge record: the hull (#12993) shipped instead with its own scripted
+  cascade heart (`HULL_SITES`) at the gate core's own armor number, not a
+  roster entry; the separation the hull slice asked for held, and this line is
+  recorded as the prediction pass 2 made it.
 
 ## #12995 The runner's leap — the jungle's closing commitment
 
@@ -1596,3 +1606,98 @@ seat **committed**: crouch, then one arcing leap. That law now ships, on the
   stop committing — the cabinet's closing leap becomes only paint). The
   FIRE/LASER pierce lineup disarms the leap (`lcd: 1e9`) — that law is about
   the gun's pierce, and a committing runner moves out of the flame's lane.
+
+## #12993 The hull — the gate is a door, not a victory
+
+Konami's stage 1 ends at the boss gate; the cabinet's fantasy continues past
+it. #12993 builds the interior: **the breach is not the win — the heart is.**
+Killing the gate core opens the wall; through it runs a 1536px corridor of
+ribbed plating into a chamber where an armored heart waits. The heart falls,
+the run ends in `win`, and the #2894 loop courtesy is unchanged — the next
+pass starts at the jungle, hull and all rebuilt fresh.
+
+### The law
+
+- **Breach is transit.** `enterHull` is a stage change, not an ending: the
+  hero enters at x40 (no invulnerability — the breach cost is the corridor),
+  the ally keeps his `enterFalls`-law invulnerability, the garrison is
+  rebuilt pre-placed, and every outside schedule (`nextCapsule`, `nextBarr`,
+  `nextCarrier`, `sortieT`, `rapT`, `jlT`) is silenced to `1e9`. The interior
+  spawns **nothing** on a timer: the heart's guns run on fixed arithmetic —
+  zero `gs.r` reads of their own (pinned). The garrison's soldiers ride the
+  jungle soldier code verbatim, re-arm included — their draws ride the shared
+  stream exactly as outside, and the #2885 cascade pin scopes its zero-draw
+  claim to the cascade window for that reason.
+- **Strut law** (`CFG.hullGunGate` = 72). Inside the hull a rib gunner never
+  fires within 72px of the seat — the `rapGate` (#3064) / `jlGate` (#3067)
+  law extended to the interior. A point-blank round has no answer; a strut
+  round keeps the hop answer at every distance.
+- **The air law** (the strut law in the vertical — the #3067 frogman grammar,
+  rebase addition). The rib gunner aims the LANE (the last grounded feet-y),
+  so a stream fired at a seat that is mid-hop crosses its falling arc — and a
+  hop cannot be re-spent in mid-air. The gunner holds its round while the
+  aimed seat is airborne, so every round keeps the hop answer. The loop bank's
+  two last-life graves (seed 6 loop 2, seed 7 loop 4 — the bastion answers
+  loops 2+) died exactly here: one stream fired at an airborne seat each, and
+  the fall met the lane crossing. Runners stay exempt — ground-to-ground flat
+  fire is the clean hop already.
+- **Reach law.** The heart answers only a seat inside the firing band
+  (`x >= hullWallX - 32`). Fired from approach distance its rounds sweep
+  diagonally faster than any escape (two graves found between x1388 and
+  x1412 during calibration); at band distance every round is the 45° family —
+  slip or hop, always answerable.
+- **Chamber economics.** The heart is the gate core's own number for armor
+  (`hullCoreHp` 8 — the fight's LENGTH is the fairness dial for a last-life
+  seat), the gate's own 22px patrol band, and a fixed rearm cadence of one
+  round per opening (`hullRearm` 80 with the window at 110: a shutter with a
+  gun in it, not a torrent). +100 per hit, +5000 for the kill.
+- **Death is choreography** (#2885). The heart does not pop: `HULL_SITES`
+  fires a scripted cascade — conduit nodes blow in sequence, the heart last —
+  then `gs.end = 'win'`.
+- **Carrier law** (#3060 verbatim): when the hero is down for good, the
+  camera follows the seat that still STANDS, and the ally's corridor anchor
+  is `max(cam+60, hullChamber+60)` — the run goes on without the hero.
+
+### The look
+
+The machine's own flesh — not the jungle's viridian, not the gate's steel:
+plum-charcoal plating (`#221226` on a `#0d060e` void gradient), cyan conduit
+glow (`#3fe0f0`) breathing at two speeds (the backdrop's veins at tick/34,
+the heart's bleed at tick/9), and the heart itself — a crimson core
+(`#ff3b5c`) in an armored shutter. SHUT it hides behind plates with a seam
+that still glows; OPEN it bleeds light through veins into the wall. The
+breach door at the corridor's left edge is the scorched frame the run came
+through, embers flickering in it. Every strut carries the gunner's perch and
+a lit conduit node at each end. Deterministic `hullH1()` speckle, zero
+assets, drawn at native resolution like the rest of the cabinet.
+
+### Calibration — the breach audit
+
+The honest brain bled lives in the hull before it shipped. Every grave was
+audited to the tick (scratch `diag10`–`diag12`):
+
+- **Corridor graves** at +105..115 ticks: point-blank strut rounds (vy 1.3,
+  dx≈30) killed last-life seats — the strut law at 72px fixed all of them.
+- **Chamber graves** at x1388–1412: approach-fired heart rounds swept
+  diagonally faster than any escape — the reach law fixed them.
+- **The standoff**: the alone-ally anchor at `hullWallX - 44` parked the ally
+  2px off the heart's box corner (a 45° round from there clears the top by
+  two pixels) while the reach law held the heart silent — neither side could
+  end the fight. The anchor now stands INSIDE the band at `hullWallX - 24`.
+- **The chamber-local runner**: the last corridor runner at x1240 read as
+  chamber-local (`>= hullChamber - 80`) and hijacked both chamber legs' fire
+  off the heart — moved to 1160.
+- **Sweep**: 12/12 wins on loops 1, 2 AND 3 after the audit (the three
+  pre-existing thin wins — seeds 12/5/6 — were verified against main's sim
+  at `2decd53`: they win at the GATE with lives 0/1/1 there; the hull turns
+  that tick into corridor entry, so nearly-empty seats now face the finale
+  and the audit's fixes are what carry them through).
+
+### Harness
+
+`contracheck` pins the hull: the breach law (no win at the gate, phase
+discipline), the heart's armor/open cadence and zero-`gs.r` schedule, the
+stateHash surface (hull state rides the hash), the cascade choreography, the
+strut, air and reach laws, and a browser leg that warps to the hull (`warp:'hull'`
+on the probe's `setup` — the DebugKit's `TO THE HULL` button drives the same
+warp by hand) and lets the honest brain drive the chamber to the win.

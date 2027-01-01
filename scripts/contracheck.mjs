@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, CFG, PLATFORMS, FALLS_LEDGES, warpFalls, warpBoss, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, bossForLoop, BOSS_ROSTER, BASTION_CAST, loopK, sortieK, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS } from '../src/games/Contra/sim.js'
+import { makeGame, step, autopilot, stateHash, CFG, PLATFORMS, FALLS_LEDGES, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS } from '../src/games/Contra/sim.js'
 import { parseCall, intentKey } from '../src/games/Contra/voicecalls.js'
 import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle, outNotice } from '../src/games/Contra/art.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -446,16 +446,21 @@ const mkBoss = (seed = 7) => {
     r.check('#2880 housing damage is sim truth — hp and dead ride stateHash', h0 !== h1 && h1 !== h2, `${h0}/${h1}/${h2}`)
 }
 {
+    // #12993: destroying the core no longer ENDS the stage — it opens the
+    // breach. The gate still pays its bonus at the cascade's start; the run
+    // continues into the hull (the heart is the finale — pinned below).
     const gs = mkBoss(9); gs.boss.core = 1
-    let won = false, bonusAt = -1, scoreBefore = gs.score, sDelta = 0
-    for (let i = 0; i < 300 && !won; i++) {
+    let bonusAt = -1, sDelta = 0, breached = false
+    for (let i = 0; i < 300 && !breached; i++) {
         const pre = gs.score
         step(gs, { right: true, up: true, b: true })
         if (gs.boss.dying > 0 && bonusAt < 0) { bonusAt = gs.tick; sDelta = gs.score - pre }
-        won = gs.end === 'win'
+        breached = gs.phase === 'hull'
         gs.ev.length = 0
     }
-    r.check('destroying the core ends stage 1 with a big score bonus', won && sDelta >= 5000, `won=${won} bonus=${sDelta} (from ${scoreBefore})`)
+    r.check('destroying the core opens the breach — the gate pays its bonus and the stage continues into the hull (#12993)',
+        breached && sDelta >= 5000 && gs.hull && gs.hull.core === CFG.hullCoreHp && gs.hull.dying === 0,
+        `bonus=${sDelta} phase=${gs.phase} heart=${gs.hull ? gs.hull.core + '/' + CFG.hullCoreHp : '-'}`)
 }
 
 // ---- #2885: the scripted finale + the gorge's vine carriers ------------------
@@ -466,26 +471,194 @@ const mkBoss = (seed = 7) => {
         gs.boss.coreT = 0            // shutter open — one aimed round finishes it
         gs.pb.push({ x: CFG.coreX - 4, y: CFG.coreY, vx: 1, vy: 0, k: 'r' })
         const sites = []
-        let rStart = null
-        for (let i = 0; i < 400 && !gs.end; i++) {
+        let rStart = null, rEnd = null
+        for (let i = 0; i < 400; i++) {
             step(gs, {})
             if (gs.boss.dying > 0 && rStart === null) rStart = gs.r
+            // #12993: the cascade's end is the BREACH — the clock stops at the
+            // phase turn. The hull's garrison rides the jungle soldier code
+            // verbatim and its re-arm draws from the shared stream; the claim
+            // below is scoped to the cascade window, which draws nothing.
+            if (rStart !== null && rEnd === null && gs.phase !== 'boss') rEnd = gs.r
             for (const e of gs.ev) if (e.type === 'boom' && e.kind === 'tnt') sites.push([e.x, e.y])
             gs.ev.length = 0
+            if (rEnd !== null) break
         }
-        return { sites, end: gs.end, rStart, rEnd: gs.r, guns: gs.boss.guns.map((g) => [g.x, g.y - 4]) }
+        return { sites, end: gs.end, phase: gs.phase, rStart, rEnd: rEnd ?? gs.r, guns: gs.boss.guns.map((g) => [g.x, g.y - 4]) }
     }
     const cA = runCascade(3), cB = runCascade(40031)
     const want = CASCADE.map((s) => [s.x, s.y])
     r.check('#2885 the gate finale is SCRIPTED — the blast list walks the CASCADE sites position-by-position',
         JSON.stringify(cA.sites) === JSON.stringify(want), `sites=${cA.sites.length}/${want.length}`)
     r.check('#2885 every seed shows the SAME finale — the cascade takes zero gs.r draws',
-        JSON.stringify(cA.sites) === JSON.stringify(cB.sites) && cA.rStart === cA.rEnd && cA.end === 'win' && cB.end === 'win',
-        `r held=${cA.rStart === cA.rEnd} seed-40031 sites=${cB.sites.length}`)
+        JSON.stringify(cA.sites) === JSON.stringify(cB.sites) && cA.rStart === cA.rEnd && cA.phase === 'hull' && cB.phase === 'hull',
+        `r held=${cA.rStart === cA.rEnd} seed-40031 sites=${cB.sites.length} breach=${cA.phase === 'hull'}`)
     r.check('#2885 the choreography reads like the original — the guns go first, the heart goes last',
         JSON.stringify(cA.sites[0]) === JSON.stringify(cA.guns[0]) && JSON.stringify(cA.sites[3]) === JSON.stringify(cA.guns[1]) &&
         Math.hypot(cA.sites[cA.sites.length - 1][0] - CFG.coreX, cA.sites[cA.sites.length - 1][1] - CFG.coreY) < 2,
         `first=(${cA.sites[0]}) fourth=(${cA.sites[3]}) last=(${cA.sites[cA.sites.length - 1]})`)
+}
+
+// ---- #12993: the hull — the breach is transit, the heart is the finale -------
+{
+    // Breach law: the hull is a STAGE, not an ending. It arms with the gate's
+    // own face and every outside schedule falls silent — no sky traffic inside
+    // the machine. The heart's armor rides stateHash: a replay sees every
+    // round of the finale.
+    const gs = makeGame(7); warpHull(gs)
+    const silent = [gs.nextCapsule, gs.nextBarr, gs.nextCarrier, gs.sortieT, gs.rapT, gs.jlT].every((t) => t === 1e9)
+    r.check('#12993 the breach is transit — the hull arms armored and every outside schedule falls silent',
+        gs.phase === 'hull' && gs.hull && gs.hull.core === CFG.hullCoreHp && gs.hull.dying === 0 && silent &&
+        gs.soldiers.length === HULL_GUNS.length + HULL_RUNNERS.length && gs.snipers.length === 0,
+        `phase=${gs.phase} heart=${gs.hull ? gs.hull.core + '/' + CFG.hullCoreHp : '-'} garrison=${gs.soldiers.length} schedules=${silent ? 'silent' : 'LIVE'}`)
+    const h0 = stateHash(gs)
+    gs.hull.core -= 1
+    r.check('#12993 the heart rides stateHash — a replay sees every round', stateHash(gs) !== h0, `${h0} -> ${stateHash(gs)}`)
+}
+{
+    // The heart's economy: the shutter is the ONE weak point — shut, it sparks
+    // and holds; open, it takes the round (+100); the last round pays the kill
+    // (+5000) and starts the scripted collapse. (The hero stands IN the
+    // chamber: rounds are culled off-camera, and the heart is the last
+    // screen's furniture.)
+    const gs = makeGame(7); warpHull(gs)
+    gs.p2.out = true
+    gs.soldiers.forEach((s) => { s.dead = true })
+    gs.turrets.forEach((t) => { t.dead = true })
+    gs.p.inv = 100000
+    gs.p.x = CFG.hullWallX - 20; gs.p.y = CFG.ground
+    gs.hull.coreT = CFG.hullCoreOpen + 10          // shut
+    gs.pb.push({ x: CFG.hullCoreX - 4, y: CFG.hullCoreY, vx: 1, vy: 0, k: 'r' })
+    step(gs, {})
+    const spark = gs.ev.some((e) => e.type === 'spark')
+    const armorHeld = gs.hull.core === CFG.hullCoreHp
+    gs.ev.length = 0
+    gs.hull.coreT = 0                              // open — and the heart is at its last armor
+    gs.hull.core = 1
+    const scoreBefore = gs.score
+    gs.pb.push({ x: CFG.hullCoreX - 4, y: CFG.hullCoreY, vx: 1, vy: 0, k: 'r' })
+    step(gs, {})
+    const hit = gs.hull.core === 0 && gs.hull.dying > 0 && gs.score - scoreBefore >= 5000
+    r.check('#12993 the shutter is the one weak point — sparks shut, +100 open, the kill pays +5000',
+        spark && armorHeld && hit, `spark=${spark} armorHeld=${armorHeld} kill=${hit} (+${gs.score - scoreBefore})`)
+}
+{
+    // The heart's guns consume ZERO gs.r — the sortie law verbatim: fixed
+    // arithmetic, the same heart on every seed. The REACH law's twin pin: the
+    // throat of the chamber is walked in silence; the heart wakes as the
+    // intruder reaches the band (the breach audit's two approach graves).
+    const hearFor = (x, ticks) => {
+        const gs = makeGame(7); warpHull(gs)
+        gs.p2.out = true
+        gs.soldiers.forEach((s) => { s.dead = true })
+        gs.turrets.forEach((t) => { t.dead = true })
+        gs.p.x = x; gs.p.y = CFG.ground; gs.p.inv = 100000
+        const r0 = gs.r
+        let fired = 0
+        for (let i = 0; i < ticks; i++) {
+            step(gs, {})
+            fired += gs.ev.filter((e) => e.type === 'efire').length
+            gs.ev.length = 0
+        }
+        return { fired, rHeld: gs.r === r0 }
+    }
+    const cad = hearFor(CFG.hullWallX - 20, 600)     // inside the band — the heart answers
+    const throat = hearFor(CFG.hullWallX - 144, 400) // the approach, outside the band
+    r.check('#12993 the heart\'s guns consume zero gs.r — the cadence is fixed arithmetic, not a roll',
+        cad.rHeld && cad.fired >= 3, `r held=${cad.rHeld} fired=${cad.fired}/600`)
+    r.check('#12993 the reach law — the heart stays silent in the throat and answers in the band',
+        throat.fired === 0 && throat.rHeld && cad.fired > 0, `throat=${throat.fired} band=${cad.fired}`)
+}
+{
+    // The strut law: a rib gunner never fires inside hullGunGate — the
+    // rapGate (#3064) / jlGate (#3067) law extended to the interior. A
+    // point-blank round has no answer; a strut round keeps the hop answer at
+    // every distance (the breach audit's corridor graves, pinned).
+    const gunnerAt = (dx) => {
+        const gs = makeGame(7); warpHull(gs)
+        gs.p2.out = true
+        gs.soldiers.forEach((s, i) => { if (i !== 0) s.dead = true })   // isolate the 288 rib gunner
+        gs.turrets.forEach((t) => { t.dead = true })
+        gs.p.x = 288 - dx; gs.p.y = CFG.ground; gs.p.inv = 100000
+        let fired = 0
+        for (let i = 0; i < 300; i++) {
+            step(gs, {})
+            fired += gs.ev.filter((e) => e.type === 'efire').length
+            gs.ev.length = 0
+        }
+        return fired
+    }
+    const near = gunnerAt(40)     // inside the gate — the gunner must hold
+    const far = gunnerAt(120)     // outside it — the gunner answers
+    r.check('#12993 the strut law — a rib gunner holds its rounds inside 72px and answers outside it',
+        near === 0 && far > 0, `near(40px)=${near} far(120px)=${far}`)
+}
+{
+    // The air law — the strut law in the vertical (the #3067 frogman grammar):
+    // the rib gunner aims the LANE (the last grounded feet-y), so a stream
+    // fired at a seat that is mid-hop crosses its falling arc — and a hop
+    // cannot be re-spent in mid-air. The gunner holds its round while the
+    // aimed seat is airborne, so every round it does throw keeps the hop
+    // answer. The loop bank's two last-life graves died exactly here (seed 6
+    // loop 2, seed 7 loop 4 — the bastion answers loops 2+): one stream fired
+    // at an airborne seat each, and the fall met the lane crossing. Pinned in
+    // both directions: held in the air, answered on the deck.
+    const airAt = (airborne) => {
+        const gs = makeGame(7); warpHull(gs)
+        gs.p2.out = true
+        gs.soldiers.forEach((s, i) => { if (i !== 0) s.dead = true })   // isolate the 288 rib gunner
+        gs.turrets.forEach((t) => { t.dead = true })
+        gs.p.x = 288 - 120   // outside the strut gate — the air law is the only hold left
+        gs.p.inv = 100000
+        let fired = 0
+        for (let i = 0; i < 300; i++) {
+            // re-pin the seat's height every tick: the pin is about the gunner's
+            // GATE, not about hover physics (an empty pad cannot stay airborne)
+            gs.p.y = airborne ? CFG.ground - 60 : CFG.ground
+            gs.p.vy = 0
+            gs.p.onGround = !airborne
+            step(gs, {})
+            fired += gs.ev.filter((e) => e.type === 'efire').length
+            gs.ev.length = 0
+        }
+        return fired
+    }
+    const held = airAt(true)
+    const answered = airAt(false)
+    r.check('#12993 the air law — the rib gunner holds its rounds while the seat is airborne and answers it on the deck',
+        held === 0 && answered > 0, `air(60px up)=${held} deck=${answered}`)
+}
+{
+    // The heart's fall is choreography (#2885's law at the interior's own
+    // coordinates): conduit nodes first, the heart last — scripted sites, zero
+    // gs.r, the same finale on every seed, every loop.
+    const dropHeart = (seed) => {
+        const gs = makeGame(seed); warpHull(gs)
+        gs.p2.out = true
+        gs.soldiers.forEach((s) => { s.dead = true })
+        gs.turrets.forEach((t) => { t.dead = true })
+        gs.p.x = CFG.hullWallX - 20; gs.p.y = CFG.ground; gs.p.inv = 100000
+        gs.hull.core = 1
+        gs.hull.coreT = 0
+        gs.pb.push({ x: CFG.hullCoreX - 4, y: CFG.hullCoreY, vx: 1, vy: 0, k: 'r' })
+        const sites = []
+        let rMid = null
+        for (let i = 0; i < 200 && !gs.end; i++) {
+            step(gs, {})
+            if (rMid === null && gs.hull.dying > 0) rMid = gs.r
+            for (const e of gs.ev) if (e.type === 'boom' && e.kind === 'tnt') sites.push([e.x, e.y])
+            gs.ev.length = 0
+        }
+        return { sites, end: gs.end, rHeld: rMid !== null && rMid === gs.r }
+    }
+    const dA = dropHeart(3), dB = dropHeart(40031)
+    const want = HULL_SITES.map((s) => [s.x, s.y])
+    r.check('#12993 the heart falls last — the collapse walks the SCRIPTED sites, conduit nodes first',
+        JSON.stringify(dA.sites) === JSON.stringify(want) && dA.end === 'win',
+        `sites=${dA.sites.length}/${want.length} end=${dA.end}`)
+    r.check('#12993 the interior\'s finale is the same on every seed — zero gs.r draws in the collapse',
+        JSON.stringify(dA.sites) === JSON.stringify(dB.sites) && dA.rHeld && dB.rHeld && dB.end === 'win',
+        `rA=${dA.rHeld} rB=${dB.rHeld} sitesB=${dB.sites.length}`)
 }
 {
     // reach law: airborne + jump held + the tip box catches a vine
@@ -6700,6 +6873,32 @@ const browser = await launch()
         n0 >= 1, `jlN=${n0}`)
     r.check('#3067 frogman live legs: zero page errors', fErrs.length === 0, fErrs.join(' | '))
     await rp.close()
+}
+
+// ------------------------------ #12993 hull — live interior leg ------------
+// The browser leg warps through the breach and hands the seat to the honest
+// brain: the interior arms, the heart answers, the run ends in the win — real
+// world, real render loop. (The DebugKit's TO THE HULL button drives the same
+// warp by hand.)
+{
+    const hp = await openGame(browser, { url: `${BASE}/contra`, hook: '__contraTest', wait: 500, decline: true })
+    const hErrs = []
+    hp.on('pageerror', (e) => hErrs.push(e.stack || e.message))
+    await hp.keyboard.press('Space')
+    await hp.waitForTimeout(300)
+    await hp.evaluate(() => window.__contraTest.setup({ warp: 'hull', lives: 9, allyOut: true, auto: true }))
+    let pr = await hp.evaluate(() => window.__contraTest.probe())
+    const armed = pr.phase === 'hull' && pr.hull && pr.hull.core > 0 && pr.hull.dying === 0
+    let won = false
+    for (let g0 = 0; g0 < 240 && !won; g0++) {
+        await hp.waitForTimeout(100)
+        pr = await hp.evaluate(() => window.__contraTest.probe())
+        won = pr.end === 'win'
+    }
+    r.check('#12993 live: the breach interior arms and the honest brain drives the chamber to the win',
+        armed && won, `phase=${pr.phase} hull=${JSON.stringify(pr.hull)} end=${pr.end}`)
+    r.check('#12993 hull live leg: zero page errors', hErrs.length === 0, hErrs.join(' | '))
+    await hp.close()
 }
 
 // ------------------------------------------------ #12015 live seat notice ---
