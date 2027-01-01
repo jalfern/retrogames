@@ -107,7 +107,7 @@
     ]
   },
   "TidalRush": {
-    "last": "2027-01-01T10:19:29Z",
+    "last": "2027-01-01T10:49:43Z",
     "found": 0,
     "note": "scout (SCOUT TIDAL RUSH round 36, #13072, slot b): played as a player across all four modes to their sheets - clean sunny race to BAY CHAMPION, full 4-race BAY SERIES (cut at R2, champion card, recap math checked), TIME TRIAL splits card, STUNT horn stamp; bay carry, phone attract/start, menu picker both directions and the real-time start ceremony all healthy. Zero new gaps filed: the FIELD RESULT score-over-rank read is fieldRows' progress law (#7342 book freezes at the line, round-32 over-card ruling); a GO-at-t=6 frame is an autoDrive fast-forward artifact (real-time clears by ~4 s); attract verbs ride the MESSAGES cycle; a steer-sign bake-off sloppy under both signs re-confirms #12733. Docs-only ship: the round's record is the deliverable.",
     "issues": [
@@ -145,6 +145,7 @@
       "#12733",
       "#12754",
       "#12858",
+      "#13055",
       "#13072"
     ]
   },
@@ -193,13 +194,14 @@
     ]
   },
   "Emberwood": {
-    "last": "2027-01-01T00:20:00Z",
+    "last": "2027-01-01T09:29:35Z",
     "found": 0,
-    "note": "scout (SCOUT EMBERWOOD round 49, #12939, slot e): played as a player - desktop 1280x720 real keys (attract dwell over the live demo with the teaching lines cycling, start into town, sign posts read, the elder's potion gift, the shop card end to end - potion + bomb buys with the purse moving, the OWNED row, the NOT ENOUGH EMBERS refusal, B-close, the colporter's blade gate and his heart-container refusal at 380/400), the shrine on foot, a competent-player fight at the shrine entry (survived 2/3 hearts with 2 of 5 foes down in 16 s - the converging swarm is fair if you swing), a death and its rise, ASHFELL with the gale charm (galecharge + gust fx and a kill), WATCH and pause, and phone 390x844 + 844x390 trusted CDP touch (tap-to-start, fixed-stick drag walk in both orientations, ACT face tap); zero pageerrors on every leg. found: 0 - the round's one candidate died to measurement: the wood chest (12,1) looked seat-broken (west-seat presses opened nothing on real keys and on sim-step pads, and its taught below-seat (12,2) is solid tree), but the tap's payoff fires on RELEASE (#3148): a human-length tap (press -> held -> release tick) opens the chest from ALL four orthogonal seats in the pure sim, the browser miss was a zero-delay press landing between frames (the Pitfall tap family), and the 'east auto-open' was a late release edge from the previous seat's held state; a filed bullet was retracted in-session before any ship. Ruled out by play, not filed: the shrine-entry swarm lethality (a fighting player survives; round 48's contact-death exclusion stands), the WATCH pill ghost over the vale while walking (#11608 law), the death card's rise delay (RISE_AFTER by design), the shop menu wrap (mod-5, consistent), the phone pads (stick + faces live in both orientations). Driver lessons for round 50: a sim-step probe must send the release tick or #3148 never pays; real-key taps need human length (a >=50 ms hold), never keyboard.press with zero delay.",
+    "note": "scout (SCOUT EMBERWOOD round 50, #13062, slot e): played as a player - desktop 1280x720 real keys (attract dwell over the live demo, start into town, the keeper's shop card end to end: five dim rows at a 0-ember purse, the in-panel NOT ENOUGH EMBERS refusal, funded buys on real A presses 200->170 BOMBS x4 and 170->150 POTION with the satchel moving, B-close; the colporter's blade gate with no card and no trade; the elder's gift then hint-only; three town signposts read from their own seats incl. the (1,8) colporter teach; a species census over four screens; combat samples per family), and phone 390x844 + 844x390 trusted CDP touch (canvas tap-to-start under the attract-hidden pad, fixed-stick drag walk 99 px east, BOMB chip tap 3->2, held ACT chip locking the draw ring and the release spending an arrow 10->9, landscape stick drag); zero pageerrors on every leg. found: 0 - the round's candidates all died to measurement or to tested design: the bowless-hold THE BOW NEEDS ARROWS line is pinned by #9929 and #8444 (the hold is the bow's gesture, the line the teach); the sprig camo tell is a shape cue by palette (hidden sprout #5f8f45 brighter than the grass base #3e7d3a, matching the brightest speckle #48913f) with a real survivable 34 px pop band; the slow purse to the 150-ember blade is by design with bombs/arrows as the progression gates; the browser combat misses (bat, cinderling, spitter, husk front) are driver aim - the pure sim gives the spitter sword damage, the husk front-clank/nape-open (#10667), the pod's two gen-1 sparks and the tuskroot 30-60 px telegraph. Ruled out by play, not filed: phone pads in both orientations, the death card and its rise, the pause pager (round 47), the shop wrap. Driver lessons for round 51: foes() carries no e.hidden (seat four tiles out for a hidden-sprig shot), screenAt() returns normalized ratios not px, npcs() returns px not tiles, a blind walk-farm drags the hero onto the warp stairs into a death spiral, and a post-death screenshot is a death card - check hp before believing a frame.",
     "issues": [
       "#12738",
       "#12779",
-      "#12939"
+      "#12939",
+      "#13062"
     ]
   },
   "GrindCity": {
@@ -838,11 +840,12 @@
     ]
   },
   "Contra": {
-    "last": "2026-12-27T20:17:31.000Z",
-    "found": 1,
-    "note": "scout (SCOUT CONTRA round 1, #12015, slot e): played as a player - attract motion + cycling card, Konami code armed a hot x30 start (THIRTY UP! + HUD pip), organic real-keys jungle run (17 deaths, SPREAD at x1500, falls reached), fixture tours of falls/gate/loop (rappeller on the wire, sortie hull, cascade, STAGE CLEAR, LOOP 2), CONTINUE? window + purse, TOP SOLDIERS bank + NAME YOUR RANK ceremony, pause pager; phone 390x844 + 844x390 trusted CDP touch (tap-to-start, d-pad hold moved x40->342, fire hold 13 rounds, pad clear of canvas in portrait, overlay corners in landscape); zero page errors on every leg. found 1: the eliminated seat was silent - a spent pool turned the human's soldier into a memory while the CPU wingman played the run on (seen live: a zero-bank CLEAR with the blue seat alone on the field); BUILT same session presentation-only (outNotice pure read + HUD OUT chip + one-shot banner + two-note cue, contracheck node+browser pins). Ruled out by play, not filed: attract crossfade (stacked transition, not clutter), desktop pad ghost at attract (tapStart affordance), landscape pad over canvas corners (standard overlay UX), phone jump-tap (min hop landed inside the 350 ms sample).",
+    "last": "2027-01-01T09:31:54.859Z",
+    "found": 2,
+    "note": "scout (SCOUT CONTRA round 2, #13065, slot d): played as a player - desktop 1280x720 real keys (attract cycle + demo autopilot, run+fire, capsule catch SPREAD/MACHINE, death-revert, falls deaths, both-seats-down GAME OVER, held key pays CONTINUE with score carried), honest autopilot through the gate and the heart, phone 390x844 trusted CDP touch (tap-to-start, d-pad zone hold moved x40->260, FIRE/JUMP taps); bridge fuse + telegraph, hangar door + gunship, barrier drift + shield, FIREBAR, pause card; 0 pageerrors on 6 legs. found 2: the grab vine read as a faint dotted trace on the slate wall - BUILT same session (continuous braid + tip glint inside the sim's own grab box, draw-only, contracheck node+browser pins); the jungle's fight line is one flat deck vs the cabinet's stacked shelves (OPEN, for the next squad pass).",
     "issues": [
-      "#12015"
+      "#12015",
+      "#13065"
     ]
   },
   "GravelYard": {

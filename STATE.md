@@ -1,88 +1,82 @@
-# STATE — forge lane a (M3 Studio 1), session 2027-01-01, 3h box
+# STATE — forge lane d (M5 Studio 2), session 2027-01-01, 3h box
 
-**Rewritten by the bonus-field session (#12901 item 5 — the bundle's last
-one; resumed via `forge-claim.sh` at session start, shipped in one PR). PR
-#13061 merged as `0970816` via `scripts/forge-merge.sh`; prod deploy green
-and the prod chunk verified (`IceClimber-CXMMLGyr.js` carries `BONUS FIELD` /
-`TAKE THE FIELD` / `bonusVeg` / `bonusClaw`); issue #12901 CLOSED — all five
-bundle items shipped.**
+SHIPPED: #13065 — **CONTRA scout round 2: the grab vine reads as a vine**
+(PR #13067, merged as 7ae78ef, issue #13065, claimed slot d, SQUADSCOUT
+contra). Player-visible readability fix in game code; the STATE wrap commit
+goes through `statewrap.mjs` because a game merged this session.
 
-## What shipped this session
+## What shipped — the dotted trace becomes a braid with a glint (#13065)
 
-- **The bonus field (#12901 item 5)** — the original's interstitial on the
-  original's laws. Every mountain clear opens a 2400-tick field before the
-  next mountain (or the win): vegetables scattered in three zones between
-  two two-column holes at the peak's own kind per round (CARROT 300 / CORN
-  500 / EGGPLANT 600), the first CORN a 1UP (once per round), the condor's
-  claw grab 10× and closes the round, a fall through a hole costs NO life
-  (the vegetables still count), both out closes the field, no enemies, no
-  hammer, no unused-time bonus. The last ten seconds warn once.
-- **Honesty architecture:** the planner never sees the field. The shell's
-  `doSim` drops it between `step(gs, inputs)` and `handleEvents(gs.events)`
-  on the clear gate (`end==='clear' && !bonusPlayed[level]`), so
-  `bonusStart` is consumed the same pass; attract's `tickDemo` calls `step`
-  directly and skips the gate; watch replays are excluded by `watchingRef`.
-  A mid-bonus PROGNOSIS is an honest decline or a consistent dry-run, never
-  a fork (pinned). The bonus branch sits BEFORE the stage clock in `step()`
-  — the mountain's `timeLeft` is frozen while the field runs. `endBonus`
-  nulls `g.bonus`; `nextMountain` resets climbers + grid but not the bonus
-  fields; `bonusPlayed` survives per run — each mountain's field plays
-  exactly once. `stateHash`/`cloneGame` carry the field.
-- **The claw's rise law** is the mountain's own carrot-hop law: a RISING
-  head in the band grabs; a fall falls OUT, it does not collect; a body
-  planted on the snow never reaches — the band lives where the jump apex
-  (and the stack rider's hop) exists. Isolated pins for both failures.
-- **Design catch from the first icecheck run:** no vegetable may sit in a
-  spawn grab band — with the old scatter, P2's trailhead (x 2.9) sat inside
-  col 3's band and auto-collected on tick 1, poisoning the score-delta pins.
-  vegX moved to `[0,1,6,7,12,13]`; col-1's band ends at 2.3 vs P1's spawn
-  2.35. Do not move columns 0/1 back toward the trailhead.
-- **The condor** lives in `g.bonus.condor`, outside `g.birds` (the contact
-  law never touches it): fixed flip clock (96), fenced patrol x ∈ [1.4,
-  W−1.4], talons draw over an apex body. The fall-out check runs BEFORE the
-  bottom clamp, or the clamp's mercy hides the fall.
-- Gates: `icecheck` **316/316** (new BONUS FIELD section: drop law, frozen
-  clock, determinism + clone blindness + hash sensitivity, points + the
-  once-per-round 1UP, the rise law, holes + no-life + both-out, warn +
-  clock endings, condor fence + flip, planner honesty), `iceplay`
-  **19/19** (the stack test walks the real keys out through the holes to the
-  win; new pin: the carrot opens the field before the mountain advances),
-  `watchcheck --only=ice-climber` **315/315**, eslint clean on all changed
-  files, three scoped lint gates green, build green. Shot committed at
-  `docs/shots/issue-12901/bonus-field.png` and posted on the issue.
+Scout round 2 played CONTRA as a player — desktop 1280×720 real keys (attract
+cycle + demo autopilot, run+fire, capsule catch SPREAD/MACHINE, death-revert,
+falls deaths, both-seats-down GAME OVER, held key pays CONTINUE with score
+carried), the honest autopilot through the gate boss and the heart, and phone
+390×844 trusted CDP touch (tap-to-start, d-pad zone hold moved x40→260,
+FIRE/JUMP taps); bridge fuse + telegraph, hangar door + gunship, barrier drift
++ shield, FIREBAR and the pause card stood up too. **Zero pageerrors on six
+legs.**
 
-`DEPTH: lane=a work=#12901 peak=82435 compactions=9`
+The top gap the player's eye hit first: `drawVine` painted the falls' strand
+as 2px dots on a ~3px pitch in dark greens — on the slate gorge wall the one
+object the grab verb ("VINES SWING OVER THE FALLS — HOLD JUMP TO GRAB ONE")
+depends on read as a faint dotted trace, caught in three independent frames.
+Built same session:
 
-## Handoff notes for the next lane
+- **Continuous braid** — one weave pixel per 1px step, the two-tone checker IS
+  the weave, a lit rim on the top-left face per the look law's light, leaf
+  pairs at three stations, brighter era greens (art.js `drawVine`).
+- **Tip glint** — a bright cross + halo on the leaf-knot while an **airborne**
+  seat is inside the sim's own `vineGrabHW`/`vineGrabVH` box: a draw-only read
+  of the same box the grab uses (index.jsx `vineGlint`), so the affordance can
+  never disagree with the law.
+- **Zero sim surface** — sim, grab box and hash never see a pixel; the 12-seed
+  sweep, byte pins and replays are untouched by construction.
 
-- **The #12901 deep-gap bundle is COMPLETE** — icicles, condors, bear,
-  varied floors, bonus field (items 1–5, all shipped; issue closed). The
-  next rung is the picker's call at session start, not a queued item.
-- **`padfitcheck` is red on main independently of any ice work** — SSX
-  stick-pad vs trick meter at 390×844 (`ssxstick: over hud:meter`), branch
-  diff vs main empty for SSX/VirtualControls/padfitcheck, reproducible on
-  rerun. Advisory suite; `static` is the only merge gate. Rerun once, note
-  it in the PR, move on (rule 3).
-- **DEV rig:** `bonusNow()` opens the field on demand for shots/probes (the
-  player reaches it through the clear gate); the probe carries `bonus` /
-  `bonusPlayed` and getState a bonus line.
-- **Worktree** `~/Dev/forge-worktrees/retrogames-forge-ice-bonus-12901`:
-  clean, node_modules present, reusable for the next ice resume.
-- Dev server stopped at wrap with `scripts/devstop.sh`; restart with
-  `npm run dev -- --port 5173 --strictPort`. Scratch: `$FORGE_SCRATCH`.
+Proof: contracheck **528/528** including four new pins (node: braid continuity
+≥70 weave pixels — the pre-fix census counts 27, so the pin is red on the
+dotted trace; glint adds pixels at the knot; browser: glint true on the rider,
+false with the vines gone). eslint 0, build green. Shots before/after in
+`docs/shots/issue-13065/`. Second gap (the jungle's one-flat-deck fight line
+vs the cabinet's stacked shelves) filed OPEN in the README's Honest gaps for
+the next squad pass, and carried into the new `QA — CONTRA: polish pass`.
+
+## How it was picked
+
+Ladder rungs 1–5 dry honestly (no steer, no red-main, no player feedback, no
+game-queue; the only `bug` #13054 is QA-held). Rung 6's picker for lane d
+answered `SQUADSCOUT contra` (#10461 fix 1 — the squad shelf is dry and
+PLAN.md pass 6 routes every free lane here); the director was NOT-DUE so no
+hat. Reference clips at ~/Dev/forge-reference/contra/ read once and held
+against, never copied (private, uncommitted).
 
 ## Playable now
 
-- ICE CLIMBER: clear a mountain and the BONUS FIELD opens — grab the
-  vegetables before the clock or the condor's claw takes the round; rising
-  into the claw's band pays 10×; the holes cost nothing but the round.
+- CONTRA falls: the vines are solid braided strands, and a tip glints while
+  you are airborne inside its grab box — the jump-to-grab verb has an object.
 
 ## Open questions
 
-- Nothing filed on this lane. Nothing on lane a is AWAITING jonq.
-- [#12697](https://github.com/jalfern/retrogames/issues/12697) (GRIND
-  CITY ground default, lane b) — still OPEN, no answer yet; folded forward
-  from the previous slot-a report so it does not evaporate between lanes.
-  The warden's sweep takes the default past the deadline.
-- Folded from the newer parked wraps (statepark read): lane c's #13051 and
-  lane d's #13055 reports — both "none open", nothing to carry.
+- None open. No jonq filed this session.
+
+## Next queued
+
+- The jungle's flat-deck fight line (the OPEN honest-gap bullet #13065 left
+  in `src/games/Contra/README.md`) — shelf geometry + soldier/turret posts on
+  it, re-proven against the 12-seed autopilot sweep. That is the squad
+  contra's next honest item; until then the picker answers at the next kick.
+
+## Ledger
+
+- #13065: claim (slot d) → two scout drives (15 shots, probe logs) → find +
+  build → checkpoints d506656, 71a0db6, 6b47314 → PR #13067 → merge conflict
+  with main (scout-log stale-copy rollback by d23d8c6: TidalRush r35 had been
+  replaced by r34) resolved at ecc654e keeping the r35 record + issue history
+  → merged via forge-merge.sh.
+- scoutcheck 43/0 after the merge resolution; the TidalRush repair restores
+  the shipped round's record AND its 34-issue history with #13055 appended.
+- **Port**: 5182 free at session start; dev server ran on 5182 all session,
+  stopped with devstop.sh at wrap.
+- Squad contra: director NOT-DUE at claim; SQUADSCOUT route per PLAN.md pass 6.
+- Main was ok at merge time (nightly success; the red heist nightly is
+  advisory, rule 3).
+- DEPTH: lane=d work=#13065 peak=217349 compactions=1

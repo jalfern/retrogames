@@ -25,6 +25,10 @@ toward the deep galleries.
   warm tone — and walls whose bed, wobble and lit chips hash once per joint,
   so a chamber reads as cut rock, never a punched hole or a dashed border
   (#11910). One warm hue family; the dirt/cave contrast stays absolute.
+  Revised #13033 gap 3: the three cave-facing joints (top, left, right) get
+  a hash-irregular LIT lip in the masonry lip weight band, worn gaps and
+  all, over denser interior grain and pebbles — a dug chamber reads as cut
+  rock with a cut edge, not a flat dark void with a hard cut.
 - **The stone's side:** a boulder is mass, not a pearl — flat facet planes
   lit from the shaft, a heavy dark rim low on the body, hash-placed grain and
   a stepped facet seam (one hash per cell, so no two stones wear the same

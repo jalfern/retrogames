@@ -2065,9 +2065,16 @@ export function drawCanyon (ctx, camY, tick) {
 // tip, swaying on the sim's swing angle (θ rides gs.tick through vineTheta,
 // so the pixel sway and the sim grab box agree to the pixel). A rider hangs
 // from the tip: the stub continues down to their hand.
-export function drawVine (ctx, v, theta, riderY = null) {
+// #13065 scout r2: the strand was 2px dots on a ~3px pitch in dark greens —
+// on the slate gorge wall the one object the falls' grab verb depends on read
+// as a faint dotted trace, the least legible thing on screen. The braid is
+// now continuous (1px steps, two-tone checker for the weave, a lit rim on the
+// top-left face per the look law's light) and the tip carries a glint while a
+// seat is inside the sim's own grab box — the affordance the dotted line never
+// gave. Draw-only: the sim, the grab box and the hash never see a pixel.
+export function drawVine (ctx, v, theta, riderY = null, glint = false) {
     const knot = '#2c4a22'
-    const sA = '#3f6b2f'; const sB = '#57903e'; const sLit = '#74ab52'
+    const sA = '#4a7a36'; const sB = '#66a349'; const sLit = '#8cc463'
     // overhang knob the vine roots in
     ctx.fillStyle = C.rockLo; ctx.fillRect(v.x - 5, v.y - 4, 10, 6)
     ctx.fillStyle = C.rock; ctx.fillRect(v.x - 4, v.y - 5, 8, 3)
@@ -2079,28 +2086,48 @@ export function drawVine (ctx, v, theta, riderY = null) {
         const th = theta * u * u           // whip: the tail swings widest
         const nx = v.x + Math.sin(th) * v.len * u
         const ny = v.y + Math.cos(th) * v.len * u
-        ctx.fillStyle = k % 2 ? sA : sB
-        const steps = Math.max(1, Math.round(Math.hypot(nx - px, ny - py) / 3))
+        // continuous braid: 1px steps, the checker IS the weave
+        const steps = Math.max(1, Math.round(Math.hypot(nx - px, ny - py)))
         for (let s = 1; s <= steps; s++) {
+            const bx = Math.round(px + ((nx - px) * s) / steps)
+            const by = Math.round(py + ((ny - py) * s) / steps)
             ctx.fillStyle = ((k + s) % 2) ? sA : sB
-            ctx.fillRect(Math.round(px + ((nx - px) * s) / steps), Math.round(py + ((ny - py) * s) / steps), 2, 2)
+            ctx.fillRect(bx, by, 2, 2)
+            if (s % 4 === 0) { ctx.fillStyle = sLit; ctx.fillRect(bx - 1, by - 1, 1, 1) }   // lit rim, top-left
         }
-        if (k === 4 || k === 6) {        // leaf pairs mid-strand
+        if (k === 3 || k === 5 || k === 7) {   // leaf pairs mid-strand
             ctx.fillStyle = sLit
             ctx.fillRect(Math.round(nx) - 3, Math.round(ny) - 1, 2, 2)
             ctx.fillRect(Math.round(nx) + 2, Math.round(ny) + 1, 2, 2)
+            ctx.fillStyle = sA
+            ctx.fillRect(Math.round(nx) - 2, Math.round(ny), 1, 1)
         }
         px = nx; py = ny
     }
-    // leaf-knot tip
-    ctx.fillStyle = knot; ctx.fillRect(Math.round(px) - 2, Math.round(py) - 2, 4, 4)
+    // leaf-knot tip — and the glint: a bright cross + halo while a seat stands
+    // inside CFG.vineGrabHW/VH of it (the index reads the sim's own box; the
+    // sim never sees this). The verb's affordance, on the object itself.
+    const tx = Math.round(px), ty = Math.round(py)
+    ctx.fillStyle = knot; ctx.fillRect(tx - 2, ty - 2, 4, 4)
     ctx.fillStyle = sLit
-    ctx.fillRect(Math.round(px) - 4, Math.round(py) - 1, 2, 2)
-    ctx.fillRect(Math.round(px) + 3, Math.round(py), 2, 2)
+    ctx.fillRect(tx - 4, ty - 1, 2, 2)
+    ctx.fillRect(tx + 3, ty, 2, 2)
+    if (glint) {
+        ctx.fillStyle = '#d8f0b8'
+        ctx.fillRect(tx - 1, ty - 4, 2, 2)   // cross sparkle over the knot
+        ctx.fillRect(tx - 1, ty + 3, 2, 2)
+        ctx.fillRect(tx - 5, ty - 1, 2, 2)
+        ctx.fillRect(tx + 4, ty - 1, 2, 2)
+        ctx.fillStyle = sLit
+        ctx.fillRect(tx - 3, ty - 3, 1, 1)   // halo pixels on the diagonals
+        ctx.fillRect(tx + 3, ty - 3, 1, 1)
+        ctx.fillRect(tx - 3, ty + 3, 1, 1)
+        ctx.fillRect(tx + 3, ty + 3, 1, 1)
+    }
     // rider stub: the vine tail runs to the hanging hand
     if (riderY != null) {
         ctx.fillStyle = sA
-        for (let yy = Math.round(py) + 2; yy < Math.round(riderY); yy += 2) ctx.fillRect(Math.round(px), yy, 2, 2)
+        for (let yy = Math.round(py) + 2; yy < Math.round(riderY); yy += 1) ctx.fillRect(Math.round(px), yy, 2, 2)
     }
 }
 

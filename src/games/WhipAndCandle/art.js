@@ -440,6 +440,22 @@ function buildBackground() {
 
     paintFloor(g)
 
+    // Firelight lands on the floor it lights (#13069 rung-7 pass): the wall's
+    // pools stopped at the masonry, so the walked band — the surface the eye
+    // lives on for the whole run — read as a void slab under a lit wall, the
+    // darkest mass in the frame directly under its two brightest points. The
+    // torches' own light now falls on the slabs: a warm core riding the lit
+    // lip, falloff across the first course and the lip's chips. A wash over
+    // the floor's own law, never a recolor — sunk tones stay sunk.
+    for (const tx of [30, 226]) {
+        const pool = g.createRadialGradient(tx, GROUND_Y + 2, 2, tx, GROUND_Y + 5, 30)
+        pool.addColorStop(0, 'rgba(248,168,0,0.20)')
+        pool.addColorStop(0.55, 'rgba(248,140,0,0.09)')
+        pool.addColorStop(1, 'rgba(248,140,0,0)')
+        g.fillStyle = pool
+        g.fillRect(tx - 30, GROUND_Y - 4, 60, 40)
+    }
+
     // the one-way ledge — corbelled stone shelf, weathered in the keep's own
     // language (#10088): the flat bands read as a dropped grey bar beside the
     // wall's chips and the floor's worn lip (ART.md bar 3 — texture, not flat
@@ -485,6 +501,29 @@ function buildBackground() {
         }
         g.fillStyle = STONE_D
         g.fillRect(x + 1, PLAT.y + 14, 4, 3)
+    }
+
+    // The ledge's cast shadow (#13073 gap 1): the shelf blocks the wall's
+    // ambient light, so the masonry beneath it must sink — without the shadow
+    // the corbelled teeth read as a grey comb stuck to the wall at play
+    // scale, the exact float the first pass left ranked. The right torch
+    // (226,120) is the shelf's nearest light by far, so the cast leans
+    // down-LEFT: a hard edge under the slab's drip, each corbel tooth
+    // shading the wall under its own drip a step left, over a soft
+    // occlusion gradient fading down the courses below. Cool shadow tone —
+    // the wall's own dark half, never black. Deterministic, drawn once.
+    const shTop = PLAT.y + 17
+    const occl = g.createLinearGradient(0, shTop, 0, shTop + 18)
+    occl.addColorStop(0, 'rgba(12,10,20,0.34)')
+    occl.addColorStop(0.55, 'rgba(12,10,20,0.14)')
+    occl.addColorStop(1, 'rgba(12,10,20,0)')
+    g.fillStyle = occl
+    g.fillRect(PLAT.l - 3, shTop, pw + 3, 18)
+    for (let x = PLAT.l + 6; x < PLAT.r - 4; x += 14) {
+        g.fillStyle = 'rgba(12,10,20,0.40)'       // the tooth's own shadow
+        g.fillRect(x - 1, shTop, 6, 3)
+        g.fillStyle = 'rgba(12,10,20,0.20)'
+        g.fillRect(x - 2, shTop + 3, 6, 3)
     }
 
     paintWallShadow(g)
