@@ -437,7 +437,18 @@ const DashGame = () => {
         // falloff. DIAMOND cells embed with paintEarth first, so the harvest row
         // sits IN the earth instead of glowing as a bright stripe across it.
         const paintEarth = (px, py, x, y) => {
-            ctx.fillStyle = '#8d5024'
+            // #13030 art pass: block-tone jitter inside the one earth family.
+            // The #11910 lattice gave every seam its hand-cut pair, but with one
+            // continuous base tone under it the blocks still sat a half-step
+            // apart nowhere — at play scale the field read as one wall with
+            // graph-paper lines on it. Now each cell's base sits on one of three
+            // close shades of the declared #8d5024 (hash once per cell), so
+            // adjacent masses sit a half-step apart and the quarry face reads as
+            // discrete packed-earth blocks. Settled #5159 rules hold: one earth
+            // family, dirt-family shades only, no strata, no two-tone camo — the
+            // jitter is a half-step, never a patch. Renderer only.
+            const bt = speck(x + 53, y + 29)
+            ctx.fillStyle = bt < 0.33 ? '#854a20' : bt < 0.66 ? '#8d5024' : '#95582b'
             ctx.fillRect(px, py, TS, TS)
             // #6529 art pass: grain that sits OFF the parity grid. The #5159
             // lattice fixed every speck to two parity positions, so at scale-1
@@ -497,11 +508,18 @@ const DashGame = () => {
             // sides of a joint agree on offset, wear and thickness.
             const seam = (a, b) => {
                 const j = jh(a, b)
+                // #13030 art pass: the pair carries weight at play scale. The
+                // #11910 weights (lip 0.12-0.36, bed 0.26-0.56) vanished into
+                // the base tone at ~32 px/cell — the lattice read as a faint
+                // line, not a hand-cut joint. Lip now 0.30-0.60, bed 0.44-0.78,
+                // and the 2px deep joint is a third of seams instead of a fifth,
+                // so every interior soil edge wears the declared dark bed / lit
+                // lip pair the look page names as the cave's silhouette.
                 return {
                     off: j < 0.3 ? 1 : 0,                        // 1px wobble off the seam
-                    lip: 0.12 + jh(a + 5, b + 11) * 0.24,        // lit-lip weight
-                    bed: 0.26 + jh(a + 9, b + 3) * 0.30,         // dark-bed weight
-                    deep: jh(a + 2, b + 7) < 0.20,               // 2px bed/lip
+                    lip: 0.30 + jh(a + 5, b + 11) * 0.30,        // lit-lip weight
+                    bed: 0.44 + jh(a + 9, b + 3) * 0.34,         // dark-bed weight
+                    deep: jh(a + 2, b + 7) < 0.34,               // 2px bed/lip
                     worn: jh(a + 13, b + 1) < 0.12,              // bed nearly gone
                 }
             }
