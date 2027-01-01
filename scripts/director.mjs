@@ -60,8 +60,8 @@ import { has, isOpenIssue, shelfOpen } from './lib/lanes.mjs';
 import {
     DIRECT_LOCK_MS, QUALITIES, checkSliceInvariants, dirWords, directorOf, norm, normArea, normalizeQuality,
     parsePlan, parseSliceMeta, passState, readFixtureIssues, readPlan, readSquadJson,
-    renderSliceMeta, slugify, sliceMetaErrors, storeRoot, writeFixtureIssues,
-    writePlan, writeSquadJson,
+    renderSliceMeta, slugify, sliceMetaErrors, storeRoot, withSliceLock,
+    writeFixtureIssues, writePlan, writeSquadJson,
 } from './lib/squadplan.mjs';
 // #8337: the saturation rule — pure store read (scores.jsonl + history
 // windows + verdict records), no gh, no writes.
@@ -385,28 +385,48 @@ function cmdSlice(flags) {
         body = `${body.trimEnd()}\n\n${renderSliceMeta(meta)}\n`;
     }
 
-    // The two invariants, at creation time (#7558 done-when).
-    const open = listSlices(game, { fixture, root });
-    const violations = checkSliceInvariants(open.concat([{ number: 'NEW', ...meta }]));
-    if (violations.length) {
+    // The two invariants, at creation time (#7558 done-when) — serialized
+    // (#13169): the whole read → check → create window holds the squad
+    // store's slice lock, so two overlapping filings can never both read a
+    // world without the other's slice; the second refuses with the normal
+    // invariant message, exactly like a filing one window later. The refusal
+    // RETURNS instead of exiting inside the window (one shape for the lock's
+    // finally), and a busy lock dies before anything is filed.
+    const label = `squad:${game}`;
+    let filed;
+    try {
+        filed = withSliceLock(root, () => {
+            const open = listSlices(game, { fixture, root });
+            // #13169's prove-red widens the window on demand — directorcheck's
+            // overlap case spawns two filings that must be inside it at once;
+            // unset in production.
+            const windowMs = Number(process.env.FORGE_SLICE_WINDOW_MS || 0);
+            if (windowMs > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, windowMs);
+            const violations = checkSliceInvariants(open.concat([{ number: 'NEW', ...meta }]));
+            if (violations.length) return { violations };
+            let number;
+            if (fixture) {
+                const store = readFixtureIssues(root);
+                number = store.next;
+                store.issues.push({ number, title, body, labels: [label], state: 'open' });
+                store.next += 1;
+                writeFixtureIssues(root, store);
+            } else {
+                if (!readSquadJson(root)) die('no squad.json — run `init` (or `dry-run`) first');
+                ghEnsureLabel(label);
+                number = ghCreateIssue({ title, body, labels: [label] });
+            }
+            return { number };
+        });
+    } catch (err) {
+        die(String((err && err.message) || err));
+    }
+    if (filed.violations) {
         console.error('slice refused — the invariants hold:');
-        for (const v of violations) console.error(`  ✗ ${v}`);
+        for (const v of filed.violations) console.error(`  ✗ ${v}`);
         process.exit(1);
     }
-
-    const label = `squad:${game}`;
-    let number;
-    if (fixture) {
-        const store = readFixtureIssues(root);
-        number = store.next;
-        store.issues.push({ number, title, body, labels: [label], state: 'open' });
-        store.next += 1;
-        writeFixtureIssues(root, store);
-    } else {
-        if (!readSquadJson(root)) die('no squad.json — run `init` (or `dry-run`) first');
-        ghEnsureLabel(label);
-        number = ghCreateIssue({ title, body, labels: [label] });
-    }
+    const number = filed.number;
     // #10461 fix 3: the empty-pass clock — a pass that files a slice is not
     // an empty pass. Best-effort: a store without squad.json (a fixture leg)
     // simply carries no stamp.

@@ -65,13 +65,19 @@
 //      untouched (the park's area stays taken), two open UNPARKED slices for
 //      one lane still refuse, and the live leg carries labels so a parked
 //      slice beside its lane's new slice does not fail the re-proof.
+//   15. #13169: the filing window is LOCKED — two overlapping `slice`
+//      filings for one lane (spawned together, window widened by
+//      FORGE_SLICE_WINDOW_MS so they are provably inside it at once) end with
+//      exactly one filed slice and one lane-invariant refusal, and the
+//      store's slice.lock is released; without the lock both would file.
 //
 // The fixture proofs run everywhere (CI-safe: no gh, no store needed). The
 // live proofs skip themselves when no store exists. Proven able to fail:
 // breaking `checkSliceInvariants`'s lane law turns 1 red — the session that
 // ships this check runs that mutation by hand and restores (LANES build
-// track, "prove it can fail once").
-import { execFileSync, spawnSync } from 'node:child_process';
+// track, "prove it can fail once"). Bypassing `withSliceLock` in cmdSlice
+// turns the #13169 overlap case red the same way.
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -94,6 +100,20 @@ const ok = (cond, what) => { if (!cond) fails.push(what); };
 // ---------- helpers ----------
 const run = (args, { cwd, env } = {}) => spawnSync(process.execPath, [DIRECTOR, ...args], {
     encoding: 'utf8', cwd: cwd || ROOT, env: { ...process.env, ...(env || {}) }, timeout: 60000,
+});
+
+// #13169: concurrent filings — spawnSync serializes the caller, so the
+// overlap case spawns both children and awaits them together.
+const runAsync = (args, { cwd, env } = {}) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [DIRECTOR, ...args], {
+        cwd: cwd || ROOT, env: { ...process.env, ...(env || {}) },
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    const timer = setTimeout(() => child.kill('SIGKILL'), 60000);
+    child.on('close', (status) => { clearTimeout(timer); resolve({ status, stdout, stderr }); });
 });
 
 const VALID_PLAN = `# SQUAD PLAN — TEST CITY
@@ -233,7 +253,7 @@ try {
     // segments: [pre, name1, body1, name2, body2, ...] — ANY function body
     // carrying a write call must be one of the store helpers, no skips: a
     // "pure" function that writes is exactly the violation to catch.
-    const STORE_WRITERS = new Set(['ensureStore', 'writeSquadJson', 'writePlan', 'writeFixtureIssues']);
+    const STORE_WRITERS = new Set(['ensureStore', 'writeSquadJson', 'writePlan', 'writeFixtureIssues', 'withSliceLock']);
     for (let i = 1; i < segments.length; i += 2) {
         const name = segments[i];
         const body = segments[i + 1] || '';
@@ -268,6 +288,36 @@ try {
     ok(s3.status === 0, `slice on a fresh area must file: ${s3.stdout}${s3.stderr}`);
     const s4 = run(['slice', '--game', 'test-city', '--lane', 'g', '--quality', 'park', '--area', 'LEVEL geometry', '--run', 'flat', '--title', 'SLICE TEST CITY: same area again', '--store', store, '--issues'], { cwd: sandbox });
     ok(s4.status !== 0 && /refused/.test(s4.stderr), `a second open slice on one area must be REFUSED (normalized), got status ${s4.status}: ${s4.stdout}${s4.stderr}`);
+
+    // 2b. #13169: two OVERLAPPING filings for one lane — the creation window
+    //     is serialized by the store's slice lock, so exactly one files and
+    //     the other refuses with the lane invariant: the overlapping pair
+    //     behaves like the sequential pair above, not like two filings.
+    //     FORGE_SLICE_WINDOW_MS widens the window so the two children are
+    //     provably inside it at once; without the lock both would file and
+    //     this case goes red (bypassed by hand at ship time, per the header).
+    const raceStore = mkdtempSync(join(tmpdir(), 'directorcheck-race-'));
+    try {
+        run(['init', '--game', 'race-city', '--replan-hours', '4', '--store', raceStore], { cwd: sandbox });
+        const filing = (lane, area, title) => runAsync(
+            ['slice', '--game', 'race-city', '--lane', lane, '--quality', 'camera', '--area', area, '--run', 'rail', '--title', title, '--store', raceStore, '--issues'],
+            { cwd: sandbox, env: { FORGE_SLICE_WINDOW_MS: '600' } });
+        const [ra, rb] = await Promise.all([
+            filing('e', 'camera-rig', 'SLICE RACE CITY: first filing'),
+            filing('e', 'level-geometry', 'SLICE RACE CITY: overlapping filing'),
+        ]);
+        const filedA = ra.status === 0 && /SLICE #\d+ filed/.test(ra.stdout);
+        const filedB = rb.status === 0 && /SLICE #\d+ filed/.test(rb.stdout);
+        ok(filedA !== filedB, `exactly one of the two overlapping filings must file, got A status ${ra.status} B status ${rb.status} — the slice lock must serialize the window (#13169)`);
+        const loser = filedA ? rb : ra;
+        ok(loser.status !== 0 && /refused/.test(loser.stderr) && /two open slices/.test(loser.stderr),
+            `the loser must refuse with the lane invariant, got status ${loser.status}: ${loser.stdout}${loser.stderr}`);
+        const fxB = readFixtureIssues(join(raceStore, 'race-city'));
+        ok(fxB.issues.length === 1, `the store must carry exactly one slice after the race, got ${fxB.issues.length}`);
+        ok(!existsSync(join(raceStore, 'race-city', 'slice.lock')), 'the slice lock must be released after the race (#13169)');
+    } finally {
+        rmSync(raceStore, { recursive: true, force: true });
+    }
 
     // 3b. behavioral: the pass completes, the sandbox tree is byte-identical,
     // and the store holds only its own files.
@@ -823,4 +873,4 @@ if (fails.length) {
     for (const f of fails) console.error(`  ✗ ${f}`);
     process.exit(1);
 }
-console.log('directorcheck: OK — #7558 done-whens proven (one slice per lane, one area per slice, no game-code change) + #7806 (one hat at a time, pulse reports both states) + #8295 (shelf rule, wait stamp, daily sheet) + #8353 (PR-shaped items are not slices) + #8360 (OBJECT-shaped labels list) + #8868 (the sheet picture-host chain: gist → forge-telemetry → text-only) + #11272 (a parked slice leaves the lane hold; its area stays taken)');
+console.log('directorcheck: OK — #7558 done-whens proven (one slice per lane, one area per slice, no game-code change) + #7806 (one hat at a time, pulse reports both states) + #8295 (shelf rule, wait stamp, daily sheet) + #8353 (PR-shaped items are not slices) + #8360 (OBJECT-shaped labels list) + #8868 (the sheet picture-host chain: gist → forge-telemetry → text-only) + #11272 (a parked slice leaves the lane hold; its area stays taken) + #13169 (the filing window is locked: overlapping filings refuse)');
