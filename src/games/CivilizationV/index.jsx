@@ -165,6 +165,10 @@ const CivilizationVGame = () => {
                     grazed = e
                 }
                 else if (e.type === 'siege' && known(e.at[0], e.at[1])) { spawnImpact(view, gs, e.at[0], e.at[1], true); shake.v = 5; audioController.playNoise(0.08, 0.06) }
+                else if (e.type === 'plunder') {   // #13232: a barb band plunders a city it cannot take — the gold loss is felt, the walls hold
+                    if (known(e.at[0], e.at[1])) { spawnImpact(view, gs, e.at[0], e.at[1], true); shake.v = Math.max(shake.v, 4); audioController.playNoise(0.09, 0.06) }
+                    if (e.civ === 0) { say(`BARBARIANS PLUNDER ${gs.cities[e.city].name.toUpperCase()} — ${e.gold} GOLD STOLEN · THE WALLS HOLD`); audioController.playSweep(220, 90, 0.5, 'sawtooth', 0.1) }
+                }
                 else if (e.type === 'raid' && known(e.at[0], e.at[1])) { spawnImpact(view, gs, e.at[0], e.at[1], true); audioController.playNoise(0.06, 0.05) }
                 else if (e.type === 'kill') {
                     if (known(e.at[0], e.at[1])) spawnImpact(view, gs, e.at[0], e.at[1], true)
