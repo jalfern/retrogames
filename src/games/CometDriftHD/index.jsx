@@ -1024,6 +1024,20 @@ export default function CometDriftHD() {
         // landing ~6 ticks deep reads the same real shake below any fixed
         // gate (measured on one M5 machine: 4.8 portrait vs 2.3 landscape).
         let shakePeak = 0
+        // #12953: peak-hold witness for the camera's wall-band law — the eye's
+        // held worst excursion past the skirt (px outside wallLatAt), measured
+        // against the track vertex the clamp associated with the eye THIS tick
+        // (nCam.i), held from the last seat/spin reset. The browser gate grades
+        // THIS, not a per-frame re-projection of the final camera: re-projecting
+        // the post-clamp eye through the kart hint lands the fresh nearest one
+        // vertex into a narrowing band (wallLat 300 -> 294 -> 274 on the spin's
+        // worst stretch) and reads 26.3px where the clamp's own law pins at
+        // 20.3 — the flake was the second re-projection, not the law, and it
+        // was pace-dependent (M5 Studio 1 hit the narrow vertex and failed, M3
+        // Studio 2 always read 20.3, same tree). Clamped frames read exactly
+        // 20 (the rebuild lands the eye at camCap on this vertex's normal);
+        // unclamped the orbit reads ~104 -> the gate's RED (--mutate-cwall).
+        let wallPeak = 0
         // #1690: LINK chain callout state (set from the sim's link event)
         // #8535: every payer counts — the field's chain pays get their own
         // sky-band readout; the twin names each pay, and unnamed the hunt is
@@ -1663,6 +1677,24 @@ export default function CometDriftHD() {
                 camera.position.y += (jit(g.tick * 2.7) - 0.5) * s * 0.7
                 shake *= 0.86
                 if (shake < 0.05) shake = 0
+            }
+            // #12953: the wall-band peak-hold — grade the eye against the SAME
+            // track vertex the clamp associated with it this tick (nCam.i), in
+            // the same normal frame nearest() measures lat in. The clamp's
+            // rebuild lands the eye at exactly camCap on this vertex's normal
+            // when it fires, so a clamped frame reads exactly 20 and the held
+            // peak is pace-invariant: no second re-projection, no neighbour
+            // vertex, no band step (the #12953 flake). Placement is after the
+            // shake block on purpose — the witness is the FINAL eye position,
+            // the same quantity the browser gate used to sample per frame.
+            // Outside the clamped branch on purpose too: --mutate-cwall kills
+            // the rebuild, and this hold must still see the raw orbit (~104px).
+            {
+                const wSide = nCam.lat >= 0 ? 1 : -1
+                const wP = TRACK.pts[nCam.i]
+                const wLat = (camera.position.x / S - wP.x) * -Math.sin(wP.a) + (camera.position.z / S - wP.y) * Math.cos(wP.a)
+                const wOut = Math.abs(wLat) - wallLatAt(nCam.i, wSide)
+                if (wOut > wallPeak) wallPeak = wOut
             }
             // #8285: the near-camera law — a trackside prop whose footprint
             // circle contains the chase camera plus the margin is hidden this
@@ -3871,14 +3903,14 @@ export default function CometDriftHD() {
                     // pinned so the tick's camera is exactly (cx, cz)
                     k.x = sx; k.y = sy; k.a = p.a; k.v = 0; k.spinT = 0; k.boostT = 0
                     k.hint = j; k.idx = j
-                    camA = p.a; fovK = 0; crestK = 0; dipK = 0; shake = 0; shakePeak = 0
+                    camA = p.a; fovK = 0; crestK = 0; dipK = 0; shake = 0; shakePeak = 0; wallPeak = 0
                     return { ok: true, id: e.id, off: e.off, side: e.side, seat: [Math.round(sx), Math.round(sy)], cam: [Math.round(cx), Math.round(cz)], wallLat: Math.round(wallLatAt(j, e.side)) }
                 }
                 return { ok: false, tried }
             },
             fx: () => {
                 const P = g.karts[0]
-                return { sparks: sparks.aliveCount, dust: dust.aliveCount, streaks: streaks.aliveCount, driftT: P.driftT, charge: Math.round(P.charge), boostT: P.boostT, spinT: P.spinT, shake: Math.round(shake * 10) / 10, shakePeak: Math.round(shakePeak * 10) / 10, v: P.v }
+                return { sparks: sparks.aliveCount, dust: dust.aliveCount, streaks: streaks.aliveCount, driftT: P.driftT, charge: Math.round(P.charge), boostT: P.boostT, spinT: P.spinT, shake: Math.round(shake * 10) / 10, shakePeak: Math.round(shakePeak * 10) / 10, wallPeak: Math.round(wallPeak * 10) / 10, v: P.v }
             },
             fxChain: () => ({ mode: chainMode, pipeline: !!post, bloom: bloomGain.value, radial: Math.round(radialAmt.value * 1000) / 1000, backend: backendName }),
             bloom2d: () => ({ mode: chainMode, on: BLOOM2D_ON && chainMode === 'bloom-2d', discs: bloomDiscsLast, frames: bloomFrames, minLuma: BLOOM2D_MIN_LUMA,
@@ -3937,7 +3969,11 @@ export default function CometDriftHD() {
                 const v = kartMeshes[0].m.userData.view
                 return !!(v && v.getObjectByName && v.getObjectByName('DuneBuggy'))
             },
-            forceSpin: () => { g.karts[0].spinT = 90; return g.karts[0].spinT },
+            // #12953: the wall-band gate's window opens HERE — wallPeak is the
+            // eye's excursion hold and resets with it (the silent spin fires no
+            // shake, so shakePeak stays untouched; the two holds are separate
+            // witnesses with separate windows).
+            forceSpin: () => { wallPeak = 0; g.karts[0].spinT = 90; return g.karts[0].spinT },
             // #9866: the deterministic run-off seat — park the player kart on
             // the sand side of the wall law past the sim's lateral clamp (lat =
             // wallLatAt - 1: sand clamps nothing, and 219 > clampPx + 2 fires
@@ -3967,7 +4003,7 @@ export default function CometDriftHD() {
                         // pinned so the tick's camera is exactly the seat pose
                         k.x = sx; k.y = sy; k.a = p.a; k.v = 0; k.spinT = 0; k.boostT = 0
                         k.hint = i; k.idx = i; k.wpress = 0
-                        camA = p.a; fovK = 0; crestK = 0; dipK = 0; camLift = 0; shake = 0; shakePeak = 0
+                        camA = p.a; fovK = 0; crestK = 0; dipK = 0; camLift = 0; shake = 0; shakePeak = 0; wallPeak = 0
                         return { ok: true, i, side, lat: Math.round(lat), wallLat: Math.round(wl), seat: [Math.round(sx), Math.round(sy)] }
                     }
                 }
@@ -4003,7 +4039,7 @@ export default function CometDriftHD() {
                 const p = TRACK.pts[j]
                 k.x = pose.x; k.y = pose.y; k.a = pose.a; k.v = 0; k.spinT = 0; k.boostT = 0
                 k.hint = j; k.idx = j; k.wpress = 0
-                camA = pose.a; fovK = 0; crestK = 0; dipK = 0; camLift = 0; shake = 0; shakePeak = 0
+                camA = pose.a; fovK = 0; crestK = 0; dipK = 0; camLift = 0; shake = 0; shakePeak = 0; wallPeak = 0
                 const n = surfaceAt(pose.x, pose.y, j)
                 return { ok: true, which, i: j, seat: [Math.round(pose.x), Math.round(pose.y)], surf: n.surf, trackA: Math.round(p.a * 100) / 100 }
             },
@@ -4013,7 +4049,7 @@ export default function CometDriftHD() {
             // real path, not forceSpin's silent spinT.
             // #12885: the peak-hold window opens HERE — the held peak belongs
             // to the spin this call fires, never a previous one's leftover.
-            spinNow: () => { shakePeak = 0; spin(g.karts[0], g, 'repro', null); return g.karts[0].spinT },
+            spinNow: () => { shakePeak = 0; wallPeak = 0; spin(g.karts[0], g, 'repro', null); return g.karts[0].spinT },
             kartWorld: () => {
                 const m = kartMeshes[0].m
                 return { pos: [m.position.x.toFixed(2), m.position.y.toFixed(2), m.position.z.toFixed(2)],

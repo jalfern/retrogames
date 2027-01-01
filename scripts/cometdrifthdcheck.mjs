@@ -4068,11 +4068,13 @@ if (!SKIP_BROWSER) {
             const T = window.__cometHDTest
             T.forceSpin()
             const cams = []
+            const peaks = []
             for (let n = 0; n < 110; n++) {
                 await new Promise((r) => requestAnimationFrame(r))
-                cams.push({ cam: T.kartWorld().cam, hint: T.game().karts[0].hint })
+                cams.push(T.kartWorld().cam)
+                peaks.push(T.fx().wallPeak)
             }
-            return cams
+            return { cams, peaks }
         })
         // the spin must actually SWING the camera: without the swing the skirt
         // reading below passes vacuously (a camera that never leaves the band
@@ -4081,32 +4083,36 @@ if (!SKIP_BROWSER) {
         // Measured: the seated spin orbits the stationary kart at ~93px/frame;
         // a frozen page or a non-spinning kart reads ~0.
         let moved = 0
-        for (let n = 1; n < spinCam.length; n++) {
-            moved = Math.max(moved, Math.hypot((spinCam[n].cam[0] - spinCam[n - 1].cam[0]) * 60, (spinCam[n].cam[2] - spinCam[n - 1].cam[2]) * 60))
+        for (let n = 1; n < spinCam.cams.length; n++) {
+            moved = Math.max(moved, Math.hypot((spinCam.cams[n][0] - spinCam.cams[n - 1][0]) * 60, (spinCam.cams[n][2] - spinCam.cams[n - 1][2]) * 60))
         }
-        ok(moved > 5, `the wall-band spin actually swings the camera (${moved.toFixed(0)}px of travel in the worst frame across ${spinCam.length} samples — a still camera would read 0)`)
-        // Reading against the band the game itself associates with the camera
-        // (its hint point): the clamp's own law, verified live through the
-        // rebuild and the rAF cadence. The node-side TRACK MUST be on the
-        // course the page runs — re-projecting a sandbank camera against
-        // another course's bands reads noise (the gate's first draft measured
-        // 1.3px against gulch while the true sandbank reading was 20.3px).
-        // Measured: the clamp fires on 26/110 frames and pins the eye at the
-        // skirt (readings 19.8-20.3); a GLOBAL re-projection over-reads to
-        // ~34px where neighbouring points' bands narrow (wallLat 300 -> 256)
-        // — that is the map, not the law. Unclamped the spin reads ~104px.
-        selectCourse('sandbank')
-        let worstOut = -Infinity
-        for (const f of spinCam) {
-            const n = TRACK.nearest(f.cam[0] * 60, f.cam[2] * 60, f.hint)
-            worstOut = Math.max(worstOut, Math.abs(n.lat) - wallLatAt(n.i, n.lat >= 0 ? 1 : -1))
-        }
+        ok(moved > 5, `the wall-band spin actually swings the camera (${moved.toFixed(0)}px of travel in the worst frame across ${spinCam.cams.length} samples — a still camera would read 0)`)
+        // #12953: the skirt reading is the game's OWN held peak (wallPeak) —
+        // the eye's excursion past the skirt measured against the SAME track
+        // vertex the clamp associated with it this tick (nCam.i), held from
+        // forceSpin. The old node-side re-projection flaked: re-projecting the
+        // post-clamp camera through the kart hint lands the fresh nearest one
+        // vertex into a narrowing band on this stretch (wallLat 300 -> 294 ->
+        // 274 -> 256) and reads 26.3px where the clamp's own law pins at 20.3
+        // — the read depended on the sampling phase (M5 Studio 1 hit the
+        // narrow vertex and failed; M3 Studio 2 always read 20.3, same tree).
+        // The held peak removes the second re-projection entirely: the eye is
+        // graded against the association the clamp rebuilt it from, every
+        // frame, in-run. Clamped frames read exactly 20 (the rebuild lands the
+        // eye at camCap on the vertex's normal); --mutate-cwall (clamp dead)
+        // reads the raw ~104px orbit -> RED.
+        const worstOut = Math.max(...spinCam.peaks)
+        // tolerance 6 over the 20px skirt (26): the held peak IS the clamp's
+        // own quantity (camCap - wallLatAt = 20 exactly on clamped frames); the
+        // margin covers the along-track rebuild offset's vertex drift and any
+        // shake jitter on a non-silent spin. The seat gate above is the other
+        // half: it passes only if the clamp leaves the 12.7px-out seat pose
+        // untouched.
+        ok(worstOut <= 26, `through the wall-side spin the eye never leaves the terrain ring by more than the skirt (held worst ${worstOut.toFixed(1)}px outside wallLatAt over ${spinCam.cams.length} frames)`)
+        // node-side TRACK restore idiom — the gate reads no node-side geometry
+        // any more (the held peak is the game's own), but the post-gate state
+        // stays what it was for whatever runs next.
         selectCourse('gulch')
-        // tolerance 6 over the 20px skirt (26): the hint reading pins at the
-        // skirt to within ±0.3px in-run; the margin covers hint drift between
-        // runs. The seat gate above is the other half: it passes only if the
-        // clamp leaves the 12.7px-out seat pose untouched.
-        ok(worstOut <= 26, `through the wall-side spin the eye never leaves the terrain ring by more than the skirt (worst ${worstOut.toFixed(1)}px outside wallLatAt over ${spinCam.length} frames)`)
     } finally {
         await browser.close()
     }
