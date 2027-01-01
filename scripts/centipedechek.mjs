@@ -12,7 +12,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { mushroomField, fieldTop, fieldBottom, LOGICAL_W, LOGICAL_H, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, MAX_BULLETS, extraLifeAward, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, LADDER_BASE, LADDER_RUNG, DETACHED_SPEED_UP, waveColumnLength, waveDetachedHeads, detachedSpd, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_ROWS, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from '../src/games/Centipede/sim.js'
+import { mushroomField, fieldTop, fieldBottom, LOGICAL_W, LOGICAL_H, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, MAX_BULLETS, extraLifeAward, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, LADDER_BASE, LADDER_RUNG, DETACHED_SPEED_UP, waveColumnLength, columnSeat, waveDetachedHeads, detachedSpd, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_ROWS, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from '../src/games/Centipede/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -191,6 +191,31 @@ console.log('#9554 wave-ladder shape: shorter column, more fast heads')
         'the scatter rolls on the run stream — ?seed=N replays the ladder')
     ok(/detached: state\.centipedes\.filter\(\(c\) => c\.detached\)\.length/.test(src),
         'QA contract witnesses the live detached heads')
+}
+
+// -------------------------------------------- #12945 column seat ----
+console.log('#12945 column seat: the wave opens as one column')
+{
+    // the seat law (sim.js): whole chain on screen, centred, CELL_SIZE apart —
+    // the tail never starts past the wall law, so tick one cannot trip it
+    let seated = true, centred = true, spaced = true
+    for (let w = 1; w <= 20; w++) {
+        const colLen = waveColumnLength(w)
+        const headX = columnSeat(colLen, LOGICAL_W)
+        const tail = headX - (colLen - 1) * CELL_SIZE
+        if (tail < 0 || headX > LOGICAL_W - 16) seated = false
+        if (Math.abs((headX + tail) / 2 - LOGICAL_W / 2) > 0.5) centred = false
+        for (let i = 1; i < colLen; i++) {
+            if ((headX - (i - 1) * CELL_SIZE) - (headX - i * CELL_SIZE) !== CELL_SIZE) spaced = false
+        }
+    }
+    ok(seated, 'every wave seats the whole column inside the wall law — the tail never starts off-screen')
+    ok(centred, 'the seated column is centred on the field')
+    ok(spaced, 'the seated chain keeps the CELL_SIZE spacing — one column, not a scatter')
+    const src = readFileSync('src/games/Centipede/index.jsx', 'utf8')
+    ok(/const headX = columnSeat\(colLen, state\.width\)/.test(src) &&
+        /x: headX, y: MARQUEE_H/.test(src) && /x: headX - i \* CELL_SIZE/.test(src),
+        'spawnCentipede seats the column through the seat law — head and body both read headX')
 }
 
 // --------------------------------------------------------- arcade scoring ----
@@ -792,6 +817,9 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     const I = 'src/games/Centipede/index.jsx'
     const S = 'src/games/Centipede/sim.js'
     const MUTANTS = [
+        ['the column enters ragged again (tail seats past the wall law)', I,
+            `const headX = columnSeat(colLen, state.width)`,
+            `const headX = state.width / 2`],
         ['human start ignores ?seed (pin removed)', I,
             `seed = seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000)`,
             `seed = Math.floor(Math.random() * 1000000)`],

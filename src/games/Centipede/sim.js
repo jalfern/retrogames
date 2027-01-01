@@ -255,6 +255,17 @@ export const DETACHED_SPEED_UP = 1.5  // detached heads race this far over the c
 // The column sheds one segment per wave and snaps back to full length after
 // LADDER_RUNG waves: wave 1 seats the whole 10, wave 10 seats a lone head.
 export const waveColumnLength = (wave) => LADDER_BASE - ((wave - 1) % LADDER_RUNG)
+// #12945 — the column seat law: the wave opens as ONE column. The head leads
+// and the chain trails CELL_SIZE behind it, so the seat centres the whole
+// chain on the field and clamps it inside the wall law (the segment body is
+// 16 wide: x may not pass width-16). The ragged opening this replaces seated
+// the head at width/2 with the body trailing off-screen — the tail started
+// past x=0 and tripped the bounce law on tick one: a row down and heading
+// back out before the wave began. Dice-free: pure function of the column.
+export const columnSeat = (colLen, width) => {
+    const span = (colLen - 1) * CELL_SIZE
+    return Math.min(width - 16 - 4, Math.max(span + 4, width / 2 + span / 2))
+}
 // One detached head joins per wave, in lockstep with the shortening — wave 1
 // none, wave 10 nine. Column + detached always sums to LADDER_BASE.
 export const waveDetachedHeads = (wave) => (wave - 1) % LADDER_RUNG
