@@ -26,10 +26,11 @@
 // that tick. Contra has no second lens (grind-city's ?judgecam is a
 // grind-city art choice), so this is a SINGLE-CAMERA recording: recordingCamSplit
 // answers false and the verdict says the camera was not split — honest, and the
-// contract accepts it (#7941). A run whose area this head cannot drive (bridge,
-// hull until their slice's PR adds the driver leg) is SKIPPED with a note, never
-// fabricated — the slice meta's own law: until the recording carries it, the
-// critic judges the standard legs at the low bar (#8522 item 1).
+// contract accepts it (#7941). A run whose area this head cannot drive is
+// SKIPPED with a note, never fabricated — the slice meta's own law: until the
+// recording carries it, the critic judges the standard legs at the low bar
+// (#8522 item 1). Both named areas now carry their driver leg at main: hull
+// warps straight in (#12993), the bridge stages at the west bank (#12992).
 //
 // Exit: 0 recorded (or honestly skipped every selected run) — 2 usage — 3 no
 // free port — 4 dev server never came up.
@@ -48,18 +49,22 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // The runs the squad names + the stage-area baselines. seed 7 is the law
 // (grindbaseline's seed, the recorder's fixed start). `warp` is the area the
 // run stands in (null = the jungle from the drop); `setup` rides into
-// __contraTest.setup so a run can stage its area (the hangar's sortie layer).
-// `area` is what the warp-take check reads back: a warp took when the phase
-// became the area's own (falls/boss today; a slice's warp sets the phase it
-// names — bridge/hull until #12992/#12993 add them).
+// __contraTest.setup so a run can stage its area (the hangar's sortie layer,
+// the bridge's west bank). `area` is what the warp-take check reads back: a
+// warp took when the phase became the area's own (falls/boss/hull — #12993's
+// warpHull sets phase 'hull'). The bridge (#12992) is a jungle chase BY
+// DESIGN — its phase stays 'jungle', the fuse lighting under the runner's
+// feet — so bridge-run carries no warp: the bridgeHere hook (the driver leg
+// contracheck's own bridge legs drive) stands the hero at the west bank and
+// the chase runs from there. #13039.
 const RUNS = [
     { id: 'jungle-run', area: 'jungle', seed: 7, ticks: 1000, warp: null, feature: 'the jungle stage from the drop — the standard leg every slice is judged against' },
     { id: 'falls-run', area: 'falls', seed: 7, ticks: 1000, warp: 'falls', feature: 'the waterfall canyon — the second stage area' },
     { id: 'boss-run', area: 'boss', seed: 7, ticks: 1200, warp: 'boss', feature: 'the boss gate — the standard boss leg' },
     { id: 'roster-run', area: 'boss', seed: 7, ticks: 1200, warp: 'boss', feature: 'the boss roster (#12995) answers at the boss moment — this head records it on the standard boss leg' },
     { id: 'hangar-run', area: 'hangar', seed: 7, ticks: 1200, warp: 'boss', setup: { sortieNow: true }, feature: 'the hangar sortie layer (#2917) — a gunship hull stood at the parapet' },
-    { id: 'bridge-run', area: 'bridge', seed: 7, ticks: 1000, warp: 'bridge', feature: 'the bridge (#12992) — recorded once the slice\'s PR adds the driver leg' },
-    { id: 'hull-run', area: 'hull', seed: 7, ticks: 1000, warp: 'hull', feature: 'the alien hull (#12993) — recorded once the slice\'s PR adds the driver leg' },
+    { id: 'bridge-run', area: 'bridge', seed: 7, ticks: 1000, warp: null, setup: { bridgeHere: true }, feature: 'the bridge (#12992) — the west-bank staging lights the fuse and the chase fires section by section behind the runner' },
+    { id: 'hull-run', area: 'hull', seed: 7, ticks: 1000, warp: 'hull', feature: 'the alien hull (#12993) — the breach interior, warped straight in' },
 ]
 
 // 12 marks per run — one 4x3 contact sheet's worth, evenly spaced.
