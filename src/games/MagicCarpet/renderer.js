@@ -622,6 +622,18 @@ void main(){
     float detC = vnoise(vWorld.xz * 15.0 + 61.3);
     float detD = vnoise(vWorld.xz * 26.0 + 27.9);
     tex *= 1.0 + ((detC - 0.5) * 0.55 + (detD - 0.5) * 0.4) * 0.30 * cw;
+    // ART pass (#13075 gap #1): the flight band (60-250u) — the hills a flight
+    // actually looks at — carried only sub-perceptual modulation after the
+    // distance fades (detM/detA/detB land at ±0.06-0.08 by 150u, and the bend
+    // octaves bend normals on slopes that gentle hills barely have), so the
+    // dominant surface of every play frame read as one matte green mass. One
+    // isotropic tuft octave (~1.1u cells, ~7px at 150u) on a flight-band fade:
+    // grass clumping that survives to the horizon band's edge. Isotropic on
+    // purpose — #9316's lesson is that directional stretch combs the world.
+    // Gated to the grass band so sand/rock/snow/sea keep their own materials.
+    // Draw-side only; the sim never sees it.
+    float tuft = vnoise(vWorld.xz * 0.9 + 57.1);
+    tex *= 1.0 + (tuft - 0.5) * 0.26 * grassT * exp(-vDist * 0.0020);
     land = land * tex;
     vec3 col = land * diff * mix(vec3(1.0), uSunCol, 0.25);
     vec3 V = normalize(uCamPos - vWorld);
