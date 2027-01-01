@@ -29,6 +29,35 @@ function softSprite(inner = 'rgba(255,255,255,0.95)') {
     return t
 }
 
+// ── rain streak (#13215 gap 2): the storm shaft's THREE.Points had no map, so
+// every drop rendered as an axis-aligned square — inside the cell the shaft
+// read as confetti, not weather. This canvas draws ONE falling streak: bright
+// head on top, feathered tail below (the sim drops straight down, so the blur
+// points up), soft edges so overlapping drops blend into a shaft instead of
+// stacking hard pixels. Art only — the sim never sees a sprite.
+function rainStreakSprite() {
+    const c = document.createElement('canvas')
+    c.width = c.height = 64
+    const x = c.getContext('2d')
+    x.lineCap = 'round'
+    x.strokeStyle = 'rgba(255,255,255,0.16)' // outer glow, widest + faintest
+    x.lineWidth = 9
+    x.beginPath(); x.moveTo(32, 10); x.lineTo(32, 50); x.stroke()
+    x.strokeStyle = 'rgba(255,255,255,0.38)' // mid feather
+    x.lineWidth = 5
+    x.beginPath(); x.moveTo(32, 8); x.lineTo(32, 55); x.stroke()
+    const g = x.createLinearGradient(0, 4, 0, 60) // bright core, head→tail fade
+    g.addColorStop(0, 'rgba(255,255,255,0.95)')
+    g.addColorStop(0.45, 'rgba(255,255,255,0.6)')
+    g.addColorStop(1, 'rgba(255,255,255,0)')
+    x.strokeStyle = g
+    x.lineWidth = 2.5
+    x.beginPath(); x.moveTo(32, 5); x.lineTo(32, 59); x.stroke()
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    return t
+}
+
 // ── cumulus billboards (#13215 rung-7 pass): the old single radial-gradient
 // puff read as lens smudges in every sky frame — one soft blob carries no
 // cloud structure. These canvases build a cumulus silhouette from overlapping
@@ -696,7 +725,10 @@ void main(){
     }
     const rainGeo = new THREE.BufferGeometry()
     rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3))
-    const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xa8c4e4, size: lite ? 2.4 : 1.8, transparent: true, opacity: 0.55, depthWrite: false }))
+    // gap 2 (#13215): map the points to the streak sprite — bare points are
+    // squares. Size grows because only the streak's core (~1/12 of the point's
+    // width) carries ink; the old 1.8-unit squares read as confetti.
+    const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xa8c4e4, map: rainStreakSprite(), size: lite ? 5 : 7, transparent: true, opacity: 0.6, depthWrite: false }))
     stormCell.add(rain)
     // #3362 item 1 — the attract orbit sweeps past the cell's west edge at
     // ~80 m, so the painted shafts engulfed the title card on east frames.
