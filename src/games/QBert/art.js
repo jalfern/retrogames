@@ -15,7 +15,10 @@ export const PAL = {
     // ball's — the size gap is how the player reads "this one is Coily"
     // before it ever hatches (#7294 scout).
     coilyBall: '#a828c8', coilyBallHi: '#d878f8',
-    ugg: '#58d8f8', wrongway: '#f85858', slick: '#202870',
+    // Ugg & Wrongway: the cabinet's purple oddballs (#13097 scout r2) — Ugg
+    // the snouted one, Wrongway the big-eyed one that travels upside down;
+    // both hop the row on their own gravity (sim.js RUN_GRAV)
+    ugg: '#a828c8', wrongway: '#a828c8', runnerHi: '#d878f8', runnerDark: '#601878', slick: '#202870',
     // the bonus-stage green-field (#6941): a two-green checker plate with a
     // rim, and nine critter colors that all pop against it (no green critter)
     fieldB: '#00ac00', fieldLine: '#006800',
@@ -475,20 +478,47 @@ export function coilySprite(frame) {
     })
 }
 
+// Ugg & Wrongway: the cabinet's purple oddballs (#13097 scout r2). Ugg is the
+// snouted one (arcade-history), Wrongway the big-eyed one that travels upside
+// down (Museum of the Game) — both hop the row on their own gravity (sim.js
+// RUN_GRAV), so frame 0 is the rising stretch (tall body, feet tucked) and
+// frame 1 the falling brace (wide body, feet splayed). 16x16 with the feet on
+// the last row: the field critter's own convention.
+export const RUNNER_W = 16, RUNNER_H = 16
 export function runnerSprite(kind, frame) {
     const c = kind === 'ugg' ? PAL.ugg : PAL.wrongway
-    return sprite(`run-${kind}-${frame}`, 22, 12, (g) => {
-        px(g, 0, 4, 22, 5, c)
-        px(g, 2, 3, 18, 1, shade(c, 1.4))
-        px(g, 0, 9, 22, 1, shade(c, 0.55))
-        const fx = kind === 'ugg' ? 17 : 1
-        px(g, fx, 2, 4, 4, c)
-        px(g, fx + 1, 3, 1, 1, '#101010')
-        // legs shuffle
-        const lo = frame % 2
-        px(g, 3 + lo * 2, 9, 2, 2, shade(c, 0.55))
-        px(g, 9 - lo * 2, 9, 2, 2, shade(c, 0.55))
-        px(g, 15 + lo * 2, 9, 2, 2, shade(c, 0.55))
+    return sprite(`run-${kind}-${frame}`, RUNNER_W, RUNNER_H, (g) => {
+        const air = frame === 0
+        const top = air ? 2 : 3            // rising: the body reaches higher
+        const bw = air ? 10 : 12           // rising: narrow; falling: squashed wide
+        const bx = air ? 3 : 2
+        const bh = air ? 11 : 10
+        // feet: tucked under the body while rising, splayed on the brace
+        if (air) { px(g, 5, 13, 2, 3, PAL.runnerDark); px(g, 9, 13, 2, 3, PAL.runnerDark) }
+        else { px(g, 3, 13, 3, 3, PAL.runnerDark); px(g, 10, 13, 3, 3, PAL.runnerDark) }
+        // round ball body: a core plus a wider middle row-pair (critter language)
+        px(g, bx + 1, top, bw - 2, bh, c)
+        px(g, bx, top + 2, bw, bh - 4, c)
+        // belly sheen + head cap light (the cube-top highlight language)
+        px(g, bx + 2, top + 5, bw - 4, 3, 'rgba(255,255,255,0.16)')
+        px(g, bx + 2, top, bw - 4, 1, 'rgba(255,255,255,0.35)')
+        if (kind === 'ugg') {
+            // snout: a pale muzzle with two nostrils, small eyes above it
+            px(g, 9, top + 3, 5, 4, PAL.runnerHi)
+            px(g, 10, top + 4, 1, 1, '#101010'); px(g, 12, top + 4, 1, 1, '#101010')
+            px(g, 4, top + 2, 2, 2, '#f8f8f8'); px(g, 7, top + 2, 2, 2, '#f8f8f8')
+            px(g, 5, top + 3, 1, 1, '#101010'); px(g, 8, top + 3, 1, 1, '#101010')
+        } else {
+            // Wrongway travels upside down: big eyes low in the body, sharp
+            // teeth along the top where his mouth points
+            px(g, 3, top + 4, 4, 4, '#f8f8f8'); px(g, 9, top + 4, 4, 4, '#f8f8f8')
+            px(g, 4, top + 5, 2, 2, '#101010'); px(g, 10, top + 5, 2, 2, '#101010')
+            px(g, 3, top, 2, 2, '#f8f8f8'); px(g, 6, top, 2, 2, '#f8f8f8')
+            px(g, 9, top, 2, 2, '#f8f8f8'); px(g, 12, top, 2, 2, '#f8f8f8')
+        }
+        // stub antenna with a bright tip — the field critter's own signature
+        px(g, 7, top - 1, 2, 2, c)
+        px(g, 7, top - 2, 2, 1, '#f8f8f8')
     })
 }
 

@@ -478,20 +478,27 @@ export function bonusStage(ctx, _w, _h) {
     ctx.fillRect(BONUS_FIELD.x - 8, VAULT_FLOOR_Y + 1, fw + 16, 10)
 }
 
-// obsidian shard + mint glint (ugg) / orchid glint (wrongway).
+// obsidian shard + mint glint (ugg) / orchid glint (wrongway). Same 16x16
+// foot-line convention as the classic runner (#13097): frame 0 rises tall with
+// feet tucked, frame 1 braces wide — the shell anchors both skins identically.
 export function runnerSprite(kind, frame) {
     const glint = kind === 'ugg' ? REIMAGINED_PAL.mint : '#e88aff'
-    return sprite(`shard-${kind}-${frame}`, 22, 12, (g) => {
-        px(g, 0, 4, 22, 5, REIMAGINED_PAL.obsidian)   // the shard body
-        px(g, 2, 3, 18, 1, REIMAGINED_PAL.obsidianHi) // top highlight
-        px(g, 0, 9, 22, 1, REIMAGINED_PAL.obsidianDk) // the sharp underside
-        const fx = kind === 'ugg' ? 17 : 1
-        px(g, fx, 2, 4, 4, REIMAGINED_PAL.obsidianHi)
-        px(g, fx + 1, 3, 1, 1, glint)                 // the glint
-        const lo = frame % 2
-        px(g, 3 + lo * 2, 9, 2, 2, REIMAGINED_PAL.obsidianDk)
-        px(g, 9 - lo * 2, 9, 2, 2, REIMAGINED_PAL.obsidianDk)
-        px(g, 15 + lo * 2, 9, 2, 2, REIMAGINED_PAL.obsidianDk)
+    const air = frame === 0
+    return sprite(`shard-${kind}-${frame}`, 16, 16, (g) => {
+        // feet: tucked under the body while rising, splayed on the brace
+        if (air) { px(g, 5, 13, 2, 3, REIMAGINED_PAL.obsidianDk); px(g, 9, 13, 2, 3, REIMAGINED_PAL.obsidianDk) }
+        else { px(g, 3, 13, 3, 3, REIMAGINED_PAL.obsidianDk); px(g, 10, 13, 3, 3, REIMAGINED_PAL.obsidianDk) }
+        const top = air ? 2 : 3, bw = air ? 10 : 12, bx = air ? 3 : 2, bh = air ? 11 : 10
+        // the shard body: a tall core with facet edges, sharper falling
+        px(g, bx + 1, top, bw - 2, bh, REIMAGINED_PAL.obsidian)
+        px(g, bx, top + 2, bw, bh - 4, REIMAGINED_PAL.obsidian)
+        px(g, bx + 1, top, bw - 2, 1, REIMAGINED_PAL.obsidianHi)
+        px(g, bx + 2, top + 2, 1, bh - 4, REIMAGINED_PAL.obsidianHi)
+        px(g, bx + bw - 1, top + 2, 1, bh - 4, REIMAGINED_PAL.obsidianDk)
+        // the glint faces the way of travel
+        const gx = kind === 'ugg' ? bx + bw - 4 : bx + 1
+        px(g, gx, top + 4, 3, 3, glint)
+        px(g, gx + 1, top + 5, 1, 1, '#f8f8f8')
     })
 }
 

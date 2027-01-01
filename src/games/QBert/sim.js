@@ -393,6 +393,16 @@ const dirKeyOf = (input) => (input.ul ? 'ul' : input.ur ? 'ur' : input.dl ? 'dl'
 // board centre line (qbertcheck pins the boarding outcome, #3145 keeps it honest).
 const DISC_BOARD = 22
 
+// Ugg & Wrongway gravity (#13097 scout r2): the arcade's oddballs — "their
+// floors are Q*bert's walls" (Atari magazine, Antic vol.1 no.2) — so instead
+// of sliding flat along the row they hop it on their own gravity. Ugg hops
+// short and fast (g 0.2, v0 1.6: a 16-tick cycle, ~6px apex); Wrongway floats
+// in slow high arcs (g 0.05, v0 1.0: a 40-tick cycle, ~10px apex). The x
+// crossing and the row kill rule are untouched — this is the bounce the
+// cabinet has, and qbertcheck pins the gravity difference plus both.
+export const RUN_GRAV = { ugg: 0.2, wrongway: 0.05 }
+export const RUN_HOP_V = { ugg: 1.6, wrongway: 1.0 }
+
 export function step(gs, input = {}) {
     if (gs.end) return gs
     gs.tick++
@@ -595,17 +605,22 @@ export function step(gs, input = {}) {
     }
     gs.balls = gs.balls.filter((b) => !b.done)
 
-    // Ugg / Wrongway: run one row end to end
+    // Ugg / Wrongway: run one row end to end, hopping on their own gravity
     gs.runnerTimer--
     if (gs.runnerTimer <= 0) {
         gs.runnerTimer = Math.max(260, 520 - gs.level * 30)
         const row = gs.rng() < 0.5 ? 4 : 5
         const dir = gs.rng() < 0.5 ? 1 : -1
-        gs.runners.push({ row, dir, x: dir > 0 ? tunnelCx(TUNNEL.left) : tunnelCx(TUNNEL.right), kind: dir > 0 ? 'ugg' : 'wrongway' })
+        const kind = dir > 0 ? 'ugg' : 'wrongway'
+        gs.runners.push({ row, dir, x: dir > 0 ? tunnelCx(TUNNEL.left) : tunnelCx(TUNNEL.right), kind, y: 0, vy: RUN_HOP_V[kind] })
         gs.events.push({ t: 'runnerspawn', row, dir })
     }
     for (const u of gs.runners) {
         u.x += dirSpeed(gs) * u.dir
+        // the cabinet's oddball gravity: hop the row instead of sliding flat
+        u.vy -= RUN_GRAV[u.kind]
+        u.y += u.vy
+        if (u.y <= 0) { u.y = 0; u.vy = RUN_HOP_V[u.kind] }
         if (u.row === p.r && !p.ride) {
             const row = cubeXY(u.row, 0)
             const left = row.x - TILE_W / 2, right = row.x + (ROWS[u.row] - 1) * TILE_W + TILE_W / 2
