@@ -924,6 +924,32 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 46 (2026-12-31, scout #12943, slot d, played as a player) — no new
+  player-visible delta; the run's two payoffs were verified end to end and
+  every anomaly the round chased turned out to be the harness's own. Found: 0.**
+  Desktop 1280×720 on real keys: attract, movie, stage 1 walked and cleared on
+  fists (7100, 3 lives), stages 2–4 warp-assisted with all four closers paid
+  (foreman, vance's telegraph, willy's magazine burst ×3), Marian freed at the
+  ropes — and a no-input poll then watched the whole payoff chain run itself:
+  the cheer (100 ticks), the clear banner, THE END card ("BUT WALNUTS STREET
+  RUNS ON / ANY KEY OR TAP SKIPS"), loopRun reopening Walnuts with the score
+  carried. Phone 390×844 trusted CDP touch: pad rects, held-dpad walk x 24→155,
+  two-finger walk+punch, single-tap punch, a wave fight at 500. Zero pageerrors
+  on every leg. Ruled out as gaps by play and source: the "empty street" frame
+  at stage open is the spawn-inv flicker (endIntro's respawn i-frames, the
+  mercy law) caught mid-blink over the opening hop — the movie-skip tap
+  leaking one tick into play is the arcade's held-button law (a button held
+  through the skip is a button at the start), and the paint probe shows the
+  seat drawn from +2 s; the wood's climb stands — ddragoncheck leg A steps the
+  sim from x=566/y=164 with up held (grab, ride, step off at lift 44) and the
+  browser legs proved a held up carries y from the 169 walk line into the grab
+  window, so the four failed browser climbs were harness artifacts, each
+  explained by its own trace: a teleport past a wave trigger is clamped to the
+  locked frame's edge (x 566→315 at camX 0→3), the abobo warp sets camLock
+  without a frame target (the same clamp), and the solo fight-walk was swarmed
+  at wave 0. The ending reading -1 at round-45 speed is the driver's own clock:
+  it read ~1.5 s after the cut, inside the cheer. The rules matrix stays
+  closed; this round ships the record.
 - **Round 45 (2026-12-30, scout #12682, slot a, played as a player) — two
   gaps, one big and one small. The small one is built here: the cabinet's
   go-cue was missing — the 1987 arcade flashes a pointing hand at the screen
