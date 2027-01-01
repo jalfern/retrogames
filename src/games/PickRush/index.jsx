@@ -709,6 +709,47 @@ const PickRushGame = () => {
                 ctx.fillStyle = '#232e3c'; ctx.fillRect(sh[0], sh[1] + 3, sh[2] * 12, 2)
             }
 
+            // #13196 — the hall's dead band. The upper half read as three
+            // floating strips (rail / belt / bins): the gantry rail had no
+            // visible support and the only columns in the hall stood below the
+            // belt. The RACK_COLS uprights now continue upward as gantry
+            // columns from the rail band to the belt frame — the same I-beam
+            // language as paintRacks', one value step darker to sit in the
+            // recessed upper wall — so one structural frame holds the hall.
+            // A seeded duct run crosses the band between shelf and belt. All
+            // values stay under the belt lip's #3d4c5c so cargo never
+            // competes; painter-only, sim/hash/gates never see it (#1142).
+            for (const [dx, dy, dw] of bgSet('duct', 1, (r) => [24 + Math.floor(r() * 90), 76 + Math.floor(r() * 8), 210 + Math.floor(r() * 160)])) {
+                ctx.fillStyle = '#1e2836'; ctx.fillRect(dx, dy, dw, 7)
+                ctx.fillStyle = 'rgba(150,180,205,0.14)'; ctx.fillRect(dx, dy, dw, 1)   // lit top edge
+                ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(dx, dy + 6, dw, 1)     // shadow bottom
+                ctx.fillStyle = 'rgba(6,10,15,0.6)'; ctx.fillRect(dx, dy, 1, 7); ctx.fillRect(dx + dw - 1, dy, 1, 7) // end caps
+                ctx.fillStyle = 'rgba(0,0,0,0.30)'
+                for (let x = dx + 26; x < dx + dw - 2; x += 26) ctx.fillRect(x, dy + 1, 1, 5) // segment seams
+                ctx.fillStyle = 'rgba(160,180,205,0.16)'
+                for (let x = dx + 13; x < dx + dw - 2; x += 26) ctx.fillRect(x, dy + 3, 1.5, 1.5) // seam rivets
+            }
+            for (const cx of RACK_COLS) {
+                const top = RAIL_Y - 12 // tucked behind the rail band
+                const bot = BELT_Y - 3  // capped by the belt frame
+                const h = bot - top
+                // occlusion cast, same as the lower uprights: the column
+                // shadows the far wall both ways so the shelving reads behind it
+                const cast = ctx.createLinearGradient(cx + 5, 0, cx + 16, 0)
+                cast.addColorStop(0, 'rgba(0,0,0,0.30)'); cast.addColorStop(1, 'rgba(0,0,0,0)')
+                ctx.fillStyle = cast; ctx.fillRect(cx + 5, top, 11, h)
+                const cast2 = ctx.createLinearGradient(cx - 5, 0, cx - 16, 0)
+                cast2.addColorStop(0, 'rgba(0,0,0,0.30)'); cast2.addColorStop(1, 'rgba(0,0,0,0)')
+                ctx.fillStyle = cast2; ctx.fillRect(cx - 16, top, 11, h)
+                ctx.fillStyle = 'rgba(6,10,15,0.55)'; ctx.fillRect(cx - 5, top, 1, h); ctx.fillRect(cx + 4, top, 1, h)
+                ctx.fillStyle = '#232e3c'; ctx.fillRect(cx - 4, top, 8, h) // web, a step under the lower uprights
+                ctx.fillStyle = '#2b3947'; ctx.fillRect(cx - 3, top, 6, h)
+                ctx.fillStyle = 'rgba(150,180,205,0.20)'; ctx.fillRect(cx - 3, top, 1, h) // lit web edge
+                ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.fillRect(cx + 2, top, 1, h)       // shadow edge
+                ctx.fillStyle = 'rgba(160,180,205,0.20)'                                  // flange rivets down the web
+                for (let y = top + 9; y < bot - 6; y += 14) { ctx.fillRect(cx - 2, y, 1.5, 1.5); ctx.fillRect(cx + 1, y, 1.5, 1.5) }
+            }
+
             // pipes with valves and a periodic steam puff
             ctx.strokeStyle = '#37475a'; ctx.lineWidth = 5
             ctx.beginPath(); ctx.moveTo(0, 18); ctx.lineTo(VIEW_W, 18); ctx.stroke()
