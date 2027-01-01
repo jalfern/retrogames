@@ -6173,3 +6173,35 @@ Ruled out this round so round 33 does not re-hunt them:
   strike wash all read); the phone pad (labeled faces + the SPRINT/AIR
   legend); the desktop start ceremony (pad + legend + bar fade a few seconds
   in — the same frame main wears, measured side by side).
+
+## Honest gaps — scout round 36, slot b (#13072, 2027-01-01)
+
+- **No new player-visible gap filed this round.** Played all four attract
+  modes to their sheets: a clean 3-lap sunny race to the BAY CHAMPION book;
+  a full 4-race BAY SERIES (THE CUT at R2 — TUNDRA struck, races 3-4 run
+  with the field it leaves; the GP COMPLETE champion card with its recap,
+  4 wins x 7 = 28 PTS checked against the carried table); TIME TRIAL to the
+  gate-splits card; STUNT to the HORN BLOWN stamp. Bay carry proven (menu
+  ◀▶ STORM → the race wears storm), phone attract + start ceremony, the menu
+  picker in both directions, and the start ceremony in real time. Everything
+  else seen was healthy, ruled out by rounds 32/35, or a harness artifact:
+- **Considered, not filed: the FIELD RESULT rows read a lower score above a
+  higher one** (P2 MAKO 2700 over P3 TUNDRA 2850). The order law is
+  `fieldRows` (sim.js): unfinished hulls rank by course progress and the
+  card reads their lap — #7342's "the book freezes at the line". The
+  inversion is the design, and the round-32 over-card ruling covers the
+  surface.
+- **Considered, not filed: the GO banner + three light rings at sim t=6.1 in
+  a fast-forward leg.** The real-time leg clears the ceremony by ~4 s — the
+  lingering frame is `autoDrive` starving a real-time-driven fade, the
+  #12733 driver-artifact lineage once more.
+- **Considered, not filed: attract copy that does not teach the verbs.** The
+  MESSAGES cycle carries the HOP/BOOST/brake lines on the attract and the
+  in-race legend teaches seconds after GO; the screenshot caught a non-verb
+  line of the cycle.
+- **Re-confirmed the driver ruling:** a steer-sign bake-off (RIGHT=+ vs
+  LEFT=+, 14 s each with the gate judge as referee) was sloppy under BOTH
+  signs — the crawl is driver latency against the #6168 handflip law, ruled
+  out at #12733. The round's ship is the record itself: a docs-only PR, the
+  lane's first of the current non-game-code streak (rule 4, reported not
+  hidden).

@@ -107,9 +107,9 @@
     ]
   },
   "TidalRush": {
-    "last": "2026-12-31T14:58:52Z",
-    "found": 3,
-    "note": "scout (SCOUT TIDAL RUSH round 34, #12858, slot d): played as a player - desktop 1280x720 on real keys (attract IS the picker; a full 3-lap SUNNY race to the over card; the storm leg with a rocket start and the squall front; BAY SERIES race 1 + sheet + NEXT RACE; TIME TRIAL solo with GATE SPLITS; the STUNT ring run with HANDSTAND pops; couch 2P split), phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start at open water, fixed-stick gas + weave steer, BOOST/BRAKE/HOP faces held, rocket via a thumb-length A hold = 0.917), zero pageerrors on every leg. Content sweep vs Wave Race 64: modes, series table, TT courses/ghosts, stunt clock, tow, couch seats - all present; found 3 player-visible gaps: (1) the couch split right eye rode the start lights blind (P1 own countdown column at 25%, P2 nothing - WR64 shows the signal to both riders and the rocket start is a timed press AT the light); (2) spray reads as confetti at phone scale (hidden-rounds bullet re-confirmed at 390x844); (3) the couch split reads one sea as two liquids (left eye pale teal, right eye deep blue, same frame). Top gap BUILT same session: the split now carries the same dots + GO stamp at 75% (the right eye centre), painted from the same lightPhase in the same frame - render-only, three tidalcouchcheck pins (rect at the eye centre, lit dots in both eyes, GO in both eyes) + the data-hud attrs the P1 column never wore. Gates: tidalcheck 759/759, tidalcouchcheck GREEN, eslint + lint x3, build. Ruled out by play, not filed: the mode-walk direction (ArrowUp-forward is documented intent at the picker and the chips give a direct pick - my driver confusion, not the game); spectate rooms (URL-only by law, untestable offline); the headland fog-eaten relief (#8564 law); a 10 ms synthetic tap missing the rocket window (driver artifact - a thumb-length hold fires).",
+    "last": "2027-01-01T10:19:29Z",
+    "found": 0,
+    "note": "scout (SCOUT TIDAL RUSH round 36, #13072, slot b): played as a player across all four modes to their sheets - clean sunny race to BAY CHAMPION, full 4-race BAY SERIES (cut at R2, champion card, recap math checked), TIME TRIAL splits card, STUNT horn stamp; bay carry, phone attract/start, menu picker both directions and the real-time start ceremony all healthy. Zero new gaps filed: the FIELD RESULT score-over-rank read is fieldRows' progress law (#7342 book freezes at the line, round-32 over-card ruling); a GO-at-t=6 frame is an autoDrive fast-forward artifact (real-time clears by ~4 s); attract verbs ride the MESSAGES cycle; a steer-sign bake-off sloppy under both signs re-confirms #12733. Docs-only ship: the round's record is the deliverable.",
     "issues": [
       "#9831",
       "#9868",
@@ -144,7 +144,8 @@
       "#12432",
       "#12733",
       "#12754",
-      "#12858"
+      "#12858",
+      "#13072"
     ]
   },
   "DoubleDragon": {
