@@ -589,6 +589,23 @@ page errors.
   brush contact, a two-round purse — and the clearability proof held (#2894
   loops 4/9 at the bank: the pod presses from above only, so the sidestep
   dodge answers every round it births).
+
+- **CLOSED by #13122**: scout round 3 (slot d, squad contra) held stage 1
+  against the reference contact sheets and the jungle's walls carried nothing
+  between the ground turret posts and the boss gate — while clip
+  `capsule-sensor-pods` names the cabinet's wall wheel-sensors: spoked pods
+  socketed in the wall face, answering the run with lane fire, a red-to-green
+  telegraph on kill. Now seven sockets bolt to the walkway strut heads (the
+  last walkway stays bare — the bridge approach is the bridge's own set
+  piece): each answers the side it faces with ONE aimed round after a red
+  fire-window glow, and only a GROUNDED seat on its own deck — the hop stays
+  the answer, the wheel never answers point-blank. The kill runs the clip's
+  own read — red ticks, green ticks, then the burst and the +150 (the
+  small-fixture rung, under the armed turret's 300) — and the charred stub
+  stays on the wall. Fixed site table off `PLATFORMS` (zero `gs.r`), the
+  rounds, telegraph clocks and fire windows ride `stateHash`, the honest
+  12-seed sweep still clears under the first extend mark. Pinned by
+  contracheck's node leg. See the #13122 note at the foot of this README.
 - **CLOSED by #13065**: scout round 2 (slot d, SQUADSCOUT contra) played the
   falls as a player — desktop real keys and phone trusted touch — and the
   section's grab verb had no readable object: `drawVine` painted the strand as
@@ -1896,3 +1913,56 @@ new hash surface, the autopilot bank untouched at 12/12).
   mouth rect (open bay paints canopy glass and ember where the shut shutter
   shows neither; the heat notch deepens the ember; the cascade takes both; the
   sealed bastion mouth never paints them).
+
+## #13122 The wall sockets — the jungle's wheel sensors answer the run
+
+Scout round 3 (slot d, squad contra, SQUADSCOUT) held stage 1 against the
+reference contact sheets and the walls answered nothing. Clip
+`capsule-sensor-pods` (1:18.5–1:36.5) names the family: "wall wheel-sensors
+with a red-to-green telegraph on kill, kill bursts" — spoked pods socketed
+into the stage-1 wall faces, spinning, answering the run. Here the only
+wall-mounted guns in the whole run were the gate's two housings (`wallX`) and
+the bastion battery (#12994): a player running stage 1 beside the clip saw
+bare decoration where the cabinet's walls fight back.
+
+**The family.** `SOCKET_AT` is a fixed site table off `PLATFORMS` — one wheel
+bolts to each walkway end's strut head (the odd walkways answer from both
+ends, so the crossfire changes side across the stage), wheel outboard, facing
+the runner. Zero `gs.r`: the schedule rides the hash like every other
+roster's. The LAST walkway stays bare — the bridge approach belongs to the
+bridge's own set piece (#12992), and a wheel covering the crossing is a round
+the chain law never agreed to.
+
+**The fire law — fairness by construction.** A socket answers ONE side (the
+side it faces — a round from behind is a class the dodge law does not read),
+ONLY its own deck (a seat grounded on the structure it is bolted to — a round
+crossing a gap between decks snipes the hop, so the wheel never covers the
+arc), never point-blank (`sockMin`, the grenade lob's "not too close" law),
+and only inside its camera window. The fire window glows red for `sockTele`
+ticks BEFORE the round leaves — the telegraph is the warning, the hop stays
+the answer, and the round's `vy` rides the dodge law's arrival prediction like
+any turret's. The round expires at the deck edge it covers (`sk` — the
+emplacement's arm ends where the structure ends, and the limit rides the hash
+with the rest of the round).
+
+**The kill law — the clip's own read.** The sensor is glass (`sockHp: 1` —
+the clip names them sensors, not sandbags): one round pops the housing, then
+the kill runs the cabinet's telegraph — `sockDie` ticks, red then green — and
+only at the end of the run the burst and the pay: `sockPay` 150, the
+small-wall-fixture rung (the roof's value — glass pays under the armed
+turret's 300, over the runner's 100). A socket mid-telegraph cannot fire and
+cannot take a second death. The charred stub stays on the wall.
+
+**The sweep held — and the calibration is the story.** The honest 12-seed
+autopilot still clears, loop-1 best under the first extend mark. Three laws
+came out of the sweep, not out of a guess: the point-blank shot (a seat
+hugging the housing had zero ticks to read the telegraph — and the cascade it
+started outran the stage), the pay ladder (the autopilot's jump-fire kills the
+early pods, and a pod paying the turret's 300 drags the tuned score stream
+across the 30,000 mark — the fixture pays its own rung), and the bridge
+approach (the chain pins are drift-sensitive — the last walkway is the
+bridge's). Five node pins carry the family: sites deterministic off
+`PLATFORMS`, the glow strictly before the round, the kill red-then-green to
+the burst and the pay, the art painting the same run the sim runs, and no
+fire mid-telegraph. The probe fields (`sockets: {n, tele, die}`) ride the DEV
+hook for the browser legs.

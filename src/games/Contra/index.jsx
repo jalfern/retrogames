@@ -18,7 +18,7 @@ import { askVoiceConsent, acquireListenBadge } from '../../utils/voiceCapture'
 import { startSpeechListen, speechSupported } from '../../utils/speechListen'
 import { W, H, CFG, BRIDGE, PLATFORMS, JL_SHELVES, FALLS_LEDGES, makeGame, step, autopilot, stateHash, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, vineTheta, vineTip, loopK, arcadeLoop, LOOP_FX, loopVoice, bedFor, liftStep, applyCall, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, contPhase, contBeat, hallAdd, hallRead, whoOk, namePhase, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_HOLD, BOARD_HOLD } from './sim.js'
 import { parseCall, intentKey, intentLabel } from './voicecalls.js'
-import { drawBackground, drawFringe, drawGround, drawBridge, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawBastionStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, drawHullBackdrop, drawHullWorld, drawDrone, POP_T, seatTagState, outNotice } from './art.js'
+import { drawBackground, drawFringe, drawGround, drawBridge, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawSocket, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawBastionStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, drawHullBackdrop, drawHullWorld, drawDrone, POP_T, seatTagState, outNotice } from './art.js'
 
 const SIM_MS = 1000 / 60
 
@@ -939,6 +939,9 @@ export default function ContraGame () {
                 drawBarrel(ctx, br, hint, gs.tick)
             }
             for (const t of gs.turrets) if (!t.dead) drawTurret(ctx, t)
+            // #13122 the wall emplacements spin on their strut heads in the
+            // jungle — dead stubs included, the charred housing stays on the wall
+            if (gs.phase === 'jungle') for (const s of gs.sockets) drawSocket(ctx, s, gs.tick)
             for (const sn of gs.snipers) if (!sn.dead && sn.awake) drawSniper(ctx, sn, gs.tick, gs.loop)
         for (const s of gs.soldiers) if (!s.dead && s.awake) {
             // #3064 the wire: the rope hangs from the cliff top (above the
@@ -1584,6 +1587,7 @@ export default function ContraGame () {
                         tele: gs.boss.battTele || 24,
                     } : null,
                     soldiersAlive: gs.soldiers.filter((s) => !s.dead).length, turretsAlive: gs.turrets.filter((t) => !t.dead).length,
+                    sockets: { n: gs.sockets.filter((s) => !s.dead).length, tele: gs.sockets.filter((s) => !s.dead && s.die <= 0 && s.armed && s.t > 0 && s.t <= CFG.sockTele).length, die: gs.sockets.filter((s) => s.die > 0).length },   // #13122 the wheel emplacements are observable
                     barrelsLeft: gs.barrels.filter((b) => !b.gone).length, pb: gs.pb.length, eb: gs.eb.length,
                     capsule: gs.capsule ? { x: +gs.capsule.x.toFixed(1), y: gs.capsule.y, kind: gs.capsule.kind || 'spread' } : null,
                     volley: gs.vc.length,
@@ -1652,6 +1656,7 @@ export default function ContraGame () {
                     if (opts.warp === 'hull') warpHull(gs)   // #12993: stand the breach interior for the hull legs
                     if (opts.coreOpen !== undefined && gs.hull) gs.hull.coreT = opts.coreOpen ? 0 : CFG.hullCoreOpen + 20   // the heart's shutter, on the harness's clock
                     if (opts.x !== undefined) gs.p.x = opts.x
+                    if (opts.y !== undefined) { gs.p.y = opts.y; gs.p.vy = 0 }   // #13122 stand the seat on a walkway deck for the socket legs — the platform law latches the rest
                     if (opts.lives !== undefined) gs.lives = opts.lives
                     if (opts.score !== undefined) gs.score = opts.score   // #3041 stand the run just under the extend mark
                     if (opts.weapon) gs.p.weapon = opts.weapon

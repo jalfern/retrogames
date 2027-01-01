@@ -233,6 +233,14 @@ export const CFG = {
                              //   half repeated) — and gently: the sweep's budget
                              //   is the gate's own (≈1 boss death per 12 fights)
     eBulletSpeed: 2.2,
+    // --- #13122 the wall sockets: the jungle's wheel-sensor emplacements ---
+    sockHp: 1,               // the clip names them SENSORS — glass, one round pops them
+    sockTele: 26,            // ticks the fire window glows before the round leaves
+    sockRange: 150,          // the wheel only answers inside this x-window
+    sockMin: 44,             // never point-blank — the grenade lob's "not too close" law
+    sockCad: 240,            // ticks between rounds at loop 1 (the turret's 85 bites faster)
+    sockDie: 24,             // the kill telegraph: 16 red ticks, then 8 green, then the burst
+    sockPay: 150,            // the small-wall-fixture rung (the roof's): glass pays under the armed turret's 300
     respawnFreeze: 50,
     invuln: 100,
     blastR: 36,           // barrel/turret kill radius
@@ -770,6 +778,22 @@ const SOLDIERS = [
 ]
 const TURRET_AT = [470, 1050, 1650]
 const BARREL_AT = [640, 662, 980, 1300, 1840]
+
+// #13122 the jungle's wall emplacements — the cabinet's sensor economy
+// (reference clip `capsule-sensor-pods`: wall wheel-sensors with a
+// red-to-green telegraph on kill). Stage 1's vertical faces ARE the walkway
+// structures: a socket bolts to each deck end's strut head, wheel outboard,
+// facing the runner; the odd walkways answer from both ends so the crossfire
+// changes side across the stage. The LAST walkway stays bare — the bridge
+// approach belongs to the bridge's own set piece (#12992), and a wheel
+// covering the crossing is a round the chain law never agreed to. Fixed site
+// table — zero gs.r, the schedule rides the hash like every other roster's.
+export const SOCKET_AT = PLATFORMS.flatMap((pl, i) => {
+    if (i === PLATFORMS.length - 1) return []
+    const sites = [{ x: pl.x - 5, y: pl.y + 6, dir: 1, dx0: pl.x - 40, dx1: pl.x + pl.w + 40, dy: pl.y }]
+    if (i % 2 === 1) sites.push({ x: pl.x + pl.w + 5, y: pl.y + 6, dir: -1, dx0: pl.x - 40, dx1: pl.x + pl.w + 40, dy: pl.y })
+    return sites
+})
 
 // The bridge (#12992): the cabinet's crossing section — a rope span over the
 // gorge just before the exit, four sections that blow behind the crossing
@@ -1732,6 +1756,9 @@ export function makeGame (seed, loop = 1, lives = 3, score = 0) {
         jlN: 0,                     // #3067 bound counter
         snipers: SNIPERS.map((d) => ({ x: d.x, y: d.y, hp: 1, awake: false, t: 0, aim: Math.PI, flash: 0, dead: false, bx: d.x, by: d.y, roof: !!d.roof, pi: 0, rx: d.x, ry: d.y, relocT: 0, dir: 0 })),
         turrets: TURRET_AT.map((x, i) => ({ x, y: CFG.ground, hp: 2, aim: Math.PI, t: 40 + i * 27, dead: false })),
+        // #13122 the wall sockets: jungle-only wheel emplacements on the
+        // walkway strut heads (enterFalls clears them; the loop re-arms here)
+        sockets: SOCKET_AT.map((s, i) => ({ x: s.x, y: s.y, dir: s.dir, dx0: s.dx0, dx1: s.dx1, dy: s.dy, hp: CFG.sockHp, t: 60 + i * 23, die: 0, dead: false, armed: 0 })),
         barrels: BARREL_AT.map((x) => ({ x, y: CFG.ground, gone: false })),
         // #12992 the bridge's fuse chain: t0 = -1 until the first seat steps on
         // the deck; then section i blows at t0 + fuse + i*cadence. dead[] is the
@@ -1845,6 +1872,9 @@ function boom (gs, x, y, hurtTurrets, kind, link = 0) {
     gs.ev.push({ type: 'boom', x, y, kind: kind || 'tnt', link })
     for (const s of gs.soldiers) if (!s.dead && Math.hypot(s.x - x, s.y - y - 12) < CFG.blastR) killSoldier(gs, s)
     if (hurtTurrets) for (const t of gs.turrets) if (!t.dead && Math.hypot(t.x - x, t.y - 18 - y) < CFG.blastR) hitTurret(gs, t)
+    // #13122 the blast reaches the wall emplacements too — the chain law spans
+    // every emplacement the deck can blow (a socket mid-telegraph stays dead-set)
+    if (hurtTurrets) for (const s of gs.sockets) if (!s.dead && s.die <= 0 && Math.hypot(s.x - x, s.y - y) < CFG.blastR) hitSocket(gs, s)
     // #3038 the blast meets the BELLY, which sits lower with the profile — but
     // an explosion at the deck still takes a prone hero (distance ~2.5 of the
     // 30 px radius): you cannot duck a blast that IS the ground.
@@ -1934,6 +1964,17 @@ function hitTurret (gs, t) {
     t.hp -= 1
     gs.ev.push({ type: 'spark', x: t.x, y: t.y - 18 })
     if (t.hp <= 0) { t.dead = true; gs.score += 300; gs.ev.push({ type: 'boom', x: t.x, y: t.y - 18, kind: 'tnt' }); pop(gs, t.x, t.y - 26, 300) }
+}
+
+// #13122 the socket's death is a telegraph run, not an instant: the sensor's
+// glass pops in ONE round (the clip names them sensors, not sandbags), then
+// the kill telegraph (red then green) runs to the end before the burst and the
+// pay land. A socket mid-telegraph cannot fire and cannot take a second death.
+function hitSocket (gs, s) {
+    if (s.dead || s.die > 0) return
+    s.hp -= 1
+    gs.ev.push({ type: 'spark', x: s.x, y: s.y })
+    if (s.hp <= 0) s.die = CFG.sockDie
 }
 
 // #2814 the cabinet's law: ONE pool serves both seats. A seat is DOWN when it
@@ -2088,6 +2129,7 @@ function enterFalls (gs) {
     gs.snipers = []   // the tree line stays in the jungle
     gs.vc.length = 0  // the depot's payout flies in the jungle too
     gs.carriers.length = 0; gs.pods.length = 0   // #2847: the canyon owns the vertical — no sky couriers below the falls
+    gs.sockets = []   // #13122: the wheel emplacements belong to the jungle's walls, not the gorge
     gs.gunships.length = 0; gs.sortieT = 0       // #2917: the hangar belongs to the arena, not the gorge
     if (gs.boss) { gs.boss.hangar.open = 0; gs.boss.hangar.launchAt = 0 }   // the door's grind dies at the falls too
     gs.pb.length = 0; gs.eb.length = 0; gs.capsule = null
@@ -2583,6 +2625,16 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
                 return false
             }
         }
+        // #13122 the wheel emplacements take rounds like any emplacement — and
+        // a socket inside its kill telegraph is already spent (no double death)
+        for (const [ki, s] of gs.sockets.entries()) {
+            if (!s.dead && s.die <= 0 && Math.abs(b.x - s.x) < 8 && Math.abs(b.y - s.y) < 10) {
+                if (pierce && hs.includes('k' + ki)) continue
+                hitSocket(gs, s)
+                if (pierce) { hs.push('k' + ki); continue }
+                return false
+            }
+        }
         for (const [ni, sn] of gs.snipers.entries()) {
             if (!sn.dead && sn.awake && Math.abs(b.x - sn.x) < 9 && Math.abs(b.y - (sn.y - 12)) < 13) {
                 if (pierce && hs.includes('n' + ni)) continue
@@ -2799,6 +2851,63 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
             gs.ev.push({ type: 'efire', big: true })
             t.t = Math.round(85 / gs.lk)   // #2894 loop n: the turret cycles faster
         }
+    }
+
+    // --- #13122 the wall sockets: the jungle's wheel emplacements spin on the
+    // strut heads, glow their fire window red, then leave ONE aimed round at
+    // the nearer GROUNDED seat inside the range — the turret's law from a deck
+    // mount, at a slower cadence and a shorter arm (the hop stays the answer,
+    // and the round's vy rides the brain's dodge prediction like any turret's).
+    // The kill runs the cabinet's telegraph: red ticks, green ticks, then the
+    // burst and the pay — a socket never bursts inside its own telegraph. ---
+    if (gs.phase === 'jungle') for (const s of gs.sockets) {
+        if (s.dead) continue
+        if (s.die > 0) {
+            s.die -= 1
+            s.armed = 0
+            if (s.die <= 0) {
+                s.dead = true
+                gs.score += CFG.sockPay
+                gs.ev.push({ type: 'boom', x: s.x, y: s.y, kind: 'tnt' })
+                pop(gs, s.x, s.y - 14, CFG.sockPay)
+            }
+            continue
+        }
+        const tgt = aimTarget(gs, s.x)
+        const dx = tgt ? tgt.x - s.x : 9999
+        const inCam = s.x > gs.cam - 24 && s.x < gs.cam + W + 24
+        // the wheel answers the side it faces AND its own deck — an emplacement
+        // covers the structure it is bolted to, never the arc between two
+        // decks: a round crossing a gap snipes the hop, and fairness is by
+        // construction (the sniper's onGround law, the turret's lane law, and
+        // the dodge law's read: rounds bearing down on the lane ahead)
+        const faced = s.dir === 1 ? dx > 0 : dx < 0
+        const onDeck = !!tgt && Math.abs(tgt.y - s.dy) < 8 && tgt.x > s.dx0 && tgt.x < s.dx1
+        // the wheel never answers point-blank (the grenade lob's "not too close"
+        // law): a seat hugging the housing is outside the fire window, and the
+        // telegraph's warning only matters when there is room to read it
+        const armed = inCam && !!tgt && tgt.onGround && faced && onDeck && Math.abs(dx) > CFG.sockMin && Math.abs(dx) < CFG.sockRange
+        s.armed = armed ? 1 : 0
+        // the timer IS the telegraph: unarmed, the wheel rests at the door of
+        // its window (t = sockTele); armed, the window burns down — red for
+        // sockTele ticks — and only at zero does the round leave. The old
+        // door-hold (t = 1) made the wheel instantly ready and the glow never
+        // ran in real play: a telegraph that only exists in a pinned test is
+        // not a telegraph.
+        if (armed) {
+            s.t -= 1
+            if (s.t <= 0) {
+                // the turret's law from a deck mount: one AIMED round at the
+                // nearer seat's lane — a round with a vy the brain's dodge law
+                // already predicts, never a flat deck-line round that would
+                // snipe a hop across the gaps between decks
+                const aim = Math.atan2((tgt.lane - 14) - s.y, dx)
+                gs.eb.push({ x: s.x + Math.cos(aim) * 12, y: s.y + Math.sin(aim) * 12, vx: Math.cos(aim) * CFG.eBulletSpeed, vy: Math.sin(aim) * CFG.eBulletSpeed, sk: s.dir === 1 ? s.dx1 : s.dx0 })
+                gs.ev.push({ type: 'efire', big: true })
+                s.t = Math.round(CFG.sockCad / gs.lk)   // #2894 loop n: the wheel bites faster
+            }
+        } else if (s.t > CFG.sockTele) s.t -= 1   // re-cock down to the door
+        else s.t = CFG.sockTele                    // rest, ready at the window's door
     }
 
     // --- S3 snipers: perched in the tree line, long range, the fast aimed
@@ -3261,6 +3370,11 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
     // the same stream with a gravity arc and detonate where they land. ---
     gs.eb = gs.eb.filter((b) => {
         b.x += b.vx; b.y += b.vy
+        // #13122 the wheel's rounds expire at the edge of the deck they cover —
+        // the emplacement's arm ends where the structure ends, and a seat that
+        // hops off the deck leaves the fire line with it. A round's life is sim
+        // truth, so the limit rides the hash with the rest of the round.
+        if (b.sk != null && ((b.vx > 0 && b.x > b.sk) || (b.vx < 0 && b.x < b.sk))) return false
         if (b.gr) {
             b.vy += 0.16
             if (gs.phase === 'jungle' && b.y >= CFG.ground - 2) {
@@ -3574,10 +3688,14 @@ export function stateHash (gs) {
     // #3000 the spoken orders ride the hash — see ORDER_FORM_C above.
     put(ORDER_FORM_C[gs.orderForm] ?? 1); put(ORDER_AIM_C[gs.orderAim] ?? 0); put(gs.holdX || 0)
     for (const b of gs.pb) { put(b.x); put(b.y); put(b.vx); put(b.vy); put(KCODE[b.k] || 0); put(b.hits ? b.hits.length : 0); put(b.o || 0) }
-    for (const b of gs.eb) { put(b.x); put(b.y); put(b.vx); put(b.vy); put(b.gr ? 1 : 0) }
+    for (const b of gs.eb) { put(b.x); put(b.y); put(b.vx); put(b.vy); put(b.gr ? 1 : 0); put(b.sk || 0) }
     for (const s of gs.soldiers) { put(s.awake ? 1 : 0); put(s.dead ? 1 : 0); put(s.x); put(s.y); put(s.t); put(s.walk); put(s.nade ? 1 : 0); put(s.hp); put(s.rap || 0); put(s.shots || 0); put(s.hangT || 0); put(s.rap === 3 ? s.vy : 0); put(s.leap ? 1 : 0); put(s.leap ? (s.drop || 0) : 0); put(s.leap ? s.vy : 0); put(s.leap ? (s.jlLand || 0) : 0); put(s.lcd || 0); put(s.lc || 0); put(s.lcT || 0); put(s.lgy || 0); put(s.lvy || 0); put(s.lvxa || 0) }   // #12995 the runner's leap is sim truth too — a replay that let a committed arc diverge silently must diverge loudly   // #3064 who's on a rope, how many rounds he's spent, his patience and the speed of a cut fall are sim truth; #3067 and which canopy man has committed to the drop, and how fast he's falling
     for (const sn of gs.snipers) { put(sn.awake ? 1 : 0); put(sn.dead ? 1 : 0); put(sn.x); put(sn.y); put(sn.t); put(sn.aim); put(sn.pi); put(sn.relocT) }   // #2905 which perch, and the shift mid-leg, are sim truth
     for (const t of gs.turrets) { put(t.dead ? 1 : 0); put(t.hp); put(t.aim); put(t.t) }
+    // #13122 the wall emplacements are sim truth — the housing's rounds, the
+    // kill telegraph's clock and the wheel's fire window ride the hash, so a
+    // replay that let a telegraph burst go un-counted diverges loudly
+    for (const s of gs.sockets) { put(s.dead ? 1 : 0); put(s.hp); put(s.die); put(s.t) }
     for (const br of gs.barrels) put(br.gone ? 1 : 0)
     // #12992 the bridge is sim truth — the fuse clock and every fallen section
     // ride the hash, so a replay that let a blow go un-counted diverges loudly

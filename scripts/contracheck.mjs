@@ -22,9 +22,9 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, DR_BANDS, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, hangarBayRead, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS } from '../src/games/Contra/sim.js'
+import { makeGame, step, autopilot, stateHash, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, SOCKET_AT, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, DR_BANDS, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, hangarBayRead, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS } from '../src/games/Contra/sim.js'
 import { parseCall, intentKey } from '../src/games/Contra/voicecalls.js'
-import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle, outNotice, drawVine } from '../src/games/Contra/art.js'
+import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle, outNotice, drawVine, drawSocket } from '../src/games/Contra/art.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 import { startRelaySim } from './lib/relaysim.mjs'
 
@@ -1121,6 +1121,7 @@ const mkBoss = (seed = 7) => {
     {
         const gs = makeGame(1)
         gs.p.inv = 999999                        // bullets cannot kill him — the river is terrain
+        gs.p2.out = true                         // #13122: the scenario tests p's chain-and-respawn law; the wingman is out of the cast so the wall family cannot drain the shared pool under it (on main p2 never touched p's pool either — it survived the walk)
         let fuse = -1, blow0 = -1, splash = -1, drowned = false, respawned = -1
         for (let t = 0; t < 3000; t++) {
             const pad = gs.p.x < 1826 && gs.phase === 'jungle' && gs.p.dead === 0 && !gs.p.out ? { right: true } : {}
@@ -5276,6 +5277,108 @@ r.check('#2894 the heat holds — capped loops 4 and 9 still clear 12/12 — the
     drawVine(ctx, { x: 100, y: 40, len: 80, ph: 0 }, 0.5, null, true)
     r.check('#13065 the tip glint paints — the grab-box affordance adds pixels at the knot',
         rects.length > plain, `glint=${rects.length} plain=${plain}`)
+}
+
+{
+    // #13122 the wall sockets: the jungle's wheel emplacements. Five laws pin:
+    // the site table is deterministic off PLATFORMS (zero gs.r), the fire
+    // window glows BEFORE the round leaves, the kill runs red-then-green to the
+    // end before the burst and the pay, the art paints that same run, and a
+    // socket mid-telegraph never fires.
+    // the site table is deterministic off PLATFORMS (zero gs.r): every socket
+    // bolts to a walkway end, deck-centred, facing outboard — and the last
+    // walkway (the bridge approach) stays bare
+    let onDeck = 0
+    for (const s of SOCKET_AT) {
+        const pl = PLATFORMS.find((q) => Math.abs(s.x - (q.x - 5)) < 0.01 || Math.abs(s.x - (q.x + q.w + 5)) < 0.01)
+        if (pl && Math.abs(s.y - (pl.y + 6)) < 0.01 && (s.dir === 1 || s.dir === -1)) onDeck += 1
+    }
+    r.check('#13122 the socket site table is deterministic — every wheel bolts to a walkway end, deck-centred, facing outboard',
+        SOCKET_AT.length === 7 && onDeck === 7, `sites=${SOCKET_AT.length} onDeck=${onDeck}`)
+
+    // the fire window glows before the round: park a seat ON a walkway deck
+    // (deck-top feet — a seat 6px under the lip falls out of the arm) under
+    // the first socket's window and watch the telegraph run ahead of the
+    // bullet. The seat is invulnerable for the window (a parked seat is a
+    // sitting duck — the soldiers would end the window before it runs; the
+    // S3.6 stopper pin poses the same way).
+    {
+        const gs = makeGame(7)
+        const s = gs.sockets[0]
+        gs.p.x = s.x + 120; gs.p.y = s.dy; gs.p.onGround = true; gs.p.lane = s.dy; gs.p.inv = 999999
+        gs.p2.out = true
+        let glowBefore = 0, fireTick = -1, ebBefore = gs.eb.length
+        for (let t = 0; t < 400 && fireTick < 0; t++) {
+            const glow = s.armed && s.t > 0 && s.t <= CFG.sockTele
+            if (glow) glowBefore += 1
+            ebBefore = gs.eb.length
+            step(gs, {})
+            const fresh = gs.eb.slice(ebBefore).find((b) => Math.hypot(b.x - s.x, b.y - s.y) < 26 && Math.abs(Math.hypot(b.vx, b.vy) - CFG.eBulletSpeed) < 0.001)
+            if (fresh) fireTick = gs.tick
+        }
+        r.check('#13122 the wheel telegraphs its fire window — the glow runs BEFORE the round leaves, never with it',
+            fireTick > 0 && glowBefore >= CFG.sockTele, `fireTick=${fireTick} glowTicks=${glowBefore}`)
+    }
+
+    // the kill telegraph: red then green to the end, then the burst and the pay.
+    // The hit and the first die tick share a step, so the run is read from the
+    // law, not from an off-by-one: telegraph up while alive, ZERO bursts inside
+    // it, exactly one burst on the dead tick, and the +300.
+    {
+        const gs = makeGame(7)
+        const s = gs.sockets[0]
+        const score0 = gs.score
+        gs.pb.push({ x: s.x, y: s.y, vx: 0, vy: 0, k: 0, hits: [] })
+        step(gs, {})
+        gs.pb.push({ x: s.x, y: s.y, vx: 0, vy: 0, k: 0, hits: [] })
+        step(gs, {})
+        const teleOn = !s.dead && s.die > 0
+        gs.ev.length = 0
+        let boomsWhileAlive = 0, deadBooms = 0
+        for (let t = 0; t < 40; t++) {
+            step(gs, {})
+            const b = gs.ev.filter((e) => e.type === 'boom' && e.x === s.x).length
+            if (s.dead) { deadBooms = b; break }
+            boomsWhileAlive += b
+        }
+        const paid = s.dead && gs.score === score0 + CFG.sockPay && boomsWhileAlive === 0 && deadBooms === 1
+        r.check('#13122 the kill runs the cabinet telegraph — red then green to the end, then the burst and the +150',
+            teleOn && paid, `teleOn=${teleOn} paid=${paid} boomsAlive=${boomsWhileAlive} boomsDead=${deadBooms}`)
+    }
+
+    // the telegraph's colours ARE the run: red while the kill burns down, green
+    // in its last window — the art reads the same clock the sim runs
+    {
+        const rects = []
+        const ctx = { fillStyle: '', fillRect: (x, y, w, h) => rects.push({ f: ctx.fillStyle }), save: () => {}, translate: () => {}, restore: () => {} }
+        drawSocket(ctx, { x: 100, y: 100, dir: 1, hp: 0, t: 0, die: 16, dead: false, armed: 0 }, 0)
+        const red = rects.some((q) => q.f === '#e04b3a')
+        rects.length = 0
+        drawSocket(ctx, { x: 100, y: 100, dir: 1, hp: 0, t: 0, die: 4, dead: false, armed: 0 }, 0)
+        const green = rects.some((q) => q.f === '#59d98c')
+        r.check('#13122 the kill telegraph paints red then green — the run the cabinet shows is the run the art shows',
+            red && green, `red=${red} green=${green}`)
+    }
+
+    // a socket mid-telegraph never fires, even with a seat parked in its arm
+    // (invulnerable — the window must be alive for the law to be tested, not
+    // ended by a soldier's round)
+    {
+        const gs = makeGame(7)
+        const s = gs.sockets[0]
+        gs.p.x = s.x + 120; gs.p.y = s.dy; gs.p.onGround = true; gs.p.lane = s.dy; gs.p.inv = 999999
+        gs.p2.out = true
+        s.die = CFG.sockDie
+        let shots = 0
+        let eb0 = gs.eb.length
+        for (let t = 0; t < 40; t++) {
+            step(gs, {})
+            shots += gs.eb.slice(eb0).filter((b) => Math.hypot(b.x - s.x, b.y - s.y) < 26 && Math.abs(Math.hypot(b.vx, b.vy) - CFG.eBulletSpeed) < 0.001).length
+            eb0 = gs.eb.length
+        }
+        r.check('#13122 a socket in its kill telegraph never fires — the wheel is spent before the burst',
+            shots === 0, `shots=${shots}`)
+    }
 }
 
 await requireDevServer(`${BASE}/contra`)
