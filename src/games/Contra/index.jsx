@@ -16,9 +16,9 @@ import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedb
 import { initAutoRecord, askConsent, beginRun, endRun } from '../../utils/autoRecord'
 import { askVoiceConsent, acquireListenBadge } from '../../utils/voiceCapture'
 import { startSpeechListen, speechSupported } from '../../utils/speechListen'
-import { W, H, CFG, PLATFORMS, FALLS_LEDGES, makeGame, step, autopilot, stateHash, warpFalls, warpBoss, dropIn, releaseSeat, vineTheta, vineTip, loopK, arcadeLoop, LOOP_FX, loopVoice, bedFor, liftStep, applyCall, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, contPhase, contBeat, hallAdd, hallRead, whoOk, namePhase, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_HOLD, BOARD_HOLD } from './sim.js'
+import { W, H, CFG, PLATFORMS, FALLS_LEDGES, makeGame, step, autopilot, stateHash, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, vineTheta, vineTip, loopK, arcadeLoop, LOOP_FX, loopVoice, bedFor, liftStep, applyCall, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, contPhase, contBeat, hallAdd, hallRead, whoOk, namePhase, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_HOLD, BOARD_HOLD } from './sim.js'
 import { parseCall, intentKey, intentLabel } from './voicecalls.js'
-import { drawBackground, drawFringe, drawGround, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawBastionStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, POP_T, seatTagState, outNotice } from './art.js'
+import { drawBackground, drawFringe, drawGround, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawBastionStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, drawHullBackdrop, drawHullWorld, POP_T, seatTagState, outNotice } from './art.js'
 
 const SIM_MS = 1000 / 60
 
@@ -468,6 +468,7 @@ export default function ContraGame () {
                 else if (e.type === 'dfire') sfx.dfire(v)
                 else if (e.type === 'duck') sfx.duck(e.post)   // #3038 the profile the body took
                 else if (e.type === 'boom') { /* #6444 the report rides the blast beat (blastFx) — a chain link sounds when its beat lands */ }
+                else if (e.type === 'breach') { sfx.roar(); shake = Math.min(12, shake + 9) }   // #12993 the gate gives way — the interior announces itself
                 else if (sfx[e.type]) sfx[e.type]()
                 if (e.type === 'p2join') heli = { x: gs.p2.x, t: 0 } // #2842 the bird comes with the drop
                 if (e.type === 'extra') extFx = { t: 0 }   // #3041 the bank owed a life — gold it
@@ -837,7 +838,9 @@ export default function ContraGame () {
             const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0
             const sy = shake > 0 ? (Math.random() - 0.5) * shake : 0
             const jungle = gs.phase === 'jungle'
+            const hull = gs.phase === 'hull'
             if (jungle) drawBackground(ctx, gs.cam, gs.tick, gs.loop)
+            else if (hull) drawHullBackdrop(ctx, gs.cam, gs.tick)
             else drawCanyon(ctx, gs.camY, gs.tick)
             ctx.save()
             ctx.translate(-Math.round(gs.cam) + Math.round(sx), (jungle ? 0 : -Math.round(gs.camY)) + Math.round(sy))
@@ -858,6 +861,11 @@ export default function ContraGame () {
                         ctx.fillRect(hx - 2, 186, 5, 2)
                     }
                 }
+            } else if (hull) {
+                // #12993 the interior: deck, ribs, breach door, chamber wall —
+                // one world-space call; the common layers (turrets, soldiers,
+                // rounds, seats, sparks) ride on top exactly as outside.
+                drawHullWorld(ctx, gs, gs.tick)
             } else {
                 if (gs.phase === 'boss' && gs.boss) {
                     // #12994 the roster decides the body: the gate wears the wall
@@ -951,7 +959,7 @@ export default function ContraGame () {
             for (const q of pops) drawScorePop(ctx, q.x, q.y, q.v, q.t)
             ctx.restore()
             if (jungle) drawFringe(ctx, gs.cam)
-            else drawWater(ctx, gs.tick)
+            else if (!hull) drawWater(ctx, gs.tick)   // the interior has no canopy and no torrent — the walls ARE the fringe
             // #2842 the ceremony chopper rides ABOVE the canopy (the fringe is
             // a foreground layer — drawing the bird before it buried the bird),
             // and under the HUD. Pulls off right once the seat is down.
@@ -1536,6 +1544,7 @@ export default function ContraGame () {
                     depot: gs.depot ? { hp: gs.depot.hp, dead: gs.depot.dead } : null,
                     gateGuns: gs.boss ? gs.boss.guns.map((g) => ({ hp: g.hp, dead: g.dead })) : null, // #2880
                     cascadeDying: gs.boss ? gs.boss.dying : null, // #2885 scripted finale countdown
+                    hull: gs.hull ? { core: gs.hull.core, open: (gs.hull.coreT % CFG.hullCoreCycle) < CFG.hullCoreOpen, dying: gs.hull.dying, t: gs.hull.t } : null,   // #12993 the heart is observable
                     sortie: { // #2917 the second air layer is observable
                         hulls: gs.gunships.map((s) => ({ x: +s.x.toFixed(1), y: +s.y.toFixed(1), hp: s.hp, flash: s.flash })),
                         door: gs.boss ? gs.boss.hangar.open : 0, due: gs.boss ? gs.boss.hangar.launchAt : 0,
@@ -1588,6 +1597,8 @@ export default function ContraGame () {
                     if (screen !== 'play') return false
                     if (opts.warp === 'falls') warpFalls(gs)
                     if (opts.warp === 'boss') warpBoss(gs)
+                    if (opts.warp === 'hull') warpHull(gs)   // #12993: stand the breach interior for the hull legs
+                    if (opts.coreOpen !== undefined && gs.hull) gs.hull.coreT = opts.coreOpen ? 0 : CFG.hullCoreOpen + 20   // the heart's shutter, on the harness's clock
                     if (opts.x !== undefined) gs.p.x = opts.x
                     if (opts.lives !== undefined) gs.lives = opts.lives
                     if (opts.score !== undefined) gs.score = opts.score   // #3041 stand the run just under the extend mark
@@ -1660,7 +1671,7 @@ export default function ContraGame () {
                 title: 'CONTRA',
                 getState: () => [
                     `x ${gs.p.x.toFixed(0)}/${CFG.worldW}  cam ${Math.round(gs.cam)}/${Math.round(gs.camY)}  y ${gs.p.y.toFixed(0)}  ground ${gs.p.onGround ? 1 : 0}  phase ${gs.phase}`,
-                    `score ${gs.score}  lives ${gs.lives}  weapon ${gs.p.weapon}  inv ${gs.p.inv}  end ${gs.end || '-'}  loop ${gs.loop} k=${gs.lk.toFixed(2)}` + (gs.boss ? `  core ${gs.boss.core}/${CFG.coreHp} ${gs.boss.dying ? 'DYING' : (gs.boss.coreT % CFG.coreCycle) < CFG.coreOpen ? 'OPEN' : 'SHUT'}` : ''),
+                    `score ${gs.score}  lives ${gs.lives}  weapon ${gs.p.weapon}  inv ${gs.p.inv}  end ${gs.end || '-'}  loop ${gs.loop} k=${gs.lk.toFixed(2)}` + (gs.boss ? `  core ${gs.boss.core}/${CFG.coreHp} ${gs.boss.dying ? 'DYING' : (gs.boss.coreT % CFG.coreCycle) < CFG.coreOpen ? 'OPEN' : 'SHUT'}` : gs.hull ? `  HEART ${gs.hull.core}/${CFG.hullCoreHp} ${gs.hull.dying > 0 ? 'DYING' : (gs.hull.coreT % CFG.hullCoreCycle) < CFG.hullCoreOpen ? 'OPEN' : 'SHUT'}` : ''),
                     `ALLY ${gs.p2.out ? 'DOWN' : `x ${gs.p2.x.toFixed(0)}  y ${gs.p2.y.toFixed(0)}  ${gs.p2.human ? 'HUMAN' : 'CPU'}  ${gs.p2.weapon}`}  POOL ${gs.lives}`,
                     `soldiers ${gs.soldiers.filter((s) => !s.dead).length}/${gs.soldiers.length} alive  turrets ${gs.turrets.filter((t) => !t.dead).length}  snipers ${gs.snipers.filter((t) => !t.dead).length}  nades ${gs.eb.filter((b) => b.gr).length}  barrels ${gs.barrels.filter((b) => !b.gone).length}  bullets p/e ${gs.pb.length}/${gs.eb.length}`,
                     `SKY ${gs.carriers.length ? `carrier hp ${gs.carriers[0].hp} ${gs.carriers[0].kind}` : 'clear'}  pods ${gs.pods.length}  next courier t${gs.nextCarrier}`,
@@ -1689,6 +1700,7 @@ export default function ContraGame () {
                     { label: 'SHOUT: AIM UP', run: () => { if (screen !== 'play') return 'no run on screen'; phraseHeard('AIM UP'); return gs.orderAim === 'up' ? 'the wingman holds the sky' : 'order did not land' } },
                     { label: 'TO WATERFALL', run: () => { warpFalls(gs); return 'into the canyon' } },
                     { label: 'TO THE GATE', run: () => { warpBoss(gs); return 'before the core' } },
+                    { label: 'TO THE HULL', run: () => { warpHull(gs); return 'through the breach — the machine\'s inside' } },   // #12993
                 ],
             })
             exposeGame(recSpec) // #1712: the harness drives the same spec the phone banks

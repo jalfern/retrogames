@@ -5,7 +5,7 @@
 // viridian darks, olive soldier uniforms, the hero's white tank + blue pants
 // + red bandana, hazard-orange capsules.
 
-import { CFG, LOOP_FX, LOOP_SKY_HOT, SOMERSAULT_TICKS, HALL_RANKS } from './sim.js'
+import { CFG, LOOP_FX, LOOP_SKY_HOT, SOMERSAULT_TICKS, HALL_RANKS, HULL_RIBS } from './sim.js'
 
 const C = {
     skyTop: '#04140b', skyMid: '#0b3018', skyLow: '#17512a',
@@ -2314,3 +2314,179 @@ export function drawBastionStructure (ctx, boss, tick) {
 }
 
 // the arena floor before the gate (falls phase draws it as a full-width shelf)
+
+// ---------------------------------------------------------------------------
+// #12993 the HULL — the alien interior beyond the gate. Not the jungle's
+// viridian and not the gate's steel: the machine's own flesh. Plum-charcoal
+// plating, cyan conduit glow running the ribs, and the heart — a crimson
+// core in an armored shutter: OPEN it bleeds light, SHUT it hides behind
+// plates with a seam that still glows. The breach door at the left edge is
+// the scorched frame the run came through; the deck is the same walkable
+// line the jungle wears (y = CFG.ground), re-skinned as plating.
+// ---------------------------------------------------------------------------
+const HC = {
+    void: '#0d060e', deep: '#160a18', plate: '#221226', plateLit: '#33203a',
+    seam: '#3d2844', rib: '#2a1830', ribLit: '#4a2c52',
+    conduit: '#3fe0f0', conduitDim: '#155e6c',
+    heart: '#ff3b5c', heartHot: '#ff9c7a', heartDeep: '#8a1030',
+    armor: '#2c1a2e', armorLit: '#452a48',
+    scorch: '#0a0508', ember: '#ff6a2a',
+}
+const hullH1 = (i) => (((i * 7919) >>> 0) % 997) / 997
+
+export function drawHullBackdrop (ctx, cam, tick) {
+    const W = ctx.canvas.width, H = ctx.canvas.height
+    // the void above the deck: a plum gradient, darkest at the ceiling
+    const g = ctx.createLinearGradient(0, 0, 0, H)
+    g.addColorStop(0, HC.void); g.addColorStop(0.62, HC.deep); g.addColorStop(1, HC.plate)
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, W, H)
+    // far rib columns — slow parallax, the interior's skeleton
+    const far = -((cam * 0.3) % 176)
+    for (let x = far - 176; x < W + 176; x += 176) {
+        ctx.fillStyle = HC.void
+        ctx.fillRect(Math.round(x), 0, 30, H)
+        ctx.fillStyle = HC.deep
+        ctx.fillRect(Math.round(x) + 26, 0, 4, H)
+    }
+    // mid conduits — cyan veins at two heights, breathing with the tick
+    const pulse = 0.5 + 0.5 * Math.sin(tick / 34)
+    ctx.globalAlpha = 0.24 + 0.2 * pulse
+    ctx.fillStyle = HC.conduitDim
+    ctx.fillRect(0, 58, W, 2)
+    ctx.fillRect(0, 96, W, 1)
+    ctx.globalAlpha = 0.1 + 0.14 * pulse
+    ctx.fillStyle = HC.conduit
+    ctx.fillRect(0, 59, W, 1)
+    ctx.globalAlpha = 1
+    // near plating band — plate seams scrolling with the camera
+    const near = -((cam * 0.62) % 96)
+    ctx.fillStyle = HC.plate
+    for (let x = near - 96; x < W + 96; x += 96) {
+        ctx.fillRect(Math.round(x), 118, 94, 78)
+        ctx.fillStyle = HC.seam
+        ctx.fillRect(Math.round(x), 118, 94, 2)
+        ctx.fillRect(Math.round(x) + 92, 118, 2, 78)
+        ctx.fillStyle = HC.plate
+        // conduit node every third plate — a lit socket in the wall
+        if (Math.round((x + cam * 0.62) / 96) % 3 === 0) {
+            ctx.globalAlpha = 0.4 + 0.3 * pulse
+            ctx.fillStyle = HC.conduit
+            ctx.fillRect(Math.round(x) + 44, 148, 6, 6)
+            ctx.globalAlpha = 1
+        }
+        ctx.fillStyle = HC.plate
+    }
+}
+
+export function drawHullWorld (ctx, gs, tick) {
+    const hull = gs.hull
+    const open = hull ? (hull.coreT % CFG.hullCoreCycle) < CFG.hullCoreOpen : false
+    const pulse = 0.5 + 0.5 * Math.sin(tick / 9)
+    // --- the deck: plating over the walkable line, seams every 64px ---
+    ctx.fillStyle = HC.plate
+    ctx.fillRect(-16, CFG.ground, CFG.hullW + 32, 64)
+    ctx.fillStyle = HC.plateLit
+    ctx.fillRect(-16, CFG.ground, CFG.hullW + 32, 2)
+    ctx.fillStyle = HC.seam
+    for (let x = 0; x < CFG.hullW + 32; x += 64) ctx.fillRect(x, CFG.ground + 2, 1, 62)
+    // the conduit under the deck lip — the machine's pulse, walkable read
+    ctx.globalAlpha = 0.3 + 0.25 * pulse
+    ctx.fillStyle = HC.conduitDim
+    ctx.fillRect(-16, CFG.ground + 6, CFG.hullW + 32, 2)
+    ctx.globalAlpha = 1
+    // --- the breach door: the scorched frame the run came through ---
+    ctx.fillStyle = HC.scorch
+    ctx.fillRect(6, CFG.ground - 84, 34, 84)
+    ctx.fillStyle = HC.armorLit
+    ctx.fillRect(4, CFG.ground - 88, 6, 88)
+    ctx.fillRect(36, CFG.ground - 88, 6, 88)
+    ctx.fillRect(4, CFG.ground - 90, 38, 4)
+    ctx.fillStyle = HC.ember
+    for (let i = 0; i < 5; i++) {
+        const ex = 10 + Math.floor(hullH1(i * 7.7) * 26)
+        const ey = CFG.ground - 10 - Math.floor(hullH1(i * 3.1) * 60)
+        if ((tick / 6 + i) % 4 < 2) ctx.fillRect(ex, ey, 2, 2)
+    }
+    // --- the ribs: bracket struts carrying the gunners' perches ---
+    for (const r of HULL_RIBS) {
+        ctx.fillStyle = HC.rib
+        ctx.fillRect(r.x, r.y, r.w, 7)
+        ctx.fillStyle = HC.ribLit
+        ctx.fillRect(r.x, r.y, r.w, 2)
+        // the bracket down to the deck, and the glow node at each end
+        ctx.fillStyle = HC.rib
+        ctx.fillRect(r.x + 6, r.y + 7, 8, CFG.ground - r.y - 7)
+        ctx.fillRect(r.x + r.w - 14, r.y + 7, 8, CFG.ground - r.y - 7)
+        ctx.fillStyle = HC.ribLit
+        ctx.fillRect(r.x + 6, r.y + 7, 2, CFG.ground - r.y - 7)
+        ctx.globalAlpha = 0.5 + 0.3 * pulse
+        ctx.fillStyle = HC.conduit
+        ctx.fillRect(r.x + 1, r.y + 2, 3, 3)
+        ctx.fillRect(r.x + r.w - 4, r.y + 2, 3, 3)
+        ctx.globalAlpha = 1
+    }
+    // --- the chamber wall: armored face, the heart recessed at its center ---
+    ctx.fillStyle = HC.plate
+    ctx.fillRect(CFG.hullWallX, 0, CFG.hullW - CFG.hullWallX + 16, CFG.ground)
+    ctx.fillStyle = HC.seam
+    for (let wy = 8; wy < CFG.ground; wy += 26) ctx.fillRect(CFG.hullWallX, wy, CFG.hullW - CFG.hullWallX + 16, 1)
+    ctx.fillStyle = HC.plateLit
+    ctx.fillRect(CFG.hullWallX, 0, 3, CFG.ground)
+    // bolts along the face
+    ctx.fillStyle = HC.plateLit
+    for (let by = 16; by < CFG.ground - 8; by += 26) { ctx.fillRect(CFG.hullWallX + 8, by, 2, 2); ctx.fillRect(CFG.hullWallX + 96, by, 2, 2) }
+    if (!hull) return
+    const hx = CFG.hullCoreX, hy = CFG.hullCoreY
+    const hw = CFG.hullCoreHW, hh = CFG.hullCoreHH
+    if (hull.dying > 0) {
+        // the heart is falling — the recess is black, embers in the cracks
+        ctx.fillStyle = HC.scorch
+        ctx.fillRect(hx - hw - 4, hy - hh - 4, (hw + 4) * 2, (hh + 4) * 2)
+        ctx.fillStyle = HC.ember
+        for (let i = 0; i < 7; i++) {
+            if ((tick / 4 + i * 3) % 5 < 2) {
+                ctx.fillRect(hx - hw + Math.floor(hullH1(i * 5.3) * hw * 2), hy - hh + Math.floor(hullH1(i * 9.7) * hh * 2), 2, 2)
+            }
+        }
+        return
+    }
+    if (open) {
+        // OPEN — the core bleeds light: halo, veins, nucleus
+        ctx.globalAlpha = 0.16 + 0.1 * pulse
+        ctx.fillStyle = HC.heart
+        ctx.fillRect(hx - hw - 10, hy - hh - 10, (hw + 10) * 2, (hh + 10) * 2)
+        ctx.globalAlpha = 0.3 + 0.15 * pulse
+        ctx.fillRect(hx - hw - 4, hy - hh - 4, (hw + 4) * 2, (hh + 4) * 2)
+        ctx.globalAlpha = 1
+        ctx.fillStyle = HC.heartDeep
+        ctx.fillRect(hx - hw, hy - hh, hw * 2, hh * 2)
+        ctx.fillStyle = HC.heart
+        ctx.fillRect(hx - hw + 4, hy - hh + 4, hw * 2 - 8, hh * 2 - 8)
+        ctx.fillStyle = HC.heartHot
+        const cw = 8 + Math.round(pulse * 6)
+        ctx.fillRect(hx - cw / 2, hy - cw / 2, cw, cw)
+        // conduit veins from the core into the wall — the bleed path
+        ctx.globalAlpha = 0.5 + 0.3 * pulse
+        ctx.fillStyle = HC.heart
+        ctx.fillRect(hx - hw - 14, hy - 1, 14, 2)
+        ctx.fillRect(hx + hw, hy - 1, 18, 2)
+        ctx.globalAlpha = 1
+    } else {
+        // SHUT — armor plates over the recess; the seam still glows. The
+        // read is instant: plates = invulnerable, the glow = it is alive.
+        ctx.fillStyle = HC.armor
+        ctx.fillRect(hx - hw - 4, hy - hh - 4, (hw + 4) * 2, (hh + 4) * 2)
+        ctx.fillStyle = HC.armorLit
+        ctx.fillRect(hx - hw - 2, hy - hh - 2, hw * 2 + 4, 3)
+        ctx.fillRect(hx - 2, hy - hh - 2, 4, hh * 2 + 4)
+        ctx.fillRect(hx - hw - 2, hy - 2, hw * 2 + 4, 3)
+        ctx.globalAlpha = 0.25 + 0.2 * pulse
+        ctx.fillStyle = HC.heart
+        ctx.fillRect(hx - hw - 2, hy - 1, hw * 2 + 4, 1)   // the seam breathes
+        ctx.globalAlpha = 1
+        // bolts hold the plates
+        ctx.fillStyle = HC.seam
+        for (const [bx, by] of [[-hw + 2, -hh + 2], [hw - 4, -hh + 2], [-hw + 2, hh - 4], [hw - 4, hh - 4]]) ctx.fillRect(hx + bx, hy + by, 2, 2)
+    }
+}
