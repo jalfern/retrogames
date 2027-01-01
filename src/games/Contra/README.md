@@ -1779,3 +1779,52 @@ bridge gives the stage its last piece of theatre:
   fires section by section behind the runner, who crosses dry — zero page
   errors. The baseline is untouched: seed 1's autopilot stream (falls at
   1058) is byte-identical before and after the bridge.
+
+## #12996 The hangar bay — the place behind the door
+
+#2917 gave the gate its air layer: the hangar grinds open, a hull drops out,
+the arena answers with the hop. What the sortie layer never had was the
+*place* the roster comes from — the door opened onto a lit throat and
+nothing else. The bay is now a place, on one pure law
+(`hangarBayRead(boss)`, sim.js): the read that paints it is referee truth and
+nothing else, so the bay can neither lie to the player nor drift from the sim
+(#3035 idiom — presentation provably outside the referee; zero `gs.r`, zero
+new hash surface, the autopilot bank untouched at 12/12).
+
+- **The reveal is the grind, verbatim.** `reveal` is the #2917 shutter law
+  lifted out of the art and pinned as a function: the door rises over
+  `gsTelegraph`, stands open while `gsGrind − gsTelegraph` remains, falls back
+  over `gsTelegraph`. The art reads the function instead of re-deriving it, so
+  the bay's uncovering and the door's grind cannot disagree — pinned at every
+  door state, both limbs, bounds held.
+- **The bay uncovers bottom-up.** The armory draws inside the mouth *over* the
+  throat's glow and *under* the shutter: as the door rises the cradles and the
+  parked hulls come first, the glow after. The first things the player sees of
+  the bay are the hulls it exists to feed — nose-left on their cradles, canopy
+  glass cold at rest (the flight idiom's exhaust flicker belongs to the
+  sortie, not the cradle), ordnance rack on the left wall, fuel line down the
+  far side. Lit rims face top-left, the moon law. The airframe is ~37 px and
+  the bay mouth 30: the noses ride, the rest is lost in the depth bands —
+  the armory is deep, and the schedule keeps sending more.
+- **The heat reads off the core.** At `core <= coreHp/2` — the cracks' own
+  threshold, the same one the referee already punishes — the throat's ember
+  notches down toward the core and the fuel line takes a heat shimmer. The
+  escalation is readable from across the arena without a single new state.
+- **The cascade darks the place.** `boss.dying > 0` and the armory's lights go
+  out with the blown mouth: the sky empties when the heart dies (#2917), and
+  the bay empties with it — no ember, no glass, cradles cold in the dark.
+- **The beacon's tell is unchanged.** `live` is the #2917 law verbatim — a
+  sortie grinding or due — so the warning light the telegraph established
+  keeps meaning exactly what it always meant.
+- **The bastion stays sealed.** #12994's family law: the battery IS the
+  bastion's air layer, so its mouth never grinds and never paints the bay.
+  `hangarBayRead` returns the sealed read for `hangarOn: false` (and for
+  nothing at all), and `drawBastionStructure` keeps its own fully-down shutter
+  — the family's distinction stays readable on screen, in pixels.
+- **Provable.** Seven sim legs (purity on a frozen boss, reveal verbatim at
+  every door state, both limbs' half-reveals, the heat notch at the cracks'
+  threshold, the cascade's dark, the beacon's live law, the sealed-mouth law on
+  the *real* gate and bastion boss objects) and four browser legs over the
+  mouth rect (open bay paints canopy glass and ember where the shut shutter
+  shows neither; the heat notch deepens the ember; the cascade takes both; the
+  sealed bastion mouth never paints them).

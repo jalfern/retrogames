@@ -48,6 +48,7 @@ const drive = (g, sTick, input) => {
     while (g.s < sTick && !g.end) run(g, input)
 }
 
+
 // ---------------------------------------------------------------- math is banned ----
 section('MATH.RANDOM IS A SIM CRIME')
 for (const f of ['sim.js', 'levels.js', 'planner.js', 'routeMap.js']) {
@@ -135,6 +136,34 @@ section('ROUTE AUDIT')
             }
             for (const o of st.riders) {
                 if (o !== r) ok(Math.abs(o.s - r.s) >= 100, `stage ${i}: riders at s=${r.s} and s=${o.s} share the street too closely (need >= 100)`)
+            }
+        }
+        // tires (#12827): the tire's anchor sits on a clean stretch — its roll
+        // runs tireAhead up the street and tireTail back down it, the lane is
+        // fully on the road, and the family-spacing laws match the rider's
+        for (const t of st.tires ?? []) {
+            ok(t.s >= 400 + CFG.tireLead && t.s <= st.len - 200, `stage ${i}: tire at s=${t.s} has no run-out on the street`)
+            ok(Math.abs(t.x) + CFG.tireHit < XMAX, `stage ${i}: tire lane x=${t.x} is not fully on the road`)
+            for (const h of hs) {
+                ok(Math.abs(h.s - t.s) >= 60, `stage ${i}: tire at s=${t.s} is ${Math.abs(h.s - t.s)}px from house s=${h.s} (need >= 60)`)
+            }
+            for (const c of st.crates) {
+                ok(Math.abs(c.s - t.s) >= 60, `stage ${i}: tire at s=${t.s} is ${Math.abs(c.s - t.s)}px from crate s=${c.s} (need >= 60)`)
+            }
+            for (const d of st.dogs) {
+                ok(Math.abs(d.s0 - t.s) >= 80, `stage ${i}: tire at s=${t.s} is ${Math.abs(d.s0 - t.s)}px from dog s=${d.s0} (need >= 80)`)
+            }
+            for (const c of st.crossings) {
+                ok(Math.abs(c.s - t.s) >= 80, `stage ${i}: tire at s=${t.s} is ${Math.abs(c.s - t.s)}px from crossing s=${c.s} (need >= 80)`)
+            }
+            for (const b of st.bundles) {
+                ok(Math.abs(b.s - t.s) >= 80, `stage ${i}: tire at s=${t.s} is ${Math.abs(b.s - t.s)}px from bundle s=${b.s} (need >= 80)`)
+            }
+            for (const r of st.riders ?? []) {
+                ok(Math.abs(r.s - t.s) >= 80, `stage ${i}: tire at s=${t.s} is ${Math.abs(r.s - t.s)}px from rider s=${r.s} (need >= 80)`)
+            }
+            for (const o of st.tires) {
+                if (o !== t) ok(Math.abs(o.s - t.s) >= 100, `stage ${i}: tires at s=${t.s} and s=${o.s} share the street too closely (need >= 100)`)
             }
         }
         // crossings: a sweep is 2*84/carSpd ticks; the gap between carts must be
@@ -266,6 +295,50 @@ section('ENGINE PINS')
             `pedalling into the rider's sweep at x=0 paid no life (lives=${g.lives}) — the roll is a decoration`)
         ok(g.riders[0].gone && Math.abs(g.riders[0].x) > 60,
             `the rider never left the road after the sweep (gone=${g.riders[0].gone}, x=${g.riders[0].x}) — it parks like a dog, and #12827 says it does not`)
+    }
+    // 6c. THE ROLLING TIRE (#12827): the hazard that moves ALONG the street.
+    //     It commits on the rider's s-trigger (4px outside the lead it waits,
+    //     dormant — the collision guards on tC keep it off the road until the
+    //     commit), the 'tire' event is the close-range tell, and it rolls back
+    //     down the street at tireSpd until its tail. Dodge-only like the rider:
+    //     a boy outside the x lane pedals past free, a boy parked in the lane
+    //     pays a life.
+    {
+        const t = STAGES[2].tires[0]               // IRON HILL: the tire owns the x=-18 lane
+        // the edge: 4px outside the lead, the tire waits at the top of the hill
+        const g = makeGame(2)
+        g.s = t.s - CFG.tireLead - 4
+        g.x = 0
+        g.inv = 0
+        run(g, {}, 1)
+        ok(g.tires[0].tC === null && g.tires[0].s === t.s + CFG.tireAhead,
+            `a tire 4px outside the lead rolled anyway (tC=${g.tires[0].tC}, s=${g.tires[0].s}) — the trigger has no edge`)
+        g.events.length = 0
+        const ev = driveCollect(g, t.s - CFG.tireLead, {})
+        ok(ev.some((e) => e.type === 'tire' && e.s === t.s && e.x === t.x),
+            'the tire committed with no tire event — the close-range tell is a lie')
+        ok(g.tires[0].tC !== null,
+            'the tire committed but tC never got set — the collision guard would keep it off the road forever')
+        // the dodge leg: outside the lane the pedal past is free, and the tire
+        // is GONE past its tail (it does not park on the hill)
+        const g2 = makeGame(2)
+        g2.s = t.s - CFG.tireLead - 4
+        g2.x = 0
+        g2.inv = 0
+        drive(g2, t.s + 240, {})
+        ok(g2.lives === CFG.lives,
+            `pedalling past the tire's lane at x=0 paid a life (lives=${g2.lives}) — the tire hits whoever it likes, and #12827 says it hits a lane`)
+        ok(g2.tires[0].gone,
+            `the tire never left the hill after rolling its tail (gone=${g2.tires[0].gone}) — it parks like a dog, and #12827 says it does not`)
+        // the pay leg: parked in the lane, the tire takes a life
+        const g3 = makeGame(2)
+        g3.s = t.s - CFG.tireLead - 4
+        g3.x = t.x
+        g3.inv = 0
+        const ev3 = driveCollect(g3, t.s + 80, {})
+        const cr = ev3.find((e) => e.type === 'crash' && e.what === 'tire')
+        ok(!!cr && g3.lives < CFG.lives,
+            `parked in the tire's lane at x=${t.x} and nothing happened (lives=${g3.lives}) — the roll is a decoration`)
     }
     // 7. THE CRASH LEDGER: a crash costs a life, kills the streak, freezes the
     //    scroll (stun) and hops the boy off the hazard.
@@ -667,6 +740,8 @@ section('THE ROUTE MAP (#12807) — the day\'s plan, read from the ride\'s own d
             `day ${d}: the map's dog lines are the route's (${m.dogs.length})`)
         ok(m.riders.length === (st.riders ?? []).length && m.riders.every((r, i) => r.s === st.riders[i].s && r.side === st.riders[i].side),
             `day ${d}: the map's skateboarders are the route's (${m.riders.length})`)
+        ok(m.tires.length === (st.tires ?? []).length && m.tires.every((t, i) => t.s === st.tires[i].s && t.x === st.tires[i].x),
+            `day ${d}: the map's tires are the route's (${m.tires.length})`)
         ok(m.crates.length === st.crates.length && m.crates.every((c, i) => c.s === st.crates[i].s && c.x === st.crates[i].x),
             `day ${d}: the map's wrecks are the route's (${m.crates.length})`)
         ok(m.weekDays === CFG.weekDays, `day ${d}: the map carries the week's own length`)
@@ -1354,6 +1429,19 @@ if (MUT) {
         g.x = 0
         g.inv = 0
         drive(g, r.s + 40, {})
+        return g.lives < CFG.lives
+    })
+
+    // 19. #12827: the tire stops rolling — with tireRoll off it never enters
+    //     the world at all (the collision guards on tC), so a boy parked in its
+    //     lane pedals past a hole in the hill and pays nothing
+    mut('tireRoll=false (the hill keeps its tire)', { tireRoll: false }, () => {
+        const t = STAGES[2].tires[0]
+        const g = makeGame(2)
+        g.s = t.s - 60
+        g.x = t.x
+        g.inv = 0
+        drive(g, t.s + 160, {})
         return g.lives < CFG.lives
     })
 }

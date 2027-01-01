@@ -21,15 +21,24 @@
 // window bounds, newest-match-wins, no-store fail-open. Layer C pins the
 // wiring: both launchers install the lib from origin/main and gate on it
 // after the fire lock, with their own marker and the lock's epoch. Layer D
-// pins CI registration.
+// pins CI registration. Layer E (#13036) pins the KICK path: the warden
+// materialises both session witnesses and gh_lane_live consults them behind
+// the exit tail (the tail is the CLIENT's death — `opencode run` exits 0
+// when the turn ends with a background command pending while the daemon
+// session lives on; slot c triple-fired on 2026-12-31), the launchers
+// delete the done-marker at fire time, every wrap/cap path stamps it, and
+// the sessionDone verdict itself is driven pure.
 // Mutant proof: drop the pending-job branch -> B1 red; drop the marker match
 // -> B2 red; drop a launcher gate -> C1/C2 red; drop the epoch argument ->
-// C3 red; un-register the check -> D red.
+// C3 red; drop session_store_live or session_done from gh_lane_live -> E2/E3
+// red (+ lanelivecheck C4b/F8/F9 red); drop a launcher's rm-at-fire -> E7
+// red; un-register the check -> D red.
 
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sessionVerdict, sessionLive, DEFAULT_ACTIVITY_CAP_MIN, DEFAULT_SESSION_CAP_MIN } from './lib/sessionlive.mjs';
+import { sessionDone } from './lib/sessiondone.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(join(here, p), 'utf8');
@@ -185,6 +194,67 @@ section('C. wiring');
     const lib = read('lib/sessionlive.mjs');
     ok(lib.includes('return i >= 0 ? a[i + 1] : undefined'),
         'C9 the CLI arg parser returns undefined for absent flags');
+}
+
+// ---- E. the kick path asks the session (#13036) ------------------------------
+// The warden's kick path never consulted the store: gh_lane_live's exit-tail
+// override (#3419's law) made `session exit=0` provable death outright. The
+// tail is the CLIENT's death — `opencode run` exits 0 when the turn ends with
+// a background command pending while the daemon session lives on (slot c ran
+// three fires in one day, at least two LIVE SIMULTANEOUSLY, 2026-12-31).
+// Behind the tail gh_lane_live now asks the session: the store witness
+// (#12105) first, then the session's own end-stamp (sessiondone.mjs); only a
+// store-quiet, unstamped exit=0 falls through to the #1782 comment record.
+section('E. the kick path (#13036)');
+{
+    const warden = read('warden.sh');
+    const lb = read('lib/lanebusy.mjs');
+    // E1 — the warden materialises both session witnesses from origin/main
+    // (keysync pattern — fresh even when a checkout lags).
+    ok(warden.includes('SLKW="$LOG_DIR/sessionlive.mjs"') && warden.includes('SDN="$LOG_DIR/sessiondone.mjs"')
+        && warden.includes('origin/main:scripts/lib/sessionlive.mjs') && warden.includes('origin/main:scripts/lib/sessiondone.mjs'),
+        'E1 the warden materialises sessionlive.mjs + sessiondone.mjs from origin/main');
+    // E2/E3 — gh_lane_live consults them behind the exit tail, in order.
+    ok(warden.includes('if slot_exited "${2:-}"; then') && warden.includes('session_store_live "$1"; then'),
+        'E2 gh_lane_live asks the store witness behind the exit tail — the tail is the CLIENT\'s death');
+    ok(warden.includes('session_done "$1" "${2:-}" && return 1'),
+        'E3 a provable finish (stamped, or nonzero exit) still outranks the record — kickable immediately (#3419)');
+    // E4 — the store witness identity = the launcher's own: marker + lock epoch.
+    ok(warden.includes('THE FORGE on slot $1.') && warden.includes('QA MASTER on node $1.')
+        && warden.includes(`awk '{print $2}' "$LOG_DIR/fire-$1.pid"`) && warden.includes(`awk '{print $2}' "$LOG_DIR/fire-qa-$1.pid"`),
+        'E4 the witness queries with each lane\'s own marker and the fire lock\'s epoch — the same identity the launchers gate on (#12105)');
+    // E5 — the witness that answered rides in a global the skip logs interpolate.
+    ok(warden.includes('GH_WHO=') && (warden.match(/\$\{GH_WHO:-/g) || []).length === 3,
+        'E5 all three skip-kick log sites name the witness that answered (#8724\'s law — the log says what was seen)');
+    // E6 — lanebusy carries the marker: a detached session's server is not an
+    // orphan to stop (HOLD, not ZOMBIE).
+    ok(warden.includes('--done-marker "$LOG_DIR/sessiondone-$4"') && lb.includes('death.done === false') && lb.includes('--done-marker'),
+        'E6 lanebusy\'s zombie verdict takes the done-marker — a detached session\'s dev server is not an orphan (#13036)');
+    // E7 — the launchers DELETE the marker at fire time, after the log link
+    // and before any fire: a marker that exists belongs to the fire the lock
+    // names, never to a later session.
+    for (const [name, src, slot] of [['forge.sh', foresh, '$SLOT'], ['forge-qa.sh', forgeqa, '$NODE']]) {
+        const iRm = src.indexOf(`rm -f "$LOG_DIR/sessiondone-${slot}"`);
+        const iLink = src.indexOf('ln -sf "$LOG" "$LAST_LINK"');
+        const iFire = src.indexOf('opencode run "${MODEL_ARGS');
+        ok(iRm > iLink && iRm < iFire, `E7 ${name} deletes the done-marker after the log link and before any fire`);
+    }
+    // E8 — the stamp sites: every wrap tool stamps as it runs.
+    ok(read('depth.mjs').includes('stampDone(lane)') && read('statepark.mjs').includes('stampDone(slot)')
+        && (read('statewrap.mjs').match(/stampDone\(slot\)/g) || []).length === 2,
+        'E8 the wrap tools stamp (depth once, statepark once, statewrap on both terminal paths)');
+    // E9 — the cap paths stamp too: the decree is explicit, fail-open.
+    ok(read('lib/capwatch.mjs').includes('sessiondone-${slot}') && forgeqa.includes('sessiondone-$NODE.tmp'),
+        'E9 the cap paths stamp (capwatch + the QA watchdog) — fail-open, never blocking the cap');
+    // E10 — the pure verdict: only the CLEAN, UNSTAMPED ending is held.
+    ok(sessionDone({ exitStatus: 0, marker: true }).done && sessionDone({ exitStatus: 0, marker: true }).why === 'wrapped',
+        'E10a exit=0 + stamp = DONE wrapped — a clean wrap is never taxed');
+    ok(sessionDone({ exitStatus: 137, marker: false }).done && sessionDone({ exitStatus: 137 }).why === 'crash rc=137',
+        'E10b a forced kill exits nonzero = DONE crash — recovery, never taxed (#3419)');
+    ok(!sessionDone({ exitStatus: 0, marker: false }).done && sessionDone({ exitStatus: 0, marker: false }).why === 'detached',
+        'E10c exit=0 with NO stamp = DETACHED — the #13036 shape: the client died, the session may live on');
+    ok(!sessionDone({ exitStatus: null }).done && sessionDone({}).why === 'no exit line',
+        'E10d no exit line is not provable death');
 }
 
 // ---- D. registration ----------------------------------------------------------

@@ -54,12 +54,21 @@ export function laneVerdict(listeners, capSec, nowSec) {
         : { driven: false, pid: 0, age: -1 }
 }
 
-// death: { pidAlive: bool, exitSec: number|null } — exitSec is the session
-// log's mtime (seconds) when its tail carries the launcher's `session exit=N`
-// line; null = no death evidence. Returns { zombie, pid, age } or null:
-// null is HOLD — anything less than provable death keeps the BUSY veto.
+// death: { pidAlive: bool, exitSec: number|null, done: bool|null } — exitSec
+// is the session log's mtime (seconds) when its tail carries the launcher's
+// `session exit=N` line; null = no death evidence. done (#13036): whether the
+// SESSION proved its own end — the done-marker exists, or the exit code is
+// nonzero (a forced kill is recovery). null = the caller passed no marker path
+// (pre-#13036 behaviour: the exit tail alone is death evidence). Returns
+// { zombie, pid, age } or null: null is HOLD — anything less than provable
+// death keeps the BUSY veto.
 export function zombieVerdict(listeners, capSec, nowSec, death) {
     if (!death || death.pidAlive || death.exitSec == null) return null
+    // #13036: the exit tail is the CLIENT's death — a session waiting on a
+    // background notification outlives it. With a marker argument, an
+    // exit=0 tail and no stamp is DETACHED, not dead: HOLD, and the server
+    // the session left behind is not an orphan to stop.
+    if (death.done === false) return null
     const driven = drivenListeners(listeners, capSec, nowSec)
     if (!driven.length) return null
     // Every driven listener must predate the death: the dead session started
@@ -115,8 +124,10 @@ export function laneBusy(port, capSec) {
     return laneVerdict(laneListeners(port), capSec, Math.floor(Date.now() / 1000))
 }
 
-// Death evidence (#6163): the pid witness + the launcher's exit line.
-export function deadEvidence(pat, log) {
+// Death evidence (#6163): the pid witness + the launcher's exit line. The
+// optional doneMarker (#13036) turns the exit tail into provable death only
+// when the session proved its end: nonzero exit, or the done-marker exists.
+export function deadEvidence(pat, log, doneMarker) {
     let pidAlive = false
     if (pat) {
         // pgrep -f also sees THIS process: the pattern rides in our own argv
@@ -134,6 +145,7 @@ export function deadEvidence(pat, log) {
         }
     }
     let exitSec = null
+    let done = null // #13036: null = no marker argument — pre-fix behaviour
     try {
         const text = readFileSync(log, 'utf8')
         // Same tail rule as slotlive: only the launcher's FINAL line counts —
@@ -141,9 +153,16 @@ export function deadEvidence(pat, log) {
         // somewhere in the middle.
         if (/session exit=\d/.test(text.slice(-200))) {
             exitSec = Math.floor(statSync(log).mtimeMs / 1000)
+            if (doneMarker !== undefined) {
+                const m = text.slice(-200).match(/session exit=(\d+)/)
+                const rc = m ? Number(m[1]) : 0
+                let stamped = false
+                try { statSync(doneMarker); stamped = true } catch { /* no stamp */ }
+                done = rc !== 0 || stamped
+            }
         }
     } catch { /* no log = no death evidence */ }
-    return { pidAlive, exitSec }
+    return { pidAlive, exitSec, done }
 }
 
 if (process.argv[1] && process.argv[1].endsWith('lanebusy.mjs')) {
@@ -151,14 +170,17 @@ if (process.argv[1] && process.argv[1].endsWith('lanebusy.mjs')) {
     const arg = (k) => a[a.indexOf(k) + 1]
     const port = Number(arg('--port') || 0)
     const cap = Number(arg('--cap') || 5400)
-    if (!port) { console.log('usage: lanebusy.mjs --port <n> [--cap <sec>] [--dead-pat <pat> --dead-log <log>]'); process.exit(2) }
+    if (!port) { console.log('usage: lanebusy.mjs --port <n> [--cap <sec>] [--dead-pat <pat> --dead-log <log> [--done-marker <path>]]'); process.exit(2) }
     const nowSec = Math.floor(Date.now() / 1000)
     const listeners = laneListeners(port)
     const v = laneVerdict(listeners, cap, nowSec)
     const deadPat = arg('--dead-pat')
     const deadLog = arg('--dead-log')
+    // Absent flag -> undefined (the arg() idiom's indexOf miss would hand
+    // back a[0], a truthy string — sessionlive's own note).
+    const doneMarker = a.includes('--done-marker') ? arg('--done-marker') : undefined
     if (v.driven && deadPat !== undefined && deadLog !== undefined) {
-        const z = zombieVerdict(listeners, cap, nowSec, deadEvidence(deadPat, deadLog))
+        const z = zombieVerdict(listeners, cap, nowSec, deadEvidence(deadPat, deadLog, doneMarker))
         if (z) { console.log(`ZOMBIE ${z.pid} age=${z.age}s`); process.exit(0) }
     }
     console.log(v.driven ? `BUSY ${v.pid} age=${v.age}s` : 'FREE')

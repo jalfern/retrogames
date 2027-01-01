@@ -685,8 +685,18 @@ Then the rungs, in order:
      sessions, median/max peak prompt, compactions per session). If the tool
      fails (no store, no sqlite3), write `DEPTH: unavailable` in STATE.md and
      carry on — wrap never blocks on it.
+    - **Done-marker (#13036):** the wrap tools above stamp
+      `/tmp/forge/sessiondone-<slot>` as they run (depth, statepark, statewrap;
+      the cap paths stamp too) — the warden's proof the session ENDED.
+      `opencode run` exits 0 when the turn ends with a background command
+      pending while the session lives on in the daemon, so an exit=0 tail
+      WITHOUT a stamp reads as "detached" and the lane is held until the
+      90-min record expires. Nothing extra to run for forge slots — just
+      never skip the wrap tools.
    - **QA nodes:** Report one line and exit: `QA lane: <done|idle|blocked:
-     why>`.
+      why>`. Before the line, stamp the lane (#13036 — the QA wrap has no
+      other stamping tool):
+      `node scripts/lib/sessiondone.mjs stamp --lane <node>`.
 
 ## Hard rules (each one learned in a postmortem)
 

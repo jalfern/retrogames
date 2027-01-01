@@ -20,7 +20,7 @@ import { held } from '../../utils/onePad'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { createLockStep, retryDelay } from '../../utils/lockstep.js'
-import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, fieldRows, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_COURSES, coursePreview, CONV_B, buildStuntRings, N_GATES, RING_PAY, SERIES_TIERS } from './sim.js'
+import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, fieldRows, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_COURSES, coursePreview, CONV_B, buildStuntRings, N_GATES, RING_PAY, SERIES_TIERS, PAD_CD } from './sim.js'
 import { mixWater, mixHeight, frontW, wakeFoamMod } from './water.js'
 import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
@@ -29,6 +29,16 @@ import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, recordRow
 import { makeSea, makeSky, makeBuoy, buoyDim, makeFinishGate, makeSki, makeSpray, spraySpawn, sprayClear, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeTail, tailFrame, TAIL_SEG, makeRoostCurtain, curtainPush, curtainStep, curtainClear, ROOST_N, ROOST_LITE_N, makeRain, rainSpawn, rainStep, rainClear, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT, makeStuntRing, setLandSun } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
+
+// #13055 scout r35 — the boost strip's foam band: PAD_R's touch band square
+// to the course, a short length along it. One shared geometry; each strip
+// clones the material so its own opacity can flash and ghost independently.
+const PAD_STRIP_GEO = new THREE.PlaneGeometry(8, 3.6)
+PAD_STRIP_GEO.rotateX(-Math.PI / 2)
+const PAD_STRIP_MAT = new THREE.MeshBasicMaterial({
+    color: 0xdff6ff, transparent: true, opacity: 0.3,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+})
 
 // #10115 — the WR64 menu moment: the picker seats the player on a rider.
 // The fleet's own ink, pinned to the makeCraft/RIVALS table in sim.js
@@ -327,6 +337,11 @@ const TidalRushGame = () => {
     // while 2P is seated. R on the keyboard cycles the same row.
     const [ride, setRideUI] = useState(0)
     const rideRef = useRef(0)
+    // #13055 scout r35 — the boost strips' own meshes, rebuilt when a new
+    // course's pad table arrives (bay, mode and TT course each carry their
+    // own). Draw-only: the sim's pads, their timers and the hash never see
+    // this — the same law as #2565's flush seating.
+    const padStrips = useRef({ pads: null, meshes: [] })
     // #10141: the hull-ink bridge. The scene effect paints the fleet once at
     // mount and startRaceWith repaints it at the line — but the attract demo
     // hull kept the mount colour until the race started, so the picker's pick
@@ -2542,6 +2557,47 @@ const TidalRushGame = () => {
                 curtainStep(cu, DT, camera.position)
             })
 
+            // #13055 scout r35 — the boost strips wear themselves. #11452 laid
+            // one pad per gate gap ("the course lays boost strips on the
+            // water", WR64's own law) and every race pays them, but the water
+            // wore no mark: the bay's burst arrived from nowhere a player could
+            // see, aim at or plan a line for. Each armed strip is a foam band
+            // riding the swell at the pad's own arc point, square to the course
+            // tangent; a touched strip flashes once, then ghosts to a fifth of
+            // its light while PAD_CD re-arms it — the re-arm reads too. Draw-
+            // only: the pads, their timers and the hash never see this mesh.
+            if (padStrips.current.pads !== gs.pads) {
+                for (const m of padStrips.current.meshes) {
+                    scene.remove(m)
+                    m.material.dispose()
+                }
+                padStrips.current = {
+                    pads: gs.pads,
+                    meshes: (gs.pads || []).map((pd) => {
+                        const m = new THREE.Mesh(PAD_STRIP_GEO, PAD_STRIP_MAT.clone())
+                        m.rotation.y = Math.atan2(pd.tangent.x, pd.tangent.z)
+                        scene.add(m)
+                        return m
+                    }),
+                }
+            }
+            {
+                const hero = gs.crafts[mySeat()]
+                const dim = 1 - 0.45 * (hero ? hero.rain : 0)
+                padStrips.current.meshes.forEach((m, i) => {
+                    const pd = gs.pads[i]
+                    const since = gs.t - pd.t
+                    let o = since >= PAD_CD
+                        ? 0.3 + 0.1 * (0.5 + 0.5 * Math.sin(gs.t * 2.2 + i * 1.7))
+                        : 0.05
+                    if (since >= 0 && since < 0.6) o += (0.6 - since) * 1.1
+                    m.material.opacity = Math.min(0.95, o * dim)
+                    m.position.set(pd.x,
+                        mixHeight(pd.x, pd.z, gs.t, gs.seaCur, gs.seaTarget, frontW(pd.x, pd.z, gs.front)) + 0.07,
+                        pd.z)
+                })
+            }
+
             // chase-cam: sit behind and low over the water, FOV rides speed.
             // #3220: it follows MY hull — guests ride MAKO/TUNDRA, the bay
             // belongs to whoever is at the bar.
@@ -3852,6 +3908,15 @@ const TidalRushGame = () => {
                 // question needs rival distances over a lap; same family as
                 // place()/contact() (no hash surface touched).
                 fleet: () => gs.crafts.map((c, i) => ({ i, x: c.x, z: c.z, speed: c.speed, rank: rankAt(gs, c.id) })),
+                // #13055 scout r35: the strip meshes' read — per-pad opacity,
+                // swell-ride height and re-arm state (DEV-only, probe family;
+                // the receipt a future pin measures instead of guessing pixels).
+                padView: () => padStrips.current.meshes.map((m, i) => ({
+                    i,
+                    opacity: Math.round(m.material.opacity * 1000) / 1000,
+                    y: Math.round(m.position.y * 100) / 100,
+                    dim: gs.t - gs.pads[i].t < PAD_CD,
+                })),
                 // #12432 scout r31: DEV-only framing read — the hero hull's
                 // screen position under the LIVE chase cam (ndc, y up), plus
                 // the eye/hull height delta that drives it. The camera-framing

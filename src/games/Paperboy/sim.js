@@ -67,6 +67,21 @@ export const CFG = {
     riderLead: 40,                         // the roll starts this far before r.s
     riderSpd: 3.6,                         // px/tick across the road
     riderHit: 9,                           // |riderX - x| hitbox
+    // #12827 — the ROLLING TIRE: the one hazard on the original's roster that
+    // comes AT you along the street (the dog and rider cross, the cart sweeps
+    // across, the crate stands). It commits when your s enters `tireLead`
+    // before its anchor, enters the world `tireAhead` px PAST the anchor, and
+    // rolls back down the street toward you at `tireSpd` — the low descending
+    // rumble ('tire' event) is the close-range tell. Gone once it has rolled
+    // `tireTail` px past the anchor. Same s-anchor law as the dog and rider:
+    // the planner knows v, so it knows the commit tick and the tire's s at
+    // every tick you can be.
+    tireLead: 90,                          // the roll starts this far before the anchor
+    tireAhead: 240,                        // the tire enters the world this far past the anchor
+    tireSpd: 2.2,                          // px/tick down the street (s decreases)
+    tireS: 8,                              // |tireS - s| hit window along the street
+    tireHit: 10,                           // |tireX - x| hitbox across the street
+    tireTail: 120,                         // gone once it rolls this far past the anchor
     carW: 14, carBand: 12, carSpd: 3, carAhead: 26,   // the sweeper
     crateW: 12, crateS: 11,
     stun: 45, iframes: 120, lives: 3, sparePapers: 6,
@@ -92,6 +107,7 @@ export const CFG = {
     leanGate: true,                        // you must LEAN to throw that way
     dogLunge: true,                        // dogs actually leave the kerb
     riderRoll: true,                       // skateboarders actually roll off the kerb (#12827 gap 1)
+    tireRoll: true,                        // tires actually roll down the street (#12827)
     carSweep: true,                        // the road behind a cart's front is closed
     crashReset: true,                      // a crash resets the streak
     subEcon: true,                        // want-houses convert to subscribers and throw money
@@ -146,6 +162,9 @@ export function stateHash(g) {
     let s = `${g.tick}|${g.si}|${g.day}|${g.s}|${g.x}|${g.pedal}|${g.lives}|${g.score}|${g.streak}|${g.papers}|${g.delivered}|${g.missed}|${g.leaned}|${g.scared}|${g.stun}|${g.inv}|${g.end}|${g.broken}|${g.breakage}|${g.type}|${g.y}|${g.vy}|${g.timeLeft}`
     for (const d of g.dogs) s += `|d${d.s0},${d.side},${d.tL ?? -1},${d.x.toFixed(2)},${d.gone ? 1 : 0},${d.vx}`
     for (const r of g.riders) s += `|r${r.s},${r.side},${r.tC ?? -1},${r.x.toFixed(2)},${r.gone ? 1 : 0}`
+    // the tire's s MOVES (it rolls toward the boy), so it is hashed with the
+    // same toFixed(2) discipline as the flights and bills
+    for (const t of g.tires) s += `|T${t.s0},${t.x},${t.tC ?? -1},${t.s.toFixed(2)},${t.gone ? 1 : 0}`
     for (const f of g.flights) s += `|f${f.x.toFixed(2)},${f.s.toFixed(2)},${f.side},${f.fwd ? 1 : 0},${f.s0.toFixed(2)}`
     for (const b of g.bills) s += `|b${b.x.toFixed(2)},${b.s.toFixed(2)},${b.t0},${b.amt}`
     for (const h of g.houses) s += h.sub ? 'S' : h.broken ? 'B' : h.done ? 'D' : '.'
@@ -168,6 +187,9 @@ function loadStage(g, i) {
     g.crates = st.crates.map((c) => ({ ...c }))
     g.dogs = st.dogs.map((d) => ({ ...d, tL: null, x: d.side * 60, gone: false, vx: 0 }))
     g.riders = (st.riders ?? []).map((r) => ({ ...r, tC: null, x: r.side * 60, gone: false }))
+    // the tire wakes at its anchor-relative spawn (tireAhead past the anchor)
+    // and only ROLLS once committed — dormant, it is not on the road at all
+    g.tires = (st.tires ?? []).map((t) => ({ s0: t.s, x: t.x, s: t.s + CFG.tireAhead, tC: null, gone: false }))
     g.crossings = st.crossings.map((c) => ({ ...c, launched: [], nextL: c.ph }))
     g.bundles = (st.bundles || []).map((b) => ({ s: b.s, x: b.side * CFG.bundleX, got: false }))
     g.flights = []
@@ -190,7 +212,7 @@ export function makeGame(stageIdx = 0, mult = 1, day = stageIdx) {
         stun: 0, inv: 0,
         type: 'route', y: 0, vy: 0, timeLeft: 0,
         end: null, win: false,
-        houses: [], crates: [], dogs: [], riders: [], crossings: [], flights: [], bills: [],
+        houses: [], crates: [], dogs: [], riders: [], tires: [], crossings: [], flights: [], bills: [],
         bundles: [],
         targets: [], ramps: [], barriers: [],
         cmds: [], events: [],
@@ -291,6 +313,25 @@ export function step(g, inp = {}) {
             const k = g.tick - r.tC
             r.x = r.side * (60 - CFG.riderSpd * k)
             if (Math.abs(r.x) > 60) r.gone = true
+        }
+    }
+
+    // the rolling tire (#12827): the one hazard that moves ALONG the street,
+    // toward the boy. It commits when your s enters tireLead before the anchor,
+    // enters the world tireAhead px past it, and rolls back down the street at
+    // tireSpd — the 'tire' event (a low descending rumble) is the close-range
+    // tell. With tireRoll off it never enters the world at all: inert scenery,
+    // nothing to render, nothing to hit (the collision guards on tC).
+    for (const t of g.tires) {
+        if (t.gone) continue
+        if (t.tC === null) {
+            if (CFG.tireRoll && g.s >= t.s0 - CFG.tireLead && g.s < t.s0 + 30) {
+                t.tC = g.tick
+                push(g, { type: 'tire', s: t.s0, x: t.x })
+            }
+        } else {
+            t.s -= CFG.tireSpd
+            if (t.s < t.s0 - CFG.tireTail) t.gone = true
         }
     }
 
@@ -489,6 +530,12 @@ export function step(g, inp = {}) {
         if (r.gone) continue
         if (Math.abs(r.s - g.s) < 10 && Math.abs(r.x - g.x) < CFG.riderHit) { crash(g, 'rider'); break }
     }
+    // the rolling tire (#12827) — only a COMMITTED tire is on the road; a
+    // dormant one (tireRoll off, or not yet triggered) is not in the world
+    for (const t of g.tires) {
+        if (t.gone || t.tC === null) continue
+        if (Math.abs(t.s - g.s) < CFG.tireS && Math.abs(t.x - g.x) < CFG.tireHit) { crash(g, 'tire'); break }
+    }
 
     // the end of the route
     if (g.s >= STAGES[g.si].len) {
@@ -546,7 +593,7 @@ export function makeCourse(mult = 1) {
         stun: 0, inv: 0,
         y: 0, vy: 0, timeLeft: COURSE.time,
         end: null, win: false,
-        houses: [], crates: [], dogs: [], riders: [], crossings: [], flights: [], bills: [],
+        houses: [], crates: [], dogs: [], riders: [], tires: [], crossings: [], flights: [], bills: [],
         bundles: [],
         targets: COURSE.targets.map((t) => ({ ...t, hit: false })),
         ramps: COURSE.ramps.map((r) => ({ ...r, used: false })),

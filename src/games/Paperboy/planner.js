@@ -58,6 +58,28 @@ function blocksAt(stage, v, t, t0, pad) {
             out.push([xr - 9 - pad, xr + 9 + pad])
         }
     }
+    // the rolling tire (#12827): the one hazard that moves ALONG the street
+    // toward the boy. It commits at tireLead, enters tireAhead past the anchor
+    // and rolls back at tireSpd — so unlike every other block here its s is
+    // LIVE: the slot is only closed on the ticks where the tire's s and the
+    // boy's s are within tireS of each other, and free again once it passes.
+    for (const tire of stage.tires ?? []) {
+        if (!CFG.tireRoll) continue                        // inert: never enters the world
+        // The LEVEL field is the anchor (s); the runtime object's s0 is the
+        // same anchor — the planner rides the raw list, like the riders above.
+        const tC = Math.ceil((tire.s - CFG.tireLead) / v)    // s-driven, like the sim
+        // Same float-late-commit law as the riders above: the sim's g.s
+        // accumulates in floats, so the commit can land a tick LATER than this
+        // closed form — never early. Block the union of both commit ticks.
+        const k = t - tC
+        for (const kk of [k, k - 1]) {
+            if (kk < 0) continue
+            const ts = tire.s + CFG.tireAhead - CFG.tireSpd * kk
+            if (ts < tire.s - CFG.tireTail) continue          // rolled past its tail: gone
+            if (Math.abs(ts - s) >= CFG.tireS + pad) continue
+            out.push([tire.x - CFG.tireHit - pad, tire.x + CFG.tireHit + pad])
+        }
+    }
     for (const c of stage.crossings) {
         // launches anchored to ph on the absolute tick grid (like the sim):
         // first launch at or after local time 0
