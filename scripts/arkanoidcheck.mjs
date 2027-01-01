@@ -811,7 +811,57 @@ console.log('the Break door (#12317)')
         'the second ball does not hold the stage — the exit ends the round for all',
         `round=${g5.round} balls=${g5.balls.length}`)
 
-    // 7. the door rides the hash — a replay that ignores it can diverge
+    // 7. #13001 — the channel is the law: a committed ball with a climb rides
+    // the top jamb, a dive rides the bottom jamb, and vx carries it past the
+    // edge either way. The old law answered the committed ball with the wall
+    // once its climb left the band — the bounce flipped vx and the ball
+    // climbed off-world past the ceiling it was committed to skip: a round
+    // that could never end. Hermetic: no rain, one ball each, forced states.
+    for (const [name, vy] of [['climbing', -1.2], ['diving', 1.2]]) {
+        const g8 = makeGame(0)
+        g8.round = 1
+        catchB(g8)
+        oneBrick(g8) // salvage has something to pay
+        g8.balls = [
+            { x: W - CFG.wallX - CFG.ballR, y: (g8.door.y0 + g8.door.y1) / 2, vx: 0.08, vy, stuck: false, held: 0, caught: 0 },
+        ]
+        let offBand = false, vxFlip = false
+        for (let i = 0; i < 500 && g8.round === 1; i++) {
+            step(g8, none)
+            const b = g8.balls[0]
+            if (b && b.thruDoor) {
+                if (b.y < g8.door.y0 || b.y > g8.door.y1) offBand = true
+                if (b.vx <= 0) vxFlip = true
+            }
+        }
+        ok(g8.round === 2 && g8.events.some((e) => e.type === 'doorExit'),
+            `the ${name} committed ball leaves the channel — the round ends`, `round=${g8.round}`)
+        ok(!offBand && !vxFlip, `the commit stays committed (${name}): the ball never leaves the band and vx never flips`,
+            `offBand=${offBand} vxFlip=${vxFlip}`)
+    }
+
+    // 8. the channel holds at speed too — the jambs answer a fast climb the
+    // same way, and the exit still ends the stage
+    const g9 = makeGame(0)
+    g9.round = 1
+    catchB(g9)
+    oneBrick(g9)
+    g9.balls = [
+        { x: W - CFG.wallX - CFG.ballR, y: (g9.door.y0 + g9.door.y1) / 2, vx: 2.5, vy: -4, stuck: false, held: 0, caught: 0 },
+    ]
+    let off9 = false, flip9 = false
+    for (let i = 0; i < 60 && g9.round === 1; i++) {
+        step(g9, none)
+        const b = g9.balls[0]
+        if (b && b.thruDoor) {
+            if (b.y < g9.door.y0 || b.y > g9.door.y1) off9 = true
+            if (b.vx <= 0) flip9 = true
+        }
+    }
+    ok(g9.round === 2 && !off9 && !flip9, 'a fast climb rides the jamb out — the channel holds at speed',
+        `round=${g9.round} offBand=${off9} vxFlip=${flip9}`)
+
+    // 9. the door rides the hash — a replay that ignores it can diverge
     const g6 = makeGame(0)
     const g7 = makeGame(0)
     catchB(g6)
@@ -879,6 +929,7 @@ if (process.argv.includes('--mutate')) {
         ['the Break door never opens (#12317)', [{ from: 'function openDoor(gs) {\n    if (gs.door) return', to: 'function openDoor(gs) {\n    return; if (gs.door) return' }]],
         ['the ball bounces off the open door (#12317)', [{ from: 'if (gs.door && b.vx > 0 && b.y >= gs.door.y0 && b.y <= gs.door.y1) {', to: 'if (false) {' }]],
         ['the door exit pays nothing (#12317)', [{ from: "addScore(gs, { type: 'door', value: CFG.doorBonus })", to: "addScore(gs, { type: 'door', value: 0 })" }]],
+        ['the channel does not hold the climb (#13001)', [{ from: 'if (b.thruDoor && gs.door) {\n            b.y = clamp(b.y, gs.door.y0 + CFG.ballR, gs.door.y1 - CFG.ballR)', to: 'if (false) {\n            b.y = clamp(b.y, gs.door.y0 + CFG.ballR, gs.door.y1 - CFG.ballR)' }]],
     ]
     for (const [name, swaps] of mutants) {
         let src = original

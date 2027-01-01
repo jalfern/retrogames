@@ -525,7 +525,7 @@ export function step(gs, inp) {
             if (gs.dry >= 10) b.vx = (0.30 + (gs.dry % 5) * 0.1) * sp
             clampSpeed(b, sp)
         }
-        if (b.x + CFG.ballR > W - CFG.wallX) {
+        if (!b.thruDoor && b.x + CFG.ballR > W - CFG.wallX) {
             // #12317 — the Break door: a ball arriving at the wall INSIDE the
             // open band commits to the exit and flies through the channel;
             // everywhere else the wall is the wall.
@@ -537,6 +537,16 @@ export function step(gs, inp) {
                 if (gs.dry >= 10) b.vx = -(0.30 + (gs.dry % 5) * 0.1) * sp
                 clampSpeed(b, sp)
             }
+        }
+        // #13001 — the channel is the law: a committed ball is never answered
+        // by a wall again (the block above is the last one to touch it), and
+        // it rides the door's jambs until vx carries it past the edge. The
+        // climb that used to flip vx at the band's edge — the bounce sent the
+        // ball back into the field while thruDoor skipped the ceiling, and it
+        // climbed off-world past an exit it could never reach again — cannot
+        // exist: the commit stays committed in both vertical directions.
+        if (b.thruDoor && gs.door) {
+            b.y = clamp(b.y, gs.door.y0 + CFG.ballR, gs.door.y1 - CFG.ballR)
         }
         // inside the doorway — nothing else touches the ball this tick: it is
         // leaving, and the exit is processed once it is fully past the edge.
