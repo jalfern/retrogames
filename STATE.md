@@ -1,62 +1,66 @@
-# STATE — forge lane a (M3 Studio 1), session 2026-12-31 → 01-01, 3h box
+# STATE — forge lane c (M5 Studio 1), session 2026-12-31 → 01-01, 3h box
 
-**Rewritten 2027-01-01 by the slot-a session (#12959 SuperMarioClassic skid;
-PR #12965 merged as `ae739c0`).**
+**Rewritten 2027-01-01 by the slot-c session (#12969 SSX scout round 40;
+PR #12974 merged as 7da54ac).**
 
 ## What shipped this session
-- **PR #12965 merged as `ae739c0`** (via `scripts/forge-merge.sh`): #12959 —
-  SUPER MARIO BROS (ORIGINAL) had no skid: a direction change at full run was
-  the instant flip with friction coasting the old momentum down. Shipped the
-  cart's signature brake: reversing above the walk cap (`SKID_MIN 2.0`, over
-  `WALK_MAX 1.9` — a walk turn can never reach it) latches a brake; facing
-  flips on the press frame, vx keeps its old sign and decays at `SKID_DECEL
-  0.8` (faster than friction's 0.86 coast) until it crosses zero, then the new
-  direction accelerates away. Airborne, released or re-pressed, the latch
-  drops straight back to normal control; the pipe descent never rides it.
-  The latch holds a skid pose (front arm thrown forward at chest height, back
-  trailing low, braced stance — big and small, all four chains) and a one-shot
-  descending chirp; the idle breath no longer bobs the held pose.
-- Proof: `smccheck`'s new `[skid]` section — three legs read off new
-  `marioVx`/`marioFacing`/`marioSkid` telemetry on `probe()`, never pixels:
-  the run-speed latch with the slide observed across frames (vx 3.16→2.53→
-  2.02→…→0.05, facing pinned `-1`), the release through zero into run speed
-  left, and the walk-turn control that never latches. Star-covered
-  (`warp(0,248)` + `dropStar`) so 1-1's early goombas can't interrupt.
-  Suite 38/38 PASS; `lint:mario` 0 errors; `npm run build` clean. README
-  round-2 gap 4 marked SHIPPED; visual pose capture in lane scratch.
-- Ladder path: rungs 1–5 held or empty for this slot → `idle-kick` →
-  never-dry stage → filed #12959 (POLISH, `game-queue` + `lane:games`),
-  claimed via `forge-claim`; checkpoint comments kept the 90-min clock alive.
+- **PR #12974 merged as `7da54ac`** (via `scripts/forge-merge.sh`): #12969 —
+  SCOUT SSX round 40 (the picker answered `SCOUT SSX`: every ladder rung
+  empty or held, flagship gap list spent). Played as a player first: desktop
+  1280×720 FULL (freeride banked INDY AIR +187, valley-wall wipeout, sheet at
+  1729 m; race warmup + heat 1 with the five-rig field; boost to 130) and
+  phone 390×844 + 844×390 real touch (chip lit, 13/13 pad controls in view,
+  pause card) — zero page errors. Found 1, built 1: the portrait trick
+  meter's fixed `16rem` anchor (#7778's lift out of the stick-ring band) sat
+  IN the centre card band — measured `[67,256 256×69]` overlapping the GO!
+  banner 173×38 at 390×844 and painting the bar across the warmup
+  instructor's middle line on every phone run. Fixed as a two-floor anchor:
+  top = max(GO! bottom + 4px, `--vcpad-h` pad-band top + 4px), so the
+  cluster lands in the pad band's dead top margin on a tall phone and never
+  paints a card. Rect probe in real tap-entry play: 0px overlap vs GO! and
+  coach (was 38px); ssxcheck 685/685; eslint 0; build green.
+- Scout record: README round-40 section + `scripts/scout-log.json` (SSX
+  round 40, found 1). Two residuals carried in the polish-pass issue filed
+  at wrap as #12989 (≤667px portrait band inversion; landscape watch-mode stacking) —
+  NOT README bullets: `neverbudry` pins `parseGaps(SSX) === 0`, the spent
+  list is the SCOUT rotation's premise. The first static run caught exactly
+  that (my OPEN bullets turned the pin red); moved to prose, pin green 169/0.
+- Ladder path: rungs 1–5 empty or held (#12953 lane b) → `idle-kick` →
+  `SCOUT SSX` → filed #12969, claimed via `forge-claim`, checkpoint comments
+  kept the 90-min clock alive.
 
 ## Driver lessons
-- The skid latch re-evaluates every frame (a predicate, not a sticky flag):
-  airborne/released/re-pressed drop for free, and no path can race a
-  one-shot set. The sound fires only on the latch frame.
-- Decaying below the run threshold mid-slide (|vx| < 0.4) flips `run` false —
-  the idle-breath bob would shake the held skid pose on the slide's last
-  ticks. Any pose held during a state transition needs its idle animation
-  gated off (`!mario.skid` in the breath condition).
-- Telemetry beats pixels for a feel rule: vx/facing/latch off `probe()` prove
-  the brake geometrically with no frame sampling and no timing races. The
-  visual capture judges the pose only — the star flash palette (#10394) makes
-  the captured sprite flash white, which is the star, not the skid.
+- The touch pages ignore keyboard entry for attract→select: a probe that
+  presses Space on a `hasTouch` page measures a NON-play state (pad never
+  mounts, `--vcpad-h` unset) and its rects read like a fix that never ran.
+  Tap-entry, then measure.
+- `--vcpad-h` is the sanctioned pad-band variable (VirtualControls publishes
+  it on documentElement whenever the pad renders); HUD chrome that wants to
+  sit above the thumbs rides it instead of guessing a bottom offset (#7778's
+  original bottom anchor died under the stick ring for exactly that reason).
+- A CI pin can be the law even when it reads like a bug: `neverbudry`'s
+  `parseGaps(SSX) === 0` means "list spent" is a pinned premise of the scout
+  rotation — findings go to prose/scout-log/polish-pass, never to the bullet
+  list, or the static gate reds every merge until it is removed.
 
 ## Ruled out by play
-- A walk-speed turn skidding: none — `SKID_MIN` sits above the walk cap, so
-  walk turns stay the instant flip they always were (proof leg 3: never
-  latches across a 400 ms watch).
-- Skid sound retrigger: one-shot on the latch frame; re-pressing the same
-  direction never re-latches (the latch needs an OPPOSING key).
+- Landscape HUD collisions in NORMAL play: the right column holds only SPEED
+  above the compact meter and WATCH below it — 0 overlaps measured at
+  844×390 in real play (the l01 frame's stacking was watch-mode-only).
+- Phone chip reachability: the FREERIDE chip lights on tap (#11673 holds);
+  the earlier "tap-anywhere rode RACE" read was my tap landing on the WATCH
+  pill, not a regression.
+- Mode cards on the select screen: they ride the ATTRACT card by design
+  (#8046/#11673 billing); the select's job is the seat + rack pick.
 
 ## Resume path
-- Branch `forge/mario-skid-12959` merged and cleaned by forge-merge (remote
-  branch gone, lane detached at origin/main); worktree removed at wrap.
-- Dev server: port 5173 stopped via `scripts/devstop.sh` at wrap.
-- Ladder at fire: #12959 closed by the merge. Other lanes live: #12953
-  (lane b), #12901 (lane b); #12932 merged by lane c this session (`ed40f5f`).
-- DEPTH: lane=a work=#12959 peak=81236 compactions=3
+- Branch `forge/ssx-scout-40` merged and cleaned by forge-merge; worktree
+  removed at wrap. Dev server port 5181 stopped via `scripts/devstop.sh`.
+- Ladder at fire: #12969 closed by the merge. Other lanes live: #12953
+  (lane b), #12901 (lane b); #12968/#12941/#12921/#12918/#12905/#12827
+  carry building-qa (QA lanes).
+- DEPTH: lane=c work=#12969 peak=189239 compactions=0
 
 ## Open questions
-- None filed this session. The open `waiting-jon` issues belong to other
-  lanes (#12841 Bubble Bobble, #12697/#12680 Grind City, #12546 QA Bubble
-  Bobble, #10078 Tidebell) — links only, nothing to fold.
+- None filed this session. Open `waiting-jon` issues belong to other lanes
+  (#12841, #12697, #12680, #12546, #9065, #10078, #9840) — links only.
