@@ -925,10 +925,10 @@ of nightly 44762398189).
 ## Honest gaps (the whole commission shipped; what's still short)
 
 - **Round 47 (2027-01-01, scout #13160, slot a, played as a player) — one
-  gap, built here. The stage-clear banner's next-stage line rode on the
-  street's own signage: "TO THE BUILDING SITE" and friends draw at game
-  y=122, the exact band of the WALNUTS board (y=118–140, letters at 122 in
-  the cabinet's scale-2 face), so on every stage-1 clear the two text faces
+  gap, built here. CLOSED by #13162. The stage-clear banner's next-stage line
+  rode on the street's own signage: "TO THE BUILDING SITE" and friends draw at
+  game y=122, the exact band of the WALNUTS board (y=118–140, letters at 122
+  in the cabinet's scale-2 face), so on every stage-1 clear the two text faces
   interleaved and neither read clean. The caption now rides below the board
   (y=146), over the facade's own brick, and the sign reads alone. Played:
   desktop 1280×720 on real keys — attract, movie, stage-1 waves, the P2
