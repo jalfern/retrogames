@@ -9,8 +9,9 @@ toward the deep galleries.
   family; no smoothing, no gradient outside the light washes.
 - **Palette and light:** one dirt family (#8d5024 base, #5f3517 beds,
   #a4682e lips) on a near-black cave, white-stone steel frame; light from the
-  shaft above — a warm lip-family pool on the top rows, a curved shadow falling
-  into the bottom rows, and caves that darken with their own depth.
+  shaft above — a warm lip-family pool on the top rows with a brighter mouth
+  band where the beam lands, a curved shadow falling into the bottom rows, and
+  caves that darken with their own depth.
 - **The one thing that gets real care:** the cut-block lattice — the dark
   bed / lit lip pair on every interior soil edge, each seam hash-irregular
   (weight, 1px offset, occasional worn gap) so the joints read hand-cut

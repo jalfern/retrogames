@@ -2532,3 +2532,55 @@ into trash foes on its route — seat the A press only after a live-state check,
 reset before a beat after any death, and hold the door-step direction ~400 ms
 (a 150 ms hold lets the hero slide back off the trigger tile before the step
 fires).
+
+## Scout notes (SCOUT EMBERWOOD rotation #50, #13062, slot e, 2027-01-01): found: 0
+
+Played as a player. Desktop 1280x720 real keys: the attract dwell over the live
+demo (ticks advancing, the teaching line cycling), a fresh journey in town and
+the town walk, the keeper's shop card end to end — all five rows dim at a 0-ember
+purse with the in-panel NOT ENOUGH EMBERS refusal, then the funded buys on real
+A presses (200 -> 170 for BOMBS x4 with bombs 0 -> 4, 170 -> 150 for POTION with
+potions 0 -> 1) and B closing the card; the colporter's blade gate (no card and
+no trade without the blade); the elder's first-audience potion and hint-only
+after; three town signposts read from their own seats (the (1,8) post is the one
+that teaches the colporter); a species census across the four vale screens; and
+combat samples per family on real keys. Phone 390x844 + 844x390 trusted CDP
+touch: canvas tap-to-start (the pad is hidden under the attract, per shell law),
+the fixed-stick drag walk (99 px east in portrait), the BOMB chip tap 3 -> 2, the
+held ACT chip locking the draw ring (fill 1, locked) and the release spending an
+arrow 10 -> 9, and the landscape stick drag walking north; zero pageerrors on
+every leg (desktop x4, phone x2).
+**found: 0** — every thread this round pulled ended in a shipped law, a tested
+design, or a driver flaw:
+
+Ruled out for round 51 (new, not on rounds 45-49's lists):
+
+1. THE BOW NEEDS ARROWS on a bowless hero — a fresh hero holding A >=12 ticks in
+   the open field is told so, and it is designed and pinned: #9929's field leg
+   asserts the message on the bowless hold and #8444's test is named "says so,
+   it does not draw". The hold is the bow's gesture and the line is the teach.
+   Not a readability bug.
+2. The sprig camo tell's readability — palette adjudication: the hidden sprout
+   (#5f8f45) is BRIGHTER than the grass base (#3e7d3a) and matches the brightest
+   speckle (#48913f), so the tell is a shape cue (a coherent sprout silhouette
+   among random 1x2 speckles), which is how a discoverable ambush tell reads;
+   the 34 px pop band is real and survivable (hero 3 -> 1 hearts stepping in).
+   Designed camo, not a gap.
+3. The purse rate to the EMBER BLADE — slow by design and unflagged by 49
+   rounds; bombs and arrows are the progression gates and arrows also come from
+   chests, so the 150-ember comfort item is a reward, not a wall.
+4. The combat-family misses on browser legs (bat, cinderling, spitter, husk
+   front) — driver aim; the pure sim adjudicates the spitter taking sword
+   damage, the husk cone clanking from the front and opening at the nape (#10667
+   stands), the pod bursting into two gen-1 sparks on death, and the tuskroot
+   telegraphing at 30-60 px (idle at <=24 px behind, the gaze cone working).
+
+Driver lessons for round 51: (1) the foes() hook does not expose e.hidden — seat
+four tiles out for a hidden-sprig shot (hidden sprigs never move, and a 2-tile
+seat is inside the 34 px pop band); (2) screenAt() returns normalized ratios,
+not px — multiply by the canvas box before clipping a screenshot; (3) npcs()
+returns px — divide by TS before a goto(); (4) a blind walk-farm drags the hero
+onto the vale warp stairs into a death spiral — seat the farm away from the warp
+or pick foes by hp first; (5) the death card dims the frame — a "hidden sprig"
+shot taken after a death is a death card, so check hp before believing a
+screenshot.

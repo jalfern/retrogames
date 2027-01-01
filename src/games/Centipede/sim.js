@@ -262,10 +262,22 @@ export const waveColumnLength = (wave) => LADDER_BASE - ((wave - 1) % LADDER_RUN
 // the head at width/2 with the body trailing off-screen — the tail started
 // past x=0 and tripped the bounce law on tick one: a row down and heading
 // back out before the wave began. Dice-free: pure function of the column.
-export const columnSeat = (colLen, width) => {
+export const columnSeat = (colLen, width, dir = 1) => {
     const span = (colLen - 1) * CELL_SIZE
-    return Math.min(width - 16 - 4, Math.max(span + 4, width / 2 + span / 2))
+    const right = Math.min(width - 16 - 4, Math.max(span + 4, width / 2 + span / 2))
+    if (dir >= 0) return right
+    // #13051 — a left-going column takes the LEFT edge of the centred span:
+    // the mirror of the seat about the field centre, so the body trailing
+    // right still sits inside the wall law (#12945 stage 1's invariant).
+    return Math.max(4, Math.min(width - 16 - span - 4, width / 2 - span / 2))
 }
+
+// #13051 — THE ENTRY. Wikipedia (verbatim): "The centipede starts at the top
+// of the screen, traveling either left or right." One roll on the run's stream
+// at spawn only — dice-at-spawn, so ?seed=N replays stay bit-exact. The
+// side-heads and detached heads already rolled their own direction; the
+// column never did, and every wave opened the same way.
+export const entryDir = (rand) => (rand() < 0.5 ? 1 : -1)
 // One detached head joins per wave, in lockstep with the shortening — wave 1
 // none, wave 10 nine. Column + detached always sums to LADDER_BASE.
 export const waveDetachedHeads = (wave) => (wave - 1) % LADDER_RUNG

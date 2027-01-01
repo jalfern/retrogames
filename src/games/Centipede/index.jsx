@@ -5,7 +5,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { attractFrame, DIM } from './attract.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
-import { CELL_SIZE, LOGICAL_W, LOGICAL_H, fieldTop, fieldBottom, START_LIVES, INVULN_TICKS, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, MAX_BULLETS, extraLifeAward, mushroomField, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, waveColumnLength, columnSeat, waveDetachedHeads, detachedSpd, munchCue, reviveGarden, REVIVE_POINTS, spiderDevours, scorpionStings, biteFlash, stingFlash, CHOMP_FRAMES, crawlClamp, crawlFloor, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec, matchWinner } from './sim.js'
+import { CELL_SIZE, LOGICAL_W, LOGICAL_H, fieldTop, fieldBottom, START_LIVES, INVULN_TICKS, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, MAX_BULLETS, extraLifeAward, mushroomField, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, waveColumnLength, columnSeat, entryDir, waveDetachedHeads, detachedSpd, munchCue, reviveGarden, REVIVE_POINTS, spiderDevours, scorpionStings, biteFlash, stingFlash, CHOMP_FRAMES, crawlClamp, crawlFloor, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec, matchWinner } from './sim.js'
 
 // CENTIPEDE (#1473 batch 16) — the Feb port's score was dead, one touch was
 // instant hard-reset, cut bodies never grew heads, and the mushroom field
@@ -281,12 +281,17 @@ const CentipedeGame = () => {
             // one column entering from the top — instead of ragged: the tail
             // used to start past the left wall and trip the bounce law on
             // tick one, a row down and heading back out before the wave began.
-            const headX = columnSeat(colLen, state.width)
+            // #13051 — THE ENTRY DIRECTION: "The centipede starts at the top of
+            // the screen, traveling either left or right" (Wikipedia). The roll
+            // rides the run's stream at spawn only; the seat mirrors for a
+            // left-going column and the body trails opposite the travel.
+            const dir = entryDir(rand)
+            const headX = columnSeat(colLen, state.width, dir)
             // Head
-            state.centipedes.push({ x: headX, y: MARQUEE_H, vx: CENTIPEDE_SPEED, vy: 0, head: true, spd })
+            state.centipedes.push({ x: headX, y: MARQUEE_H, vx: dir * CENTIPEDE_SPEED, vy: 0, head: true, spd })
             // Body
             for (let i = 1; i < colLen; i++) {
-                state.centipedes.push({ x: headX - i * CELL_SIZE, y: MARQUEE_H, vx: CENTIPEDE_SPEED, vy: 0, head: false, spd })
+                state.centipedes.push({ x: headX - dir * i * CELL_SIZE, y: MARQUEE_H, vx: dir * CENTIPEDE_SPEED, vy: 0, head: false, spd })
             }
             // #9554 — the detached heads: lone single-segment heads racing over
             // the column's pace, scattered across the top band on the run's

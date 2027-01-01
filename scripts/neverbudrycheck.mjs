@@ -242,6 +242,26 @@ ok(ownsGap([{ title: 'POLISH — EXCITEBIKE: the phone ride is untaught', body: 
     '**SCOUT ROUND 1 — the phone ride is untaught.** The rendered phone pad needs a tutorial') === true,
 '#11306 on the second measured board: Excitebike\'s scout bullet, quoted without its round label, owns the gap')
 
+// ---- the short-quote shape (#13054) ----------------------------------------
+// 2027-01-01: #13027 (the Arena Archery roster question, AWAITING) quotes the
+// README's gap title verbatim — 'One duel shape against the depth bar', 36
+// folded chars — and stops. Both 40-char handles overshoot the quote into the
+// bullet's volatile wrapping (`** (scout round 2, #12982):`), so the parked
+// question was invisible to ownsGap and idle-kick answered `KICK ARENA ARCHERY
+// 0 weak` on work Jon parked. The third handle is the gap's folded leading
+// bold title, under the same substance floor and the window cap. Monotone:
+// ownership may only grow (#3074).
+const AA_GAP0 = '**One duel shape against the depth bar** (scout round 2, #12982): TowerFall — the declared feel bar — is built on a roster of movement-distinct archers and modes beyond the versus duel'
+ok(ownsGap([{ title: 'Arena Archery: grow the duel roster, or keep the single shape?',
+    body: "Gap 3 of #13015 (scout round 2, #12982): 'One duel shape against the depth bar'. Gaps 1-2 shipped in PR #13024." }],
+    'Arena Archery', AA_GAP0) === true,
+'#13054: a short-title quote owns the gap — the folded bold-title handle catches what both 40-char windows overshoot')
+ok(ownsGap([{ title: 'QA — Arena Archery: polish pass', body: 'general notes about the duel shape and its grounds rotation' }],
+    'Arena Archery', AA_GAP0) === false,
+'#13054 boundary: a same-game issue that does not quote the title stays unowned — the handle is the title, not the game name')
+ok(ownsGap([{ title: 'QA — XY: polish', body: 'xy ab' }], 'XY', '**ab** the rest of the bullet carries real weight here') === false,
+'#13054 floor: a bold title under 12 folded chars is a label ghost like any other substance — it proves no repetition')
+
 // ---- suffix-variant holds (#7289) -----------------------------------------
 // 2026-12-14: #7243's title names `PRINCE OF PERSIA`; the registry also
 // carries `PRINCE OF PERSIA EX` (dir PrinceOfPersiaEx — the #7243 fork).
@@ -633,12 +653,26 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // (two-player) — open work the picker should see, with every closed
     // bullet still declined above. Harness-only calibration, no
     // game-behaviour change (AGENTS rule 5a).
-    ok(gaps.length === 1 &&
-        /two-player/.test(gaps[0]) &&
+    // #13051 (2027-01-01): the world moved once more. The two-player bullet
+    // was a RECEIPT, not open work — #12945's duel shipped (the issue closed
+    // 2027-01-01, `matchWinner` live in sim.js) — but the bullet carried no
+    // closure marker, so parseGaps read it as open and the picker phantom-
+    // kicked `CENTIPEDE 0` against shipped work (the #3672/#3813 family in
+    // its newest shape). Scout round 3 (slot c) re-marked it `CLOSED
+    // (#12945)` per the notation law and found the one honest remaining
+    // divergence — the pinned entry direction — which this same PR builds and
+    // closes (`Fixed this session (#13051)`). The one-bullet assertion above
+    // was a calibration of the state at #12945, not a law: the honest state
+    // is now an empty open list — every scout bullet closed by its own build,
+    // every phantom still declined below. Harness-only calibration, no
+    // game-behaviour change (AGENTS rule 5a).
+    ok(gaps.length === 0 &&
+        !gaps.some((g) => /two-player/.test(g)) &&
         !gaps.some((g) => /column enters ragged/.test(g)) &&
         !gaps.some((g) => /HIGH SCORE/.test(g)) &&
-        !gaps.some((g) => /zapper's death is heard/.test(g)),
-        '#9762+#12904+#12945: the phantoms stay declined, the death bullet closed by its own build (#12904) and the column/HI bullets by their own stages (#12945) — the open list is exactly the one honest remaining bullet (two-player), not a phantom, not empty')
+        !gaps.some((g) => /zapper's death is heard/.test(g)) &&
+        !gaps.some((g) => /entry was pinned/.test(g)),
+        '#9762+#12904+#12945+#13051: the phantoms stay declined, the death bullet closed by its own build (#12904), the column/HI bullets by their own stages (#12945), the two-player receipt by its own shipment (#12945) and the entry bullet by its own build (#13051) — the open list is empty, not a phantom, not stale')
 }
 // ---- #10035: the CLAIM-COLON form and the scout receipt -------------------
 // Two phantom sources fired lane c's 2026-12-22 fire at shipped/owned work.
