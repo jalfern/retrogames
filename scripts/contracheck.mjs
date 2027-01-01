@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, CFG, PLATFORMS, FALLS_LEDGES, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS } from '../src/games/Contra/sim.js'
+import { makeGame, step, autopilot, stateHash, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS } from '../src/games/Contra/sim.js'
 import { parseCall, intentKey } from '../src/games/Contra/voicecalls.js'
 import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle, outNotice } from '../src/games/Contra/art.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -1038,6 +1038,145 @@ const mkBoss = (seed = 7) => {
     r.check('S3.5 the depot cannot strand the stage: autopilot clears seeds 1..12', fails.length === 0, fails.join(' ') || '12/12')
     r.check('S3.5 the emplacement falls under fire on 9+ seeds (the payout is reachable, not gated)', volleys >= 9, `volleys ${volleys}/12`)
     r.check('S3.5 spawn-shield holds for the hatch too (all 12 seeds audited)', wakesOut === 0, `outside wakes=${wakesOut}`)
+}
+
+// --------------------------------- S3.6: the bridge — bridge-run (#12992) ---
+{
+    // The bridge-run stream: place a seat, drive it, and record the whole
+    // crossing — the fuse tick, every section blow, the splash. The laws
+    // below read this stream; a frame-accurate replay reads the same
+    // numbers. Every check is seed/tick arithmetic off the chain (#3064:
+    // the schedule consumes zero gs.r — the same law the sim side runs).
+    const bridgeRun = (seed, place, policy, max, stopOnDead = true) => {
+        const gs = makeGame(seed)
+        if (place) place(gs)
+        const run = { fuse: -1, blows: [], splash: -1 }
+        for (let t = 0; t < max && gs.phase === 'jungle' && !gs.end; t++) {
+            step(gs, policy(gs))
+            for (const e of gs.ev) {
+                if (e.type === 'bridgefuse' && run.fuse < 0) run.fuse = gs.tick
+                if (e.type === 'bridgeboom') run.blows.push({ i: e.i, tick: gs.tick })
+                if (e.type === 'splash' && run.splash < 0) run.splash = gs.tick
+            }
+            gs.ev.length = 0
+            if (stopOnDead && (gs.p.dead > 0 || gs.p.out)) break
+        }
+        return { gs, run }
+    }
+
+    // stateHash rides the bridge truth (the mutable-state law, #2847)
+    {
+        const gs = makeGame(1)
+        const h0 = stateHash(gs)
+        gs.bridge.t0 = 123
+        const h1 = stateHash(gs)
+        gs.bridge.dead[2] = true
+        r.check('S3.6 stateHash rides the fuse clock and the blown sections', h1 !== h0 && stateHash(gs) !== h1, 't0/dead[2] each flip the hash')
+    }
+
+    // The full chain: a seat safe on the far bank watches all four sections
+    // blow in chase order — fuse + 48 + 36·i, exactly — while the bridge
+    // takes the two soldiers who walk onto the holes after it.
+    {
+        const { gs, run } = bridgeRun(1, (g) => { g.p.x = 1960; g.p.y = CFG.ground; g.p.onGround = true; g.p.inv = 999999 }, () => ({}), 200)
+        const order = run.blows.map((b) => b.i).join(',')
+        const offsets = run.blows.every((b, k) => b.i === k && b.tick === run.fuse + CFG.bridgeFuse + k * CFG.bridgeCadence)
+        r.check('S3.6 bridge-run: the fuse lights once, at deck level', run.fuse > 0 && gs.bridge.t0 === run.fuse, `fuse@${run.fuse} t0=${gs.bridge.t0}`)
+        r.check('S3.6 bridge-run: four sections blow in chase order, fuse+48+36i', order === '0,1,2,3' && offsets && gs.bridge.dead.every(Boolean), run.blows.map((b) => `${b.i}@${b.tick}`).join(' '))
+        r.check('S3.6 bridge-run: the far-bank seat survives the whole chain', run.splash < 0 && gs.p.dead === 0 && !gs.p.out, `splash=${run.splash} dead=${gs.p.dead}`)
+        r.check('S3.6 bridge-run: the bridge takes both soldiers who walk onto the holes (+100 each)', gs.score === 200, `score=${gs.score}`)
+    }
+
+    // The runner survives by running: the honest autopilot crosses on seed 1
+    // (it dies once at x=728 on the way — the pre-existing hazard — and
+    // respawns to keep going), the chain fires behind it, and the falls
+    // phase opens with the hero alive and dry. Reaching falls at all means
+    // the span was crossed on foot — it is the last terrain before the
+    // trigger — and the last jungle tick's x pins where the crossing ended
+    // (warpFalls then re-seats the hero in falls-space, so p.x at entry is
+    // not the crossing x).
+    {
+        const gs = makeGame(1)
+        const run = { fuse: -1, blows: [], splash: -1 }
+        let lastJungleX = -1
+        for (let t = 0; t < 3000 && gs.phase === 'jungle' && !gs.end; t++) {
+            step(gs, autopilot(gs))
+            for (const e of gs.ev) {
+                if (e.type === 'bridgefuse' && run.fuse < 0) run.fuse = gs.tick
+                if (e.type === 'bridgeboom') run.blows.push({ i: e.i, tick: gs.tick })
+                if (e.type === 'splash' && run.splash < 0) run.splash = gs.tick
+            }
+            gs.ev.length = 0
+            if (gs.phase === 'jungle') lastJungleX = gs.p.x
+        }
+        r.check('S3.6 bridge-run: the autopilot lights the fuse and the chain fires behind it', run.fuse > 0 && run.blows.length >= 2 && run.blows.every((b, k) => b.i === k && b.tick === run.fuse + CFG.bridgeFuse + k * CFG.bridgeCadence), `fuse@${run.fuse} blows ${run.blows.map((b) => `${b.i}@${b.tick}`).join(' ')}`)
+        r.check('S3.6 bridge-run: running survives — the falls opens alive and dry, past the span', gs.phase === 'falls' && run.splash < 0 && gs.p.dead === 0 && !gs.p.out && lastJungleX >= BRIDGE.x1, `phase=${gs.phase} lastX=${lastJungleX.toFixed(0)} splash=${run.splash}`)
+    }
+
+    // The stopper drowns: a seat who halts on the span is caught by the
+    // chain — the section under him blows, the floor does not answer, and
+    // the river takes him (terrain: invulnerability does not reach it).
+    // His respawn finds the bridge whole again (the reset rides p's
+    // respawn only, never q's).
+    {
+        const gs = makeGame(1)
+        gs.p.inv = 999999                        // bullets cannot kill him — the river is terrain
+        let fuse = -1, blow0 = -1, splash = -1, drowned = false, respawned = -1
+        for (let t = 0; t < 3000; t++) {
+            const pad = gs.p.x < 1826 && gs.phase === 'jungle' && gs.p.dead === 0 && !gs.p.out ? { right: true } : {}
+            step(gs, pad)
+            for (const e of gs.ev) {
+                if (e.type === 'bridgefuse' && fuse < 0) fuse = gs.tick
+                if (e.type === 'bridgeboom' && e.i === 0 && blow0 < 0) blow0 = gs.tick
+                if (e.type === 'splash' && splash < 0) { splash = gs.tick; drowned = gs.p.dead > 0 || gs.p.out }
+            }
+            gs.ev.length = 0
+            if (splash > 0 && gs.p.dead === 0 && !gs.p.out && gs.phase === 'jungle') { respawned = gs.tick; break }
+        }
+        r.check('S3.6 the chain catches the stopper: s0 blows at fuse+48 and the river takes him', fuse > 0 && blow0 === fuse + CFG.bridgeFuse && splash > 0 && drowned && respawned > 0, `fuse@${fuse} blow0@${blow0} splash@${splash} respawn@${respawned}`)
+        r.check('S3.6 the respawn finds the bridge whole again (the reset rides p, not q)', gs.bridge.t0 < 0 && gs.bridge.dead.every((d) => !d), `t0=${gs.bridge.t0}`)
+    }
+
+    // The bridge answers the crossing, not the canopy: a seat in the air
+    // above the span does not light the fuse — deck-level feet (the 8px
+    // margin) do. The overhead walkway cannot trigger the chase.
+    {
+        const gs = makeGame(5)
+        gs.p.x = 1850; gs.p.y = 150; gs.p.onGround = false; gs.p.vy = 1; gs.p.inv = 999999
+        let fuse = -1, fuseY = -1, landed = -1
+        for (let t = 0; t < 60; t++) {
+            step(gs, {})
+            for (const e of gs.ev) if (e.type === 'bridgefuse' && fuse < 0) { fuse = gs.tick; fuseY = gs.p.y }
+            gs.ev.length = 0
+            if (gs.p.onGround && landed < 0) { landed = gs.tick; break }
+        }
+        r.check("S3.6 canopy air does not light the fuse: deck-level feet do", fuse > 0 && fuseY >= CFG.ground - 8 && landed > 0, `fuse@${fuse} at y=${fuseY.toFixed(0)} (margin ${CFG.ground - 8}), landed@${landed}`)
+    }
+
+    // The bridge takes anyone standing on a blown section: the TNT barrel
+    // riding s0 sinks with it — silently, no report of its own — and the
+    // runner who chases the seat onto the hole pays the killSoldier purse.
+    {
+        const gs = makeGame(1)
+        gs.p.x = 1810; gs.p.y = CFG.ground; gs.p.onGround = true; gs.p.inv = 999999
+        const runner = gs.soldiers.find((s) => Math.abs(s.x - 1900) < 2)
+        const barrel = gs.barrels.find((b) => Math.abs(b.x - 1840) < 2)
+        let fuse = -1, blow0 = -1, kills = 0, splash = -1
+        for (let t = 0; t < 220; t++) {
+            step(gs, {})
+            for (const e of gs.ev) {
+                if (e.type === 'bridgefuse' && fuse < 0) fuse = gs.tick
+                if (e.type === 'bridgeboom' && e.i === 0 && blow0 < 0) blow0 = gs.tick
+                if (e.type === 'boom' && e.kind === 'kill' && e.x >= BRIDGE.x0 - 8 && e.x <= BRIDGE.x1 + 8) kills++
+                if (e.type === 'splash' && splash < 0) splash = gs.tick
+            }
+            gs.ev.length = 0
+            if (splash > 0 && gs.p.dead > 0) break   // stop at the death freeze, before respawn noise
+        }
+        r.check('S3.6 the barrel riding s0 sinks silent with the section', barrel.gone === true && blow0 === fuse + CFG.bridgeFuse, `gone=${barrel.gone} blow0@${blow0} fuse@${fuse}`)
+        r.check('S3.6 the bridge takes the runner who chased onto the hole (+100 purse)', runner.dead && kills === 1 && gs.score === 100, `dead=${runner.dead} kills=${kills} score=${gs.score}`)
+        r.check('S3.6 the seat who stopped drowns on the section that blew under him', splash > 0, `splash@${splash}`)
+    }
 }
 
 // ------------------------------------------------- S4: two-seat co-op ---
@@ -5645,6 +5784,42 @@ const browser = await launch()
     r.check('#2917 the live gate runs its air layer — the beacon grinds, the hull lifts, and every round that comes down is shallow',
         sawDoor && sawHull && roundsLive >= 2 && maxVy <= 1.01, JSON.stringify({ sawDoor, sawHull, roundsLive, maxVy: +maxVy.toFixed(2) }))
     await page.evaluate(() => window.__contraTest.setup({ sortieOff: true }))
+
+    // ---- #12992 bridge-run: the real shell runs the chase. The hero walks
+    // from the west bank onto the span — deck-level feet light the fuse, the
+    // lamp reddens before each blow — runs the full span, and halts past it;
+    // the chain completes behind him. reset(99) first: the legs above left
+    // the run in falls/boss space, and the bridge only answers the jungle.
+    await page.evaluate(() => { window.__game && window.__game.reset(99); window.__game.release() })
+    await page.waitForTimeout(200)
+    await ensurePlay()
+    await page.evaluate(() => window.__contraTest.setup({ bridgeHere: true, inv: 999999, lives: 99, allyOut: true }))
+    await page.keyboard.down('ArrowRight')
+    let lit = -1, sawTele = false, blown = 0, pastSpan = false
+    for (let g0 = 0; g0 < 60 && !pastSpan; g0++) {
+        await page.waitForTimeout(100)
+        const p = await page.evaluate(() => window.__contraTest.probe())
+        if (!p || p.screen !== 'play') continue
+        if (lit < 0 && p.bridge.t0 >= 0) lit = p.bridge.t0
+        if (p.bridge.tele >= 0) sawTele = true
+        blown = p.bridge.blown
+        if (p.x >= BRIDGE.x1 + 20 || p.phase !== 'jungle') { pastSpan = true; break }
+    }
+    await page.keyboard.up('ArrowRight')
+    for (let g0 = 0; g0 < 60 && blown < 4; g0++) {
+        await page.waitForTimeout(100)
+        const p = await page.evaluate(() => window.__contraTest.probe())
+        if (p && p.screen === 'play') blown = p.bridge.blown
+    }
+    const bridgeEnd = await page.evaluate(() => window.__contraTest.probe())
+    r.check('#12992 bridge-run: deck-level feet light the fuse and the lamp reddens before the blow',
+        lit >= 0 && sawTele, `t0=${lit} tele=${sawTele}`)
+    // crossing proof, both paths: the hero halts past the span (x >= BRIDGE.x1)
+    // or runs on into falls — either way he is alive (lives never spent, no
+    // death freeze) and the chase fired behind him (sections stay gone).
+    r.check('#12992 bridge-run: the chase fires section by section behind the runner, who crosses dry',
+        blown >= 2 && bridgeEnd.lives === 99 && bridgeEnd.tumble === -1 && (bridgeEnd.phase === 'falls' || bridgeEnd.x >= BRIDGE.x1),
+        `blown=${blown} lives=${bridgeEnd.lives} phase=${bridgeEnd.phase} x=${bridgeEnd.x.toFixed(0)} tumble=${bridgeEnd.tumble}`)
 
     // ---- #2971: the consent gate over live play + the LIVE plate (phone) ----
     // A fresh profile on a touch phone: the first tap starts the run AND raises

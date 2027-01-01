@@ -1701,3 +1701,81 @@ stateHash surface (hull state rides the hash), the cascade choreography, the
 strut, air and reach laws, and a browser leg that warps to the hull (`warp:'hull'`
 on the probe's `setup` — the DebugKit's `TO THE HULL` button drives the same
 warp by hand) and lets the honest brain drive the chamber to the win.
+
+## #12992 The bridge — the cabinet's crossing section (never-dry stage)
+
+Squad slice 1 of #12979's gap list (lane b). The gap, **scoped live from the
+cabinet** (#3064 pattern — no reference capture exists for Contra, so the
+scope came from independent web sources read against each other: the Contra
+Fandom wiki's bridge page, GameFAQs walkthroughs of the arcade original, the
+vermiceli/nes-contra-us source, and trueachievements guide comments): the
+arcade's jungle ends in a **bridge over a river gorge that explodes
+section by section as the player crosses** — the chase is the set piece.
+Soldiers **charge across while it blows**; a section **telegraphs** (its lamp
+reddens) before it goes; the fall is **into the water below**. This port had
+the depot and the tree-line above empty air where the crossing belongs. The
+bridge gives the stage its last piece of theatre:
+
+- **Geometry.** One span where the cabinet puts its first bridge: the gap is
+  x ∈ [1806, 1950] at deck level, **four sections of 36 px** (s0 1806–1842,
+  s1 1842–1878, s2 1878–1914, s3 1914–1950), fully on screen at the camera
+  clamp. The barrel rides s0, the runner holds s2, the sniper nest keeps the
+  canopy above the approach — the crossing reads as the cabinet's: troops and
+  TNT committed to the same fatal plank.
+- **The chain is arithmetic, not dice.** The first **deck-level foot** on the
+  span lights the fuse (`t0 = tick`, event `bridgefuse`); section i blows at
+  `t0 + 48 + 36·i` — fuse 48, cadence 36, **telegraph 30** (the lamp reddens
+  half a second before the report). Zero `gs.r` draws anywhere in the schedule
+  (#3064/#2847 law): the chain is seed/tick arithmetic, replay-deterministic,
+  and `stateHash` rides `t0` + `dead[]` + `boomT[]` like every mutable truth.
+- **Running survives; stopping drowns.** The floor stops answering under a
+  blown section, so the seat falls — and the river is **terrain**: it takes
+  him with `inv` blazing (event `splash`, no coords — the drain reads the
+  seat's own x). The chase literally cannot catch a runner (cadence 36 px per
+  blow vs the run's ~2 px/tick), which is the cabinet's own fairness: the
+  bridge kills the hesitant, never the committed.
+- **The bridge takes what stands on it.** Anyone alive over a dead section at
+  blow time goes with it for the standing purse: the runner who chases the
+  seat onto the hole pays `killSoldier` (+100, the same chokepoint a bullet
+  pays — no new answers for the brain), and the TNT barrel riding s0 **sinks
+  silent** (gone, no report of its own — the barrel is scenery with a fuse
+  you did not light). Frogmen landing on a blown section are gated the same
+  way; the cull stays silent below the water line.
+- **Reset rides the hero, never the wingman.** The bridge rebuilds whole in
+  the p respawn block only (q respawns leave the wreck standing — the seat
+  that drowned pays for the crossing twice if the bank is still hot). Safe
+  points exclude the deck for both seats, so no respawn ever re-seats a hero
+  over a hole.
+- **The overhead walkway cannot light the chase.** The trigger is deck-level
+  feet (`y ≥ ground − 8`): the canopy air above the span, and the walkway
+  itself, are silent. The walkway's last platform moved 1760 → 1724 so its
+  rope strut lands on solid bank, not on s0 (4 px clear of the depot cap) —
+  contracheck pins only PLATFORMS[0]/[1]; the move is free, and the twelve
+  WINNABLE seeds re-swept clean after it.
+- **The AI crosses like the cabinet's troops.** The autopilot hops a hot
+  section (`bridgeHot`: lit or already blowing) as insurance — it never stops,
+  so it crosses anyway; the ally's bridge law (`pad.right` outranks every
+  trailing instinct on the deck) is the same hop. Neither law is needed to
+  survive — both are needed to never park.
+- **The look.** The gorge is cut clean through the shore band: rock-deep
+  walls on both banks, the river at the bottom with its foam line, anchor
+  plates where the span meets rock. Four steel sections — deck plate, truss
+  underside, plank seams, rust flecks — each with a **telegraph lamp** that
+  blinks red through its 30-tick window, and **torn stubs** at every broken
+  edge so the wreck reads as shredded, not removed. Trunk pillars whose bark
+  would grow out of the span are skipped. The blow rides the TNT beat
+  (`blastFx … 'bridge'`): shake, the pyramid fireball, embers, and a report
+  that escalates per link (#6444 idiom); the fuse is a quiet hiss; the
+  splash is droplets at the seat's own x.
+- **Harness.** `contracheck` grew the **S3.6 bridge-run** sim section — the
+  recorded `bridgeRun` stream (fuse tick, every blow, the splash) under seven
+  laws: stateHash rides the clock and the dead, the full chain in chase order
+  with the purse, the autopilot crossing live (fuse 963, blows 1011/1047 on
+  seed 1, falls opens alive and dry), the stopper caught by s0 at fuse+48 and
+  the river taking him, the respawn finding the bridge whole, canopy air
+  silent while deck feet light it, and the barrel/runner swallowed with the
+  section. The **bridge-run browser leg** drives the same crossing through
+  the real shell on real keys: the fuse lights, the lamp reddens, the chain
+  fires section by section behind the runner, who crosses dry — zero page
+  errors. The baseline is untouched: seed 1's autopilot stream (falls at
+  1058) is byte-identical before and after the bridge.

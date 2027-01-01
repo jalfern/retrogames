@@ -5,7 +5,7 @@
 // viridian darks, olive soldier uniforms, the hero's white tank + blue pants
 // + red bandana, hazard-orange capsules.
 
-import { CFG, LOOP_FX, LOOP_SKY_HOT, SOMERSAULT_TICKS, HALL_RANKS, HULL_RIBS } from './sim.js'
+import { CFG, LOOP_FX, LOOP_SKY_HOT, SOMERSAULT_TICKS, HALL_RANKS, HULL_RIBS, BRIDGE } from './sim.js'
 
 const C = {
     skyTop: '#04140b', skyMid: '#0b3018', skyLow: '#17512a',
@@ -686,6 +686,10 @@ export function drawGround (ctx, cam, tick) {
     for (let tx = Math.floor(x0 / 180) * 180; tx < x1; tx += 180) {
         const s = (tx * 7919) >>> 1
         if (s % 2) continue
+        // #12992: no trunk grows out of the span — a pillar whose bark band
+        // (tx+60 .. tx+74) overlaps the gorge plus the anchor-plate margin is
+        // skipped; the canopy bands behind still fill the space.
+        if (tx + 74 > BRIDGE.x0 - 10 && tx + 60 < BRIDGE.x1 + 10) continue
         // #7610 art pass: the pillar was a flat plank — one lit edge and a few
         // sparse dashes under two shelf-flat crown blobs. Now it is bark: a
         // lit left face, a dark right edge, three grain streaks with hashed
@@ -789,6 +793,148 @@ export function drawGround (ctx, cam, tick) {
                     ctx.fillStyle = C.leafDark
                 }
             }
+        }
+    }
+}
+
+// #12992 THE BRIDGE — the cabinet's crossing section. The gorge is cut over
+// drawGround's beach bands: a dark chasm between two rock banks with the
+// river at its bottom — the water that drowns a falling seat (sim law). Four
+// steel sections span it; once the fuse is lit, the section due next flashes
+// its red lamp through its 30-tick telegraph, and a blown section leaves a
+// hole — chasm showing through, torn stubs at the break edges. Everything
+// here is tick arithmetic off gs.bridge (the same law the sim side runs):
+// zero randomness, zero gs.r, and the lamp never lies about the chain.
+export function drawBridge (ctx, cam, tick, gs) {
+    const x0 = BRIDGE.x0, x1 = BRIDGE.x1, n = BRIDGE.n, w = BRIDGE.w
+    if (x1 < cam - 8 || x0 > cam + 392) return   // offscreen: the beach stays whole
+    const br = gs.bridge
+    const BOT = 224                               // the canvas bottom (H)
+    // --- the gorge cut, over the sand/sea/grass bands
+    // The fill starts a pixel above the grass-tuft band (tufts reach y 189),
+    // so tufts that would hang over the span are painted out and the grass
+    // line ends clean at the bank edges.
+    ctx.fillStyle = C.rockDeep
+    ctx.fillRect(x0, 188, x1 - x0, BOT - 188)
+    // mid-chasm step: a lighter band between the walls and the river so the
+    // interior is not one void
+    ctx.fillStyle = C.rockLo
+    ctx.fillRect(x0 + 4, 200, x1 - x0 - 8, 14)
+    // strata on the inner walls — hashed 1px runs, the rock reads geology
+    ctx.fillStyle = C.rock
+    for (let sy = 192; sy < 212; sy += 5) {
+        const seg = ((sy * 7919) >>> 4) % 3
+        ctx.fillRect(x0 + 1, sy, 2 + seg, 1)
+        ctx.fillRect(x1 - 3 - seg, sy + 2, 2 + seg, 1)
+    }
+    // the bank walls: vertical faces with hashed-jagged inner edges (the
+    // left face is the shaded side — light comes from the left, the trunk
+    // law — the right face carries the lit rock)
+    for (let sy = 188; sy < BOT; sy++) {
+        const j1 = ((sy * 7919) >>> 5) % 2
+        const j2 = ((sy * 104729) >>> 6) % 2
+        ctx.fillStyle = C.rockLo
+        ctx.fillRect(x0, sy, 3 + j1, 1)
+        ctx.fillStyle = C.rock
+        ctx.fillRect(x1 - 3 - j2, sy, 3 + j2, 1)
+    }
+    // lit rims where the walls meet the sky line
+    ctx.fillStyle = C.rockHi
+    ctx.fillRect(x0, 188, 4, 1)
+    ctx.fillRect(x1 - 4, 188, 4, 1)
+    // the river at the bottom — the drown water: deep band, slow glints,
+    // a foam2 sparkle line at its surface
+    ctx.fillStyle = C.waterDeep
+    ctx.fillRect(x0 + 4, 214, x1 - x0 - 8, BOT - 214)
+    ctx.fillStyle = C.water
+    for (let gx = x0 + 6; gx < x1 - 10; gx += 10) {
+        ctx.fillRect(gx - ((tick >> 2) % 10), 216 + ((gx >> 3) % 3), 5, 1)
+    }
+    ctx.fillStyle = C.foam2
+    for (let gx = x0 + 8; gx < x1 - 8; gx += 16) {
+        if (((gx * 2654435761) >>> 6) % 4 === 0) ctx.fillRect(gx - ((tick >> 2) % 16), 214, 3, 1)
+    }
+    // anchor plates: steel thresholds flush with the deck, one per bank
+    ctx.fillStyle = C.steelLo
+    ctx.fillRect(x0 - 5, 196, 5, 4)
+    ctx.fillRect(x1, 196, 5, 4)
+    ctx.fillStyle = C.steelLit
+    ctx.fillRect(x0 - 5, 196, 5, 1)
+    ctx.fillRect(x1, 196, 5, 1)
+    ctx.fillStyle = C.rust
+    ctx.fillRect(x0 - 4, 198, 1, 1)
+    ctx.fillRect(x1 + 3, 198, 1, 1)
+    // --- the span: four sections, near to far
+    for (let i = 0; i < n; i++) {
+        const sx = x0 + i * w
+        if (br.dead[i]) continue                   // the hole: chasm shows through
+        // deck: lit top line, steel body, dark under-edge
+        ctx.fillStyle = C.steelLit
+        ctx.fillRect(sx, 196, w, 1)
+        ctx.fillStyle = C.steel
+        ctx.fillRect(sx, 197, w, 4)
+        ctx.fillStyle = C.steelLo
+        ctx.fillRect(sx, 201, w, 1)
+        // plank seams every 6px, rust flecks hashed in (zero rng)
+        ctx.fillStyle = C.steelLo
+        for (let px = sx + 5; px < sx + w - 1; px += 6) ctx.fillRect(px, 197, 1, 4)
+        ctx.fillStyle = C.rust
+        for (let px = sx + 3; px < sx + w - 2; px += 9) {
+            if (((px * 48271) >>> 4) % 3 === 0) ctx.fillRect(px, 198 + ((px >> 3) % 2), 2, 1)
+        }
+        // section boundary: bolt line through deck and truss
+        ctx.fillStyle = C.steelLo
+        ctx.fillRect(sx, 196, 1, 6)
+        ctx.fillRect(sx, 202, 1, 8)
+        // truss under the deck: two rails and an X brace per section
+        ctx.fillStyle = C.steelLo
+        ctx.fillRect(sx, 203, w, 1)
+        ctx.fillRect(sx, 209, w, 1)
+        for (let d = 0; d < w; d++) {
+            const k = Math.floor(d / 6)
+            ctx.fillRect(sx + d, 203 + k, 1, 1)
+            ctx.fillRect(sx + d, 209 - k, 1, 1)
+        }
+        // the telegraph lamp: this section is due next — it flashes red
+        // (8-on/8-off), and goes solid for the last 10 ticks before the blast
+        if (br.t0 >= 0) {
+            const blowT = br.t0 + CFG.bridgeFuse + i * CFG.bridgeCadence
+            if (tick >= blowT - CFG.bridgeTele) {
+                const teleStart = blowT - CFG.bridgeTele
+                const on = blowT - tick <= 10 || ((tick - teleStart) % 16) < 8
+                const cx = sx + (w >> 1)
+                ctx.fillStyle = C.coreDark
+                ctx.fillRect(cx - 2, 191, 5, 5)
+                if (on) {
+                    ctx.fillStyle = C.coreRed
+                    ctx.fillRect(cx - 1, 192, 3, 3)
+                    ctx.fillStyle = C.flameHot
+                    ctx.fillRect(cx - 1, 192, 1, 1)
+                }
+            }
+        }
+    }
+    // --- torn stubs at the break edges: a dead section leaves jagged plate
+    // stubs on each living neighbor, and one bent rebar hanging over the void
+    for (let i = 0; i < n; i++) {
+        if (!br.dead[i]) continue
+        const sx = x0 + i * w
+        if (i > 0 && !br.dead[i - 1]) {
+            ctx.fillStyle = C.steel
+            ctx.fillRect(sx - 4, 196, 2, 1)
+            ctx.fillStyle = C.steelLo
+            ctx.fillRect(sx - 3, 197, 3, 2)
+            ctx.fillRect(sx - 2, 200, 2, 1)
+            ctx.fillRect(sx - 1, 202, 1, 4)
+        }
+        if (i < n - 1 && !br.dead[i + 1]) {
+            const ex = sx + w
+            ctx.fillStyle = C.steel
+            ctx.fillRect(ex + 2, 196, 2, 1)
+            ctx.fillStyle = C.steelLo
+            ctx.fillRect(ex, 197, 3, 2)
+            ctx.fillRect(ex, 200, 2, 1)
+            ctx.fillRect(ex + 1, 202, 1, 5)
         }
     }
 }

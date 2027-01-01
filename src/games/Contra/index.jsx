@@ -16,9 +16,9 @@ import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedb
 import { initAutoRecord, askConsent, beginRun, endRun } from '../../utils/autoRecord'
 import { askVoiceConsent, acquireListenBadge } from '../../utils/voiceCapture'
 import { startSpeechListen, speechSupported } from '../../utils/speechListen'
-import { W, H, CFG, PLATFORMS, FALLS_LEDGES, makeGame, step, autopilot, stateHash, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, vineTheta, vineTip, loopK, arcadeLoop, LOOP_FX, loopVoice, bedFor, liftStep, applyCall, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, contPhase, contBeat, hallAdd, hallRead, whoOk, namePhase, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_HOLD, BOARD_HOLD } from './sim.js'
+import { W, H, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, makeGame, step, autopilot, stateHash, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, vineTheta, vineTip, loopK, arcadeLoop, LOOP_FX, loopVoice, bedFor, liftStep, applyCall, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, contPhase, contBeat, hallAdd, hallRead, whoOk, namePhase, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_HOLD, BOARD_HOLD } from './sim.js'
 import { parseCall, intentKey, intentLabel } from './voicecalls.js'
-import { drawBackground, drawFringe, drawGround, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawBastionStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, drawHullBackdrop, drawHullWorld, POP_T, seatTagState, outNotice } from './art.js'
+import { drawBackground, drawFringe, drawGround, drawBridge, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawBastionStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, drawHullBackdrop, drawHullWorld, POP_T, seatTagState, outNotice } from './art.js'
 
 const SIM_MS = 1000 / 60
 
@@ -101,6 +101,9 @@ const sfx = {
         audioController.playSweep(160 * m, 40 * m, 0.25, 'triangle', 0.09 * lv)
     },
     spark: () => audioController.playNoise(0.05, 0.03),
+    // #12992 the fuse hiss — quiet over the first telegraph tick, so the
+    // chase announces itself before the first report (the booms ride blastFx)
+    bridgefuse: () => { audioController.playNoise(0.16, 0.02); audioController.playSweep(1500, 980, 0.05, 'square', 0.018) },
     // capsule: the rise plus a bass answer (the original's jingles answer low)
     pickup: () => { audioController.playSweep(320, 980, 0.18, 'triangle', 0.08); setTimeout(() => audioController.playTone(196, 0.16, 'triangle', 0.05), 90) },
     // #3060 the barrier: a coolant sparkle on capture, a bright tink per round
@@ -488,6 +491,20 @@ export default function ContraGame () {
                     // queued a few ticks out so the pair reads as pop-then-answer
                     if (e.link > 0) chainFx.push({ ev: 'boom', x: e.x, y: e.y, kind: e.kind, link: e.link, t: e.link * CHAIN_STAGGER })
                     else blastFx(e.x, e.y, e.kind, 0)
+                } else if (e.type === 'bridgeboom') {
+                    // #12992 the bridge chain rides the same blast beat — the
+                    // section index escalates the report like a chain link (#6444),
+                    // so the four booms are heard as one chase climbing in pitch
+                    blastFx(e.x, e.y, 'bridge', e.i)
+                } else if (e.type === 'splash') {
+                    // #12992 the river takes him — droplets kick off the gorge
+                    // waterline where the seat fell (the sound rides the sfx map)
+                    const seat = e.o === 0 ? gs.p : gs.p2
+                    for (let i = 0; i < 9; i++) {
+                        const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6
+                        const v = 1 + Math.random() * 1.6
+                        part.push({ x: seat.x + (Math.random() - 0.5) * 10, y: 215, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 12 + Math.random() * 8, c: i % 2 ? 3 : 4 })
+                    }
                 } else if (e.type === 'spark') {
                     for (let i = 0; i < 5; i++) part.push({ x: e.x, y: e.y, vx: (Math.random() - 0.5) * 2, vy: -Math.random() * 1.6, t: 10 + Math.random() * 8, c: 2 })
                 }
@@ -846,6 +863,9 @@ export default function ContraGame () {
             ctx.translate(-Math.round(gs.cam) + Math.round(sx), (jungle ? 0 : -Math.round(gs.camY)) + Math.round(sy))
             if (jungle) {
                 drawGround(ctx, gs.cam, gs.tick)
+                // #12992 the span over the gorge — cut into the beach bands,
+                // before any entity stands on the deck
+                drawBridge(ctx, gs.cam, gs.tick, gs)
                 for (const pl of PLATFORMS) drawPlatform(ctx, pl)
                 if (gs.depot && !gs.depot.dead) drawDepot(ctx, gs.depot, gs.tick)
                 drawGate(ctx)
@@ -1559,6 +1579,10 @@ export default function ContraGame () {
                         men: gs.soldiers.filter((s) => !s.dead && s.leap).map((s) => ({ x: +s.x.toFixed(1), y: +s.y.toFixed(1), ph: s.drop || 0, rec: s.jlLand || 0 })),
                         next: gs.jlT, n: gs.jlN,
                     },
+                    bridge: { // #12992 the chase is observable: the fuse clock, how many sections are gone, and which one is in its telegraph window
+                        t0: gs.bridge.t0, blown: gs.bridge.dead.filter(Boolean).length,
+                        tele: gs.bridge.t0 >= 0 ? gs.bridge.dead.findIndex((d, i) => !d && gs.bridge.t0 + CFG.bridgeFuse + i * CFG.bridgeCadence - gs.tick <= CFG.bridgeTele) : -1,
+                    },
                     vine: { p: gs.p.vine, q: gs.p2.vine, tips: gs.vines.map((v) => { const tp = vineTip(gs, v.i); return { x: +tp.x.toFixed(1), y: +tp.y.toFixed(1) } }) },
                     snipersAlive: gs.snipers.filter((s) => !s.dead).length, nades: gs.eb.filter((b) => b.gr).length,
                     ally: { x: +gs.p2.x.toFixed(2), y: +gs.p2.y.toFixed(2), onGround: gs.p2.onGround, weapon: gs.p2.weapon, out: gs.p2.out, human: gs.p2.human, dead: gs.p2.dead, enter: gs.p2.enterT, idle: gs.p2.idle, padClaim: gs.p2.padClaim },
@@ -1641,6 +1665,9 @@ export default function ContraGame () {
                     if (opts.frogNow) gs.jlT = Math.min(gs.jlT, gs.tick + 1)   // #3067 arm the bough right now (harness only)
                     if (opts.frogStation !== undefined) gs.jlN = opts.frogStation   // #3067 aim the lead wheel (harness only)
                     if (opts.frogOff) { gs.jlT = 1e9; for (let fi = gs.soldiers.length - 1; fi >= 0; fi--) if (gs.soldiers[fi].leap) gs.soldiers.splice(fi, 1) }
+                    // #12992: stand the hero on the west bank at deck level, just short of the
+                    // span — walking right lights the fuse (bridgeX aims further in, onto it).
+                    if (opts.bridgeHere) { gs.p.x = opts.bridgeX ?? BRIDGE.x0 - 16; gs.p.y = CFG.ground; gs.p.vy = 0; gs.p.onGround = true }
                     if (opts.hangarOpen !== undefined && gs.boss) { gs.boss.hangar.open = opts.hangarOpen; gs.boss.hangar.launchAt = 0; gs.sortieT = 1e9 }
                     if (opts.podHere) gs.pods.push({ x: gs.p.x + (opts.podDX ?? 40), y: CFG.ground - 2, vx: CFG.podVx, vy: 0, kind: opts.podKind || 'laser' })
                     // #2885: hide the canopy (pixel-baseline leg) or stand the hero

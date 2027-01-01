@@ -286,6 +286,16 @@ export const CFG = {
     // #2814: NO allyLives — the cabinet shares ONE pool (gs.lives) between both
     // seats; a blue death costs the team, and GAME OVER lands when both seats
     // are down with the pool empty.
+    // --- #12992: the bridge's fuse chain ---
+    // Section i blows at fuse + i*cadence ticks after the first seat steps on
+    // the deck. Pure tick arithmetic, ZERO gs.r draws (#2847/#3060 precedent):
+    // the fuse is the chase — a runner at 2.0 px/tick clears a 36 px section in
+    // 18 ticks, so a player who keeps moving is always ≥ (fuse − 18) ticks
+    // ahead of the blast behind him; stopping is the death. The telegraph is
+    // the last half-second: the section's lamps glow red before the charge.
+    bridgeFuse: 48,
+    bridgeCadence: 36,
+    bridgeTele: 30,
 }
 
 // #2894 THE ARCADE LOOP — STAGE CLEAR is not the end: stage 1 returns FASTER.
@@ -613,7 +623,10 @@ export const PLATFORMS = [
     { x: 800, y: 152, w: 110 },
     { x: 1180, y: 142, w: 90 },
     { x: 1520, y: 150, w: 120 },
-    { x: 1760, y: 138, w: 80 },
+    // #12992: the last walkway stands clear of the gorge — its right rope strut
+    // (pl.x + w - 6 = 1798) lands on solid bank, not on bridge section s0, so
+    // no strut is left hanging over a blown span.
+    { x: 1724, y: 138, w: 80 },
 ]
 
 // The waterfall shelves — zigzag, each one reachable from the one below:
@@ -652,6 +665,29 @@ const SOLDIERS = [
 ]
 const TURRET_AT = [470, 1050, 1650]
 const BARREL_AT = [640, 662, 980, 1300, 1840]
+
+// The bridge (#12992): the cabinet's crossing section — a rope span over the
+// gorge just before the exit, four sections that blow behind the crossing
+// player, ordered near-to-far. Scope: the US NES cabinet (Fandom "Bridge" +
+// GameFAQs Contra maps + vermiceli/nes-contra-us frame tables): the span sits
+// between the last walkway and the far bank; as the player crosses, sections
+// explode one after another starting from the near end, chasing him; the next
+// section flashes red before its blast; anyone standing on a section when it
+// goes drops into the gorge. The geometry keeps the stage's existing content
+// honest: the static TNT barrel (BARREL_AT 1840) sits on the first section,
+// the runner soldier (SOLDIERS 1900) on the third, the near sniper nest
+// (1800, 126) owns the approach from the tree-line canopy above it, the last
+// walkway stands clear of the gorge edge (struts on solid bank), and
+// TURRET_AT's last turret (1650) stays on the near bank — no far-side turret,
+// the pinned map keeps the approach a single file of hazards.
+export const BRIDGE = {
+    x0: 1806,          // near bank edge — the gorge starts here
+    x1: 1950,          // far bank edge — the span ends here
+    n: 4,              // sections, near to far
+    w: 36,             // each section's width
+}
+export const bridgeSection = (x) => Math.floor((x - BRIDGE.x0) / BRIDGE.w)
+export const onBridgeDeck = (x) => x >= BRIDGE.x0 && x < BRIDGE.x1
 
 // S3 tree-line snipers: elevated, long range, and the fastest aimed round the
 // jungle throws. The flashing scope glint (t < 40) is the telegraph — the round
@@ -911,6 +947,89 @@ function aimTarget (gs, x) {
     return null
 }
 
+// --- #12992 THE BRIDGE — the cabinet's crossing section (scope: the US NES
+// cabinet; see the BRIDGE table for the sources). The fuse chain is pure tick
+// arithmetic off br.t0 — ZERO gs.r draws, the #2847/#3060 law — so the bridge
+// never perturbs a tuned stream and the rnd position stands byte-for-byte.
+// The three laws it bends: the FLOOR (a blown section is a hole — nothing
+// lands on it), the CHASE (the chain runs near-to-far behind the crossing
+// seat, so momentum is the whole answer), and the RIVER (a seat who falls
+// past the screen edge is in the water — terrain death, invulnerability does
+// not reach it).
+
+// The hole law: is there floor at this x? Off-span ground is always solid;
+// on the span, a dead section is a hole. (The caller gates the phase — the
+// bridge lives in the jungle only.)
+const bridgeDeadAt = (gs, x) => onBridgeDeck(x) && gs.bridge.dead[bridgeSection(x)]
+
+// The fuse read: is section i gone, or LIT (in its last half-second of
+// telegraph)? At most one section is lit at a time — the telegraph (30) is
+// shorter than the cadence (36), so the read never sees two fuses at once.
+const bridgeHot = (gs, i) => {
+    if (i < 0 || i >= BRIDGE.n) return false
+    const br = gs.bridge
+    if (br.dead[i]) return true
+    return br.t0 >= 0 && gs.tick >= br.t0 + CFG.bridgeFuse + i * CFG.bridgeCadence - CFG.bridgeTele
+}
+
+// The mercy law: the HERO's respawn restores the span — intact, fuse cold.
+// A seat that died on the bridge comes back to a bridge that will blow again
+// under him (the cabinet's checkpoint mercy). The wingman's drop-in does NOT
+// reset it: sections re-forming on screen under a live hero would be a lie
+// the camera shows — he lands where the hero stands and the chain runs on.
+function bridgeReset (gs) {
+    const br = gs.bridge
+    br.t0 = -1
+    br.dead = [false, false, false, false]
+    br.boomT = [-1, -1, -1, -1]
+}
+
+// The chain itself, run once per live jungle tick from step(): light the fuse
+// on the first seat that reaches the span, then blow the sections near-to-
+// far on the pinned cadence. Every consequence is deterministic: the barrel
+// riding a section sinks SILENTLY (boom() would hurt a player standing the
+// blast — the cabinet's bridge takes its TNT quietly), and a soldier standing
+// on a blowing section goes with it for the standing purse (+100, killSoldier
+// — no gs.r).
+function bridgeStep (gs) {
+    if (gs.phase !== 'jungle') return
+    const br = gs.bridge
+    const p = gs.p
+    const q = gs.p2
+    // --- the trigger: a live seat whose feet are at deck level on the span
+    // (or past it — a seat who jumped clean over still lights the chase).
+    // The overhead walkway (y 138) does NOT light it: the bridge answers the
+    // crossing, not the canopy.
+    if (br.t0 < 0) {
+        const lit = (s) => !s.out && s.dead === 0 && s.x >= BRIDGE.x0 && s.y >= CFG.ground - 8
+        if (lit(p) || lit(q)) {
+            br.t0 = gs.tick
+            gs.ev.push({ type: 'bridgefuse', x: BRIDGE.x0, y: CFG.ground })
+        }
+    }
+    if (br.t0 < 0) return
+    // --- the chain: section i blows at fuse + i*cadence after the trigger.
+    for (let i = 0; i < BRIDGE.n; i++) {
+        if (br.dead[i]) continue
+        if (gs.tick < br.t0 + CFG.bridgeFuse + i * CFG.bridgeCadence) continue
+        br.dead[i] = true
+        br.boomT[i] = gs.tick
+        const cx = BRIDGE.x0 + i * BRIDGE.w + BRIDGE.w / 2
+        gs.ev.push({ type: 'bridgeboom', i, x: cx, y: CFG.ground })
+        // the TNT barrel riding this section sinks with it — silently
+        for (const brc of gs.barrels) {
+            if (!brc.gone && bridgeSection(brc.x) === i) brc.gone = true
+        }
+    }
+    // --- the swallow: the bridge takes anyone still standing on a blown
+    // section — the soldier caught at the blast, and the one who steps onto
+    // the hole afterwards chasing the seat. One law, deterministic, no gs.r:
+    // the purse is the same killSoldier a bullet pays.
+    for (const s of gs.soldiers) {
+        if (!s.dead && !s.rap && s.y >= CFG.ground - 1 && bridgeDeadAt(gs, s.x)) killSoldier(gs, s)
+    }
+}
+
 // The seat law (S4): BOTH heroes run this same function — run, 8-way aim,
 // coyote, one-way ledges, drop-through, the fire cadence. Identical physics
 // is structural here, not copy-pasted: whatever law the hero obeys, the blue
@@ -989,14 +1108,37 @@ function seatStep (gs, h, pad, ledges, floorY, owner) {
     h.vy += CFG.grav
     h.y += h.vy
     h.onGround = false
-    if (h.y >= floorY) { h.y = floorY; h.vy = 0; h.onGround = true }
-    else if (h.vy > 0 && h.drop === 0) {
+    // #12992 THE GAP — a blown section is a hole in the floor. The landing
+    // must cross the floor plane FROM ABOVE (the platform law's own clause):
+    // a seat already below the deck is committed to the river, and steering
+    // back over solid ground cannot un-fall him. The cabinet's law: the bridge
+    // drops you in the water, and the water keeps you.
+    if (h.y >= floorY && h.y - h.vy <= floorY + 1) {
+        // the hole ahead: the floor does not answer and the seat keeps
+        // falling to the river. The crossing clause IS the stickiness — a
+        // seat committed below the deck plane can never cross from above
+        // again (y only grows while it falls), so no steer-back un-falls
+        // him; and a fast faller that crosses in one tick still lands, the
+        // same bargain the platform law below strikes.
+        if (gs.phase === 'jungle' && bridgeDeadAt(gs, h.x)) { /* keep falling */ }
+        else { h.y = floorY; h.vy = 0; h.onGround = true }
+    } else if (h.vy > 0 && h.drop === 0) {
         h.px = h.x
         for (const pl of ledges) {
             if (h.px >= pl.x - 3 && h.px <= pl.x + pl.w + 3 && h.y >= pl.y && h.y - h.vy <= pl.y + 1) {
                 h.y = pl.y; h.vy = 0; h.onGround = true; break
             }
         }
+    }
+    // #12992 THE RIVER — the gorge's water below the span. A seat who has
+    // fallen past the screen edge is in it: the cabinet's drown, in the
+    // jungle. Terrain, not a hit — invulnerability does not reach it, and
+    // the splash rides the event so the seat hears the water take him.
+    if (gs.phase === 'jungle' && h.y > H + 24) {
+        gs.ev.push({ type: 'splash', o: owner })
+        if (owner === 0) killPlayer(gs)
+        else killAlly(gs)
+        return
     }
     if (h.onGround) { h.lane = h.y; h.vx = 0 }   // the lane enemies lead: the ground you run on
 
@@ -1281,6 +1423,18 @@ function allyBrainBase (gs) {
     }
     const v = gs.vc.concat(gs.pods).filter((k) => k.x > q.x - 6).sort((a, b) => a.x - b.x)[0]
     if (!pad.a && v && v.x - q.x < 40 && v.y < q.y - 22) pad.a = true
+    // #12992 the bridge law outranks every trailing instinct on the span: the
+    // fuse is the master — no standing, no retreating into a lit section, no
+    // shooting a runner while the deck under him burns. The nose stays right
+    // and the hop clears the hole ahead; the stay-in-line and watch-your-back
+    // laws keep their whole world OFF the bridge.
+    if (onBridgeDeck(q.x)) {
+        pad.right = true; pad.left = false
+        if (q.onGround) {
+            const si = bridgeSection(q.x)
+            if (bridgeHot(gs, si) || (si + 1 < BRIDGE.n && bridgeHot(gs, si + 1))) pad.a = true
+        }
+    }
     return pad
 }
 
@@ -1363,6 +1517,11 @@ export function makeGame (seed, loop = 1, lives = 3, score = 0) {
         snipers: SNIPERS.map((d) => ({ x: d.x, y: d.y, hp: 1, awake: false, t: 0, aim: Math.PI, flash: 0, dead: false, bx: d.x, by: d.y, roof: !!d.roof, pi: 0, rx: d.x, ry: d.y, relocT: 0, dir: 0 })),
         turrets: TURRET_AT.map((x, i) => ({ x, y: CFG.ground, hp: 2, aim: Math.PI, t: 40 + i * 27, dead: false })),
         barrels: BARREL_AT.map((x) => ({ x, y: CFG.ground, gone: false })),
+        // #12992 the bridge's fuse chain: t0 = -1 until the first seat steps on
+        // the deck; then section i blows at t0 + fuse + i*cadence. dead[] is the
+        // law: a dead section is a hole — nothing lands, nothing spawns on it.
+        // Pure tick arithmetic, JSON-safe (stateHash rides it; gs.r never moves).
+        bridge: { t0: -1, dead: [false, false, false, false], boomT: [-1, -1, -1, -1] },
         capsule: null,              // {x,y,vx} — flies in from the right edge
         nextCapsule: 240,
         // #2847 pod carriers: low gunships ferrying one lettered pod each.
@@ -1878,10 +2037,17 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
             p.barr = 0             // #3060 and clean of any shield
             p.vine = -1; p.grabI = -1; p.rideT = 0; p.vx = 0   // #2885 the vine lets go of the dead
             gs.eb.length = 0
+            bridgeReset(gs)             // #12992 the mercy law: the span comes back intact for the retry
             gs.ev.push({ type: 'respawn' })
         }
         return
     }
+
+    // #12992 the bridge runs on the world clock: the fuse chain and the
+    // swallow read the seat positions this tick's physics has not moved yet —
+    // the blow lands first and the floor answers it the same tick. Frozen
+    // with the world above (a dead hero's tick never returns here).
+    bridgeStep(gs)
 
     const ledges = gs.phase === 'jungle' ? PLATFORMS : gs.phase === 'hull' ? HULL_RIBS : FALLS_LEDGES
     const floorY = gs.phase === 'jungle' || gs.phase === 'hull' ? CFG.ground : (gs.phase === 'boss' ? CFG.bossFloor : Infinity)
@@ -1889,7 +2055,7 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
     // --- player: run, aim, jump, fire (the seat stays out once the pool is spent) ---
     if (!p.out) {
         seatStep(gs, p, pad, ledges, floorY, 0)
-        if (p.onGround) gs.safe = { x: p.x, y: p.y }
+        if (p.onGround && !onBridgeDeck(p.x)) gs.safe = { x: p.x, y: p.y }   // #12992 the span is not safe ground — the checkpoint stays on the bank
     }
 
     // --- S4 the blue seat: his tumble counts down inside the live step (only
@@ -1951,7 +2117,7 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
             }
         } else {
             seatStep(gs, q, q.human ? pad2 : allyBrain(gs), ledges, floorY, 1)
-            if (q.onGround) q.safe = { x: q.x, y: q.y }
+            if (q.onGround && !onBridgeDeck(q.x)) q.safe = { x: q.x, y: q.y }   // #12992 same bank law for the blue seat
             // #2837 drop-out: a pad-claimed seat that hears nothing (no held
             // key, no tap) for seatIdle ticks returns to the wingman brain.
             if (q.padClaim) {
@@ -2268,7 +2434,12 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
                 if (s.jlCd <= 0) { s.drop = 2; gs.ev.push({ type: 'drop', x: s.x, y: s.y }) }
             } else if (s.drop === 2) {
                 s.y += s.vy; s.vy += CFG.grav
-                if (s.y >= CFG.ground) { s.y = CFG.ground; s.vy = 0; s.hold = false; s.drop = 3; s.jlLand = CFG.jlLand; s.t = Math.min(s.t, 60); gs.ev.push({ type: 'bound', x: s.x, y: s.y, land: true }); gs.ev.push({ type: 'dust' }) }
+                // #12992 the hole law reaches the canopy drops too: a frogman
+                // whose station lies over a blown section does not land — he
+                // falls with the bridge's debris into the river. No purse:
+                // the torrent takes him (s.dead, silent — the loop skips him).
+                if (s.y >= CFG.ground && !bridgeDeadAt(gs, s.x)) { s.y = CFG.ground; s.vy = 0; s.hold = false; s.drop = 3; s.jlLand = CFG.jlLand; s.t = Math.min(s.t, 60); gs.ev.push({ type: 'bound', x: s.x, y: s.y, land: true }); gs.ev.push({ type: 'dust' }) }
+                else if (s.y > H + 40) { s.dead = true }
             }
             if (s.jlLand > 0) s.jlLand -= 1
         }
@@ -2944,6 +3115,15 @@ export function autopilot (gs) {
             const c = gs.pods.filter((v) => v.x > p.x - 6).sort((a, b) => a.x - b.x)[0]
             if (c && c.x - p.x < 34 && c.y < p.y - 22) pad.a = true
         }
+        // #12992 the bridge law: on the span the fuse is the master — never
+        // stand on a section that is lit or gone. The nose stays right and the
+        // hop clears the hole ahead: insurance for any stop the dodge laws
+        // invent mid-span (a hero who keeps running is always ahead of the
+        // blast front — the fuse buys 96px before the first section falls).
+        if (onBridgeDeck(p.x) && p.onGround) {
+            const si = bridgeSection(p.x)
+            if (bridgeHot(gs, si) || (si + 1 < BRIDGE.n && bridgeHot(gs, si + 1))) pad.a = true
+        }
         return pad
     }
 
@@ -3153,6 +3333,12 @@ export function stateHash (gs) {
     for (const sn of gs.snipers) { put(sn.awake ? 1 : 0); put(sn.dead ? 1 : 0); put(sn.x); put(sn.y); put(sn.t); put(sn.aim); put(sn.pi); put(sn.relocT) }   // #2905 which perch, and the shift mid-leg, are sim truth
     for (const t of gs.turrets) { put(t.dead ? 1 : 0); put(t.hp); put(t.aim); put(t.t) }
     for (const br of gs.barrels) put(br.gone ? 1 : 0)
+    // #12992 the bridge is sim truth — the fuse clock and every fallen section
+    // ride the hash, so a replay that let a blow go un-counted diverges loudly
+    // (boomT is a pure function of t0+dead under the zero-draw law, but it
+    // rides too: a replay that re-timed a blow diverges too).
+    put(gs.bridge.t0)
+    for (let i = 0; i < BRIDGE.n; i++) { put(gs.bridge.dead[i] ? 1 : 0); put(gs.bridge.boomT[i]) }
     put(gs.capsule ? gs.capsule.x : -9999); put(gs.nextCapsule)
     put(gs.capsule ? (CAP_KINDS.indexOf(gs.capsule.kind) + 1) : 0)
     // #2847 the sky couriers are sim truth — schedule, airframes and pods ride
