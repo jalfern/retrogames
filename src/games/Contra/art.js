@@ -1357,6 +1357,50 @@ export function drawTurret (ctx, t) {
     ctx.restore()
 }
 
+// #13122 the wall socket: the jungle's wheel-sensor emplacement — a dark
+// housing plate bolted to the walkway's strut head, a spoked wheel outboard
+// facing the runner, the spin clock off the tick and the site's own phase.
+// The telegraph IS the state law: red glow while the fire window burns, the
+// kill's red-to-green run before the burst, a charred stub on the wall after.
+export function drawSocket (ctx, s, tick) {
+    const x = Math.round(s.x), y = Math.round(s.y)
+    ctx.save(); ctx.translate(x, y)
+    // housing plate on the strut head
+    ctx.fillStyle = '#232830'
+    ctx.fillRect(-4, -8, 8, 16)
+    ctx.fillStyle = '#39404c'
+    ctx.fillRect(-4, -8, 8, 2)
+    if (s.dead) {
+        ctx.fillStyle = '#14161a'
+        ctx.fillRect(-3, -7, 6, 14)
+        ctx.fillStyle = '#2b2f36'
+        ctx.fillRect(s.dir * 5 - 1, -1, 3, 1)
+        ctx.fillRect(s.dir * 5, 2, 1, 3)
+        ctx.restore()
+        return
+    }
+    const wx = s.dir * 7
+    const a = tick * 0.05 + (x % 13) * 0.48
+    const glow = s.die > 0 ? (s.die > 8 ? '#e04b3a' : '#59d98c')
+        : (s.armed && s.t <= CFG.sockTele ? '#e04b3a' : null)
+    // rim
+    ctx.fillStyle = glow || '#6d7683'
+    for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2
+        ctx.fillRect(Math.round(wx + Math.cos(ang) * 6) - 1, Math.round(Math.sin(ang) * 6) - 1, 2, 2)
+    }
+    // four spokes, turning
+    ctx.fillStyle = glow ? '#ffd9cf' : '#aeb6c2'
+    for (let k = 0; k < 4; k++) {
+        const ang = a + (k * Math.PI) / 2
+        for (let r = 2; r <= 5; r++) ctx.fillRect(Math.round(wx + Math.cos(ang) * r), Math.round(Math.sin(ang) * r), 1, 1)
+    }
+    // hub
+    ctx.fillStyle = glow || '#39404c'
+    ctx.fillRect(wx - 1, -1, 3, 3)
+    ctx.restore()
+}
+
 // S3.5 arms depot: a concrete emplacement — seam-slab body, hazard-toothed
 // cap, aimed slit gun, supply hatch (it breathes open before a spill), and a
 // crack pattern that deepens to ember glow as the ten hp burn down.

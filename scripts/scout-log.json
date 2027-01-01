@@ -843,12 +843,12 @@
     ]
   },
   "Contra": {
-    "last": "2027-01-01T09:31:54.859Z",
+    "last": "2027-01-01T13:02:01.545Z",
     "found": 2,
-    "note": "scout (SCOUT CONTRA round 2, #13065, slot d): played as a player - desktop 1280x720 real keys (attract cycle + demo autopilot, run+fire, capsule catch SPREAD/MACHINE, death-revert, falls deaths, both-seats-down GAME OVER, held key pays CONTINUE with score carried), honest autopilot through the gate and the heart, phone 390x844 trusted CDP touch (tap-to-start, d-pad zone hold moved x40->260, FIRE/JUMP taps); bridge fuse + telegraph, hangar door + gunship, barrier drift + shield, FIREBAR, pause card; 0 pageerrors on 6 legs. found 2: the grab vine read as a faint dotted trace on the slate wall - BUILT same session (continuous braid + tip glint inside the sim's own grab box, draw-only, contracheck node+browser pins); the jungle's fight line is one flat deck vs the cabinet's stacked shelves (OPEN, for the next squad pass).",
+    "note": "scout (SCOUT CONTRA round 3, #12979 squad contra, slot d): played as a player - desktop 1280x720 real keys (attract alive, organic run, capsule caught, autopilot tour jungle->falls->boss->hangar->bridge->hull, full run win tick 2080 score 23450, 0 pageerrors) + phone 390x844 trusted CDP touch (tap-to-start, held d-pad moved x40->196, JUMP face works, 0 pageerrors); held against the four reference contact sheets. found 2: the stage-1 walls carry nothing between the turret posts and the boss gate while clip capsule-sensor-pods names wall wheel-sensors with a red-to-green telegraph on kill - BUILT same session (#13122: seven socketed wheel emplacements on the walkway strut heads, one aimed round after a red fire-window glow, own-deck + faced + never point-blank, kill runs red-then-green then the burst + 150, contracheck node pins, 12-seed sweep clears under the mark); the gorge climb shelf sky is empty while the climb runs vs clip waterfall-gorge-climb (#13123 — shipped same day by slot c, PR #13140: the winged sensor pods cross the climb). hangar-sortie and bridge-fuse empty probe readings judged harness timing, not game gaps.",
     "issues": [
-      "#12015",
-      "#13065"
+      "#13122",
+      "#13123"
     ]
   },
   "GravelYard": {
