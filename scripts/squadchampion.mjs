@@ -44,8 +44,9 @@ import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { homedir } from 'node:os'
 import {
-  QUALITY_RUN, RECORDER_RUNS, isoStamp, readFlags, routeChangedForRun,
+  isoStamp, readFlags, routeChangedForRun,
   planComparison, wordOf, buildTable, storeChampion,
+  recorderFor, qualityRunFor, recorderRunsFor, unknownRuns,
 } from './lib/squadchampion.mjs'
 import { readSquadJson, storeRoot as squadStoreRoot, slugify } from './lib/squadplan.mjs'
 
@@ -72,6 +73,11 @@ if (!['low', 'medium', 'high'].includes(strictness)) die('--strictness must be l
 const git = (args) => execFileSync('git', ['-C', REPO, ...args], { encoding: 'utf8' }).trim()
 const baselineRoot = join(squadStoreRoot(slug, { root }), 'baseline')
 const note = (m) => console.error(`squadchampion: ${m}`)
+// The squad's OWN recorder (#13148): grind-city -> grindbaseline, contra ->
+// contrabaseline. Both write the same native recording layout and print the
+// same final JSON line ({sha, outDir, …}); both pick their own port.
+const recorder = recorderFor(slug)
+const recScript = join(REPO, 'scripts', `${recorder}.mjs`)
 
 // ---- the champion --------------------------------------------------------
 // baseline/champion-<shortsha>/ — recorded once (--record-champion runs
@@ -90,8 +96,8 @@ function resolveChampion(squad) {
     if (!has('record-champion')) {
       die(`champion-${short} is not recorded yet — run: npm run squadchampion -- ${game} --record-champion --champion ${want}`)
     }
-    note(`recording the champion at ${want} (grindbaseline — a dev server + Chrome, minutes)...`)
-    const out = execFileSync('node', [join(REPO, 'scripts', 'grindbaseline.mjs'), want, baselineRoot,
+    note(`recording the champion at ${want} (${recorder} — a dev server + Chrome, minutes)...`)
+    const out = execFileSync('node', [recScript, want, baselineRoot,
       ...(flag('port', '') ? ['--port', flag('port')] : [])], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
     const rec = JSON.parse(out.trim().split('\n').pop())
     const champDir = join(baselineRoot, `champion-${rec.sha}`)
@@ -101,7 +107,10 @@ function resolveChampion(squad) {
   }
   if (existing.length === 1) return { dir: join(baselineRoot, existing[0]), sha: existing[0].slice('champion-'.length) }
   if (existing.length > 1) die(`several champion dirs (${existing.join(', ')}) — name one with --champion <sha>`)
-  die(`no champion recorded for ${slug} — the squad's formation commit is the champion: run npm run squadchampion -- ${game} --record-champion --champion <formation sha> (GRIND CITY: 4d206d68295072e0e27a5483eb06e671ad8b3b99, PR #7804's merge base)`)
+  const hint = slug === 'grind-city'
+    ? ' (GRIND CITY: 4d206d68295072e0e27a5483eb06e671ad8b3b99, PR #7804\'s merge base)'
+    : ` (the squad's formation commit — the store's first COMPLETE baseline/ recording, every run the quality map names captured${existsSync(baselineRoot) ? `; candidates: ${readdirSync(baselineRoot).filter((f) => !f.startsWith('champion-')).join(', ') || 'none yet'}` : ''})`
+  die(`no champion recorded for ${slug} — the squad's formation commit is the champion: run npm run squadchampion -- ${game} --record-champion --champion <formation sha>${hint}`)
 }
 
 // ---- the current recording ------------------------------------------------
@@ -117,8 +126,8 @@ function resolveCurrent() {
     note(`current ${short}: reusing the recording at ${dir}`)
     return { dir, sha: short }
   }
-  note(`recording current at ${ref} (${short}) — grindbaseline, minutes...`)
-  const out = execFileSync('node', [join(REPO, 'scripts', 'grindbaseline.mjs'), ref, baselineRoot,
+  note(`recording current at ${ref} (${short}) — ${recorder}, minutes...`)
+  const out = execFileSync('node', [recScript, ref, baselineRoot,
     ...(flag('port', '') ? ['--port', flag('port')] : [])], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
   const rec = JSON.parse(out.trim().split('\n').pop())
   if (!existsSync(rec.outDir)) die(`the current recording did not land at ${rec.outDir}`)
@@ -146,10 +155,12 @@ function main() {
     champDir = c.dir; champSha = c.sha
     const cur = resolveCurrent()
     curDir = cur.dir; curSha = cur.sha
-    // Route flags: grindbaseline --flags compares the two recordings per run
+    // Route flags: the comparator is recorder-agnostic — grindbaseline's
+    // --flags mode reads both dirs' baseline.json and compares per run
     // (same-route iff every mark's sim hash matches and the trace stays
-    // within tolerance). Regenerated when the current dir carries no flags yet;
-    // a failure here is noise — the judge falls back to the pair leg.
+    // within tolerance); contra's runs carry hashes+trace like grind-city's.
+    // Regenerated when the current dir carries no flags yet; a failure here
+    // is noise — the judge falls back to the pair leg.
     if (!readFlags(curDir) && existsSync(join(champDir, 'baseline.json')) && existsSync(join(curDir, 'baseline.json'))) {
       try {
         execFileSync('node', [join(REPO, 'scripts', 'grindbaseline.mjs'), '--flags', champDir, curDir], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
@@ -159,10 +170,25 @@ function main() {
   }
 
   const flags = readFlags(curDir)
-  const plan = planComparison({ champDir, curDir })
-  const mapped = new Set(Object.values(QUALITY_RUN))
-  const unknown = [...mapped].filter((r) => !RECORDER_RUNS.includes(r))
-  if (unknown.length) die(`QUALITY_RUN names runs the recorder does not know: ${unknown.join(', ')}`)
+  // The squad's OWN map (#13148): the runs its recorder knows, the run that
+  // shows each quality — pinned before the judge spawns, for both shapes.
+  const qRun = qualityRunFor(slug)
+  const unknown = unknownRuns(qRun, recorderRunsFor(slug))
+  if (unknown.length) die(`${recorderFor(slug)}: the quality map names runs the recorder does not know: ${unknown.join(', ')}`)
+  const plan = planComparison({ champDir, curDir, qualityRun: qRun })
+
+  // --plan-only: the documented contract (the header) — the plan and the
+  // table, NO judge calls, NO store writes. The word column reads `—`: the
+  // plan names the run that shows each quality; nothing has been judged yet.
+  // This branch used to sit AFTER the judge loop — the note said "no judge
+  // calls" while eight were spent (#13148's own repro is --plan-only).
+  if (has('plan-only')) {
+    const words = {}
+    for (const q of plan.qualities) if (q.state === 'compare') words[q.key] = '—'
+    console.log(buildTable({ game: slug, stamp, champSha, curSha, plan, words }))
+    note('plan-only: no judge calls, no store writes')
+    return
+  }
 
   // ---- judge every compare-able quality on its run -------------------------
   const only = flag('only', '').split(',').map((s) => s.trim()).filter(Boolean)
@@ -196,12 +222,6 @@ function main() {
   }
 
   const table = buildTable({ game: slug, stamp, champSha, curSha, plan, words })
-
-  if (has('plan-only')) {
-    console.log(table)
-    note('plan-only: no judge calls, no store writes')
-    return
-  }
 
   const { dir, line } = storeChampion({ root, slug, stamp, champSha, curSha, plan, words, records, table, squad })
   note(`${records.length} record(s) filed at ${dir}`)

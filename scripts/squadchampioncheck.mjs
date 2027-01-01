@@ -32,7 +32,12 @@
 //
 // Fixture recordings are the recorder's native layout (run-<id>-judge/ +
 // run-<id>-game/, one tiny PNG per frame — criticcheck's TINY_PNG idea);
-// the judge leg composes real sheets from them under Chrome.
+// the judge leg composes real sheets from them under Chrome. #13148 added the
+// SECOND recorder's shape: judge-only fixtures (run-<id>-judge/ and nothing
+// else — contrabaseline's layout) on the contra map, planned and run through
+// the whole CLI (leg A 2b, leg B2), with the refusals re-proved for both, and
+// --plan-only pinned to its documented contract (leg B2b: zero judge calls,
+// zero store writes — the branch used to sit after the judge loop).
 
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -42,8 +47,10 @@ import { tmpdir } from 'node:os'
 import { homedir } from 'node:os'
 import http from 'node:http'
 import {
-  QUALITY_RUN, RECORDER_RUNS, planComparison, wordOf, buildTable, championLine,
+  QUALITY_RUN, CONTRA_QUALITY_RUN, CONTRA_RUNS,
+  QUALITY_RUN_BY_GAME, planComparison, wordOf, buildTable, championLine,
   storeChampion, readScores, routeChangedForRun, mkFixtureRec, rmTree,
+  recorderFor, qualityRunFor, recorderRunsFor, unknownRuns,
 } from './lib/squadchampion.mjs'
 import { QUALITIES } from './lib/critic.mjs'
 import { readSquadJson, writeSquadJson } from './lib/squadplan.mjs'
@@ -70,9 +77,23 @@ const rec = (pair, extra = {}) => ({
 function legA() {
   say('A — the pure machine (fixture recordings, fixture records; no store, no network, no Chrome)')
 
-  // 1. the map is complete and pinned to the recorder's runs
-  ok(QUALITIES.every((q) => QUALITY_RUN[q.key]), `every rubric quality (${QUALITIES.length}) names the run that shows it`)
-  ok(Object.values(QUALITY_RUN).every((r) => RECORDER_RUNS.includes(r)), 'every mapped run is a run the recorder knows')
+  // 1. the map is complete and pinned to the recorder's runs — for BOTH
+  //    recorders (#13148): the default (grind-city) and every mapped squad.
+  const slugs = new Set(['grind-city', ...Object.keys(QUALITY_RUN_BY_GAME)])
+  for (const s of slugs) {
+    const qRun = qualityRunFor(s), rRuns = recorderRunsFor(s)
+    ok(QUALITIES.every((q) => qRun[q.key]), `${s}: every rubric quality (${QUALITIES.length}) names the run that shows it`)
+    ok(unknownRuns(qRun, rRuns).length === 0, `${s}: every mapped run is a run the recorder knows`)
+  }
+  ok(recorderFor('contra') === 'contrabaseline' && recorderFor('grind-city') === 'grindbaseline' && recorderFor('fixture-game') === 'grindbaseline',
+    'recorder resolution (#13148): contra -> contrabaseline; every other slug -> grindbaseline')
+
+  // 1b. the refusals, re-proved for both shapes: a map naming runs the
+  //    recorder does not know is a config error the CLI dies on.
+  ok(unknownRuns({ ...CONTRA_QUALITY_RUN, look: 'line' }, CONTRA_RUNS).join(',') === 'line',
+    'refusal: a contra map naming a grind-city run (line) is refused')
+  ok(unknownRuns(QUALITY_RUN, CONTRA_RUNS).sort().join(',') === 'flip,line,rail',
+    'refusal: the grind-city map on the contra recorder names runs it does not know')
 
   // 2. the plan: compare / new / gone on fixture recordings
   const base = mkdtempSync(join(tmpdir(), 'squadchamp-a-'))
@@ -87,6 +108,24 @@ function legA() {
   const plan2 = planComparison({ champDir: champ, curDir: cur })
   ok(plan2.qualities.filter((q) => q.state === 'gone').map((q) => q.key).sort().join(',') === 'camera,look,momentum,park', 'a run the current recording lost marks exactly its qualities gone')
   ok(plan2.runs.gone.join(',') === 'line', 'the lost run is listed gone')
+
+  // 2b. the SECOND shape (#13148): judge-only recordings — contrabaseline's
+  //    layout, no game camera — plan on the contra map. The judge reads the
+  //    game-camera qualities off the judging frames (critic.mjs's
+  //    single-camera fallback), so the plan compares all eight. The same
+  //    recordings under the grind-city map are `missing` — the plan says a
+  //    config error out loud, never compares what the map cannot name.
+  const cChamp = mkFixtureRec(join(base, 'c-champ'), CONTRA_RUNS, { judgeOnly: true })
+  const cCur = mkFixtureRec(join(base, 'c-cur'), [...CONTRA_RUNS, 'new-level-run'], { judgeOnly: true })
+  const cPlan = planComparison({ champDir: cChamp, curDir: cCur, qualityRun: CONTRA_QUALITY_RUN })
+  ok(cPlan.qualities.every((q) => q.state === 'compare'), 'contra shape: all 8 qualities compare on judge-only recordings')
+  ok(cPlan.runs.new.join(',') === 'new-level-run' && cPlan.runs.gone.length === 0, 'contra shape: a run the champion never had is new, not compared')
+  const cWords = {}
+  for (const q of QUALITIES) cWords[q.key] = wordOf(rec({ [q.key]: { side: 'same' } }, { target: q.name }))
+  const cTable = buildTable({ game: 'contra', stamp: 'fixture-stamp', champSha: 'a1b2c3d', curSha: 'e4f5g6h', plan: cPlan, words: cWords })
+  ok((cTable.match(/\bSAME\b/g) || []).length >= QUALITIES.length && /jungle-run/.test(cTable), 'the contra table reports the circle as SAME on its own runs')
+  const wrongPlan = planComparison({ champDir: cChamp, curDir: cCur, qualityRun: QUALITY_RUN })
+  ok(wrongPlan.qualities.every((q) => q.state === 'missing'), 'the wrong map is caught: grind-city runs on contra recordings are missing, never compared')
 
   // 3. route flags: a moved route sends the judge to its absolute leg
   const flags = { flags: { 'flip-judge': 'route-changed', 'flip-game': 'same-route', 'rail-judge': 'same-route', 'rail-game': 'same-route' } }
@@ -159,9 +198,12 @@ function legA() {
 function mockJudgeServer() {
   // criticcheck's mock: the pair question -> SAME (the honest read of two
   // identical fixture recordings — the circle), the absolute question ->
-  // SCORE: 3, the gap question -> three numbered gaps.
+  // SCORE: 3, the gap question -> three numbered gaps. `calls()` counts the
+  // judge requests served — leg B2b pins --plan-only to ZERO of them.
+  let calls = 0
   const server = http.createServer((req, res) => {
     if (req.url === '/models') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ data: [{ id: 'mock-judge' }] })); return }
+    calls++
     let body = ''
     req.on('data', (c) => { body += c })
     req.on('end', () => {
@@ -175,7 +217,7 @@ function mockJudgeServer() {
       res.end(JSON.stringify({ choices: [{ message: { content: answer } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }))
     })
   })
-  return new Promise((res) => server.listen(0, '127.0.0.1', () => res({ server, port: server.address().port })))
+  return new Promise((res) => server.listen(0, '127.0.0.1', () => res({ server, port: server.address().port, calls: () => calls })))
 }
 
 const gitStatus = () => { try { return execFileSync('git', ['-C', REPO, 'status', '--porcelain'], { encoding: 'utf8' }) } catch { return '' } }
@@ -238,6 +280,77 @@ async function legB() {
   rmTree(store); rmTree(base)
 }
 
+// B2 — the SECOND recorder's shape (#13148): the contra fixture squad on
+// judge-only recordings (contrabaseline's layout: run-<id>-judge/ and nothing
+// else) through the whole CLI. This is the end-to-end proof of the
+// single-camera fallback: the four game-camera qualities (camera, park,
+// momentum, look) would crash the judge's pair leg on these recordings
+// before #13148 — sheets['game|…'] was undefined. The mock reads the
+// identical fixtures the way a real critic reads a net-same week: SAME.
+async function legBContra() {
+  say('B2 — the CLI end to end on the second recorder\'s shape (judge-only fixtures, the contra map)')
+  const store = mkdtempSync(join(tmpdir(), 'squadchamp-b2-store-'))
+  const squadDir = join(store, 'contra')
+  mkdirSync(squadDir, { recursive: true })
+  writeSquadJson(squadDir, { game: 'contra', dir: 'Contra', goalIssue: 12979, lanes: ['b', 'c', 'd', 'mini'], formed: true, dryRun: false, replanHours: 4 })
+  const base = mkdtempSync(join(tmpdir(), 'squadchamp-b2-rec-'))
+  const champ = mkFixtureRec(join(base, 'champ'), CONTRA_RUNS, { judgeOnly: true })
+  const cur = mkFixtureRec(join(base, 'cur'), CONTRA_RUNS, { judgeOnly: true }) // identical — the circle
+  const mock = await mockJudgeServer()
+  const env = { ...process.env, CRITIC_URL: `http://127.0.0.1:${mock.port}`, CRITIC_KEY: 'mock', CRITIC_MODEL: 'mock-judge' }
+  const before = gitStatus()
+  const r = await runCli([join(REPO, 'scripts', 'squadchampion.mjs'), 'contra',
+    '--rec-before', champ, '--rec-after', cur, '--store', store, '--strictness', 'medium'], env)
+  mock.server.close()
+  if (r.code !== 0) {
+    if (/chrome|browser|launch|boot/i.test(`${r.stderr}${r.stdout}`)) {
+      say('  SKIP — no Chrome for the sheet stage (the launchChrome ladder failed); leg A still proves the machine')
+      rmTree(store); rmTree(base)
+      return
+    }
+    fail++
+    console.log(`  FAIL — the CLI died on the contra shape (exit ${r.code}): ${r.stderr.split('\n').slice(-3).join(' ').slice(0, 300)}`)
+    rmTree(store); rmTree(base)
+    return
+  }
+  const out = r.stdout
+
+  const scores = readScores(store, 'contra')
+  const champLine = scores.find((s) => s.verdict === 'CHAMPION')
+  ok(!!champLine, 'the contra CLI appended the champion line')
+  const gameCamQuals = QUALITIES.filter((q) => q.camera === 'game').map((q) => q.key)
+  ok(champLine && gameCamQuals.every((k) => champLine.words?.[k] === 'SAME'),
+    `the judge-only fallback holds end to end — the game-camera qualities (${gameCamQuals.join(', ')}) read SAME off the judging camera`)
+  ok(champLine && QUALITIES.every((q) => champLine.words?.[q.key] === 'SAME'), 'the contra circle reports SAME on every quality')
+  ok(out && /CHAMPION REPLAY — contra/.test(out) && !/WORSE|BETTER/.test(out), 'the printed table is the contra circle')
+  const verdictsDir = join(squadDir, 'verdicts')
+  const stumps = existsSync(verdictsDir) ? readdirSync(verdictsDir).filter((d) => d.startsWith('champion-')) : []
+  const nRecords = stumps.length === 1 ? readdirSync(join(verdictsDir, stumps[0])).filter((f) => f.endsWith('.json')).length : 0
+  ok(stumps.length === 1 && nRecords === QUALITIES.length, `all ${QUALITIES.length} quality records are filed for the contra shape (one champion dir)`)
+  const squad = readSquadJson(squadDir)
+  ok(!!squad?.championLast && squad.championWords?.look === 'SAME', 'squad.json carries the replay stamp and the words')
+  ok(gitStatus() === before, 'the repo is untouched on the contra shape too — every byte lives under the store root')
+
+  // B2b — --plan-only keeps its documented contract: the plan and the table,
+  // NO judge calls, NO store writes. The branch used to sit AFTER the judge
+  // loop — the note said "no judge calls" while eight were spent (#13148's
+  // own repro is --plan-only). A fresh store proves the no-writes half; the
+  // mock's counter proves the no-judge half.
+  const store2 = mkdtempSync(join(tmpdir(), 'squadchamp-b2b-store-'))
+  const mock2 = await mockJudgeServer()
+  const env2 = { ...process.env, CRITIC_URL: `http://127.0.0.1:${mock2.port}`, CRITIC_KEY: 'mock', CRITIC_MODEL: 'mock-judge' }
+  const r2 = await runCli([join(REPO, 'scripts', 'squadchampion.mjs'), 'contra',
+    '--rec-before', champ, '--rec-after', cur, '--store', store2, '--plan-only'], env2)
+  mock2.server.close()
+  ok(r2.code === 0, 'plan-only exits clean on the contra shape')
+  ok(mock2.calls() === 0, `plan-only spends no judge calls (the mock served ${mock2.calls()})`)
+  ok(/CHAMPION REPLAY — contra/.test(r2.stdout), 'plan-only prints the contra plan table')
+  ok(!existsSync(join(store2, 'contra', 'scores.jsonl')), 'plan-only writes no store bytes')
+  rmTree(store2)
+
+  rmTree(store); rmTree(base)
+}
+
 // ---------------------------------------------------------------- C
 
 function legC() {
@@ -253,8 +366,17 @@ function legC() {
     const last = readScores(store, slug).filter((s) => s.verdict === 'CHAMPION').pop()
     const words = last?.words ? Object.entries(last.words).map(([k, w]) => `${k}:${w}`).join(' ') : ''
     console.log(`  ${slug}: champion ${short || 'none'} — last replay ${last?.stamp ?? 'never'}${words ? ` (${words})` : ''}`)
-    if (slug === 'grind-city' && !short) {
-      console.log("  grind-city backfill: npm run squadchampion -- grind-city --record-champion --champion 4d206d68295072e0e27a5483eb06e671ad8b3b99  (PR #7804's merge base — the commit the squad formed on, 2026-12-15)")
+    if (!short) {
+      if (slug === 'grind-city') {
+        console.log("  grind-city backfill: npm run squadchampion -- grind-city --record-champion --champion 4d206d68295072e0e27a5483eb06e671ad8b3b99  (PR #7804's merge base — the commit the squad formed on, 2026-12-15)")
+      } else {
+        // #13148: every squad has a backfill line from its OWN recorder — the
+        // formation sha is the director's call; the store's candidates printed.
+        const cands = existsSync(join(store, slug, 'baseline'))
+          ? readdirSync(join(store, slug, 'baseline')).filter((f) => !f.startsWith('champion-')).sort()
+          : []
+        console.log(`  ${slug} backfill: npm run squadchampion -- ${slug} --record-champion --champion <formation sha>  (${recorderFor(slug)}; store candidates: ${cands.join(', ') || 'none'})`)
+      }
     }
   }
 }
@@ -263,6 +385,7 @@ function legC() {
 
 legA()
 await legB()
+await legBContra()
 legC()
 console.log(`\nsquadchampioncheck: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

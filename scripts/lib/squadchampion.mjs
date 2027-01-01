@@ -72,6 +72,62 @@ export const QUALITY_RUN = {
 // against the recording dirs' own contents, never against this list.
 export const RECORDER_RUNS = ['flat', 'rail', 'flip', 'ramp', 'line', 'east', 'east2', 'east3']
 
+// ---- the second squad (#13148) ---------------------------------------------
+// SQUADCHAMPION is not grind-city-only: each squad's champion replay resolves
+// its OWN recorder and its OWN quality→run map. The map is the same law as
+// QUALITY_RUN's — one place to change it, rationale per entry in the run's own
+// recorded feature (scripts/contrabaseline.mjs RUNS, #13022). CONTRA's
+// recorder is judge-camera-only ("Contra has no second lens") — the judge's
+// single-camera fallback (#13148, critic.mjs) reads the game-camera qualities
+// off the judging frames, so the camera a quality maps to is moot here; what
+// the map picks is the run that SHOWS the quality.
+//   animation -> roster-run  the boss roster answers at the boss moment — the
+//                            character variety and poses, readable and distinct
+//   board     -> bridge-run  the chase with the fuse under the runner's feet —
+//                            the closest contact read: feet stay on the bridge
+//   camera    -> jungle-run  the whole stage from the drop — follows smoothly,
+//                            shows the heading
+//   park      -> falls-run   the waterfall canyon — geometry readable at speed
+//   momentum  -> jungle-run  speed builds and carries on the standard leg
+//   tricks    -> boss-run    the boss gate — committed actions, readable
+//   look      -> falls-run   the canyon's materials, lighting, depth (#13148's
+//                            own suggestion: look/effects -> falls-run or
+//                            jungle-run)
+//   effects   -> jungle-run  the game answers what you do — muzzle flash, the
+//                            explosions of the standard leg
+// The breadth runs (hangar-run, hull-run) are counted, not scored (the
+// rubric's breadth law) — they appear in the table's runs line, never judged.
+export const CONTRA_QUALITY_RUN = {
+  animation: 'roster-run',
+  board: 'bridge-run',
+  camera: 'jungle-run',
+  park: 'falls-run',
+  momentum: 'jungle-run',
+  tricks: 'boss-run',
+  look: 'falls-run',
+  effects: 'jungle-run',
+}
+
+// The run ids contrabaseline knows (its RUNS table — kept in step by the
+// check, which pins the map against this set and the plan validates against
+// the recording dirs' own contents).
+export const CONTRA_RUNS = ['jungle-run', 'falls-run', 'boss-run', 'roster-run', 'hangar-run', 'bridge-run', 'hull-run']
+
+// Per-slug resolution (#13148): the recorder script and the maps. A slug with
+// no entry is GRIND CITY — the default the module was born with.
+export const RECORDER_BY_GAME = { contra: 'contrabaseline' }
+export const QUALITY_RUN_BY_GAME = { contra: CONTRA_QUALITY_RUN }
+export const RECORDER_RUNS_BY_GAME = { contra: CONTRA_RUNS }
+
+export const recorderFor = (slug) => RECORDER_BY_GAME[slug] || 'grindbaseline'
+export const qualityRunFor = (slug) => QUALITY_RUN_BY_GAME[slug] || QUALITY_RUN
+export const recorderRunsFor = (slug) => RECORDER_RUNS_BY_GAME[slug] || RECORDER_RUNS
+
+// The map's runs the recorder does not know — a config error the CLI dies on
+// (and the check proves the refusal for BOTH shapes without spawning it).
+export const unknownRuns = (qualityRun, recorderRuns) =>
+  [...new Set(Object.values(qualityRun))].filter((r) => !recorderRuns.includes(r))
+
 export const isoStamp = () => new Date().toISOString().replace(/[:.]/g, '-')
 
 // scores.jsonl — one verdict per line; a malformed line is noise, not a crash.
@@ -105,12 +161,13 @@ export function routeChangedForRun(flags, run) {
 // (the current recording carries a run the champion never had: a new level —
 // reported, never compared), gone (the champion had a run the current one
 // lost), missing (the map names a run neither side carries — a config error
-// the table says out loud).
-export function planComparison({ champDir, curDir }) {
+// the table says out loud). `qualityRun` is the squad's map (#13148) —
+// QUALITY_RUN (grind-city) by default.
+export function planComparison({ champDir, curDir, qualityRun = QUALITY_RUN }) {
   const champRuns = recordingRuns(champDir)
   const curRuns = recordingRuns(curDir)
   const qualities = QUALITIES.map((q) => {
-    const run = QUALITY_RUN[q.key]
+    const run = qualityRun[q.key]
     const inChamp = champRuns.includes(run)
     const inCur = curRuns.includes(run)
     const state = inChamp && inCur ? 'compare' : inCur ? 'new' : inChamp ? 'gone' : 'missing'
@@ -226,13 +283,15 @@ export { QUALITIES }
 // recorder's native layout, one tiny PNG per frame — the shape recordingRuns
 // and the judge's sheet stage read. Exported so the check and any live smoke
 // build the same fixture; it writes nothing outside the dir it is given.
-export function mkFixtureRec(dir, runIds, { frames = 2 } = {}) {
+// `judgeOnly` builds the SECOND recorder's shape (#13148): contrabaseline
+// writes run-<id>-judge/ dirs and nothing else — no game camera.
+export function mkFixtureRec(dir, runIds, { frames = 2, judgeOnly = false } = {}) {
   // A 1x1 PNG is enough for the plan leg; the judge leg composes sheets from
   // whatever frames the dirs carry (criticcheck's TINY_PNG, same idea).
   const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
   mkdirSync(dir, { recursive: true })
   for (const r of runIds) {
-    for (const cam of ['judge', 'game']) {
+    for (const cam of judgeOnly ? ['judge'] : ['judge', 'game']) {
       const d = join(dir, `run-${r}-${cam}`)
       mkdirSync(d, { recursive: true })
       for (let i = 0; i < frames; i++) writeFileSync(join(d, `frame-${String(i).padStart(2, '0')}.png`), PNG)
