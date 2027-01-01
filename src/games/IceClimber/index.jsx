@@ -24,7 +24,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
-import { W, H, CELL, ICE, ROCK, PLAT, EMPTY, CFG, makeGame, step, stateHash, cloneGame } from './sim.js'
+import { W, H, CELL, ICE, ROCK, PLAT, EMPTY, SLAB_H, CFG, makeGame, step, stateHash, cloneGame } from './sim.js'
 import { buildLevel, LEVELS } from './levels.js'
 import { plan, nextMountain } from './planner.js'
 import { isWatchKey, isTakeoverKey, NO_GUIDE, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
@@ -1091,6 +1091,29 @@ const IceGame = () => {
                     ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + lean, sy + 2); ctx.stroke()
                 }
             }
+            // #12901 item 4: the moving ice — the slab wears the shelf's own
+            // PLAT language at band thickness: packed body, moon-white crest,
+            // the shelf's shade line, an ice lip underneath. Four pixels of
+            // shelf, floating. The sparkle rides the shelf's tick phase but
+            // keys off the slab's own x, so the glint travels WITH the band
+            // instead of blinking in place. Draw-only — the carry law lives
+            // in the sim, and the rider is drawn over the top below.
+            for (const s of gs.slabs) {
+                const px = (s.x - s.hw) * CELL, py = s.y * CELL
+                const pw = s.hw * 2 * CELL, ph = SLAB_H * CELL
+                ctx.fillStyle = PAL.plat
+                ctx.fillRect(px, py, pw, ph)
+                ctx.fillStyle = PAL.crest
+                ctx.fillRect(px, py, pw, 2)
+                ctx.fillStyle = 'rgba(96,116,178,0.4)'
+                ctx.fillRect(px, py + 2, pw, 1)
+                ctx.fillStyle = PAL.platLip
+                ctx.fillRect(px, py + ph - 1, pw, 1)
+                ctx.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(gs.tick / 20 + s.x * 2))
+                ctx.fillStyle = PAL.cutLight
+                ctx.fillRect(px + 3 + (s.id * 11) % Math.max(1, pw - 8), py, 2, 2)
+                ctx.globalAlpha = 1
+            }
             // climbers — retro anim (#4660, ART.md rule 2): the two heroes were
             // the only things on screen that moved without animating. Pose phase
             // rides gs.tick ONLY — a deterministic 2-frame cycle goldens can pin.
@@ -1386,13 +1409,14 @@ const IceGame = () => {
                         end: gs.end, carrotTaken: gs.carrotTaken, carrot: gs.carrot ? [...gs.carrot] : null,
                         climbers: gs.climbers.map(c => ({
                             x: Math.round(c.x * 100) / 100, y: Math.round(c.y * 100) / 100,
-                            climbing: c.climbing, grounded: c.grounded, onPartner: c.onPartner,
+                            climbing: c.climbing, grounded: c.grounded, onPartner: c.onPartner, onSlab: c.onSlab,
                             down: c.down, downT: c.downT, digs: c.digs, jumps: c.jumps, invuln: c.invuln,
                             at: { x: Math.round(c.x * CELL), y: Math.round((c.y - 1) * CELL) },
                         })),
                         birds: gs.birds.map(b => ({ x: Math.round(b.x * 100) / 100, dir: b.dir })),
                         beasts: gs.beasts.map(e => ({ x: Math.round(e.x * 100) / 100, y: e.y, dir: e.dir, stun: e.stun, kind: e.kind, tell: e.tell, charge: e.charge })),
                         icicles: gs.icicles.map(i => ({ col: i.col, y: Math.round(i.y * 100) / 100, state: i.state, t: i.t })),
+                        slabs: gs.slabs.map(s => ({ kind: s.kind, x: Math.round(s.x * 100) / 100, y: Math.round(s.y * 100) / 100, dir: s.dir, hold: s.hold })),
                         hammer: { taken: gs.hammerTaken, who: gs.hammerWho, t: gs.hammerT, swingT: gs.swingT, post: gs.hammer ? [...gs.hammer] : null },
                         boreRows: bore, evLog: evLog.slice(-90),
                     }
