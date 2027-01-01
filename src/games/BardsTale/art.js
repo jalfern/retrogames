@@ -363,18 +363,40 @@ export function drawTown(ctx, st, t) {
         const cam = 2 * x / VW - 1
         rdx[x] = dirX + plX * cam; rdy[x] = dirY + plY * cam
     }
-    for (let y = HZ + 2; y < VH; y += 2) {
-        const d = (VH * 0.5) / (y - HZ)
-        if (d > 16) continue
-        const fog = Math.min(0.75, d / 13)
-        for (let x = 0; x < VW; x += 3) {
-            const p = grainHash(Math.floor((camX + d * rdx[x]) * 3), Math.floor((camY + d * rdy[x]) * 3), 21)
-            if (p > 0.86) {                       // grass tuft
-                ctx.fillStyle = mix(mix('#2c5a36', '#8fce77', 0.25 + p * 0.3), GRASS_FAR, fog * 0.8)
-                ctx.fillRect(x, y, d > 8 ? 1 : 2, 1)
-            } else if (p < 0.07) {                // pebble
-                ctx.fillStyle = mix(mix('#2c5a36', '#a89f92', 0.55), GRASS_FAR, fog * 0.8)
-                ctx.fillRect(x, y, 1, 1)
+    // #12968: scatter, not lattice. The old pass sampled a screen-space grid
+    // (x+=3, y+=2) against a world-locked hash: near the camera many screen
+    // rows land inside the same 1/3-cell, so one cell's hash re-fired down a
+    // whole column of rows and the tufts stacked into dotted lines across the
+    // field — a lattice artifact, not grain. Now every tuft/pebble lives once,
+    // at its own jittered world point in a cell ring around the camera, and is
+    // projected through the same camera the ground gradient and walls use.
+    for (let cy = Math.floor(camY) - 9; cy <= Math.floor(camY) + 9; cy++) {
+        for (let cx = Math.floor(camX) - 9; cx <= Math.floor(camX) + 9; cx++) {
+            const hs = grainHash(cx, cy, 31)
+            const nTuft = hs < 0.2 ? 0 : hs < 0.55 ? 1 : 2
+            const hPe = grainHash(cx, cy, 47)
+            const nPe = hPe < 0.8 ? 0 : 1
+            for (let k = 0; k < nTuft + nPe; k++) {
+                const isTuft = k < nTuft
+                const wx = cx + 0.15 + grainHash(cx * 7 + k, cy * 13 + k, 5) * 0.7
+                const wy = cy + 0.15 + grainHash(cx * 13 + k, cy * 7 + k, 9) * 0.7
+                const dx = wx - camX, dy = wy - camY
+                const perp = dx * dirX + dy * dirY          // depth along view
+                if (perp < 0.8 || perp > 12) continue
+                const cam = (dx * plX + dy * plY) / perp    // -1..1 across screen
+                if (cam < -0.98 || cam > 0.98) continue
+                const sx = Math.floor((cam + 1) / 2 * VW)
+                const sy = Math.floor(HZ + (VH * 0.5) / perp)
+                if (sx < 0 || sx >= VW || sy < HZ + 2 || sy >= VH) continue
+                const fog = Math.min(0.75, perp / 13)
+                const h = grainHash(cx * 3 + (isTuft ? k : 100 + k), cy * 5 + k, 21)
+                if (isTuft) {                               // grass tuft
+                    ctx.fillStyle = mix(mix('#2c5a36', '#8fce77', 0.25 + h * 0.3), GRASS_FAR, fog * 0.8)
+                    ctx.fillRect(sx, sy, perp < 5 ? 2 : 1, 1)
+                } else {                                    // pebble
+                    ctx.fillStyle = mix(mix('#2c5a36', '#a89f92', 0.55), GRASS_FAR, fog * 0.8)
+                    ctx.fillRect(sx, sy, 1, 1)
+                }
             }
         }
     }
