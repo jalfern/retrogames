@@ -5,7 +5,7 @@
 // viridian darks, olive soldier uniforms, the hero's white tank + blue pants
 // + red bandana, hazard-orange capsules.
 
-import { CFG, LOOP_FX, LOOP_SKY_HOT, SOMERSAULT_TICKS, HALL_RANKS, HULL_RIBS, BRIDGE } from './sim.js'
+import { CFG, LOOP_FX, LOOP_SKY_HOT, SOMERSAULT_TICKS, HALL_RANKS, HULL_RIBS, BRIDGE, hangarBayRead } from './sim.js'
 
 const C = {
     skyTop: '#04140b', skyMid: '#0b3018', skyLow: '#17512a',
@@ -2147,6 +2147,71 @@ export function drawWater (ctx, tick) {
     }
 }
 
+// #12996 THE HANGAR BAY — the place behind the door. The cabinet's hangar is
+// the fortress's air-armory: the bay that houses the roster #2917 sends into
+// the sky. Drawn inside the mouth and UNDER the shutter, so the door's own
+// grind uncovers it bottom-up — cradles and parked hulls first, the glow
+// after: the first things the player sees of the bay are the hulls it exists
+// to feed. Every tone is dark steel that reads against both the unlit bay and
+// the lit throat; the lit rims face top-left (the moon law). The read is pure
+// (hangarBayRead): zero gs.r, zero new state, presentation outside the
+// referee (#3035 idiom) — the bay can neither lie to the player nor drift
+// from the sim, and the bastion's sealed mouth never calls it at all (#12994:
+// the battery IS its air layer — the family's distinction stays readable).
+function drawHangarBay (ctx, hx, bay) {
+    const L = hx - 15
+    const dark = bay.dark                    // the cascade: the armory's lights are out
+    const heat = bay.heat >= 1 && !dark      // the glow notched down toward the core
+    // back wall band with its top-lit rim (the moon law) — the bay's depth
+    ctx.fillStyle = dark ? '#0a0e14' : '#10161f'
+    ctx.fillRect(L + 1, 18, 28, 3)
+    if (!dark) {
+        ctx.fillStyle = '#1d2733'
+        ctx.fillRect(L + 2, 18, 26, 1)       // lit rim on the band
+    }
+    // ordnance rack on the left wall — the rail and its three rounds
+    ctx.fillStyle = dark ? '#131a24' : '#243040'
+    ctx.fillRect(L + 2, 19, 1, 8)
+    ctx.fillStyle = dark ? '#1a2230' : '#3a4656'
+    for (let i = 0; i < 3; i++) ctx.fillRect(L + 3, 20 + i * 3, 2, 2)
+    // fuel line from the ceiling rail down past the far cradle
+    ctx.fillStyle = dark ? '#161e29' : '#2b3644'
+    ctx.fillRect(L + 27, 18, 1, 9)
+    if (heat) { ctx.fillStyle = '#5a2a10'; ctx.fillRect(L + 27, 22, 1, 2) } // heat shimmer on the line
+    // cradle rails — the floor the roster rests on, saddles included. They sit
+    // ABOVE the throat's ember line so the glow stays the bay's floor light.
+    ctx.fillStyle = dark ? '#141b26' : '#2b3644'
+    ctx.fillRect(L + 2, 27, 26, 1)
+    ctx.fillStyle = dark ? '#10161f' : '#1d2733'
+    ctx.fillRect(L + 2, 28, 26, 1)
+    ctx.fillStyle = dark ? '#182030' : '#39424e'
+    for (const sx of [5, 11, 19, 25]) ctx.fillRect(L + sx, 26, 1, 2)
+    // the parked roster — hull noses on the cradles, nose left (the airframe's
+    // stance), engines cold. One full nose and one at the bay's far side: the
+    // armory is deep, and the schedule keeps sending more.
+    parkedNose(ctx, L + 6, 21, dark, heat)
+    parkedNose(ctx, L + 18, 21, dark, heat)
+}
+
+// one parked hull's nose at rest — the #2917 airframe's front third: nose cap,
+// armour slab with its lit spine, deep keel, cold canopy glass, belly gun pod.
+// At rest the glass catches no sky and the nacelles' exhaust is cold — the
+// flight idiom's flicker belongs to the sortie, not the cradle.
+function parkedNose (ctx, x, y, dark, heat) {
+    ctx.fillStyle = dark ? '#1a2230' : '#39424e'
+    ctx.fillRect(x, y + 2, 9, 4)             // fuselage slab
+    ctx.fillStyle = dark ? '#232d3d' : '#454e5c'
+    ctx.fillRect(x, y + 2, 9, 1)             // lit spine (top edge — the moon law)
+    ctx.fillStyle = dark ? '#10161f' : '#2b313c'
+    ctx.fillRect(x, y + 5, 9, 1)             // deep keel
+    ctx.fillStyle = dark ? '#141b26' : '#20242c'
+    ctx.fillRect(x - 1, y + 3, 1, 3)         // nose cap
+    ctx.fillStyle = dark ? '#16232e' : (heat ? '#3a5a70' : '#2a4a5e')
+    ctx.fillRect(x + 1, y + 3, 3, 2)         // canopy glass — cold at rest
+    ctx.fillStyle = dark ? '#141b26' : '#3c4650'
+    ctx.fillRect(x + 2, y + 6, 3, 1)         // belly gun pod, at rest on the saddle
+}
+
 // The fortress gate: the wall right of the arena, cannon emplacements, the
 // spawn door, and the core — armored while its shutter rides, a red furnace
 // when it opens (stage 1's real finish).
@@ -2231,22 +2296,37 @@ export function drawGateStructure (ctx, boss, tick) {
     // a hazard-chevron lintel over the bay, a red beacon cycling while the
     // hydraulic runs, and the bay floor glows when the throat is open.
     {
-        const hg = boss.hangar, hx = CFG.gsHangarX
-        const f = hg.open > 0
-            ? Math.min(CFG.gsTelegraph, Math.min(CFG.gsGrind - hg.open, hg.open)) / CFG.gsTelegraph
-            : 0
+        const hx = CFG.gsHangarX
+        // #12996 the place's law — one pure read of referee truth (the door's
+        // grind, the core's heat, the cascade's dark, the family's sealed law).
+        const bay = hangarBayRead(boss)
+        const f = bay.reveal
         // bay interior; the lit throat line rides the rising door
         ctx.fillStyle = '#0c1118'
         ctx.fillRect(hx - 15, 16, 30, 18)
-        if (f > 0.05) {
+        if (f > 0.05 && !bay.dark) {
             const rh = Math.round(15 * f)
-            ctx.fillStyle = '#2b1c0c'
+            // the heat law: as the core weakens the throat's glow notches down
+            // toward the core — the escalation reads off the bay (#12994's idiom)
+            ctx.fillStyle = bay.heat >= 1 ? '#241206' : '#2b1c0c'
             ctx.fillRect(hx - 13, 16, 26, rh)
-            ctx.fillStyle = '#b3541e'
+            ctx.fillStyle = bay.heat >= 1 ? '#8a3a12' : '#b3541e'
             ctx.fillRect(hx - 13, 16 + rh - 2, 26, 2)
             ctx.fillStyle = '#5a616c'
             ctx.fillRect(hx - 13, 17, 26, 1) // ceiling rail the door rides on
+        } else if (f > 0.05) {
+            // the cascade: the throat goes dark with the blown mouth — the
+            // armory's lights are out when the heart is (#2917: the sky empties)
+            ctx.fillStyle = '#0a0e14'
+            ctx.fillRect(hx - 13, 16, 26, Math.round(15 * f))
+            ctx.fillStyle = '#5a616c'
+            ctx.fillRect(hx - 13, 17, 26, 1)
         }
+        // #12996 the armory inside the bay — drawn OVER the throat's glow (the
+        // hulls and cradles stand in front of the bay's own light) and UNDER
+        // the shutter, so the door's grind uncovers the roster bottom-up:
+        // cradles and parked hulls first, the glow after (see drawHangarBay).
+        drawHangarBay(ctx, hx, bay)
         // the shutter itself — steel ribs, gritty bottom edge
         const dh = 16 - Math.round(15 * f)
         if (dh > 0) {
@@ -2262,9 +2342,9 @@ export function drawGateStructure (ctx, boss, tick) {
         ctx.fillRect(hx - 16, 13, 32, 3)
         ctx.fillStyle = C.gold
         for (let cx = 0; cx < 8; cx++) if (cx % 2 === 0) ctx.fillRect(hx - 15 + cx * 4, 14, 2, 2)
-        // warning beacon while a sortie is grinding or due
-        const live = hg.open > 0 || hg.launchAt > 0
-        ctx.fillStyle = live && Math.floor(tick / 4) % 2 === 0 ? '#ff3b30' : '#4a201c'
+        // warning beacon while a sortie is grinding or due — the read's own
+        // live law, verbatim (#2917's tell, unchanged)
+        ctx.fillStyle = bay.live && Math.floor(tick / 4) % 2 === 0 ? '#ff3b30' : '#4a201c'
         ctx.fillRect(hx - 1, 9, 3, 3)
     }
     // the core housing

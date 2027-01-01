@@ -571,6 +571,39 @@ export function sortieK (k) {
     return 1 + (k - 1) * 0.5
 }
 
+// #12996 THE HANGAR BAY LAW — the place behind the door, as one pure read.
+// The cabinet's hangar is the fortress's air-armory bay: the roster of
+// attack-plane hulls that #2917 sends into the sky lives here at rest, and
+// the bay's state IS the air defence's state (the hulls sortie from it while
+// the heart beats; the sky empties and the mouth blows out when it dies).
+// This is the place's law as a pure function of referee truth — the door's
+// grind (the #2917 reveal law verbatim), the core's weakness (the cracks' own
+// threshold), the death cascade, and the family's sealed-mouth law (#12994:
+// the bastion's hangar stays shut — the battery IS its air layer). It consumes
+// nothing: no gs, no gs.r, no hash surface — presentation provably outside the
+// referee (#3035 idiom), and every threshold is pinnable against the sim's own
+// (#2902/#3047 precedent: pure derivations the harness can pin).
+export function hangarBayRead (boss) {
+    if (!boss || !boss.hangarOn) return { sealed: true, reveal: 0, heat: 0, dark: false, live: false }
+    const hg = boss.hangar
+    const open = hg.open > 0
+    // the door's grind — the #2917 reveal law, verbatim: the shutter rises
+    // over gsTelegraph, stands open while gsGrind − gsTelegraph remains, and
+    // falls back over gsTelegraph. The bay is uncovered bottom-up as the
+    // door's bottom edge rises — the cradles first, the glow after.
+    const reveal = open ? Math.min(CFG.gsTelegraph, Math.min(CFG.gsGrind - hg.open, hg.open)) / CFG.gsTelegraph : 0
+    // the fight's heat reads off the bay: the armory's glow notches down at
+    // the cracks' own threshold (core <= coreHp/2), and the cascade darks the
+    // whole place with the blown mouth — the sky empties when the heart goes
+    // (#2917), and the armory's lights go with it.
+    const dark = boss.dying > 0
+    const heat = dark ? 2 : (boss.core <= CFG.coreHp / 2 ? 1 : 0)
+    // the beacon's law, verbatim: the bay is live while a sortie is grinding
+    // or due — the tell the #2917 telegraph established, unchanged.
+    const live = open || hg.launchAt > 0
+    return { sealed: false, reveal, heat, dark, live }
+}
+
 // #2902 THE LOOP SPEAKS — the presentation law of the resume. Every value the
 // player SEES or HEARS as "round two" is a pure function of the pass number:
 // the shell derives banner length, sky heat and voice pitch from gs.loop, so

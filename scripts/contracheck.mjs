@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS } from '../src/games/Contra/sim.js'
+import { makeGame, step, autopilot, stateHash, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, hangarBayRead, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS } from '../src/games/Contra/sim.js'
 import { parseCall, intentKey } from '../src/games/Contra/voicecalls.js'
 import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle, outNotice } from '../src/games/Contra/art.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -1886,6 +1886,59 @@ const mkBoss = (seed = 7) => {
         maxHulls === 1, `max ${maxHulls}`)
     r.check('#2917 the second air layer is LIVE under autopilot — sorties fly and rounds answer to the hop law (gsFirstShot inside the crossing window)',
         sorties >= 6 && rounds >= 1 && shallow, `sorties=${sorties} rounds=${rounds} shallow=${shallow}`)
+}
+
+// ---- #12996 the hangar bay: the place behind the door, as one pure read -----
+// The bay's state IS the air defence's state, so the read that paints it must
+// be referee truth and nothing else: pure, deterministic, and every threshold
+// pinned against the sim's own constants (#2902/#3047 precedent: pure
+// derivations the harness can pin). The family's sealed-mouth law is pinned on
+// the REAL boss objects, not stubs.
+{
+    const mk = (o) => ({ hangarOn: true, hangar: { open: 74, launchAt: 0 }, core: CFG.coreHp, dying: 0, ...o })
+    // the read consumes nothing: a frozen boss answers the same twice, untouched
+    const frozen = JSON.parse(JSON.stringify(mk({})))
+    Object.freeze(frozen.hangar)
+    Object.freeze(frozen)
+    const rb = JSON.stringify(frozen)
+    const r1 = hangarBayRead(frozen), r2 = hangarBayRead(frozen)
+    r.check('#12996 the read is pure — frozen input, same answer twice, the boss object untouched',
+        JSON.stringify(r1) === JSON.stringify(r2) && JSON.stringify(frozen) === rb && r1.sealed === false)
+    // the reveal law, verbatim off the #2917 grind at EVERY door state
+    let verbatim = true, bounded = true
+    for (let open = 0; open <= CFG.gsGrind; open++) {
+        const got = hangarBayRead(mk({ hangar: { open, launchAt: 0 } })).reveal
+        const want = open > 0 ? Math.min(CFG.gsTelegraph, Math.min(CFG.gsGrind - open, open)) / CFG.gsTelegraph : 0
+        if (Math.abs(got - want) > 1e-12) verbatim = false
+        if (!(got >= 0 && got <= 1)) bounded = false
+    }
+    r.check('#12996 the reveal law is the #2917 grind verbatim at every door state — both limbs, bounds held', verbatim && bounded)
+    r.check('#12996 the door stands open while the grind remains — full reveal mid-grind, half on both limbs, nothing at the shut state',
+        hangarBayRead(mk({ hangar: { open: 40, launchAt: 0 } })).reveal === 1 &&
+        hangarBayRead(mk({ hangar: { open: 17, launchAt: 0 } })).reveal === 0.5 &&
+        hangarBayRead(mk({ hangar: { open: 57, launchAt: 0 } })).reveal === 0.5 &&
+        hangarBayRead(mk({ hangar: { open: 74, launchAt: 0 } })).reveal === 0)
+    // heat reads off the core's own weakness; the cascade owns the dark
+    r.check("#12996 the armory's glow notches at the cracks' threshold — core<=coreHp/2 heats, the cascade outvotes it",
+        hangarBayRead(mk({ core: 5 })).heat === 0 && hangarBayRead(mk({ core: CFG.coreHp / 2 })).heat === 1 &&
+        hangarBayRead(mk({ core: 0 })).heat === 1 &&
+        hangarBayRead(mk({ core: 0, dying: 3 })).heat === 2 && hangarBayRead(mk({ core: CFG.coreHp, dying: 3 })).heat === 2)
+    r.check('#12996 the cascade darks the whole place — dying is the dark, and the dark is the dark at full core',
+        hangarBayRead(mk({ core: 8, dying: 0 })).dark === false && hangarBayRead(mk({ core: 8, dying: 1 })).dark === true)
+    // the beacon's law, verbatim: live while a sortie is grinding or due
+    r.check("#12996 the beacon's live law is #2917's tell verbatim — grinding or due, dark only at rest",
+        hangarBayRead(mk({ hangar: { open: 74, launchAt: 0 } })).live === true &&
+        hangarBayRead(mk({ hangar: { open: 0, launchAt: 9 } })).live === true &&
+        hangarBayRead(mk({ hangar: { open: 0, launchAt: 0 } })).live === false)
+    // the family law on the REAL boss objects: the gate answers with a live
+    // bay, the bastion's stays sealed (the battery IS its air layer, #12994)
+    const gsBast = makeGame(7)
+    warpBoss(gsBast, 'bastion')
+    const gsGate = makeGame(7)
+    warpBoss(gsGate, 'gate')
+    r.check('#12994/#12996 the sealed-mouth law on real bosses — the gate\'s bay is live, the bastion\'s sealed, and nothing answers for nothing',
+        hangarBayRead(gsBast.boss).sealed === true && hangarBayRead(gsGate.boss).sealed === false &&
+        hangarBayRead(null).sealed === true && hangarBayRead(undefined).sealed === true)
 }
 
 // ------------------------------------------------------------- the mutants ---
@@ -5761,7 +5814,13 @@ const browser = await launch()
     }
     let grindGlow = 0
     for (let g0 = 0; g0 < 12; g0++) {
-        await page.evaluate(() => window.__contraTest.setup({ warp: 'boss', inv: 99999, lives: 99, allyOut: true, hangarOpen: 57 }))
+        // #12996: the pose is the FULL grind-open, not half — the armory's
+        // parked hulls stand over the half-grind throat band by design (the
+        // roster rides in front of the bay's light), so the half-open pose
+        // would measure the hulls' shadow, not the throat. Full open puts the
+        // ember line below the cradles: the leg's own intent, measured where
+        // the light actually is.
+        await page.evaluate(() => window.__contraTest.setup({ warp: 'boss', inv: 99999, lives: 99, allyOut: true, hangarOpen: 43 }))
         await page.waitForTimeout(90)
         grindGlow = Math.max(grindGlow, await doorGlow())
     }
@@ -5820,6 +5879,45 @@ const browser = await launch()
     r.check('#12992 bridge-run: the chase fires section by section behind the runner, who crosses dry',
         blown >= 2 && bridgeEnd.lives === 99 && bridgeEnd.tumble === -1 && (bridgeEnd.phase === 'falls' || bridgeEnd.x >= BRIDGE.x1),
         `blown=${blown} lives=${bridgeEnd.lives} phase=${bridgeEnd.phase} x=${bridgeEnd.x.toFixed(0)} tumble=${bridgeEnd.tumble}`)
+    // ---- #12996 browser legs: the bay is a PLACE ----------------------------
+    // The mouth rect (game px) is the shutter mouth: hx-15..hx+15, y16..34.
+    // Warm = the ember throat line (r>120, b<40 — the rust edge at b=58 and the
+    // beacon red at b=48 both stay out), blue = the parked hulls' canopy glass.
+    // The shut shutter shows NEITHER; the open bay paints both; the heat notch
+    // deepens the ember toward the core; the cascade takes everything; and the
+    // bastion's sealed mouth never paints it at all (#12994's readable line).
+    const mouthPix = () => page.evaluate(() => {
+        const c = document.querySelector('canvas')
+        const d = c.getContext('2d').getImageData(247, 16, 30, 18).data
+        let warm = 0, blue = 0, gSum = 0
+        for (let i = 0; i < d.length; i += 4) {
+            const rr = d[i], gg = d[i + 1], bb = d[i + 2]
+            if (rr > 120 && gg > 40 && gg < 110 && bb < 40) { warm++; gSum += gg }
+            if (bb > 80 && bb > rr + 25 && gg > rr) blue++
+        }
+        return { warm, blue, gMean: warm ? gSum / warm : -1 }
+    })
+    const posePix = async (opts) => {
+        await page.evaluate((o) => window.__contraTest.setup({ warp: 'boss', x: 60, inv: 99999, lives: 99, allyOut: true, sortieOff: true, ...o }), opts)
+        await page.waitForTimeout(160)
+        let best = { warm: -1, blue: -1, gMean: -1 }
+        for (let g0 = 0; g0 < 3; g0++) { const q = await mouthPix(); if (q.warm > best.warm) best = q; await page.waitForTimeout(60) }
+        return best
+    }
+    await ensurePlay()
+    const pShut = await posePix({ hangarOpen: 0 })
+    const pOpen = await posePix({ hangarOpen: 43 })
+    r.check('#12996 the open bay paints the armory where the shut shutter shows nothing — canopy glass and ember throat over a steel door',
+        pOpen.blue >= 8 && pOpen.warm >= 20 && pShut.blue === 0 && pShut.warm === 0, JSON.stringify({ shut: pShut, open: pOpen }))
+    const pHeat = await posePix({ hangarOpen: 43, coreAt: 4 })
+    r.check('#12996 the heat notch reads off the bay — the core at half, the throat\'s ember deepens toward the core',
+        pHeat.warm >= 20 && pHeat.gMean < pOpen.gMean - 10, JSON.stringify({ openG: +pOpen.gMean.toFixed(1), heatG: +pHeat.gMean.toFixed(1) }))
+    const pDark = await posePix({ hangarOpen: 43, dyingNow: 60 })
+    r.check('#12996 the cascade darks the whole place — blown mouth, cold armory, no ember and no glass left to catch light',
+        pDark.warm === 0 && pDark.blue === 0, JSON.stringify(pDark))
+    const pBast = await posePix({ bossId: 'bastion' })
+    r.check("#12994/#12996 the bastion's sealed mouth never paints the bay — the family's distinction is readable on screen",
+        pBast.warm === 0 && pBast.blue === 0, JSON.stringify(pBast))
 
     // ---- #2971: the consent gate over live play + the LIVE plate (phone) ----
     // A fresh profile on a touch phone: the first tap starts the run AND raises
