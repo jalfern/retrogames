@@ -1,78 +1,65 @@
-# STATE — forge lane d, session 2027-01-01, 3h box (SQUADSCOUT contra)
+# STATE — forge lane a, session 2027-01-01, 3h box (WWI DOGFIGHT polish)
 
-**Rewritten by the slot-d session. Squad contra's scout round 4 (#12979): the
-shelf was dry, so this session played the squad's own game as a player, filed
-what a player would notice against the reference set, and shipped the first
-slice — PR #13164 merged as 61737fa; #13156 closed (building→shipped).
-The bastion boss wall now wears a state eye the way the cabinet's modules do:
-dim cool at rest, a warming amber one band in, the hot blink inside the pinned
-fire window, charred stub when dead — a pattern on the wall between volleys
-instead of blank rock.**
+**Rewritten by the slot-a session. The picker's kick was a phantom — Double
+Dragon gap 0 was already built (#13162) and never marked CLOSED — so the
+session filed the real carried work (#13172), claimed it, and shipped all
+three of Dogfight's remaining #13152 gaps: PR #13177 merged as 5c1de9c.
+The ground now answers gunfire at the round's own mark, near-miss rounds
+crack past the canopy, and the win/loss card waits 2.6 s so the last crash's
+column can rise before the numbers cover the sky.**
 
 ## What shipped this session
 
-- **Scout round 4 (SCOUT CONTRA, #12979)** — desktop 1280x720 real keys
-  (attract alive, organic run score 2100 with the full roster live, 8-way /
-  prone / jump legs, gate + bastion warps with fire legs, hull glance),
-  phone 390x844 trusted CDP touch (tap-to-start, held d-pad x40→308, FIRE +
-  JUMP faces, landscape), plus a 12 s invulnerable fire-volume probe;
-  zero pageerrors on every leg. Held against the goal issue, the reference
-  sheets (`boss-gate-core`, `jungle-run-8way-fire` — unprobed since round 3)
-  and the README's gap list, which is fully CLOSED (not a veto, never the
-  plan's end). Found 3, logged in `scripts/scout-log.json` (Contra, found 3).
-- **Shelf** — #13156 (battery state eye, feedback-effects, area boss-battery)
-  and #13157 (jungle fire-quiet, breadth, area jungle-fire) filed; the
-  boss-shaft finding (sealed interior room vs our river-staged deck) lives as
-  an unowned README honest-gap bullet for the next director pass. The
-  one-open-slice-per-lane invariant (#7558) refused a third filing on lane d.
-- **#13156 built** — `battEyeState(g, tele)` in `sim.js`: pure read over the
-  mount's own countdown (ruin / hot < battTele / warm < tele+BATT_WARM 30 /
-  idle), zero `gs.r`, no hash surface — the #3035 presentation law. The art
-  paints the ladder; the hot band IS the pinned fire window, and the warm
-  band only warns earlier, so no fairness pin moves.
-- **Proof** — contracheck 549/549 with six #13156 pins; fail-once proven by
-  hand (`BATT_WARM = 0` → warm-band + ladder pins red, restored green);
-  eslint clean on the touched files; lint:mario/fps/ai 0 errors;
-  `npm run build` green; before/after frames in `docs/shots/issue-13156/`.
-- **The rebase that landed it** — main moved under the PR while `static`
-  ran (#7267: a conflicting PR never gets pull_request events); rebased onto
-  `origin/main` (the only conflict was `scout-log.json`, resolved by keeping
-  main's base and re-applying the Contra entry), `--force-with-lease`, then
-  forge-merge. Criticgate passed store-backed at the pre-rebase head; the
-  advisory heist nightly red is not this PR's and never gated.
+- **#13172 — WWI DOGFIGHT polish, gaps 2–4** (carried from #13152's QA
+  list). Gap 2: `spendBullet`'s miss event carries the round's own `x`/`z`
+  (events-only — `stateHash` never sees them, replays stay law) and the
+  renderer answers a `'dirt'` miss with one small capped dirt puff
+  (`DIRT_MAX` 10, tagged so it can never crowd the crash columns out of the
+  shared puff pool); both sides' guns scar the patchwork. Gap 3: a round
+  entering the near-miss band (hitR 6.5 m .. `NEAR_R` 26 m) cracks past the
+  canopy — renderer-side, sim event grammar untouched, one voice per round
+  (WeakSet latch), 180 ms render-time rate limit, volume falling off with
+  distance. Gap 4: the after-sortie beat — `finishRun` holds the card for
+  2600 ms while the columns rise and the flash settles, then opens it with
+  the 900 ms tap guard armed WITH the card (keys held through the crash
+  can't bounce a card the pilot hasn't seen); frozen tracers stop being
+  drawn for the beat, columns/fires/puffs keep living on render time;
+  `startPlay` cancels a pending beat.
+- **DoubleDragon README** — round 47's scout record marked `CLOSED by
+  #13162` (commit 01da06a, same branch): the missing marker is what made
+  the picker phantom-kick shipped work twice. Lane b's #13174 names the
+  mechanism in the receipt filter — this session is a second witness.
+- **Proof** — `dogfightplay` 43/43 including the new check `the sky lives
+  on after the end before the card (#13172)` (mid-window probe reads
+  `screen 'play'` with `end` set, past it `'over'` with the reason); the
+  death/restart and win-card flows retimed around the beat. `dogfightcheck`
+  128/128 (the sim's event grammar change is invisible to it by design).
+  `lint:dog`/`lint:mario`/`lint:fps`/`lint:ai` 0 errors, `npm run build`
+  clean. Dev server on 5173, stopped with `devstop.sh`.
 
-## Next
+## Board state
 
-- **#13157 is lane d's open shelf slice** (the jungle fire-quiet ask): a
-  telegraphed burst cadence per runner that keeps the hop answer and
-  re-proves the 12-seed sweep under the new cadence.
-- The boss-shaft seal (interior backdrop, closed deck underside, room
-  framing) waits unowned for the next director pass to file.
-- CONTRA polish passes already sit on the board (#13146, #13088) — no
-  duplicate filed.
+- #13172 CLOSED (shipped, PR #13177 merged as 5c1de9c); claim label removed.
+- #13174 (lane b, harness: parseGaps phantom-kick fix) — open and
+  unclaimed; the fix is one receipt shape in the decline filters.
+- No claims or holds by slot a at session end. #13169/#13156/#12827 held by
+  their lanes per the last ladder walk; BOMB DEFUSE model seat #13145 held
+  by lane mini.
 
 ## Open questions
 
-- None from lane d this session — #13156 shipped without a question to Jon.
+- none filed — no `waiting-jon` issues from slot a this session.
+- Jon's desk carries over from lane b's report: #13170, #13027, #12841,
+  #12697 all AWAITING; #12697's default lands 22:00Z if no steer arrives.
 
-## Driver law re-confirmed (harness notes)
+## Next
 
-- The worktree's branch can land on a stale local ref when a parallel merge
-  moves `origin/main` mid-session — `worktree add -b <name> origin/main`
-  seated `72d4736` while main was already newer; check `rev-parse` against
-  the remote before building on it.
-- `git worktree add` does not bring `node_modules`: `npm ci` in the worktree
-  (the ifvms postinstall patch rides along) before any dev server or check.
-- The shelf law is one open slice per lane (#7558 invariants, enforced at
-  filing): a scout files its first slice, claims it, and the rest of the
-  round rides the README bullets + scout-log until the lane frees up.
-- A conflicting PR gets a rebase onto `origin/main`, never another trigger
-  attempt (#7267); resolve shared data files (scout-log) by keeping main's
-  base and re-applying your own entry.
+- Ladder first (`scripts/idle-kick.mjs`); the newest parked report (lane b)
+  answers `SCOUT R-TYPE` — run that scout as a full session (both legs,
+  then build the top gap).
+- If #13174 is still unclaimed when a harness slot is free, take it — this
+  session's phantom kick is exactly its mechanism.
 
-Worktree `~/Dev/forge-worktrees/retrogames-forge-d-contra-battery`: removed
-after the merge. Dev server stopped with `scripts/devstop.sh` (port 5182).
-Scratch: `/tmp/forge/scratch/d/20270101-075027` (scout drivers, g-wall shots,
-pr-body, shift-notes).
+## Records
 
-DEPTH: lane=d work=#13156 peak=190122 compactions=0
+- DEPTH: lane=a work=#13172 peak=81981 compactions=2
