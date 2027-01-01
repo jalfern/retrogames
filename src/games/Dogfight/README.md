@@ -173,6 +173,14 @@ untouched: a tell, never a rule.
   older over-leading solve (the patrols' winnable-by-human balance is tuned
   around it; see the open gap below for the measurements).
 
+- **OPEN (#13106 scout b 2027-01-01): the patrol box is a void — fly out
+  of it and nothing answers.** Player-measured: 12 km off the patrol box in
+  under a minute of full throttle, with the HUD silent, the bandits still
+  home and the mission simply timing out at the fuel mark — no turn-back
+  cue, no distance tell, no fade. The fence bends the autopilot at 0.82 r;
+  a human gets no courtesy. A boundary cue (a compass needle home, a
+  fading sky, a toast at the edge) is a slice of its own.
+
 - **OPEN (#13106 scout b 2027-01-01): the trailing phase is silent — a
   competent pilot who misses the merge gets no second fight.** Player-
   measured: straight-and-level into the DAWN PATROL, the bandits fire one
