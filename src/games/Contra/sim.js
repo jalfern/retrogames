@@ -217,6 +217,21 @@ export const CFG = {
     coreOpen: 120,        // vulnerable window (ticks)
     coreCycle: 190,       // open, then armored shut
     doorCap: 1,           // doors never spill more than this many live runners
+    // --- #12993 THE HULL: the cabinet's last place — the fortress's interior
+    // beyond the gate. The breach (#2885's cascade ends in a wall opening, not
+    // a stage end) rebuilds the world as three screens of ribbed corridor and a
+    // chamber whose heart rides the gate core's law family: armored when shut,
+    // vulnerable when open, lane-aimed rounds at pinned speed while open (the
+    // hop is always the answer). The heart's fall IS the run's true finale —
+    // the loop courtesy still pays after it (#2894 unchanged).
+    hullW: 1536,          // corridor (3 screens) + chamber, one horizontal world
+    hullChamber: 1300,    // x where the chamber fight begins (camera locks at 1152)
+    hullWallX: 1444,      // chamber wall face; hero patrol is x < 1434 (the gate's law)
+    hullCoreX: 1476, hullCoreY: 142, hullCoreHW: 24, hullCoreHH: 20,
+    hullCoreHp: 10,       // two rounds tougher than the gate core — the finale outlasts
+    hullCoreOpen: 110,    // vulnerable window (the gate's duty family, tightened)
+    hullCoreCycle: 190,   // open, then armored shut
+    hullRearm: 80,        // the heart's fixed cadence while open — ZERO gs.r (the sortie law)
     // --- #2885 hanging vines: the canyon's carriers (falls phase) ---
     vinePeriod: 96,           // pendulum period (ticks) — pure tick math, zero gs.r
     vineAmp: 1.1,            // swing amplitude (rad): a rope-swing, ± ~70 px wide,
@@ -563,7 +578,9 @@ export function loopVoice (n) {
 // presentation-is-outside-the-referee law (#3035 rollT), every pre-bed pin,
 // twin stream, autopilot sweep and PLAICRAFT take byte-stands.
 export function bedFor (phase) {
-    return phase === 'boss' ? 'contraGate' : 'contra'
+    // #12993: the fortress bed carries INSIDE the machine — the hull is the
+    // fortress's interior, so its tritone rides the chamber too.
+    return phase === 'boss' || phase === 'hull' ? 'contraGate' : 'contra'
 }
 export function liftStep (baseStep, k) {
     return baseStep / Math.max(1, Math.min(LOOP_CAP, k || 1))
@@ -833,6 +850,33 @@ export function vineTip (gs, i) {
     return { x: v.x + Math.sin(th) * v.len, y: v.y + Math.cos(th) * v.len, vy: -Math.sin(th) * w * v.len }
 }
 
+// --- #12993 THE HULL: the interior's geometry and garrison. Pre-placed tables
+// (stage 1's SOLDIERS/TURRET_AT law verbatim — no schedule, no gs.r draws): the
+// shipped band holds the machine's interior — rib gunners on the struts,
+// runners on the deck, two floor turrets — and the chamber's heart is the
+// finale. HULL_SITES is the scripted collapse: conduit nodes first, the heart
+// last (#2885's choreography law, at the interior's own coordinates). The ribs
+// sit one jump under the deck law (apex ~48, rise 46/58 — reachable, never
+// required: the corridor is run on the deck, the struts are cover and guns).
+export const HULL_RIBS = [
+    { x: 240, y: 150, w: 96 },
+    { x: 552, y: 138, w: 96 },
+    { x: 872, y: 150, w: 96 },
+]
+export const HULL_GUNS = [
+    { x: 288, y: 150 }, { x: 600, y: 138 },
+]
+// The garrison's spacing is calibration, not decoration: the corridor's honest
+// read is the jungle's (advance + hop the arc), and a hop that crosses a
+// gunner's descending round is a hop the arc law never priced. Sources sit
+// 160px+ apart — one gun, one runner, one turret per crossing — so the dodge
+// always has one answer to give at a time (the one-at-a-time law's grammar).
+export const HULL_RUNNERS = [460, 780, 1240]
+export const HULL_TURRETS = [1080]
+export const HULL_SITES = [
+    { x: 1320, y: 64 }, { x: 1380, y: 96 }, { x: 1430, y: 60 }, { x: 1476, y: 142 },
+]
+
 // one soldier shape, one place (S3 adds the nade flag; throws ride a
 // deterministic per-x cadence so makeGame never touches gs.r)
 function mkSoldier (d) {
@@ -877,7 +921,7 @@ function seatStep (gs, h, pad, ledges, floorY, owner) {
     const runDir = (pad.right ? 1 : 0) - (pad.left ? 1 : 0)
     if (runDir) { h.x += runDir * (h.posture > 0 ? CFG.run * CFG.duckSpeed : CFG.run); h.walk += 1 }
     if (gs.phase === 'jungle') h.x = Math.max(4, Math.min(CFG.worldW - 4, h.x))
-    else h.x = Math.max(8, Math.min(gs.phase === 'boss' ? CFG.wallX - 10 : W - 8, h.x))
+    else h.x = Math.max(8, Math.min(gs.phase === 'boss' ? CFG.wallX - 10 : gs.phase === 'hull' ? CFG.hullWallX - 10 : W - 8, h.x))
     h.px = h.x
 
     if (h.onGround) h.coyote = CFG.coyote
@@ -928,7 +972,7 @@ function seatStep (gs, h, pad, ledges, floorY, owner) {
 
     // #2885 fling momentum: horizontal carry after a vine release, decaying —
     // the swing keeps pushing you after you let go, then the run takes over.
-    if (h.vx) { h.x = Math.max(8, Math.min(gs.phase === 'boss' ? CFG.wallX - 10 : W - 8, h.x + h.vx)); h.vx *= 0.92; if (Math.abs(h.vx) < 0.08) h.vx = 0 }
+    if (h.vx) { h.x = Math.max(8, Math.min(gs.phase === 'boss' ? CFG.wallX - 10 : gs.phase === 'hull' ? CFG.hullWallX - 10 : W - 8, h.x + h.vx)); h.vx *= 0.92; if (Math.abs(h.vx) < 0.08) h.vx = 0 }
     h.vy += CFG.grav
     h.y += h.vy
     h.onGround = false
@@ -1049,6 +1093,76 @@ function allyBrainBase (gs) {
         return pad
     }
 
+    // #12993 the hull: the structural law — whatever the hero obeys, the blue
+    // seat obeys. The corridor is the jungle's shoulder grammar (follow, stay
+    // in line, watch the back, hop the arc); the chamber is the gate leg's
+    // grammar at the interior's coordinates (shadow the patrol, fire the
+    // diagonals, runners first, never fall back into a round in the road).
+    if (gs.phase === 'hull') {
+        const chamber = (heroLive ? p.x : q.x) >= CFG.hullChamber
+        if (!chamber) {
+            // #12993 the cabinet law of the surviving seat: when the hero is
+            // DOWN FOR GOOD the run goes on under the blue seat alone — his
+            // anchor presses on toward the chamber instead of waiting on a
+            // corpse's camera (the stall the breach exposed).
+            const anchor = heroLive ? p.x - 26 : Math.max(gs.cam + 60, CFG.hullChamber + 60)
+            const d = anchor - q.x
+            pad.right = d > 8; pad.left = d < -8
+            // #2814 stay-in-line: a partner never outruns a live hero
+            if (heroLive && q.x > p.x + 4) { pad.right = false; pad.left = true }
+            // watch-your-back: the honest killer of a trailing partner is the
+            // runner that got behind him — a fair player turns and shoots
+            let behind = null
+            for (const s of gs.soldiers) {
+                if (s.dead || !s.awake) continue
+                const sdx = s.x - q.x
+                if (sdx < 0 && sdx > -90 && Math.abs(s.y - q.y) < 20 && (!behind || s.x > behind.x)) behind = s
+            }
+            if (behind) { pad.right = false; pad.left = true }
+            // hop the ARC, not the line — the same arrival-height law as the
+            // jungle leg (rounds curve; judge where they will be)
+            for (const b of gs.eb) {
+                if (b.gr) continue
+                const dx = b.x - q.x
+                const toward = (dx > 4 && dx < CFG.hopBand) || (dx < -4 && dx > -CFG.hopBand && b.vx < -0.3)
+                const eta = Math.abs(dx) / Math.max(0.5, Math.abs(b.vx))
+                const pred = Math.abs(b.y + b.vy * Math.min(eta, 16) - (q.y - 14))
+                if (q.onGround && toward && b.vy < 1.2 && pred < 12) { pad.a = true; break }
+            }
+            return pad
+        }
+        // chamber: shadow the hero's heart patrol, clamped off the wall face
+        const anchor = heroLive ? Math.max(CFG.hullWallX - 64, p.x - 24) : CFG.hullWallX - 44
+        const d = anchor - q.x
+        pad.right = d > 8; pad.left = d < -8
+        pad.up = gs.tick % 140 < 78          // diagonals reach the heart from the band
+        // chamber-local chargers only — the hero's own filter, structurally
+        // (a rib gunner the pair ran past is the corridor's business, and flat
+        // fire cannot reach a strut)
+        const runner = gs.soldiers.filter((s) => !s.dead && !s.hold && s.x >= CFG.hullChamber - 80).sort((a, b) => Math.abs(a.x - q.x) - Math.abs(b.x - q.x))[0]
+        if (runner) { pad.up = false; pad.right = runner.x > q.x + 2; pad.left = runner.x < q.x - 2 }
+        for (const b of gs.eb) {
+            const dx = b.x - q.x
+            const toward = (dx > 0 && b.vx < -0.3) || (dx < 0 && b.vx > 0.3) || (b.vy > 0.5 && Math.abs(dx) < 14)
+            if (toward && Math.abs(b.y - (q.y - 14)) < 34 && Math.abs(dx) < 60 && Math.abs(b.vy) < 1.2 && q.onGround) { pad.a = true; break }
+        }
+        // never fall back into a round still in the road — but the wall face
+        // stays out of bounds: the answer to a cornered shot is the hop
+        for (const b of gs.eb) {
+            if (b.gr || Math.abs(b.y - (q.y - 14)) > 30) continue
+            const dx = b.x - q.x
+            if (dx > 0 && b.vx < -0.3 && dx < 70) {
+                if (q.x > CFG.hullWallX - 64) { pad.right = false; pad.left = true } else { pad.a = true }
+                break
+            }
+            if (dx < 0 && b.vx > 0.3 && dx > -70) {
+                if (q.x > CFG.hullWallX - 96) { pad.left = false; pad.right = true } else { pad.a = true }
+                break
+            }
+        }
+        return pad
+    }
+
     if (gs.phase === 'boss') {
         pad.right = false; pad.left = false
         // shadow the hero's patrol, clamped off the left spawn-door step —
@@ -1162,7 +1276,7 @@ export function makeGame (seed, loop = 1, lives = 3, score = 0) {
         lk: loopK(lp),            // #2894 the pressure multiplier this run lives under (pure fn of loop)
         cam: 0,
         camY: 0,
-        phase: 'jungle',            // jungle | falls | boss
+        phase: 'jungle',            // jungle | falls | boss | hull (#12993)
         score: sc,                  // #3042 CONTINUE carry — the score a paid continue re-enters with
         lives: lv,
         nextExt: extMark(sc),   // #3041 the score mark the next extend pays at; #3042 — derived from the
@@ -1253,6 +1367,7 @@ export function makeGame (seed, loop = 1, lives = 3, score = 0) {
         // (p.vine / p2.vine), the tips are pure tick math — nothing mutable here.
         vines: [],
         boss: null,                 // the gate, once the arena opens (see makeBoss)
+        hull: null,                 // #12993 the heart, once the breach opens the interior (see enterHull)
         ev: [],                     // effect events (shell drains; not hashed)
     }
     return gs
@@ -1471,7 +1586,7 @@ function allySideSpot (gs) {
     const heroLive = !p.out && p.dead === 0 && p.onGround
     if (heroLive) {
         return {
-            x: Math.max(8, Math.min(gs.phase === 'jungle' ? CFG.worldW - 4 : gs.phase === 'boss' ? CFG.wallX - 10 : W - 8, p.x + CFG.allySpawnDX)),
+            x: Math.max(8, Math.min(gs.phase === 'jungle' ? CFG.worldW - 4 : gs.phase === 'boss' ? CFG.wallX - 10 : gs.phase === 'hull' ? CFG.hullWallX - 10 : W - 8, p.x + CFG.allySpawnDX)),
             y: p.lane,
         }
     }
@@ -1662,6 +1777,51 @@ function makeBoss (gs, id = bossForLoop(gs.loop)) {
     gs.ev.push({ type: 'enter' })
 }
 
+// #12993 THE BREACH — the gate's cascade ends in a wall opening, not a stage
+// end: the heart was the fortress's, and the fortress had an interior. The
+// world rebuilds as the hull (enterFalls/makeBoss's own thoroughness, verbatim
+// law): the garrison is the shipped band PRE-PLACED (no schedule, no gs.r —
+// stage 1's tables are the precedent), every sky/rope/capsule stream is stood
+// down (the interior is sealed), and the chamber's heart rides the gate core's
+// law family with its own field — self-contained, because the shared boss
+// ENGINE family is #12994's slice and this heart must not swallow it.
+function enterHull (gs) {
+    gs.phase = 'hull'
+    gs.cam = 0
+    gs.camY = 0
+    const p = gs.p
+    p.x = 40; p.y = CFG.ground; p.vy = 0; p.onGround = true; p.drop = 0; p.coyote = 0
+    p.lane = p.y; p.face = 1
+    gs.safe = { x: 40, y: CFG.ground }
+    // co-op: the blue seat follows the run through the breach (spawn grace, the
+    // enterFalls law verbatim)
+    const q = gs.p2
+    if (!q.out) {
+        q.x = 40 + CFG.allySpawnDX; q.y = CFG.ground; q.vy = 0; q.onGround = true; q.drop = 0; q.coyote = 0
+        q.lane = q.y; q.inv = Math.max(q.inv, 60); q.tIdx = -1; q.zz = 1
+        q.safe = { x: q.x, y: CFG.ground }
+    }
+    gs.soldiers = [
+        ...HULL_GUNS.map((d) => ({ x: d.x, y: d.y, hold: true, hp: 1, awake: false, t: 0, walk: 0, walkDir: -1, dead: false, flash: 0, nade: false, throwT: 0 })),
+        ...HULL_RUNNERS.map((x) => ({ x, y: CFG.ground, hold: false, hp: 1, awake: false, t: 0, walk: 0, walkDir: -1, dead: false, flash: 0, nade: false, throwT: 0 })),
+    ]
+    gs.turrets = HULL_TURRETS.map((x, i) => ({ x, y: CFG.ground, hp: 2, aim: Math.PI, t: 40 + i * 27, dead: false }))
+    gs.snipers = []       // the tree line stays outside
+    gs.barrels.length = 0   // the interior holds no powder — the garrison is the band, not the jungle's traps
+    gs.pb.length = 0; gs.eb.length = 0
+    gs.capsule = null; gs.nextCapsule = 1e9   // no sky traffic inside the machine
+    gs.bcap = null; gs.nextBarr = 1e9
+    gs.vc.length = 0
+    gs.carriers.length = 0; gs.pods.length = 0; gs.nextCarrier = 1e9
+    gs.gunships.length = 0; gs.sortieT = 1e9  // the hangar belongs to the face, not the interior
+    gs.rapT = 1e9; gs.jlT = 1e9               // no wires, no canopy
+    gs.vines.length = 0
+    p.vine = -1; p.grabI = -1; p.rideT = 0; p.vx = 0
+    if (!q.out) { q.vine = -1; q.grabI = -1; q.rideT = 0; q.vx = 0 }
+    gs.hull = { core: CFG.hullCoreHp, coreT: 30, dying: 0, t: 60 }   // armored-in with a beat of grace, the gate's own face
+    gs.ev.push({ type: 'breach' })
+}
+
 export function step (gs, pad = PAD0, pad2 = PAD0) {
     if (gs.end) { gs.tick += 1; return }
     const p = gs.p
@@ -1697,8 +1857,8 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
         return
     }
 
-    const ledges = gs.phase === 'jungle' ? PLATFORMS : FALLS_LEDGES
-    const floorY = gs.phase === 'jungle' ? CFG.ground : (gs.phase === 'boss' ? CFG.bossFloor : Infinity)
+    const ledges = gs.phase === 'jungle' ? PLATFORMS : gs.phase === 'hull' ? HULL_RIBS : FALLS_LEDGES
+    const floorY = gs.phase === 'jungle' || gs.phase === 'hull' ? CFG.ground : (gs.phase === 'boss' ? CFG.bossFloor : Infinity)
 
     // --- player: run, aim, jump, fire (the seat stays out once the pool is spent) ---
     if (!p.out) {
@@ -1806,6 +1966,15 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
             return
         }
         if (carrier && carrier.onGround && carrier.y <= CFG.bossFloor + 2) { makeBoss(gs); return }
+    } else if (gs.phase === 'hull') {
+        // #12993: the corridor push — the jungle's camera law at the interior's
+        // own width. The chamber is the last screen: the clamp locks it, and the
+        // heart waits on the wall face beyond (the gate arena's own grammar).
+        // #3060's carrier law verbatim: the camera follows the seat that still
+        // STANDS — a hero down for good must not leave the view (and the awake
+        // law) hanging on his corpse while the run goes on under the blue seat.
+        const carrier = !p.out ? p : (!q.out && q.dead === 0 ? q : p)
+        gs.cam = Math.max(0, Math.min(CFG.hullW - W, carrier.x - 110))
     }
 
     // --- bullets ---
@@ -1861,6 +2030,27 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
                     if (pierce) { hs.push('g' + gi); continue }
                     return false
                 }
+            }
+        }
+        // #12993 the hull heart: the gate core's law family at the interior's
+        // own coordinates — armor takes rounds with a spark but never dents;
+        // the heart is the ONE weak point, and only while its shutter is open.
+        // The box eats every round (the core's own consumption law — the wall
+        // around it is scenery, arcade planes don't block shots).
+        if (gs.phase === 'hull' && gs.hull && gs.hull.dying === 0) {
+            const hb = gs.hull
+            if (Math.abs(b.x - CFG.hullCoreX) <= CFG.hullCoreHW && Math.abs(b.y - CFG.hullCoreY) <= CFG.hullCoreHH) {
+                const open = (hb.coreT % CFG.hullCoreCycle) < CFG.hullCoreOpen
+                if (open) {
+                    hb.core -= 1
+                    gs.score += 100
+                    gs.ev.push({ type: 'coreHit', x: CFG.hullCoreX, y: CFG.hullCoreY })
+                    pop(gs, CFG.hullCoreX, CFG.hullCoreY - 14, 100)
+                    if (hb.core <= 0) { hb.core = 0; hb.dying = HULL_SITES.length * CFG.cascadeStep; gs.score += 5000; gs.ev.push({ type: 'roar' }); pop(gs, CFG.hullCoreX, CFG.hullCoreY - 26, 5000) }
+                } else {
+                    gs.ev.push({ type: 'spark', x: b.x, y: b.y })
+                }
+                return false
             }
         }
         // S3.5 arms depot: the slab eats every round — pierce included, walls
@@ -2390,7 +2580,12 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
                 const site = cast[cast.length - 1 - bo.dying / CFG.cascadeStep]
                 boom(gs, site.x, site.y, false, 'tnt')
             }
-            if (bo.dying === 0) { gs.end = 'win'; gs.ev.push({ type: 'clear' }) }
+            // #12993: the blow is NOT the run's end. The gate's heart was the
+            // fortress's — its fall opens the wall on the interior, and the
+            // breach rebuilds the world as the hull. The run's true finale is
+            // the HEART's fall in the chamber; the loop courtesy still pays
+            // after it (#2894 unchanged — STAGE CLEAR hands stage 1 back).
+            if (bo.dying === 0) enterHull(gs)
             gs.eb.length = 0
             gs.gunships.length = 0   // #2917: with the heart gone the sky empties too
         } else {
@@ -2552,6 +2747,47 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
         }
     }
 
+    // --- #12993 THE HULL: the heart's shutter cycle, its lane-aimed answer
+    // while open, and the scripted collapse. The gate family's laws,
+    // self-contained — the shared boss ENGINE family is #12994's slice and this
+    // heart must not swallow it. The cadence is FIXED arithmetic (zero gs.r —
+    // the sortie law verbatim): the same heart on every seed, the chamber's
+    // pressure a rhythm, not a roll.
+    if (gs.phase === 'hull' && gs.hull) {
+        const hb = gs.hull
+        hb.coreT += gs.lk   // #2894 loop n: the shutter rides the tempo — windows shrink, the duty ratio stands
+        if (hb.dying > 0) {
+            // the heart fell — the chamber comes apart at SCRIPTED sites:
+            // conduit nodes first, the heart last (#2885's choreo law verbatim).
+            // Zero gs.r — the same finale on every seed, every loop.
+            hb.dying -= 1
+            if (hb.dying % CFG.cascadeStep === 0) {
+                const site = HULL_SITES[HULL_SITES.length - 1 - hb.dying / CFG.cascadeStep]
+                boom(gs, site.x, site.y, false, 'tnt')
+            }
+            if (hb.dying === 0) { gs.end = 'win'; gs.ev.push({ type: 'clear' }) }
+            gs.eb.length = 0
+        } else {
+            const open = (hb.coreT % CFG.hullCoreCycle) < CFG.hullCoreOpen
+            if (open && !hb.wasOpen) gs.ev.push({ type: 'unlock' })
+            hb.wasOpen = open
+            if (open) {
+                // the heart answers the lane while it bleeds — aimed rounds at
+                // PINNED speed (the lane-aim law: a hop is always the answer) on
+                // a fixed cadence. One round per rearm — the heart is a shutter
+                // with a gun in it, not a torrent.
+                const tgt = aimTarget(gs, CFG.hullWallX)
+                hb.t -= 1
+                if (hb.t <= 0 && tgt) {
+                    const a = Math.atan2((tgt.lane - 14) - CFG.hullCoreY, tgt.x - CFG.hullCoreX)
+                    gs.eb.push({ x: CFG.hullCoreX + Math.cos(a) * 14, y: CFG.hullCoreY + Math.sin(a) * 14, vx: Math.cos(a) * CFG.eBulletSpeed, vy: Math.sin(a) * CFG.eBulletSpeed })
+                    gs.ev.push({ type: 'efire' })
+                    hb.t = Math.round(CFG.hullRearm / gs.lk)   // #2894: the garrison answers faster on loop n — cadence, never paths
+                }
+            }
+        }
+    }
+
     // --- enemy bullets: one hit kills (inv frames aside). S3 grenades ride
     // the same stream with a gravity arc and detonate where they land. ---
     gs.eb = gs.eb.filter((b) => {
@@ -2598,6 +2834,7 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
 // vertical phase with fully constructed state (no cheat physics). ---
 export function warpFalls (gs) { enterFalls(gs) }
 export function warpBoss (gs, id) { enterFalls(gs); makeBoss(gs, id) }   // #12994: the optional id lets a pin test one family's law in isolation (default: the roster answers the loop)
+export function warpHull (gs) { enterHull(gs) }   // #12993: straight into the breach's interior
 
 // --- attract autopilot: the demo drives the seat, and so does the harness's
 // "it can be won" leg. Honest-percept law: reads only what a player on the
@@ -2700,6 +2937,74 @@ export function autopilot (gs) {
         return pad
     }
 
+    // --- #12993 THE HULL: the corridor push, then the chamber. The corridor is
+    // the jungle's own grammar at the interior's width — drive the deck, keep
+    // the trigger down, and answer aimed rounds with the hop (flat) or the slip
+    // (steep): the same dodge the gate leg teaches, because the same lane-aim
+    // law is what fires at you. The chamber is the gate arena's grammar moved
+    // inside: patrol the firing band, put 45-degree fire into the heart while
+    // the shutter is open, drop runners before they close. ---
+    if (gs.phase === 'hull') {
+        if (p.x < CFG.hullChamber) {
+            // The corridor is open ground, and the jungle's dodge law is the
+            // open-ground answer: judge the round's height AT ARRIVAL and hop
+            // the flat ones — the steep ones lock the lane they were fired at,
+            // and the advance itself is their answer (the platform-gunner read
+            // stage 1 already proved on 12/12 seeds). A sidestep here would
+            // cancel the push and trap the hero under a re-arming gunner.
+            for (const b of gs.eb) {
+                if (b.gr) continue
+                const dx = b.x - p.x
+                const toward = (dx > 4 && dx < CFG.hopBand) || (dx < -4 && dx > -CFG.hopBand && b.vx < -0.3)
+                const eta = Math.abs(dx) / Math.max(0.5, Math.abs(b.vx))
+                const pred = Math.abs(b.y + b.vy * Math.min(eta, 16) - (p.y - 14))
+                if (p.onGround && toward && b.vy < 1.2 && pred < 12) { pad.a = true; break }
+            }
+            return pad
+        }
+        const hb = gs.hull
+        pad.right = false; pad.left = false
+        if (!hb) return pad
+        if (hb.dying > 0) { pad.b = false; return pad }
+        const open = (hb.coreT % CFG.hullCoreCycle) < CFG.hullCoreOpen
+        // chamber-local chargers only: a rib gunner the hero ran past is the
+        // corridor's business (and flat fire cannot reach a strut — chasing one
+        // would drag the hero out of the chamber and stall the finale)
+        const runner = gs.soldiers.filter((s) => !s.dead && !s.hold && s.x >= CFG.hullChamber - 80).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0]
+        // the same band patrol the gate teaches: zigzag the firing band (where
+        // the 45-degree line reaches the heart) — an aimed round only hits the
+        // thumb that rests.
+        if (gs.apDir === undefined) gs.apDir = 1
+        if (!runner) {
+            // Never turn back INTO a round still in the road: when a shot is
+            // inbound from the right, keep running left until it passes behind.
+            if (p.x >= CFG.hullWallX - 10) gs.apDir = -1
+            else if (p.x <= CFG.hullWallX - 32) gs.apDir = 1
+            pad.right = gs.apDir > 0; pad.left = gs.apDir < 0
+            pad.up = open && gs.apDir > 0   // the heart lies right: fire lives in the rightward phase
+        } else {
+            // a charger: face it and keep the trigger down — a runner is one hit,
+            // and fleeing only points your gun the wrong way (the arcade read)
+            const dx = runner.x - p.x
+            pad.right = dx > 0; pad.left = dx < 0
+        }
+        // dodge: an aimed shot closing on the chest — HOP the flat ones and slip
+        // the steep drop-shots sideways (the gate leg's answer, verbatim).
+        for (const b of gs.eb) {
+            const dx = b.x - p.x
+            const toward = (dx > 0 && b.vx < -0.3) || (dx < 0 && b.vx > 0.3) || (b.vy > 0.5 && Math.abs(dx) < 14)
+            if (!toward) continue
+            const adx = Math.abs(dx)
+            const ady = Math.abs(b.y - (p.y - 14))
+            if (ady < 34 && adx < 60) {
+                if (Math.abs(b.vy) < 1.2) { if (p.onGround) pad.a = true }
+                else { pad.left = dx > 0; pad.right = dx < 0 }
+                break
+            }
+        }
+        return pad
+    }
+
     // --- boss gate: hug the wall face, put 45-degree fire into the core while
     // the shutter is open, drop runners before they close, and run away from
     // anything aimed at you. ---
@@ -2762,7 +3067,7 @@ export function stateHash (gs) {
     }
     put(gs.tick); put(gs.cam); put(gs.camY); put(gs.score); put(gs.lives); put(gs.nextExt); put(gs.seed); put(gs.r)
     put(gs.loop); put(gs.lk)   // #2894 which pass of stage 1, and the tempo it runs at, are sim truth
-    put(gs.phase === 'jungle' ? 0 : gs.phase === 'falls' ? 1 : 2)
+    put(gs.phase === 'jungle' ? 0 : gs.phase === 'falls' ? 1 : gs.phase === 'boss' ? 2 : 3)   // #12993 the hull is a phase of the run
     put(gs.safe.x); put(gs.safe.y)
     put(gs.p.x); put(gs.p.y); put(gs.p.vy); put(gs.p.onGround ? 1 : 0); put(gs.p.face); put(gs.p.lane)
     put(gs.p.ax); put(gs.p.ay); put(gs.p.cool); put(WCODE[gs.p.weapon] || 0)
@@ -2817,6 +3122,10 @@ export function stateHash (gs) {
         put(gs.boss.hangar.open); put(gs.boss.hangar.launchAt)   // #2917 the door's grind is sim truth
         if (gs.boss.phase !== undefined) put(gs.boss.phase)   // #12994 the bastion's phase is sim truth — the gate has no phase field, so the gate's hash surface stays byte-identical
     } else put(-1)
+    // #12993 the heart is sim truth — a replay that skipped a shutter cycle or
+    // silently un-dented the chamber must diverge loudly (the boss line above,
+    // verbatim law: cadence, damage and the collapse countdown all ride).
+    if (gs.hull) { put(gs.hull.core); put(gs.hull.coreT); put(gs.hull.dying); put(gs.hull.t || 0) } else put(-1)
     put(gs.end ? (gs.end === 'win' ? 2 : 1) : 0)
     return (h >>> 0)
 }
