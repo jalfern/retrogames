@@ -1664,7 +1664,17 @@ function drawSkel(g, s, tick) {
 
     const hurtFlash = s.state === 'hurt' && Math.floor(tick / 2) % 2 === 0
     const px = (x, y, w, h, c) => { g.fillStyle = hurtFlash ? '#f8f8f8' : c; g.fillRect(x, y, w, h) }
-    const step = s.state === 'walk' ? (Math.floor(s.anim) % 2) : 0
+    // The creep cadence (#13091): one leg swap per TICK aliased to a shimmer —
+    // the column read as a pale totem with no motion at all. One swap per 8
+    // ticks is the bonewright's own pace (SKEL_WALK is a creep): the walk reads
+    // as steps, and standing its ground inside 12px becomes a slow weight
+    // shift — bones shifting before the fight, the look page's idle law.
+    const step = s.state === 'walk' ? (Math.floor(s.anim / 8) % 2) : 0
+    // The breath: the skull rides a slow sine on the foe's OWN clock (s.anim),
+    // the same law as the pendulum's micro-swing and the gilded candles'
+    // breath — so the hourglass halves it and the stopwatch stills it with the
+    // whole world. Motion, not fill: the same bones, one pixel apart.
+    const bob = Math.round(Math.sin(s.anim * 0.055))
 
     // legs (bone shins)
     if (step) {
@@ -1680,11 +1690,12 @@ function drawSkel(g, s, tick) {
     px(-4, -19, 8, 2, BONE)
     px(-4, -16, 7, 2, BONE)
     px(-3, -13, 6, 2, BONE_D)
-    // skull
-    px(-4, -26, 8, 6, BONE)
-    px(-3, -20, 5, 2, BONE_D)                 // jaw
-    px(-3, -24, 2, 2, hurtFlash ? '#f83600' : EYE)
-    px(1, -24, 2, 2, hurtFlash ? '#f83600' : EYE)
+    // skull — the breath rides it (#13091): one pixel up on the inhale, one
+    // down on the exhale, against the fixed ribcage
+    px(-4, -26 + bob, 8, 6, BONE)
+    px(-3, -20 + bob, 5, 2, BONE_D)                 // jaw
+    px(-3, -24 + bob, 2, 2, hurtFlash ? '#f83600' : EYE)
+    px(1, -24 + bob, 2, 2, hurtFlash ? '#f83600' : EYE)
     // arms + axe by state
     if (s.state === 'windup') {
         px(-6, -22, 3, 5, BONE)               // rear arm raised
