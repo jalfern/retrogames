@@ -177,6 +177,19 @@ function main() {
   if (unknown.length) die(`${recorderFor(slug)}: the quality map names runs the recorder does not know: ${unknown.join(', ')}`)
   const plan = planComparison({ champDir, curDir, qualityRun: qRun })
 
+  // --plan-only: the documented contract (the header) — the plan and the
+  // table, NO judge calls, NO store writes. The word column reads `—`: the
+  // plan names the run that shows each quality; nothing has been judged yet.
+  // This branch used to sit AFTER the judge loop — the note said "no judge
+  // calls" while eight were spent (#13148's own repro is --plan-only).
+  if (has('plan-only')) {
+    const words = {}
+    for (const q of plan.qualities) if (q.state === 'compare') words[q.key] = '—'
+    console.log(buildTable({ game: slug, stamp, champSha, curSha, plan, words }))
+    note('plan-only: no judge calls, no store writes')
+    return
+  }
+
   // ---- judge every compare-able quality on its run -------------------------
   const only = flag('only', '').split(',').map((s) => s.trim()).filter(Boolean)
   const words = {}
@@ -209,12 +222,6 @@ function main() {
   }
 
   const table = buildTable({ game: slug, stamp, champSha, curSha, plan, words })
-
-  if (has('plan-only')) {
-    console.log(table)
-    note('plan-only: no judge calls, no store writes')
-    return
-  }
 
   const { dir, line } = storeChampion({ root, slug, stamp, champSha, curSha, plan, words, records, table, squad })
   note(`${records.length} record(s) filed at ${dir}`)

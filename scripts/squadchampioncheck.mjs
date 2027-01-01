@@ -35,7 +35,9 @@
 // the judge leg composes real sheets from them under Chrome. #13148 added the
 // SECOND recorder's shape: judge-only fixtures (run-<id>-judge/ and nothing
 // else — contrabaseline's layout) on the contra map, planned and run through
-// the whole CLI (leg A 2b, leg B2), with the refusals re-proved for both.
+// the whole CLI (leg A 2b, leg B2), with the refusals re-proved for both, and
+// --plan-only pinned to its documented contract (leg B2b: zero judge calls,
+// zero store writes — the branch used to sit after the judge loop).
 
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -196,9 +198,12 @@ function legA() {
 function mockJudgeServer() {
   // criticcheck's mock: the pair question -> SAME (the honest read of two
   // identical fixture recordings — the circle), the absolute question ->
-  // SCORE: 3, the gap question -> three numbered gaps.
+  // SCORE: 3, the gap question -> three numbered gaps. `calls()` counts the
+  // judge requests served — leg B2b pins --plan-only to ZERO of them.
+  let calls = 0
   const server = http.createServer((req, res) => {
     if (req.url === '/models') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ data: [{ id: 'mock-judge' }] })); return }
+    calls++
     let body = ''
     req.on('data', (c) => { body += c })
     req.on('end', () => {
@@ -212,7 +217,7 @@ function mockJudgeServer() {
       res.end(JSON.stringify({ choices: [{ message: { content: answer } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }))
     })
   })
-  return new Promise((res) => server.listen(0, '127.0.0.1', () => res({ server, port: server.address().port })))
+  return new Promise((res) => server.listen(0, '127.0.0.1', () => res({ server, port: server.address().port, calls: () => calls })))
 }
 
 const gitStatus = () => { try { return execFileSync('git', ['-C', REPO, 'status', '--porcelain'], { encoding: 'utf8' }) } catch { return '' } }
@@ -325,6 +330,23 @@ async function legBContra() {
   const squad = readSquadJson(squadDir)
   ok(!!squad?.championLast && squad.championWords?.look === 'SAME', 'squad.json carries the replay stamp and the words')
   ok(gitStatus() === before, 'the repo is untouched on the contra shape too — every byte lives under the store root')
+
+  // B2b — --plan-only keeps its documented contract: the plan and the table,
+  // NO judge calls, NO store writes. The branch used to sit AFTER the judge
+  // loop — the note said "no judge calls" while eight were spent (#13148's
+  // own repro is --plan-only). A fresh store proves the no-writes half; the
+  // mock's counter proves the no-judge half.
+  const store2 = mkdtempSync(join(tmpdir(), 'squadchamp-b2b-store-'))
+  const mock2 = await mockJudgeServer()
+  const env2 = { ...process.env, CRITIC_URL: `http://127.0.0.1:${mock2.port}`, CRITIC_KEY: 'mock', CRITIC_MODEL: 'mock-judge' }
+  const r2 = await runCli([join(REPO, 'scripts', 'squadchampion.mjs'), 'contra',
+    '--rec-before', champ, '--rec-after', cur, '--store', store2, '--plan-only'], env2)
+  mock2.server.close()
+  ok(r2.code === 0, 'plan-only exits clean on the contra shape')
+  ok(mock2.calls() === 0, `plan-only spends no judge calls (the mock served ${mock2.calls()})`)
+  ok(/CHAMPION REPLAY — contra/.test(r2.stdout), 'plan-only prints the contra plan table')
+  ok(!existsSync(join(store2, 'contra', 'scores.jsonl')), 'plan-only writes no store bytes')
+  rmTree(store2)
 
   rmTree(store); rmTree(base)
 }
