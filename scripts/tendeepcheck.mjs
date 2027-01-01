@@ -580,6 +580,19 @@ section('ENGINE PINS')
         const ev2 = run(g, 'use')
         ok(ev2.some((e) => e.type === 'nothing' || e.type === 'springFull') && g.springs.size === g.map.springs.length - 1, 'the spring still refilled after it was drunk')
     }
+    // #12893 — the spring's refusals now have a voice in the shell. The sim
+    // proves the events fire (above); the SHELL wiring is React — no browser —
+    // so the three handlers ride as source pins (#1708): kill one and the deeps
+    // go silent again, exactly the dead-button gap this closes.
+    {
+        const idxSrc = readFileSync(join(HERE, '..', 'src', 'games', 'TenDeep', 'index.jsx'), 'utf8')
+        ok(/e\.type === 'springFull'\) \{ audioController\.playTone[^}]*say\(/.test(idxSrc),
+            'the full spring went silent again — USE on a visible spring reads as a dead button (#12893)')
+        ok(/e\.type === 'seeSpring'\) \{ audioController\.playTone/.test(idxSrc),
+            'the step onto a spring is silent again — the pool is found unheard (#12893)')
+        ok(/e\.type === 'nothing'\) \{ audioController\.playTone/.test(idxSrc),
+            'bare-floor USE is silent again — the button reads dead when the floor is just floor (#12893)')
+    }
     // 7. THE LEVEL-UP GATE: the level arrives exactly at the threshold.
     {
         const g = makeRun()
