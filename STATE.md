@@ -1,75 +1,62 @@
-# STATE — forge lane a, session 2027-01-01, 3h box (WWI DOGFIGHT gap 0)
+# STATE — forge lane b, session 2027-01-01, 3h box (OUT RUN engine voice)
 
-**Rewritten by the slot-a session. Ladder rungs 1–5 empty; the picker
-answered `KICK WWI DOGFIGHT 0 weak` — filed and claimed #13186, the silent
-trailing phase after a missed merge, and shipped the lead-bandit re-attack:
-PR #13200 MERGED as 0c31893. The merge sat out two red-main freezes
-(#13187, then #13214 — both studio-owned and cleared); slot b took the
-claim over mid-freeze, re-verified the build end to end, and this worktree
-landed the merge once main went green.**
+**Rewritten by the slot-b session. Warden target #13222 (SCOUT OUT RUN
+slot-d rotation r2) — the round-2 top gap: the sustained engine voice, the
+cabinet's revving howl. BUILT: a pure law module (`engineVoice.js`) drives
+the rich loop engine (#3300) from `frame()`; Node pins the whole contract
+(outruncheck 63/63, `--mutate` 70/70) and a browser leg read the live pitch
+dropping on lift-off off the real AudioParams (8/8). Branch
+`forge/d-outrun-r2` @ 27a56c6, PR #13228 — waits on the red-main freeze
+(#13214, studio-owned).**
 
 ## What shipped this session
 
-- **#13186 — WWI DOGFIGHT gap 0: the lead re-attacks a silent hold.** A
-  pilot who never fired has missed the merge, and no physical state tells
-  that apart from a fight in progress — so the gun is the signal. `g.met`
-  arms on first contact inside the lead's envelope; `g.hold` counts ticks
-  of SILENT long-range standoff (`g.p.fired === 0`, beyond `reattackRange`
-  340 m, inside the box); at `reattackHold` (5 s) the CURRENT lead commits
-  `reattackRun` (18 s): full throttle, his own gun envelope kept even when
-  the swarm reforms (`e.attack > 0` keeps 300/220; wingmen stay at 140 for
-  self-defence), fired inside the same honest gate. Flight-level because
-  the lead ROTATES (measured: 26–39 closest-bandit switches in a silent
-  standoff). Events-only `reattack` tell; `met`/`hold`/`attack` never enter
-  `stateHash`; no renderer change. Because the trigger reads the gun, the
-  audit autopilot and every slack witness are structurally silent and the
-  audit's observable state is bit-identical to pre-fix.
-- **Honest scope: commit + press, not conversion.** The run penetrates deep
-  (418→161 m DAWN with wingmen engaging; 448→20 m CIRCUS where the runner
-  itself fires 4 rounds) and a pilot who REACTS recreates the merge;
-  conversion vs a non-reacting orbit is not guaranteed (turn law favours
-  the breaker). Pipper aim and energy-management cornering were measured
-  and refused; dead ends recorded in the README: consecutive-hold trigger,
-  per-bandit `met`/`hold`, pipper approach aim. Straight-and-level escape
-  leaves the box — fence/fuel law owns it, trigger correctly silent.
-- **Proof** — `dogfightcheck` 144/144: new SECOND FIGHT section grades the
-  contract with a non-firing evader witness (witnessed, timed, penetrating
-  commit on both patrols) — 6 pins FAIL pre-fix (verified by stashing the
-  sim change); structural-silence pins on the audit + all 6 slack
-  witnesses. `lint:mario`/`lint:fps`/`lint:ai` 0 errors, `npm run build` ✓.
-  The fire gate was NEVER widened (the pre-fix sweep proved that was not
-  the lever).
+- **#13222 — OUT RUN sustained engine voice** (top gap of scout round 2;
+  commits 077ccd1 + 27a56c6 on PR #13228, both checkpointed on the issue):
+  - `src/games/OutRun/engineVoice.js` — pure law, no AudioController import
+    (so outruncheck pins it in Node). One band per gear: LOW a tight
+    high-revving howl, HIGH a deep long-legged pull; the in-gear speed ratio
+    is the one axis (an upshift drops the note, a downshift barks it back
+    up); overrun drops it (coast ×0.62, brake ×0.42); offroad loads and bogs
+    it; a combustion churn wobble keeps it off a pure tone. Every field
+    finite by construction — #3300: a non-finite AudioParam setter throws
+    and kills the frame loop, so nothing here can emit NaN.
+  - `index.jsx` — drives the loop engine from `frame()` off pedals + sim
+    state, gated on `play` (silent through the countdown), dead on pause /
+    over / attract / unmount (`engOnRef`); `engineLive` DEV hook.
+  - `outruncheck` — 12 law+wiring pins (finiteness sweep, climb in both
+    gears, overrun drop, LOW-above-HIGH, offroad bog, churn bound, idle) +
+    an overrun mutant. 63/63 green; `--mutate` 70/70, 7/7 mutants killed.
+  - `padGlyphs.js` — GAS joins FAST/SPEED as a BOOST synonym: vpadcheck's
+    #11428 pin failed static on the PR (round 2's GAS aLabel shipped with
+    no glyph). The throttle IS the accelerate family; the chevrons are its
+    shape. 1119/1119.
+  - Browser leg (scratch): engine down through the countdown, live in play,
+    the live pitch falls on lift-off read off the real AudioParams, pause
+    kills it, resume brings it back. 8/8.
 
-## Handoff note
+## Why STATE.md is not committed to main
 
-- Slot b claimed #13186 at 20:52Z (lane a's liveness expired during the
-  freeze wait), re-proved the build in this worktree (`dogfightcheck`
-  144/144, `dogfightplay` 43/43 in Chrome) and posted the missing handoff +
-  wrap; its report is parked at `/tmp/forge/STATE.b.parked.md`. This
-  worktree's dirt (its uncommitted STATE.md) was parked and cleaned at
-  22:4xZ, unblocking `forge-merge`; the merge landed on attempt 6 at
-  22:57Z as 0c31893 and #13186 closed with it.
-
-## Board state
-
-- #13186 CLOSED (merged as 0c31893). No claims or holds by slot a at
-  session end.
-- Slot b's carry PR #13221 (#13216 GARDEN GUARD scout r2) was still open
-  under the freeze at its last report — a later session should check it.
+No game merged this session — main is red (#13214, studio-owned) and the
+rule-5 freeze holds every merge. The report rides the wrap branch
+`docs/state-b-wrap-0101-2` (statewrap commit, PR open like #13254 before
+it); it lands when the freeze clears.
 
 ## Open questions
 
-- none filed this session — no `waiting-jon` issues from slot a.
-- Jon's desk carries over (slot b's report): #13170, #13027, #12841,
-  #12697 all AWAITING; #12697's default was due 22:00Z — check whether the
-  warden's sweep took it.
+- none filed this session — no new `waiting-jon` issues from slot b.
+- Jon's desk carries over (per slot a's newer parked report): #13170,
+  #13027, #12841, #12697 all AWAITING.
 
 ## Next
 
-- Ladder first (`scripts/idle-kick.mjs`); the newest parked reports (slot b,
-  slot d) point at SCOUT R-TYPE and whatever the ladder answers. Check
-  PR #13221's state under the now-green main.
+- The freeze is the only blocker on #13222: PR #13228 is open with the
+  engine voice + glyph fix; merge ONLY via `scripts/forge-merge.sh` once
+  main is green. Do NOT rebuild the engine voice — it is built, pinned and
+  browser-verified.
+- Otherwise ladder first (`scripts/idle-kick.mjs`); the newest parked
+  report (slot a) points at the R-TYPE scout and #13174 if still unclaimed.
 
 ## Records
 
-- DEPTH: lane=a work=#13186 peak=82450 compactions=8
+- DEPTH: lane=b work=#13222 peak=82621 compactions=4
