@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, CFG, PLATFORMS, FALLS_LEDGES, warpFalls, warpBoss, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, loopK, sortieK, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS } from '../src/games/Contra/sim.js'
+import { makeGame, step, autopilot, stateHash, CFG, PLATFORMS, FALLS_LEDGES, warpFalls, warpBoss, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, bossForLoop, BOSS_ROSTER, BASTION_CAST, loopK, sortieK, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS } from '../src/games/Contra/sim.js'
 import { parseCall, intentKey } from '../src/games/Contra/voicecalls.js'
 import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle, outNotice } from '../src/games/Contra/art.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -1595,7 +1595,7 @@ if (MUTANT) {
         },
         {
             name: 'sealed-core',
-            anchor: 'const open = (bo.coreT % CFG.coreCycle) < CFG.coreOpen\n                if (open) {',
+            anchor: 'const open = (bo.coreT % bo.cycle) < bo.openWin   // #12994: the shutter law reads the roster — the gate\'s numbers are the shipped ones\n                if (open) {',
             plant: 'const open = false /* MUTANT(sealed-core): the shutter never rides */\n                if (open) {',
             harm: async (mod) => {
                 let wins = 0
@@ -1928,7 +1928,7 @@ if (MUTANT) {
         // #2885 finale + vine-carrier laws — each named harm must kill a pin.
         {
             name: 'cascade-random',
-            anchor: "                const site = CASCADE[CASCADE.length - 1 - bo.dying / CFG.cascadeStep]\n                boom(gs, site.x, site.y, false, 'tnt')",
+            anchor: "                const site = cast[cast.length - 1 - bo.dying / CFG.cascadeStep]\n                boom(gs, site.x, site.y, false, 'tnt')",
             plant: "                boom(gs, mod_wallX(gs) + 20 + rnd(gs) * 180, 30 + rnd(gs) * 110, false, 'tnt') /* MUTANT(cascade-random): noise around the wall, not the script */\n                function mod_wallX (g) { return 168 }",
             harm: async (mod) => {
                 const run = (seed) => {
@@ -2776,9 +2776,13 @@ r.check('#2894 the loop rides the hash — same seed, different pass, different 
 r.check('#2894 tempo settings consume zero rng — the seeded stream starts where it always did',
     makeGame(5, 3).r === makeGame(5).r)
 
-const cannonRun = (mod, loop) => {
+// #12994: the roster re-homed the loop-2 boss — the bastion answers it now —
+// so the tempo-law pin tests the gate's cannon law through the warpBoss id
+// seam: the law lives in the gate's code and the gate is still the family's
+// entry zero. The bastion's own tempo law is pinned in the #12994 section.
+const cannonRun = (mod, loop, id) => {
     const gs = mod.makeGame(7, loop)
-    mod.warpBoss(gs)
+    mod.warpBoss(gs, id)
     gs.soldiers.length = 0
     gs.boss.doors.forEach((d) => { d.t = 1e9 })
     gs.p.inv = 99999; gs.p2.out = true
@@ -2791,8 +2795,8 @@ const cannonRun = (mod, loop) => {
     return t
 }
 const cL1 = cannonRun({ makeGame, step, warpBoss }, 1)
-const cL2 = cannonRun({ makeGame, step, warpBoss }, 2)
-r.check('#2894 the gate runs hot — identical opening volley, then loop 2 lands its guns sooner (tempo, not bullet speed)',
+const cL2 = cannonRun({ makeGame, step, warpBoss }, 2, 'gate')
+r.check("#2894 the gate's cannon law runs hot — identical opening volley, then loop 2 lands its guns sooner (tempo, not bullet speed)",
     cL1.length === 4 && cL2.length === 4 && cL1[0] === cL2[0] && cL1[1] === cL2[1] && cL2[2] < cL1[2] && cL2[3] < cL1[3],
     JSON.stringify({ loop1: cL1, loop2: cL2 }))
 
@@ -2814,11 +2818,168 @@ const loopSweep = (L) => {
     }
     return fails
 }
+// #12994: loops 2+ now answer with the BASTION — these sweeps are the roster's
+// clearability proof (the honest autopilot, the loop bank, every seed).
 const fL2 = loopSweep(2), fL3 = loopSweep(3), fL4 = loopSweep(4), fL9 = loopSweep(9)
 r.check('#2894 loops 2 and 3 clear with the honest autopilot on all 12 seeds at the loop bank',
     fL2.length === 0 && fL3.length === 0, [...fL2, ...fL3].join(' ') || 'all clear')
 r.check('#2894 the heat holds — capped loops 4 and 9 still clear 12/12 — the loop never becomes unwinnable',
     fL4.length === 0 && fL9.length === 0, [...fL4, ...fL9].join(' ') || 'all clear')
+
+// ------------------------------------------------ #12994 the boss roster ---
+// THE CABINET ANSWERS YOUR LOOP: the boss inventory is data (BOSS_ROSTER), the
+// gate is entry zero — byte-identical, every loop-1 pin stands — and THE
+// BASTION, the gun family's second member, answers the boss moment from LOOP 2.
+// Every law below was named by the sweep first (#2917: the threat bends toward
+// the brain, the brain never changes): one hop source, a true per-seed opening
+// scatter, and a cadence that never resonates with the patrol routine.
+{
+    // --- the roster law ---
+    r.check('#12994 bossForLoop: the gate answers loop 1, the bastion loop 2+',
+        bossForLoop(1) === 'gate' && bossForLoop(0) === 'gate' && bossForLoop(2) === 'bastion' && bossForLoop(9) === 'bastion')
+
+    const g1 = makeGame(7); warpBoss(g1)
+    r.check('#12994 the gate is entry zero: the shipped object, every constant value for value',
+        g1.boss.id === 'gate' && g1.boss.core === CFG.coreHp && g1.boss.gunHp === CFG.gunHp &&
+        g1.boss.guns.length === 2 && g1.boss.guns[0].x === 190 && g1.boss.guns[0].y === 36 &&
+        g1.boss.guns[1].x === 330 && g1.boss.guns[1].y === 60 &&
+        g1.boss.guns[0].t === 90 && g1.boss.guns[1].t === 145 &&
+        g1.boss.cycle === CFG.coreCycle && g1.boss.openWin === CFG.coreOpen &&
+        g1.boss.rndLaws === true && g1.boss.hangarOn === true && g1.boss.phase === undefined &&
+        g1.sortieT > 0)
+
+    const b2 = makeGame(7, 2); warpBoss(b2)
+    r.check("#12994 the bastion is the family's second member: three staggered mounts, a deeper core, the bay sealed",
+        b2.boss.id === 'bastion' && b2.boss.core === CFG.battCoreHp && b2.boss.guns.length === 3 &&
+        b2.boss.guns[0].x === 200 && b2.boss.guns[0].y === 44 &&
+        b2.boss.guns[1].x === 232 && b2.boss.guns[1].y === 24 &&
+        b2.boss.guns[2].x === 320 && b2.boss.guns[2].y === 88 &&
+        b2.boss.gunHp === CFG.battHp && b2.boss.rndLaws === false && b2.boss.hangarOn === false &&
+        b2.boss.phase === 1 && b2.boss.battTele === CFG.battTele &&
+        b2.sortieT === 0 && b2.sortieN === 0)
+    r.check("#12994 the family shares its weak point: the core sits at the gate's place on the gate's shutter law",
+        BOSS_ROSTER.gate.cycle === BOSS_ROSTER.bastion.cycle && BOSS_ROSTER.gate.openWin === BOSS_ROSTER.bastion.openWin &&
+        BOSS_ROSTER.bastion.coreHp > BOSS_ROSTER.gate.coreHp)
+
+    // --- telegraph integrity: nothing is ever born on screen (#2917's law).
+    // Every battery report names its mount, every round flies at the PINNED
+    // speed (2.0 — pressure compresses flight TIME, never flight paths), and
+    // the glow window strictly precedes the shot.
+    const tb = makeGame(7, 2); warpBoss(tb)
+    tb.soldiers.length = 0; tb.boss.doors.forEach((d) => { d.t = 1e9 }); tb.p.inv = 1e9; tb.p2.out = true
+    let battShots = 0, offMount = 0, offSpeed = 0
+    const mountAt = (x, y) => tb.boss.guns.some((g) => Math.abs(x - g.x) < 0.01 && Math.abs(y - g.y) < 0.01)
+    for (let i = 0; i < 2000; i++) {
+        step(tb, {})
+        for (const e of tb.ev) if (e.type === 'battery') { battShots++; if (!mountAt(e.x, e.y)) offMount++ }
+        for (const b of tb.eb) if (Math.abs(Math.hypot(b.vx, b.vy) - 2.0) > 1e-9) offSpeed++
+        tb.ev.length = 0
+    }
+    r.check('#12994 telegraph integrity: every battery report names its mount, every round flies at the pinned 2.0',
+        battShots > 4 && offMount === 0 && offSpeed === 0, `shots=${battShots} offMount=${offMount} offSpeed=${offSpeed}`)
+    r.check('#12994 the glow window precedes every shot — re-arm outlasts the tell at every phase and tempo',
+        CFG.battTele > 0 && Math.round((CFG.battRearm * CFG.battPh3Mul) / sortieK(LOOP_CAP)) > CFG.battTele + 8)
+
+    // --- the phase law: the wall escalates as the core bleeds ---
+    const ph = makeGame(7, 2); warpBoss(ph)
+    ph.soldiers.length = 0; ph.boss.doors.forEach((d) => { d.t = 1e9 }); ph.p.inv = 1e9; ph.p2.out = true
+    ph.boss.core = CFG.battPh2 + 1; step(ph, {})
+    const p1 = ph.boss.phase, t1 = ph.boss.battTele
+    ph.boss.core = CFG.battPh2; step(ph, {})
+    const p2 = ph.boss.phase, t2 = ph.boss.battTele
+    ph.boss.core = CFG.battPh3; step(ph, {})
+    const p3 = ph.boss.phase, t3 = ph.boss.battTele
+    r.check("#12994 the phase law keys to the core's health: 1 -> 2 -> 3 at the thresholds, the glow widens +4/+8",
+        p1 === 1 && p2 === 2 && p3 === 3 && t1 === CFG.battTele && t2 === CFG.battTele + 4 && t3 === CFG.battTele + 8,
+        JSON.stringify({ p1, t1, p2, t2, p3, t3 }))
+
+    // re-arm compresses with the phase — the pressure is the cadence, the
+    // speed never moves: each phase's re-arm lands inside its own window.
+    const rmWin = (mul) => { const base = Math.round((CFG.battRearm * mul) / sortieK(loopK(2))); return [base, base + CFG.battJit] }
+    const rm = makeGame(7, 2); warpBoss(rm)
+    rm.soldiers.length = 0; rm.boss.doors.forEach((d) => { d.t = 1e9 }); rm.p.inv = 1e9; rm.p2.out = true
+    const fireOnce = (core) => {
+        rm.boss.core = core
+        const g = rm.boss.guns[0]
+        g.dead = false; g.hp = CFG.battHp; g.t = 1
+        let out = -1
+        for (let i = 0; i < 10 && out < 0; i++) { step(rm, {}); rm.ev.length = 0; if (g.t > 100) out = g.t }
+        return out
+    }
+    const w1 = fireOnce(CFG.battPh2 + 1), w2 = fireOnce(CFG.battPh2), w3 = fireOnce(CFG.battPh3)
+    const [lo1, hi1] = rmWin(1), [lo2, hi2] = rmWin(CFG.battPh2Mul), [lo3, hi3] = rmWin(CFG.battPh3Mul)
+    r.check("#12994 the re-arm compresses with the phase (x0.95 / x0.9) — each shot's reload lands in its phase window",
+        w1 >= lo1 && w1 <= hi1 && w2 >= lo2 && w2 <= hi2 && w3 >= lo3 && w3 <= hi3 && w3 < w1,
+        JSON.stringify({ w1, w2, w3, lo1, hi1, lo2, hi2, lo3, hi3 }))
+
+    // --- zero gs.r: the battery and its schedule are seed/tick arithmetic
+    // (#2917 lane) — 1200 ticks of the fight never touch the seeded stream.
+    const zr = makeGame(7, 2); warpBoss(zr)
+    zr.soldiers.length = 0; zr.boss.doors.forEach((d) => { d.t = 1e9 }); zr.p.inv = 1e9; zr.p2.out = true
+    const r0 = zr.r
+    for (let i = 0; i < 1200; i++) { step(zr, {}); zr.ev.length = 0 }
+    r.check('#12994 zero gs.r: 1200 ticks of the bastion fight leave the seeded stream untouched', zr.r === r0, `r ${r0} -> ${zr.r}`)
+    r.check('#12994 the sealed bay: the battery IS the air layer — no sortie layer, no hulls, the beacon dark',
+        zr.gunships.length === 0 && zr.sortieT === 0 && zr.sortieN === 0 && zr.boss.hangar.open === 0 && zr.boss.hangar.launchAt === 0)
+
+    // --- the doors spill on the same law: cap holds, and the spill cadence is
+    // zero-gs.r too (the soldiers' own laws ride the shared shelf). The cap is
+    // ONE — a live runner blocks the door — so the leg culls them on a beat
+    // (the player mows them down) and the doors keep answering.
+    const dr = makeGame(7, 2); warpBoss(dr)
+    dr.p.inv = 1e9; dr.p2.out = true
+    let doorSpills = 0, capBreak = 0
+    for (let i = 0; i < 900; i++) {
+        step(dr, {})
+        doorSpills += dr.ev.filter((e) => e.type === 'door').length
+        if (dr.soldiers.filter((s) => !s.dead).length > CFG.doorCap) capBreak++
+        if (i % 30 === 29) for (const s of dr.soldiers) s.dead = true
+        dr.ev.length = 0
+    }
+    r.check("#12994 the doors hold the family's cap while they spill", doorSpills > 2 && capBreak === 0, `spills=${doorSpills} capBreak=${capBreak}`)
+
+    // --- the score tiers: a caved mount pays the turret tier (+300), a core
+    // hit +100, the core's fall +5000 — the family's payout law, verbatim.
+    const sc = makeGame(7, 2); warpBoss(sc)
+    sc.soldiers.length = 0; sc.boss.doors.forEach((d) => { d.t = 1e9 }); sc.p.inv = 1e9; sc.p2.out = true
+    const mg = sc.boss.guns[0]
+    mg.hp = 1
+    const s0 = sc.score
+    sc.pb.push({ x: mg.x, y: mg.y, vx: 0, vy: 0, k: 'r' })
+    step(sc, {}); sc.ev.length = 0
+    r.check('#12994 a caved barrel mount pays the turret tier (+300)', mg.dead && sc.score - s0 === 300, `dead=${mg.dead} d=${sc.score - s0}`)
+    sc.boss.coreT = 5   // the shutter open — the core takes the hit
+    const s1 = sc.score
+    sc.pb.push({ x: CFG.coreX, y: CFG.coreY, vx: 0, vy: 0, k: 'r' })
+    step(sc, {}); sc.ev.length = 0
+    r.check('#12994 a core hit pays +100 and cracks the wall (core 10 -> 9)', sc.boss.core === CFG.battCoreHp - 1 && sc.score - s1 === 100, `core=${sc.boss.core} d=${sc.score - s1}`)
+    sc.boss.core = 1; sc.boss.coreT = 5
+    const s2 = sc.score
+    sc.pb.push({ x: CFG.coreX, y: CFG.coreY, vx: 0, vy: 0, k: 'r' })
+    step(sc, {}); sc.ev.length = 0
+    r.check("#12994 the core's fall pays +5000 and starts the bastion's own cascade",
+        sc.boss.core === 0 && sc.boss.dying > 0 && sc.boss.dying <= BASTION_CAST.length * CFG.cascadeStep && sc.score - s2 === 5100,
+        `core=${sc.boss.core} dying=${sc.boss.dying} d=${sc.score - s2} (the killing round pays the +100 hit AND the +5000 fall)`)
+
+    // --- the scripted finale: the bastion's wall has its own choreography —
+    // barrels first, tiers, the core last, identical on every seed.
+    r.check('#12994 BASTION_CAST: fourteen scripted sites — the barrels lead, the core goes last',
+        BASTION_CAST.length === 14 &&
+        BASTION_CAST[0].x === BOSS_ROSTER.bastion.guns[0].x && BASTION_CAST[0].y === BOSS_ROSTER.bastion.guns[0].y - 4 &&
+        BASTION_CAST[13].x === CFG.coreX && BASTION_CAST[13].y === CFG.coreY)
+
+    // --- the headline: the honest autopilot clears the bastion's fight from a
+    // boss-warp start on all 12 seeds (the full-game bank sweeps ride #2894).
+    const warpFails = []
+    for (let s = 1; s <= 12; s++) {
+        const gs = makeGame(s, 2); warpBoss(gs)
+        gs.lives = 9
+        while (gs.end !== 'win' && gs.tick < 20000) { step(gs, autopilot(gs)); gs.ev.length = 0 }
+        if (gs.end !== 'win') warpFails.push(`${s}:${gs.end}@${gs.tick}`)
+    }
+    r.check("#12994 the honest autopilot clears the bastion's fight on all 12 seeds — the brain never changed",
+        warpFails.length === 0, warpFails.join(' ') || '12/12 clear')
+}
 
 // ------------------------------------------------ #2902 loop presentation ---
 // The resume must be seen AND heard hotter — but as pure palette/voice derived

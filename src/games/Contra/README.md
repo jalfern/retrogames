@@ -1497,3 +1497,63 @@ lane. Every soldier in this port was grounded. The canopy gives him back:
   off the probe, the wheel turning under the honest brain, page errors).
   Named mutants: `frog-blind` (canopy stops releasing its men — the boughs
   become paint) and `land-tax` (stagger stripped — the drop becomes a tax).
+
+## #12994 The boss roster — the cabinet answers your loop
+
+- **The law.** The boss inventory is data: `BOSS_ROSTER` in `sim.js`, one entry
+  per family, each carrying its telegraph, pattern, phase and score constants.
+  `bossForLoop(loop)` answers the boss moment — LOOP 1 is THE GATE (entry
+  zero: its object is the shipped object, every constant value for value, the
+  loop-1 surface byte-identical — 12 seeds x 900 ticks hash-match main), and
+  LOOP 2+ is **THE BASTION**, the gun family's second member. `warpBoss(gs, id)`
+  takes an optional id so a pin can test one family's law in isolation.
+- **The bastion.** The wall face itself as a battery: three staggered barrel
+  mounts instead of two cannon housings, each MOUTH-GLOWING for its whole
+  telegraph window (`battTele` 24 ticks, the gate's own #2880 blink language)
+  before a round leaves — nothing is ever born on screen (#2917's law). The
+  family shares its weak point: the core sits at the gate's exact position on
+  the gate's exact shutter law, so the brain's answer never changes. The hangar
+  stays SEALED — the battery IS the air layer (#2917's density lesson). The
+  finale is its own scripted cast (`BASTION_CAST`, 14 sites: barrels, tiers,
+  the core last, zero `gs.r`). Scores: a caved mount pays the turret tier
+  (+300), a core hit +100, the core's fall +5000.
+- **The phase law.** The wall escalates as the core bleeds: phase 2 at core
+  ≤ 7, phase 3 at ≤ 3 — the re-arm compresses (x0.95 / x0.9), the glow window
+  widens (+4 / +8 — the tell gets louder as the fight gets louder), phase 3's
+  doors spit faster (x0.9). The thresholds key to the CORE's health, the
+  family's one weak point, so the escalation reads off the cracks the art
+  draws (`drawBastionStructure`, keyed to `boss.coreHp`).
+- **What the sweep named (the tuning story).** The first draft killed the
+  honest autopilot on 5/12 seeds. Instrumented attribution, not guesses, drove
+  every change: (1) TWO flat mounts meant the second round crossed while the
+  first hop's fall was still committed — 10 of 14 boss deaths rode the mid
+  mount's road — so the battery runs TWO steep howitzers high and close
+  (|vy| 1.52..1.82 at the patrol band — the sidestep answer, compatible with
+  itself) and ONE long gun far (0.51..0.57 — the hop answer, the gate's own
+  flat-gun band); a far mount physically cannot run steep at the pinned 2.0
+  speed (it would need vx≈3.8 to drop into the band). (2) A fixed opening
+  volley RESONATES with the patrol routine's fixed phase — three seeds died to
+  the SAME fight tick — so the opening timers carry a true per-seed scatter
+  (`seedJit`, an avalanche hash; the naive `seed ^ i·K` form let the multiplier
+  dominate the high bits and every seed landed on nearly the same offset) and
+  the re-arm/doors jitter PER SHOT off the tick clock. All zero `gs.r` — the
+  #2917 lane. Result: loops 2/3/4/9 clear 12/12 with the honest autopilot;
+  the warp-start fight clears 12/12 on its own.
+- **Harness.** `contracheck` grew 14 sim legs: the roster law (gate = entry
+  zero value-for-value, bastion = the second member, the shared weak point),
+  telegraph integrity (every battery report names its mount, every round flies
+  at the pinned 2.0, the glow window outlasts nothing), the phase law
+  (thresholds, glow widening, per-phase re-arm windows), zero-`gs.r` (1200
+  ticks leave the seeded stream untouched), the sealed bay, the door cap under
+  spill, the score tiers (+300/+100/+5100), the cast data, and the headline
+  warp-start sweep. The #2894 cannon-law pin re-scoped through the `warpBoss`
+  id seam (the law lives in the gate's code; the gate is still entry zero).
+- **Honest gaps.** (1) No reference set was available for the battery
+  (`~/Dev/forge-reference/contra/` — PLAN.md pass 2 confirms): the mounts,
+  cadence and phase numbers are scoped from the SHIPPED family grammar and the
+  sweep's own named harms, recorded here for later correction (#237). (2) The
+  bastion's laws carry no named mutants yet — the 14 legs pin them, but a
+  `battery-blind`/`bastion-flat` pair is owed if the family grows a third
+  member. (3) The hull's finale boss is NOT this entry: the #2885 cascade
+  fiction already calls the gate's core "the heart", so the hull finale rides
+  the roster table when lane c builds the hull area (#12993's slice).
