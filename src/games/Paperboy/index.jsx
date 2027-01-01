@@ -952,6 +952,23 @@ const PaperboyGame = () => {
                 const side = Math.floor(ts / 90) % 2 ? 1 : -1
                 if (!hsList.some((h) => Math.abs(h.s - ts) < 46)) props.push({ kind: 'tree', dy, side, s: ts })
             }
+            // #12827 finding 5: night street lamps — the original's night
+            // street carried lit lamps, ours was pitch black. World-anchored
+            // slots on a 150 pitch offset by 45, so a lamp never lands on a
+            // kerb-tree slot (90m ≡ 45 mod 150 has no solution) or on a
+            // house/mailbox slot (260+190i ≢ 45 mod 150). Only palettes that
+            // carry lampPost paint. The post is thin and stands clear of the
+            // houses (x=59, houses past the sidewalk), so the house guard is
+            // just porch-clutter avoidance, not collision — ±20 keeps the
+            // lamps dense enough that no stretch of street goes dark.
+            if (P.lampPost) {
+                for (let ls = Math.floor(gs.s / 150) * 150 + 45; ls < gs.s + LOOK; ls += 150) {
+                    const dy = ls - gs.s
+                    if (dy < 6) continue
+                    const side = Math.floor(ls / 150) % 2 ? 1 : -1
+                    if (!hsList.some((h) => Math.abs(h.s - ls) < 20)) props.push({ kind: 'lamp', dy, side, s: ls })
+                }
+            }
             props.sort((a, b) => b.dy - a.dy)
             for (const p of props) drawProp(p, P)
 
@@ -1193,6 +1210,33 @@ const PaperboyGame = () => {
                 ctx.fillStyle = '#000'
                 ctx.beginPath(); ctx.arc(tx, ty - (th - 0.2) * k, 6.2 * k * sc, 0, Math.PI); ctx.fill()
                 ctx.globalAlpha = 1
+            } else if (p.kind === 'lamp') {
+                // #12827 finding 5: a night street lamp — dark post at the
+                // kerb, arm reaching over the road edge, lit head with the
+                // same Bayer-dithered halo grammar as the moon, and a faint
+                // pool of light on the asphalt. Rects + the cached halo
+                // sprite only; night palettes carry the keys, day never
+                // reaches this branch.
+                const [lx, ly, k] = proj(p.side * 59, p.dy)
+                const ph = 30 * k                                  // post height
+                const ax = lx - p.side * 5 * k                    // head x (over the road edge)
+                const hy = ly - ph                                // head y (post top)
+                // light pool under the head, on the ground
+                ctx.globalAlpha = 0.15; ctx.fillStyle = P.lampHead
+                ctx.fillRect(ax - 8 * k, ly - 1.2 * k, 16 * k, 2.4 * k)
+                ctx.globalAlpha = 0.1; ctx.fillRect(ax - 4 * k, ly - 0.8 * k, 8 * k, 1.6 * k)
+                ctx.globalAlpha = 1
+                // halo, then post and arm, then the lit head on top
+                const hr = 11 * k
+                ctx.drawImage(sunHalo(P.lampHead), ax - hr, hy - hr, hr * 2, hr * 2)
+                ctx.fillStyle = P.lampPost
+                ctx.fillRect(lx - 1 * k, hy, 2 * k, ph)            // post
+                ctx.fillRect(Math.min(lx, ax) - 1 * k, hy, 5 * k + 2 * k, 1.4 * k) // arm
+                ctx.fillRect(lx - 2.4 * k, ly - 1.2 * k, 4.8 * k, 1.2 * k)         // base
+                ctx.fillStyle = P.lampHead
+                ctx.fillRect(ax - 2 * k, hy - 1.4 * k, 4 * k, 2.6 * k)             // head
+                ctx.fillStyle = P.lampPost
+                ctx.fillRect(ax - 2.4 * k, hy + 1.2 * k, 4.8 * k, 0.8 * k)         // shield lip
             } else if (p.kind === 'crate') {
                 const [cx, cy, k] = proj(p.x, p.dy)
                 shadow(cx, cy + 1 * k, (p.w + 4) * k, 2.6 * k)
