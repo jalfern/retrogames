@@ -1,58 +1,92 @@
-# STATE — forge lane b (M3 Studio 2), session 2026-12-31, 3h box — #12953 deflake lands
+# STATE — forge lane a (M3 Studio 1), session 2026-12-31 → 01-01, 3h box
 
-**Rewritten 2026-12-31 by the warden-assigned #12953 session (CometDriftHD
-wall-side spin skirt gate: two pace-dependent contamination paths root-caused,
-both fixed, mutant re-proved RED).**
+**Rewritten 2027-01-01 by the slot-a session (SCOUT R-TYPE round 46, #12975;
+record-only PR #12985 merged as `e747831`).**
+
+## Deviation from the kick (documented on #12975 + the PR)
+- The lane kick named DOUBLE DRAGON, but slot d merged DD round 46 before
+  this session fired (stale picker answer; #10647 prevents double-scouting).
+  The warden's kick for this lane was SCOUT R-TYPE (#12975), and the on-disk
+  scout-log truth is RType round 45 — so this session scouted R-TYPE.
 
 ## What shipped this session
-- **PR #12981 merged as `7261990`** (via `scripts/forge-merge.sh`, main-ok
-  green; heist nightly red advisory ignored): `cometdrifthdcheck`'s wall-side
-  spin skirt gate (#12953 — 20.3px pass / 26.3px fail on the same tree, 82.8px
-  on the latest full check) is deterministic. Two root causes, both measured:
-  - **Node-side second re-projection** (the 20.3/26.3 coin-flip): the gate
-    re-projected the post-clamp camera through the kart hint; one narrow-vertex
-    band step (wallLat 300→294→274→256) turned the 20.3px skirt pin into
-    26.3px, depending on sampling phase.
-  - **Leaked autopilot** (the 82.8px): the census section's `setPlan(true)`
-    never gets cleared, and `st.plan` survives `setCourse`'s
-    `Object.assign(g, makeGame(0))` rebuild — the gate ran with the autopilot
-    driving. After the spin, the leaked `decide()` drove the seated COMET off
-    the seat (lat 298 → −212), paying drift chains (`link` → shake 2+2n) and
-    wall scrapes (`bump` → shake 7); shake is the only writer between the
-    clamp and the peak hold. Pace-dependent: fresh fast page exactly 20.0px,
-    loaded slow page 82.8–108.4px, `shakePeak` 6–8 on every window. Probes:
-    leak + 4× throttle → 12/12 contaminated, re-seat retries 0/6 converged
-    (`cullSeat` can't clear `st.plan`); no-leak + 4× throttle → quiet on
-    attempt 0, exactly 20.0px.
-- **Fixes**: game-side `wallPeak` peak-hold measured against the clamp's OWN
-  association (`nCam.i`, same normal frame), exposed via `fx()` — no second
-  re-projection anywhere, camera trajectory byte-identical (`7523b73`).
-  Check-side: gate clears the leak (`setPlan(false)`, correctly scoped — the
-  wall-band gate is the last section on that page), grades the first QUIET
-  window (`shakePeak === 0`, ≤6 re-seat/retry tries as the safety net for
-  rival `kartBump`), asserts the graded window ran quiet (`0373681`).
-- **Verification**: `cometdrifthdcheck` 929 pass / 6 fail — wall-band GREEN
-  (held peak exactly 20.0px, quiet on attempt 0, swing 474px; the 6 fails are
-  the pre-existing environmental set: bloom + GO! callouts, rule 3 — not
-  chased). `--mutate-cwall` RED as required: source pin FAIL + held worst
-  271.0px (clamp dead, raw orbit; mutation restored, tree clean).
-  `lint:hd`/`lint:mario`/`lint:fps`/`lint:ai` 0 errors; `npm run build` green.
-- **#12953** closed on merge; proof + DEPTH line commented on the issue.
+- **Record-only PR #12985 merged as `e747831`** (via `scripts/forge-merge.sh`):
+  SCOUT R-TYPE round 46 — played as a player, **found 0** player-visible gaps.
+  - `src/games/RType/README.md`: round-46 scout note atop Honest gaps (+44
+    lines, mirrors round 45's shape).
+  - `scripts/scout-log.json`: RType entry — `last` bumped, `found: 0`,
+    one-line note; `issues` untouched (found-0 rounds add none, per round 45).
+  - No game code touched; gates local-green: ciscope + run-checks selftests,
+    muteguardcheck 98/0, rostersync 81 seats, scoutcheck 43/0, ciyamlcheck,
+    shimcheck 15/0, build exit 0, rtypecheck 753/753.
 
-## Next queued work
-- **#12902 / #12901** (building, lane:games) — ICE CLIMBER CO-OP icicle
-  bundle: lane b's own half-built work (drafts #12928/#12902) — resume-before-
-  claim per LANES law; the natural next claim for lane b.
-- **#12945** (feedback) — CENTIPEDE polish pass (lane b filed earlier); a QA
-  lane's next job for that title.
-- **#12979** (squad goal, lane:games) — CONTRA arcade run beyond stage 1;
-  **#12982/#12975/#12969** scout rotations are other slots' claims.
-- Rung 5 (player bugs) is quiet: no open `feedback` bug without a QA label
-  besides the polish passes above.
+## What was played (five legs, zero pageerrors)
+- Desktop 1280x720, real keys: attract dwell + a 150 s organic run (56
+  samples, final 32,250) — #7982 teach-curve opening again (lives already 1
+  at s=4, →0 by s=9), a 1UP at s=71 crossing 20,000, two #7717 continues at
+  s=84/s=134 (the driver's weave keypress took the window), leg 1→2 at s=42
+  with portal/route 0 throughout (#8493's fork opened at the gate and expired
+  between sparse samples — main road, cabinet-faithful), the wing carrying
+  the dead seat to 32,250.
+- Fixture tour: all eight capsules (weapon/force/bit/double/speed/options/
+  half/missile) spawned and glanced legible + missile lane (msls 6, wave at
+  spd 2) + bomb spend.
+- Phone 390x844 + 844x390, trusted CDP touch: tap-to-start into play both
+  fits, ten chips boxed in play, hidden at attract by design, scores climbing
+  through the walk.
+- Touch proof: dpad-right hold moved the hull +100 px screen-relative on both
+  legs; FIRE touch dispatched the synthetic Space press/hold/release — the +1
+  volley per hold is #9087's law (press = one volley, hold drinks in silence
+  charging, release fires the charged round); a trusted 1.2 s keyboard hold
+  produced no stream either.
+- Music: silent at attract (#3018's law), playing in play (track rtype, ctx
+  running).
+
+## Five anomalies closed as design or harness (recorded so no round re-hunts)
+1. Chip-walk `bullets: 0` on every phone chip = driver field bug — probe
+   `bullets` is `gs.bullets.length`, ENEMY fire, zeroed by the walk's own
+   `setup({clearEnemies: true})`; player fire lives in `gs.shots`/`msls`, and
+   the portrait screenshot shows the stream in flight.
+2. Lives 0→3 twice = #7717's continue window taken by the weave keypress;
+   the 0→1 at s=71 is the 1UP threshold, not a respawn law.
+3. Leg 1→2 with portal/route 0 = #8493's fork expiring between sparse
+   samples — the main road was taken, cabinet-faithful.
+4. Attract silence = the audio-unlock artifact over #3018's law; play sings.
+5. FIRE hold +1 volley = #9087's press/volley/charge/release law, not a dead
+   button — synthetic keys seen dispatched; trusted-hold control proved holds
+   never stream by design.
+
+Also noted: round 45's phone legs were dead data (its driver report was a
+407-byte crash dump, `window.__rTest.state is not a function`) — round 46 is
+the title's first valid phone verification.
+
+## Driver lessons
+- A probe field is a claim, not a measurement: `bullets` reads enemy fire,
+  and a chip walk that zeroes enemies then reads `bullets` proves nothing
+  about player fire. Read the probe definition (index.jsx:958-1000) before
+  believing a zero.
+- "Hold produced no stream" is a law question, not a button question: #9087
+  made holds drink in silence on purpose. A trusted-keyboard control leg
+  separated pad-layer failure from design law in one run.
+- Attract silence needs the audio-unlock story before it reads as a gap:
+  probes fired before the first gesture see a suspended context; the music
+  probe after play-start is the honest leg.
+
+## Ruled out by play
+- Touch fire dead on phone: none — the pad dispatches the synthetic keys and
+  the game answers per #9087; both phone legs streamed through the walk.
+- Stuck game at lives 0: none — the wing (seat 2) continues the run and the
+  continue window refills on a taken press (#7717), both re-observed organic.
+
+## Resume path
+- Branch `forge/rt-scout46` merged and cleaned by forge-merge; lane detached
+  at origin/main; STATE wrap goes through `state/a-wrap` + statewrap.
+- Dev server: port 5173 stopped via `scripts/devstop.sh` at wrap.
+- Ladder at fire: rungs 1–5 verified dry; only `bug` #12953 building-held by
+  lane b. #12975 closes with the `shipped` label at wrap.
+- DEPTH: lane=a work=#12975 peak=85284 compactions=5
 
 ## Open questions
-- None filed this session. (Links only: #12697 lane:b — GRIND CITY ground
-  default, AWAITING Jon, default stands; #12841 lane:qa — Bubble Bobble
-  behaviors, AWAITING.)
-
-DEPTH: lane=b work=#12953 peak=82055 compactions=9
+- None filed this session. The open `waiting-jon` issues belong to other
+  lanes (#12841 Bubble Bobble, #12697/#12680 Grind City, #12546 QA Bubble
+  Bobble, #10078 Tidebell) — links only, nothing to fold.
