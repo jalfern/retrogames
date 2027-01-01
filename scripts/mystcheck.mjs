@@ -1242,6 +1242,43 @@ console.log('MYST — the other Ages’ ground (#838 item 1: beds and coasts, no
     'the terrain fields repeat the ground map (floor 8) so the ground wears grain at player scale')
 }
 
+console.log('MYST — the cage shaft answers its plate (scout round 42, #12986)')
+{
+  // The mechRoom mouth promised "watch the cage answer the shaft plate", and
+  // for forty-one rotations the mouth answered with a black void: the brass
+  // cage and the dark back-wall slab shared a centre, so the 0.1-thick cage
+  // rose INSIDE the 0.12-thick slab and never drew in front of it. The pin is
+  // the ordering law: the cage rides radially in front of the slab, its rise
+  // carries it into the mouth band and its sink out below — a re-collided
+  // cage (same centre, or behind the slab) goes red.
+  const sc = readFileSync('src/games/Myst/scene.js', 'utf8')
+  const ix = readFileSync('src/games/Myst/index.jsx', 'utf8')
+  const room = sc.match(/mechRoom\(g\) \{[\s\S]*?\n  \},/)
+  ok(!!room, 'mechRoom builds its world')
+  const at = (src, name) => {
+    const m = src.match(new RegExp(`const ${name} = mesh\\(.*?,\\s*(-?[\\d.]+),\\s*(-?[\\d.]+),\\s*(-?[\\d.]+),\\s*g\\)`))
+    return m ? { x: +m[1], y: +m[2], z: +m[3] } : null
+  }
+  const win = room && at(room[0], 'win')
+  const cage = room && at(room[0], 'wcage')
+  ok(!!win && !!cage, 'the shaft back wall and the cage are both placed')
+  const rise = ix.match(/case 'cageShaft': \{ const d = \(F\.mechCarDown \? m\.y0 : m\.y0 \+ ([\d.]+)\)/)
+  ok(!!rise, 'the lift animation carries the cage on the mechCarDown flag')
+  if (win && cage && rise) {
+    const rad = (p) => Math.hypot(p.x, p.z)
+    ok(rad(cage) + 0.15 < rad(win),
+      'the cage rides radially in front of the shaft back wall — a cage sharing the slab centre sits inside its volume and the rise never draws')
+    const RISE = +rise[1], CH = 0.9, WH = 1.1 // cage half-height, window half-height
+    const upB = cage.y + RISE - CH, upT = cage.y + RISE + CH, dnT = cage.y + CH
+    ok(upT > win.y - WH && upB < win.y + WH,
+      'the rise carries the cage into the mouth band — the plate\'s promise draws')
+    ok(dnT < win.y - WH,
+      'the sink carries the cage out below the mouth — the dark shaft stays dark between calls')
+    ok(/win\.userData\.mech = 'shaftBack'/.test(room[0]) && /wcage\.userData\.mech = 'cageShaft'/.test(room[0]),
+      'the back wall and the cage wear their mech markers so the lift and this law can find them')
+  }
+}
+
 console.log('MYST — the sea wears each Age (#838 item 2: per-Age water, swell, foam line)')
 {
   const SEA = 'src/games/Myst/sea.js'

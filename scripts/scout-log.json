@@ -231,9 +231,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-31T15:20:00Z",
+    "last": "2027-01-01T03:45:00Z",
     "found": 1,
-    "note": "Round 41 (#12855, slot b): played as a player on both form factors — desktop 1280x720 real mouse/keys: both attract taglines, the book act on real clicks (cover -> page -> dock), island legs, turn + WATCH, a full solve to the atrus ending with its visible restart prompt, Space-restart reopening the book; phone 390x844 real touch: tap-to-start, cover/page taps, the pad, dock spots. Zero pageerrors on every leg. Two adjudicated by-design, not gaps: the mouse hover cue is cursor-only by law (#10658 — the message band is display-only), and the expedition save is throttled so a reload resumes the visit, not the last beat (#7193). Found 1, built + shipped same session: the night skies wore hard white slabs AND the clouds never drew — texSky's star pass drew 1.6-3px fillRect squares on a 512px canvas and one texel on the 900-radius dome is ~0.7 degrees of sky, so every 'star' arrived on screen as a 10-30px slab of floating debris in the dusk bay (every player's first view) and the selenitic/mechanical/stoneship skies; underneath, puff() built its radial gradient around (x,y) but filled under translate(x,y) — a canvas gradient's coordinates live in user space at paint time — so every circle centred at (2x,2y) sampled the transparent stop and #6780's cumulus/cirrus never drew. Fixed: puff builds its gradient in local space after the transform (clouds render as designed) and stars are tiny soft radial blooms (<=2.8px canvas, mid-faint peak), same counts and positions (rng sequence untouched, #6780's law kept). Proof: standalone texSky('dusk'/'day'/'stoneship') renders before/after plus the in-game dusk-dock shot pair.",
+    "note": "Round 42 (#12986, slot e): played as a player on desktop 1280x720 mouse-first and phone 390x844 real touch - cold attract with the four live lenses, the Book of Myst act on real mouse clicks, a cursor-only island walk (sweep for the pointer cursor, click, follow: dock -> cliffPath on clicks alone), the mechRoom shaft-plate leg on a real click, fresh eyes on dock and beach; phone tap-to-start, book taps, press-cue language (held thumb labels, release commits) and the pad in view. Zero pageerrors on every leg. Found 1: the mechRoom cage shaft window was a black void - the brass cage and the dark back-wall slab shared a centre, so the 0.1-thick cage rose inside the 0.12-thick slab and never drew; BUILT same session: the cage rides 0.3 radially in front of the slab, down it hides under the floor, up it reads brass on dark when the plate calls it; proof = real-click crop pair + mystcheck's new [cage shaft] ordering-law section, proved red by re-colliding the cage. Not walked this round (recorded as owed): the Spectator panel leg and in-game panel operation on both form factors. Ruled out by play: the phone letterbox top band (#1211 law), the goto hook's stale caption (dev door), the pad row (in view). Second slot-e Myst round.",
     "issues": [
       "#10011",
       "#10012",
@@ -259,7 +259,8 @@
       "#11978",
       "#12619",
       "#12734",
-      "#12855"
+      "#12855",
+      "#12986"
     ]
   },
   "BigLoop": {
