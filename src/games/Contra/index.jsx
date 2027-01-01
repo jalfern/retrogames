@@ -16,7 +16,7 @@ import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedb
 import { initAutoRecord, askConsent, beginRun, endRun } from '../../utils/autoRecord'
 import { askVoiceConsent, acquireListenBadge } from '../../utils/voiceCapture'
 import { startSpeechListen, speechSupported } from '../../utils/speechListen'
-import { W, H, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, makeGame, step, autopilot, stateHash, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, vineTheta, vineTip, loopK, arcadeLoop, LOOP_FX, loopVoice, bedFor, liftStep, applyCall, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, contPhase, contBeat, hallAdd, hallRead, whoOk, namePhase, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_HOLD, BOARD_HOLD } from './sim.js'
+import { W, H, CFG, BRIDGE, PLATFORMS, JL_SHELVES, FALLS_LEDGES, makeGame, step, autopilot, stateHash, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, vineTheta, vineTip, loopK, arcadeLoop, LOOP_FX, loopVoice, bedFor, liftStep, applyCall, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, contPhase, contBeat, hallAdd, hallRead, whoOk, namePhase, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_HOLD, BOARD_HOLD } from './sim.js'
 import { parseCall, intentKey, intentLabel } from './voicecalls.js'
 import { drawBackground, drawFringe, drawGround, drawBridge, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawBastionStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, drawHullBackdrop, drawHullWorld, POP_T, seatTagState, outNotice } from './art.js'
 
@@ -881,6 +881,11 @@ export default function ContraGame () {
                 // before any entity stands on the deck
                 drawBridge(ctx, gs.cam, gs.tick, gs)
                 for (const pl of PLATFORMS) drawPlatform(ctx, pl)
+                // #13088 the stacked fight line — the rock shelves wear the
+                // gorge's own ledge art (moss lips, the lit top-left rim the
+                // moon law asks for); the walkways stay planks, the rock reads
+                // as terrain the hop can use.
+                for (const sh of JL_SHELVES) drawLedge(ctx, sh)
                 if (gs.depot && !gs.depot.dead) drawDepot(ctx, gs.depot, gs.tick)
                 drawGate(ctx)
                 // #3003 the HOLD post — a subtle gold tick on the ground marks

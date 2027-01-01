@@ -579,17 +579,27 @@ page errors.
   dotted trace) and the browser legs (the glint on the rider, none with the
   vines gone). Shots before/after in `docs/shots/issue-13065/`.
 
-- **OPEN — scout r2 (#13065): the jungle's fight line is one flat deck.** The
-  cabinet's stage-1 jungle stacks the fight: rock shelves at two or three
-  heights carry soldiers, prone gunners and turret nests above and below the
-  run line (reference clip `jungle-run-8way-fire`), so the 8-way aim and the
-  hop have upper ground to use from the first minute. Stage 1 here runs
-  everything on a single ground deck with sparse floating walkways — the
-  verticality exists (`PLATFORMS`) but nothing stands on it and no enemy ever
-  occupies the high ground. Scoped for the next squad pass: shelf geometry +
-  soldier/turret posts on it, re-proven against the 12-seed autopilot sweep.
-  Not the top gap this round — one ship per session, and the vine was the
-  gap a player's eye hit first.
+- **CLOSED by #13088 (geometry leg) — scout r2 (#13065): the jungle's fight
+  line is no longer one flat deck.** The cabinet's stage-1 jungle stacks the
+  fight: rock shelves at two or three heights carry soldiers, prone gunners and
+  turret nests above and below the run line (reference clip
+  `jungle-run-8way-fire`), so the 8-way aim and the hop have upper ground to
+  use from the first minute. `JL_SHELVES` now stairs the run off the ground —
+  four low shelves (y=164, rise 32) and four high shelves (y=140) paired one
+  hop apart (edge gap ≤55, jump apex ~48), in the gaps between the walkways,
+  over the ground turret (470), the barrel pair (980) and the runner (1400);
+  the bridge approach (1806+) stays #12992's single file. They wear the
+  gorge's own `drawLedge` art and join `JL_LEDGES`, so the seatStep ledge law
+  (jump through from below, land from above) covers them — the verticality is
+  landable, not scenery. Re-proven: the 12-seed autopilot sweep clears 12/12
+  (shelf-only, zero gs.r — the hash never feels the rock). The POSTS leg is
+  scoped to the density pass (#13088 items 2-3): every shelf-post placement
+  tried (4 gunners + 1 shelf turret; 4 gunners; 4 at the walkways' fire band;
+  2 gunners) breaks the sweep — each high shelf sits within 260px of a deck
+  turret (470/1050/1600), so any post on one overlaps its fire envelope and
+  the fixed autopilot policy finds no window to cross. Posts ship with the
+  retune that gives the autopilot the hop answer for the denser band; the
+  flat-deck gap itself is gone.
 
 - **CLOSED by #12015**: the eliminated seat finally speaks. Scout round 1
   (slot e) played desktop and phone and caught it live: when the shared pool

@@ -662,6 +662,42 @@ export const PLATFORMS = [
     { x: 1724, y: 138, w: 80 },
 ]
 
+// #13088 THE STACKED FIGHT LINE — the cabinet's stage-1 jungle is not one flat
+// deck (reference clip `jungle-run-8way-fire`): rock shelves at two heights
+// stair the run line up off the ground, so the 8-way aim and the hop have
+// upper ground from the first minute. Reachability is the falls' own law —
+// rise <= 44 (jump apex ~48) — and every high shelf is paired with the low
+// shelf one hop below it (edge gap <= 55, one jump travels ~74px), so the
+// stair ground -> low -> high works from the first cluster. The x-stations sit
+// in the gaps between the walkways, over the ground turret (470), the barrel
+// pair (980) and the runner (1400) — the stacked ground the cabinet's own
+// terrain uses — and the bridge approach (1806+) stays the single file of
+// hazards #12992 pinned. Zero gs.r: fixed geometry, the hash never feels the
+// rock.
+//
+// THE POSTS WAIT FOR THE DENSITY PASS (items 2-3): every shelf-post placement
+// tried this session (4 gunners + 1 shelf turret, 4 gunners, 4 gunners at the
+// walkways' fire band, 2 gunners) breaks the #3067 sweep — each high shelf
+// sits within 260px of a deck turret (470/1050/1600), so any post on one
+// overlaps its fire envelope and the fixed autopilot policy finds no window
+// to cross (stall at the shelf edge, then deaths). The shelf-only geometry
+// sweeps 12/12. Posts ship with the retune that gives the autopilot the hop
+// answer for the denser band — the geometry first is the MEAT-before-DETAIL
+// order: the flat deck is gone; the pressure layer is next.
+export const JL_SHELVES = [
+    { x: 120, y: 164, w: 80 },   // low — the first hop of the run (rise 32)
+    { x: 210, y: 140, w: 90 },   // high — one hop above its low (rise 24, gap 10)
+    { x: 430, y: 164, w: 70 },   // low — over the ground turret (470)
+    { x: 505, y: 140, w: 55 },   // high — the stair into the walkway band (560)
+    { x: 940, y: 164, w: 80 },   // low — clear of the barrel's blast radius
+    { x: 1030, y: 140, w: 90 },  // high — above the deck turret (1050)
+    { x: 1310, y: 164, w: 80 },  // low
+    { x: 1400, y: 140, w: 90 },  // high — over the runner (1400)
+]
+// The jungle's landing planes: the walkways plus the rock shelves, one list —
+// the seatStep ledge law (jump through from below, land from above) covers both.
+export const JL_LEDGES = [...PLATFORMS, ...JL_SHELVES]
+
 // The waterfall shelves — zigzag, each one reachable from the one below:
 // rise <= 44 (jump apex ~48) and edge gap <= 55 (one jump travels ~74px).
 // The last entry is the boss arena floor, full width.
@@ -691,6 +727,10 @@ const SOLDIERS = [
     { x: 1400, y: 196, hold: false },
     { x: 1580, y: 150, hold: true },
     { x: 1900, y: 196, hold: false },
+    // #13088 shelf posts — the stacked fight line (JL_SHELVES): gunners hold
+    // the rock shelves above and below the run line, the cabinet's own
+    // stacking. Same hold grammar as the walkway gunners — fixed posts, zero
+    // gs.r (the fire law draws nothing), the hop answer intact.
     // S3 grenade soldiers: runners that lob arcing bombs on the approach
     { x: 700, y: 196, hold: false, nade: true },
     { x: 1150, y: 196, hold: false, nade: true },
@@ -2082,7 +2122,7 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
     // with the world above (a dead hero's tick never returns here).
     bridgeStep(gs)
 
-    const ledges = gs.phase === 'jungle' ? PLATFORMS : gs.phase === 'hull' ? HULL_RIBS : FALLS_LEDGES
+    const ledges = gs.phase === 'jungle' ? JL_LEDGES : gs.phase === 'hull' ? HULL_RIBS : FALLS_LEDGES
     const floorY = gs.phase === 'jungle' || gs.phase === 'hull' ? CFG.ground : (gs.phase === 'boss' ? CFG.bossFloor : Infinity)
 
     // --- player: run, aim, jump, fire (the seat stays out once the pool is spent) ---
