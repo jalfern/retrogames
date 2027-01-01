@@ -628,8 +628,10 @@ const mkBoss = (seed = 7) => {
         gs.p.weapon = weapon
         gs.p2.out = true // the solo lineup law is the hero's gun alone; the co-op kill-cross is covered in the S4 section
         for (const s of gs.soldiers) s.dead = true
-        const a = { x: gs.p.x + 70, y: CFG.ground, hold: false, hp: 1, awake: true, t: 99999, walk: 0, walkDir: -1, dead: false, flash: 0, nade: false, throwT: 0 }
-        const b = { x: gs.p.x + 110, y: CFG.ground, hold: false, hp: 1, awake: true, t: 99999, walk: 0, walkDir: -1, dead: false, flash: 0, nade: false, throwT: 0 }
+        // lcd 1e9 disarms the #12995 leap for the probe — this law is about the
+        // gun's pierce, and a committing runner moves out of the flame's lane
+        const a = { x: gs.p.x + 70, y: CFG.ground, hold: false, hp: 1, awake: true, t: 99999, walk: 0, walkDir: -1, dead: false, flash: 0, nade: false, throwT: 0, lcd: 1e9 }
+        const b = { x: gs.p.x + 110, y: CFG.ground, hold: false, hp: 1, awake: true, t: 99999, walk: 0, walkDir: -1, dead: false, flash: 0, nade: false, throwT: 0, lcd: 1e9 }
         gs.soldiers.push(a, b)
         for (let i = 0; i < 80; i++) { step(gs, { b: i === 0 }); gs.ev.length = 0 }
         return (a.dead ? 1 : 0) + (b.dead ? 1 : 0)
@@ -2659,6 +2661,27 @@ if (MUTANT) {
             },
         },
         {
+            // #12995: the leap is the whole commitment. Blind the trigger and
+            // the runners go back to walking in — the cabinet's closing move
+            // becomes a rumour the player never meets.
+            name: 'leap-blind',
+            anchor: '} else if (!s.lc && tgt) {',
+            plant: '} else if (false && !s.lc && tgt) { /* MUTANT(leap-blind): the runners stopped committing */',
+            harm: (mod) => {
+                const gs = mod.makeGame(7)
+                gs.p.inv = 1e9
+                let saw = false
+                while (!gs.end && gs.tick < 20000) {
+                    mod.step(gs, mod.autopilot(gs))
+                    if (gs.soldiers.some((s) => s.lc > 0)) saw = true
+                    gs.ev.length = 0
+                }
+                return saw
+                    ? null
+                    : 'HARM NAMED: the whole run passed without one runner committing - the cabinet\'s closing leap was only paint'
+            },
+        },
+        {
             // #3067: geometry says the advancing seat meets the drop column at
             // −1 tick, so the deck stagger is what makes the drop fair. Strip
             // it and the landing itself is a guaranteed life tax.
@@ -4560,6 +4583,64 @@ r.check('#2894 the heat holds — capped loops 4 and 9 still clear 12/12 — the
             !before && g.phase === 'falls', `before=${before} phase=${g.phase}`)
         r.check('#3067 the arcade loop re-arms the boughs — frogmen march into every pass',
             jungleAgain && back.jlN === 0 && back.jlT >= CFG.jlFirst && back.jlT <= CFG.jlFirst + CFG.jlJit, `jlT=${back.jlT} jlN=${back.jlN}`)
+    }
+}
+
+// -------------------------- #12995 the runner's leap — the closing commitment (sim) ----
+// The cabinet's jungle infantry committed: a runner in the closing band
+// crouched (the telegraph), then leapt the seat in one fixed arc — never
+// steered, silent through the commit, rifle-tier purse on the deck (the
+// killSoldier chokepoint answers him as always). Runners only; the cadence
+// is the lob idiom — ((s.x*37)>>>3) % leapJit, / k — zero gs.r, so every
+// tuned stream keeps its exact shape with the leaps running.
+{
+    // The ceremony, watched off the probe: the seat stands in a runner's
+    // band, the cadence is forced short (the probe's own hand — the schedule
+    // itself is pinned by the twin below), and the law must run
+    // coil → arc → deck in order, on his own level, rifle silent throughout.
+    const ceremony = (seed) => {
+        const gs = makeGame(seed)
+        gs.p.inv = 1e9
+        gs.p2.out = true            // the wingman's brain shoots enemies — he would kill the probe before the commit (the probe found it)
+        const s = gs.soldiers.find((sd) => !sd.hold && !sd.nade && sd.x < 800)
+        gs.p.x = s.x - 130          // the closing band (leapMin..leapMax)
+        let armed = false
+        const seen = { coil: -1, air: -1, land: -1, y0: s.y, lowY: s.y, efireInArc: 0 }
+        for (let i = 0; i < 1200 && !gs.end; i++) {
+            if (!armed && s.awake) { s.lcd = 20; s.t = -50; armed = true }   // force the cadence; a missing gate would fire NOW
+            const efire0 = gs.ev.filter((e) => e.type === 'efire').length
+            step(gs, {})
+            if (s.lc > 0) seen.efireInArc += gs.ev.filter((e) => e.type === 'efire').length - efire0
+            if (s.lc === 1 && seen.coil < 0) seen.coil = gs.tick
+            if (s.lc === 2) { if (seen.air < 0) seen.air = gs.tick; if (s.y < seen.lowY) seen.lowY = s.y }
+            if (seen.air > 0 && s.lc === 0 && seen.land < 0) seen.land = gs.tick
+            gs.ev.length = 0
+            if (seen.land > 0) break
+        }
+        return { seen, y: s.y, dead: s.dead }
+    }
+    const c7 = ceremony(7)
+    r.check('#12995 the ceremony runs in order — coil, then the committed arc, then the deck',
+        c7.seen.coil > 0 && c7.seen.air === c7.seen.coil + CFG.leapCoil && c7.seen.land > c7.seen.air && !c7.dead,
+        JSON.stringify(c7.seen))
+    r.check('#12995 the arc leaves the deck and returns to it — his own level, the commit law',
+        c7.seen.lowY < c7.seen.y0 - 20 && Math.abs(c7.y - c7.seen.y0) < 1, `low=${c7.seen.lowY} y0=${c7.seen.y0} y=${c7.y}`)
+    r.check('#12995 the commit is silent — no round from a man in coil or arc (the lob-hall shape)',
+        c7.seen.efireInArc === 0, `efire during lc = ${c7.seen.efireInArc}`)
+    const c7b = ceremony(7)
+    r.check('#12995 same seed, same commitment — the leap is x-keyed arithmetic, zero gs.r',
+        JSON.stringify(c7.seen) === JSON.stringify(c7b.seen), JSON.stringify(c7b.seen))
+
+    // Hash surface: the leap rides stateHash — identical replays stay
+    // identical across a full honest drive (the #3067 twin law, the lane's).
+    {
+        const drive = (seed) => {
+            const g = makeGame(seed); g.p.inv = 1e9
+            while (!g.end && g.tick < 6000) { step(g, autopilot(g)); g.ev.length = 0 }
+            return g
+        }
+        r.check('#12995 two identical runs hash identical — the leap lane is deterministic',
+            stateHash(drive(7)) === stateHash(drive(7)))
     }
 }
 

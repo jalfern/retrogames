@@ -1107,6 +1107,17 @@ export function drawSoldier (ctx, s, _tick, loop = 1) {
     // #3064 the cut man tumbles as he falls — presentation off the walk clock
     // (the #3035 rollT class), exactly one spin per arc second, direction his.
     if (s.rap === 3) { ctx.translate(0, -14); ctx.rotate(Math.min(Math.PI * 2, s.walk * 0.11) * (dir >= 0 ? 1 : -1)); ctx.translate(0, 14) }
+    // #12995 the runner's leap rides the same transform-before-draw idiom as
+    // the bough drop: the coil squash with the glint-blink telegraph, then the
+    // committed arc leaning his way — zero new art kit, one shared body.
+    if (s.lc === 1) {
+        ctx.scale(1, 0.68)
+        if (s.lcT % 4 < 2) { ctx.fillStyle = '#ffffff'; ctx.fillRect(-1 + dir, -31, 2, 2) }
+    } else if (s.lc === 2) {
+        ctx.translate(0, -14)
+        ctx.rotate((s.lvxa >= 0 ? 1 : -1) * 0.5)
+        ctx.translate(0, 14)
+    }
     const moving = !s.hold
     const f = moving ? Math.floor(s.walk / 5) % 3 : 0
     ctx.fillStyle = C.uniDark
