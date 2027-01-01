@@ -440,6 +440,22 @@ function buildBackground() {
 
     paintFloor(g)
 
+    // Firelight lands on the floor it lights (#13069 rung-7 pass): the wall's
+    // pools stopped at the masonry, so the walked band — the surface the eye
+    // lives on for the whole run — read as a void slab under a lit wall, the
+    // darkest mass in the frame directly under its two brightest points. The
+    // torches' own light now falls on the slabs: a warm core riding the lit
+    // lip, falloff across the first course and the lip's chips. A wash over
+    // the floor's own law, never a recolor — sunk tones stay sunk.
+    for (const tx of [30, 226]) {
+        const pool = g.createRadialGradient(tx, GROUND_Y + 2, 2, tx, GROUND_Y + 5, 30)
+        pool.addColorStop(0, 'rgba(248,168,0,0.20)')
+        pool.addColorStop(0.55, 'rgba(248,140,0,0.09)')
+        pool.addColorStop(1, 'rgba(248,140,0,0)')
+        g.fillStyle = pool
+        g.fillRect(tx - 30, GROUND_Y - 4, 60, 40)
+    }
+
     // the one-way ledge — corbelled stone shelf, weathered in the keep's own
     // language (#10088): the flat bands read as a dropped grey bar beside the
     // wall's chips and the floor's worn lip (ART.md bar 3 — texture, not flat
