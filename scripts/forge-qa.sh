@@ -377,6 +377,9 @@ save_checkpoint() {
 # swapped that proof for a one-line stub, and the lane's own wrap comments then
 # read as a live session for up to 90 min (2026-12-28..31).
 ln -sf "$LOG" "$LAST_LINK"
+# #13036: a new session invalidates the previous session's done-proof — the
+# marker must never read as THIS session's wrap (see forge.sh's twin).
+rm -f "$LOG_DIR/sessiondone-$NODE"
 
 if (( FG )); then
     echo "$(date): FOREGROUND $NODE session pid=$$ log=$LOG cap=${CAP_MIN}m" >> "$LOG"
@@ -388,6 +391,11 @@ if (( FG )); then
         && echo "$(date): fire lock <- pid $OC (#11742)" >> "$LOG"
     ( sleep $(( CAP_MIN * 60 )); kill -0 $OC 2>/dev/null || exit 0
       echo "$(date): HARD CAP ${CAP_MIN}m: saving, then stopping the session" >> "$LOG"
+      # #13036: the cap ends the lane by decree — stamp the done-marker so the
+      # warden's kick path reads the exit tail as a provable death (the kill
+      # exits nonzero anyway; the stamp makes the decree explicit). Fail-open.
+      printf '%s %s\n' "$(date +%s)" "$NODE" > "$LOG_DIR/sessiondone-$NODE.tmp" \
+          && mv -f "$LOG_DIR/sessiondone-$NODE.tmp" "$LOG_DIR/sessiondone-$NODE"
       save_checkpoint; kill $OC ) &
     WD=$!
     wait $OC; STATUS=$?

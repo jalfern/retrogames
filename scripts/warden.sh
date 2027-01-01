@@ -261,6 +261,22 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
     SLV="$LOG_DIR/slotlive.mjs"
     git -C "$REPO" show origin/main:scripts/lib/slotlive.mjs > "$SLV" 2>/dev/null \
         || cp "$REPO/scripts/lib/slotlive.mjs" "$SLV" 2>/dev/null || true
+    # ---- 1d''. SESSION LIVENESS (#12105/#13036) -------------------------------
+    # The two libs the kick path consults when a lane's `session exit=` tail
+    # reads "done" but the session may have outlived its client: sessionlive.mjs
+    # is the opencode-store witness (#12105 — mid-turn / pending-job /
+    # recent-activity, the identity = the lane's prompt marker + the fire
+    # lock's epoch), sessiondone.mjs is the session's own end-stamp verdict
+    # (#13036 — a clean exit=0 with no stamp is DETACHED, not dead). Both are
+    # materialised from origin/main like every other lib (the warden fetches
+    # once per tick, so the copies are fresh even when a checkout lags); a
+    # missing lib is no witness — fail-open to the pre-fix behaviour.
+    SLKW="$LOG_DIR/sessionlive.mjs"
+    git -C "$REPO" show origin/main:scripts/lib/sessionlive.mjs > "$SLKW" 2>/dev/null \
+        || cp "$REPO/scripts/lib/sessionlive.mjs" "$SLKW" 2>/dev/null || true
+    SDN="$LOG_DIR/sessiondone.mjs"
+    git -C "$REPO" show origin/main:scripts/lib/sessiondone.mjs > "$SDN" 2>/dev/null \
+        || cp "$REPO/scripts/lib/sessiondone.mjs" "$SDN" 2>/dev/null || true
     # ---- 1d'. FIRE LOCK (#11742) ---------------------------------------------
     # The launcher's own PID record — the layer a pattern match cannot miss.
     # 2026-12-27 QA-mini double-fired: fire A was alive and had checkpointed
@@ -324,9 +340,13 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
     DEVSTOP="$LOG_DIR/devstop.sh"
     git -C "$REPO" show origin/main:scripts/devstop.sh > "$DEVSTOP" 2>/dev/null \
         || cp "$REPO/scripts/devstop.sh" "$DEVSTOP" 2>/dev/null || true
-    orphan_driven() {  # $1 = port, $2 = session pgrep pattern, $3 = session log
+    orphan_driven() {  # $1 = port, $2 = session pgrep pattern, $3 = session log,
+                       # $4 = lane id — its #13036 done-marker namespace: the
+                       # exit tail is provable death only when the session
+                       # proved its end (marker) or died (exit≠0); a detached
+                       # client's server is NOT an orphan (lanebusy HOLDs).
         [[ -s "$LBJ" ]] || return 1
-        [[ "$(node "$LBJ" --port "$1" --cap 5400 --dead-pat "$2" --dead-log "$3" 2>/dev/null | tail -1)" == ZOMBIE* ]]
+        [[ "$(node "$LBJ" --port "$1" --cap 5400 --dead-pat "$2" --dead-log "$3" --done-marker "$LOG_DIR/sessiondone-$4" 2>/dev/null | tail -1)" == ZOMBIE* ]]
     }
     orphan_stop() {  # $1 = port, $2 = log prefix — best effort; the kick proceeds
         if [[ -s "$DEVSTOP" ]]; then
@@ -499,10 +519,12 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         done
         GH_COMMENTS=""
     }
-    slot_exited() {   # $1 = the lane's session log — provable death of its LAST
-                      # session? The launcher's `session exit=N` tail line
-                      # (slotlive.mjs matches it in the last 200 chars — same
-                      # window here) decides at ANY age: forge.sh/forge-qa.sh
+    slot_exited() {   # $1 = the lane's session log — does it end with the
+                      # launcher's `session exit=N` tail? The tail is the
+                      # CLIENT's death, not the session's (#13036): what it
+                      # PROVES is decided by the session witnesses below (the
+                      # store, then the session's own end-stamp). The tail
+                      # decides at ANY age: forge.sh/forge-qa.sh
                       # ln -sf this SYMLINK at every session start, so a newer
                       # session would have moved the link — an exit tail on
                       # the resolved target therefore proves no newer launcher
@@ -515,23 +537,83 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         r="${f:A}"
         tail -c 200 "$r" | grep -qE 'session exit=[0-9]'
     }
+    # ---- #12105/#13036: the SESSION witnesses behind an exit tail ------------
+    session_store_live() {  # $1 = lane id — is the lane's LAST session alive
+                            # past its client, per the opencode store? The fire
+                            # lock names the fire (<pid> <epoch>); the store
+                            # row is identified by the lane's prompt marker +
+                            # that epoch — the same identity the launchers gate
+                            # on at fire time (#12105). Evidence rides in
+                            # $SESSION_STORE_SEES so the skip-kick log says
+                            # what the witness saw (#8724's law).
+        SESSION_STORE_SEES=""
+        [[ -s "$SLKW" ]] || return 1   # no lib = no witness, fail-open
+        local fp="" mark=""
+        if [[ -f "$LOG_DIR/fire-$1.pid" ]]; then
+            fp=$(awk '{print $2}' "$LOG_DIR/fire-$1.pid" 2>/dev/null)
+            mark="THE FORGE on slot $1."
+        elif [[ -f "$LOG_DIR/fire-qa-$1.pid" ]]; then
+            fp=$(awk '{print $2}' "$LOG_DIR/fire-qa-$1.pid" 2>/dev/null)
+            mark="QA MASTER on node $1."
+        fi
+        [[ -n "$fp" ]] || return 1     # no lock = no fire identity = no query
+        SESSION_STORE_SEES="$(node "$SLKW" --marker "$mark" --epoch "$fp" 2>/dev/null | tail -1)"
+        [[ "$SESSION_STORE_SEES" == LIVE* ]]
+    }
+    session_done() {  # $1 = lane id, $2 = its session log — did the SESSION
+                      # prove its own end? The done-marker (#13036): the wrap
+                      # tools / cap paths stamp it, the launchers delete it at
+                      # fire time, so a marker that exists belongs to the fire
+                      # the lock names. exit≠0 is done without a marker (a
+                      # forced kill is recovery, #3419). Evidence in
+                      # $SESSIONDONE_SEES. Missing lib = fail-open to done (the
+                      # pre-#13036 override: the exit tail alone decides).
+        SESSIONDONE_SEES=""
+        [[ -s "$SDN" ]] || return 0
+        SESSIONDONE_SEES="$(node "$SDN" done --log "${2:-}" --marker "$LOG_DIR/sessiondone-$1" 2>/dev/null | tail -1)"
+        [[ "$SESSIONDONE_SEES" == DONE* ]]
+    }
     gh_lane_live() {  # $1 = lane id (a|b|c|d|studio|mini|mini2|gpu3090|builder),
-                      # $2 = its session log (provable-death override). Exit 0 =
-                      # ALIVE by the record: do not kick. Exit 2 = the record
-                      # itself was UNREADABLE (the windowed fetch died) — still
-                      # closed (truthy at every call site), but distinguishable,
-                      # so the log never claims a comment that may not exist
-                      # (#7499: on 2026-12-14 a dead resolver made every lane
-                      # read as "posted a fresh namespace comment" for hours).
+                      # $2 = its session log. Exit 0 = ALIVE: do not kick.
+                      # Exit 2 = the record itself was UNREADABLE (the windowed
+                      # fetch died) — still closed (truthy at every call site),
+                      # but distinguishable, so the log never claims a comment
+                      # that may not exist (#7499: on 2026-12-14 a dead
+                      # resolver made every lane read as "posted a fresh
+                      # namespace comment" for hours).
                       # Exit 1 = quiet or provably finished.
+                      #
+                      # #13036: the exit tail is the CLIENT's death, not the
+                      # session's — `opencode run` exits 0 when the turn ends
+                      # with a background command pending and the daemon
+                      # session lives on (three slot-c fires in one day, at
+                      # least two LIVE SIMULTANEOUSLY, 2026-12-31). Behind the
+                      # tail the kick path now asks the SESSION: the store
+                      # witness (#12105) first, then the session's own
+                      # end-stamp (#13036); only a store-quiet, unstamped
+                      # exit=0 falls through to the comment record — fire #2/#3
+                      # both had fresh checkpoints to read. A store-quiet,
+                      # STAMPED (or nonzero) exit stays a provable finish:
+                      # kickable immediately, never taxed (#3419's law — the
+                      # record is not even fetched). The witness that answered
+                      # rides in $GH_WHO so every call site's skip log names it.
+        GH_WHO=""
         [[ -s "$LANEL" ]] || return 1
-        slot_exited "${2:-}" && return 1
+        if slot_exited "${2:-}"; then
+            if session_store_live "$1"; then
+                GH_WHO="session alive past its client — store witness: $SESSION_STORE_SEES (#12105/#13036)"
+                return 0
+            fi
+            session_done "$1" "${2:-}" && return 1
+        fi
         gh_comments
         [[ -n "$GH_COMMENTS" ]] || return 2
         local v
         v=$(print -r -- "$GH_COMMENTS" | node "$LANEL" --lane "$1" 2>/dev/null | tail -1)
         case "$v" in
-            LIVE*|INCONCLUSIVE*|FAIL*) return 0 ;;
+            LIVE*|INCONCLUSIVE*|FAIL*)
+                GH_WHO="lane posted a fresh namespace comment beyond pgrep/port (#1782)"
+                return 0 ;;
         esac
         return 1
     }
@@ -1055,7 +1137,7 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         # with `session exit=` + the server predates the death — then the
         # listener is an orphan: stop it and kick, don't wait for the cap.
         if lane_driven "$dev"; then
-            if ! orphan_driven "$dev" "$spat" "$slog"; then
+            if ! orphan_driven "$dev" "$spat" "$slog" "$s"; then
                 log "#$n: slot $s skip-kick — dev :$dev driven by a live session (invisible to pgrep?)"
                 ACTIONS+=("lane-busy:$s")
                 return 0
@@ -1077,9 +1159,11 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         # session, #6338's shape), including on the target issue itself:
         # forge-claim.sh's own "already yours: resume it" rule for a same-slot
         # holder must never be contradicted by the kick below it (#3110's
-        # shape — two drivers by design). A log ending `session exit=`
-        # outranks the record: a finished lane is kickable immediately, never
-        # taxed (#3419's law).
+        # shape — two drivers by design). A log ending `session exit=` opens
+        # the SESSION witnesses first (#13036: the tail is the client's death,
+        # not the session's — store, then the end-stamp); a provable finish
+        # (stamped, or nonzero exit) still outranks the record outright: a
+        # finished lane is kickable immediately, never taxed (#3419's law).
         gh_lane_live "$s" "$slog"; local GHLRC=$?
         if (( GHLRC != 1 )); then
             # #7499: rc 2 = the record was UNREADABLE (gh fetch died) — still
@@ -1089,7 +1173,7 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
             if (( GHLRC == 2 )); then
                 log "#$n: slot $s skip-kick — lane record UNREADABLE (gh fetch failed), failing closed (#1782/#7499)"
             else
-                log "#$n: slot $s skip-kick — lane posted a fresh namespace comment beyond pgrep/port (#1782)"
+                log "#$n: slot $s skip-kick — ${GH_WHO:-lane posted a fresh namespace comment beyond pgrep/port (#1782)}"
             fi
             ACTIONS+=("lane-gh-live:$s")
             return 0
@@ -1371,7 +1455,7 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
                 if (( NDRC == 2 )); then
                     log "never-dry: slot $nd_slot skip-kick — lane record UNREADABLE (gh fetch failed), failing closed (#1782/#7499)"
                 else
-                    log "never-dry: slot $nd_slot skip-kick — lane posted a fresh namespace comment (#1782)"
+                    log "never-dry: slot $nd_slot skip-kick — ${GH_WHO:-lane posted a fresh namespace comment (#1782)}"
                 fi
                 ACTIONS+=("lane-gh-live:$nd_slot")
                 continue
@@ -1557,7 +1641,7 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         qa_log="$LOG_DIR/last-qa${node:+-${node}}.log"
         [[ "$node" == mini ]] && qa_log="$LOG_DIR/last-qa.log"
         if [[ -n "$dev" ]] && lane_driven "$dev"; then
-            if ! orphan_driven "$dev" "opencode run.*QA MASTER on node $node\\." "$qa_log"; then
+            if ! orphan_driven "$dev" "opencode run.*QA MASTER on node $node\\." "$qa_log" "$node"; then
                 log "QA $node skip-kick — dev :$dev driven by a live session (invisible to pgrep?)"
                 ACTIONS+=("lane-busy:qa-$node")
                 continue
@@ -1581,7 +1665,8 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         # #1782: the comment record is the witness that survives every
         # launcher — a fresh QA (<node>): namespace comment means the node's
         # session is alive even when pgrep/port/slot_live are all dark
-        # (#1955's shape). A log ending `session exit=` outranks it: a
+        # (#1955's shape). A log ending `session exit=` opens the session
+        # witnesses first (#13036); a provable finish still outranks it: a
         # finished QA lane is kickable immediately.
         gh_lane_live "$node" "$qa_log"; local QARC=$?
         if (( QARC != 1 )); then
@@ -1590,7 +1675,7 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
             if (( QARC == 2 )); then
                 log "QA $node skip-kick — lane record UNREADABLE (gh fetch failed), failing closed (#1782/#7499)"
             else
-                log "QA $node skip-kick — lane posted a fresh namespace comment beyond pgrep/port (#1782)"
+                log "QA $node skip-kick — ${GH_WHO:-lane posted a fresh namespace comment beyond pgrep/port (#1782)}"
             fi
             ACTIONS+=("lane-gh-live:qa-$node")
             continue

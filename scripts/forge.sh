@@ -454,6 +454,11 @@ git -C "$REPO" show origin/main:scripts/lib/capwatch.mjs > "$CAPWATCH" 2>/dev/nu
 # swapped that proof for a one-line stub, and the lane's own wrap comments then
 # read as a live session for up to 90 min (2026-12-28..31).
 ln -sf "$LOG" "$LAST_LINK"
+# #13036: a new session invalidates the previous session's done-proof — the
+# marker must never read as THIS session's wrap. The warden's kick path reads
+# an exit=0 tail without a marker as "client detached, session may live on"
+# and asks the session witnesses before refiring.
+rm -f "$LOG_DIR/sessiondone-$SLOT"
 
 if (( FG )); then
     echo "$(date): FOREGROUND session pid=$$ log=$LOG slot=$SLOT cap=${CAP_MIN}m" >> "$LOG"

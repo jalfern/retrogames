@@ -14,6 +14,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { parkReport, readReport, PARK_DIR } from './lib/statepark.mjs'
+import { stampDone } from './lib/sessiondone.mjs'
 
 const [cmd, arg] = process.argv.slice(2)
 const parkDir = process.env.STATEPARK_DIR || PARK_DIR
@@ -29,6 +30,9 @@ if (cmd === 'park') {
     try { content = readFileSync('STATE.md', 'utf8') } catch { content = '' }
     if (!content.trim()) { console.log('NO-CONTENT'); process.exit(0) }
     const written = parkReport({ content, slot, parkDir })
+    // #13036: the slot handoff parked — stamp the lane's done-marker (the
+    // warden's proof the session ended). Fail-open.
+    stampDone(slot)
     console.log(`PARKED ${written.join(' ')}`)
 } else if (cmd === 'read') {
     const { report } = readReport({ parkDir, headContent: headState() })

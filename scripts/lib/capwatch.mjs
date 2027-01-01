@@ -222,6 +222,14 @@ for (;;) {
         log(`HARD CAP ${capMin}m: saving, then stopping the session`)
         const saved = saveWorktree()
         releaseClaim(saved)
+        // #13036: the cap ENDS the lane by decree — stamp the done-marker so
+        // the warden's kick path reads the exit tail as provable death (the
+        // kill exits nonzero anyway; the stamp makes the decree explicit and
+        // covers an ambiguous client exit). Fail-open: never blocks the cap.
+        try {
+            const dir = logPath && logPath.includes('/') ? logPath.slice(0, logPath.lastIndexOf('/')) : '/tmp/forge'
+            writeFileSync(join(dir, `sessiondone-${slot}`), `${Math.floor(Date.now() / 1000)} ${slot}\n`)
+        } catch { /* the stamp never blocks the cap */ }
         try { process.kill(pid) } catch { /* already gone */ }
         log(`HARD CAP: session ${pid} stopped`)
         clearWarn()

@@ -32,6 +32,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { stampDone } from './lib/sessiondone.mjs';
 
 // Lanes pipe every output (| head, outcap); a closed reader must not crash us.
 process.stdout.on('error', (e) => { if (e.code === 'EPIPE') process.exit(0); throw e; });
@@ -177,6 +178,11 @@ if (mode === 'session' || mode === 'record') {
       messages: d.messages,
     };
     appendFileSync(LOG, `${JSON.stringify(rec)}\n`);
+    // #13036: the wrap's depth step ran — stamp the lane's done-marker so the
+    // warden's kick path reads the session's exit tail as a provable death
+    // even when this is the only wrap tool that runs. Fail-open: a failed
+    // stamp never blocks the wrap.
+    stampDone(lane);
     process.stdout.write(`${line}\nrecorded to ${LOG}\n`);
   }
 }
