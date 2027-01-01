@@ -25,6 +25,7 @@ import {
     SPELLS, GEAR, CLASSES, living, knownSpells, CREATE_CLASSES, DEFAULT_ROSTER,
 } from '../src/games/BardsTale/sim.js'
 import { FLOORS, genFloor } from '../src/games/BardsTale/dungeons.js'
+import { drawDungeon } from '../src/games/BardsTale/art.js'
 import { nextAction, playOut } from '../src/games/BardsTale/solver.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -396,6 +397,64 @@ section('READABILITY OVERLAY (#423 item 5b)')
     const mm = art.slice(art.indexOf('export function drawMinimap'))
     ok(!/rgba\(0,\s*0,\s*0,\s*0\.55\)/.test(mm), 'minimap is a black box over the corridor (use a translucent tinted fill)')
     ok(/strokeRect/.test(mm), 'minimap has no themed border (draw a frame so it reads as HUD chrome)')
+}
+
+section('POINT-BLANK MASONRY (#12968 gap 2)')
+{
+    // A point-blank square face fills the frame — the corridor's signature
+    // view. If it reads as one flat plane the game loses its look. Stub the
+    // ctx, draw the exact frame a player sees standing against a wall, and
+    // measure the tone spread between the bricks sharing a course: a flat
+    // fill keeps every brick in a course within a few RGB units, hand-laid
+    // stone does not. Fails on the old single-jitter treatment, passes on
+    // carved courses with a widened spread.
+    const rects = []
+    const grad = { addColorStop() {} }
+    const ctx = {
+        fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1,
+        createLinearGradient: () => grad, createRadialGradient: () => grad,
+        fillRect: (x, y, w, h) => rects.push({ x, y, w, h, css: ctx.fillStyle }),
+        beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+    }
+    const st = makeRun()
+    enterFloor(st, 0)
+    const m = st.map
+    const size = m.size || m.w
+    // stand one cell from a wall, facing it square (dir 0 = east), open behind
+    let spot = null
+    for (let y = 0; y < size && !spot; y++) {
+        for (let x = 1; x < size - 1; x++) {
+            if (!m.wall(x, y) && m.wall(x + 1, y) && !m.wall(x - 1, y)) { spot = [x, y]; break }
+        }
+    }
+    ok(!!spot, 'floor 1 has no point-blank wall cell to draw against')
+    if (spot) {
+        st.x = spot[0]; st.y = spot[1]; st.dir = 0
+        drawDungeon(ctx, st, 1000)
+        const lum = (css) => {
+            const mm = /rgb\((\d+),(\d+),(\d+)\)/.exec(css)
+            return mm ? (0.299 * +mm[1] + 0.587 * +mm[2] + 0.114 * +mm[3]) / 255 : -1
+        }
+        // brick flats: the 3px column fills of a course (joint rects are 1-2px
+        // wide, carved edges 1px tall, gradients course-tall) — bucketed by row
+        const byRow = new Map()
+        for (const r of rects) {
+            if (r.w !== 3 || r.h < 8 || r.h > 45) continue
+            const l = lum(r.css)
+            if (l < 0) continue
+            const key = Math.round(r.y)
+            if (!byRow.has(key)) byRow.set(key, [])
+            byRow.get(key).push(l)
+        }
+        let spread = 0
+        for (const ls of byRow.values()) {
+            if (ls.length < 4) continue
+            spread = Math.max(spread, Math.max(...ls) - Math.min(...ls))
+        }
+        // measured: the old single-jitter treatment puts same-course bricks
+        // within ~3% luminance; the carved near-face treatment spreads ~7%.
+        ok(spread >= 0.05, `point-blank wall reads flat: same-course tone spread ${(spread * 100).toFixed(1)}% < 5% — widen the per-brick tint / carved edges (#12968 gap 2)`)
+    }
 }
 
 console.log(`\n\x1b[1m${fails.length ? 'FAIL' : 'PASS'}\x1b[0m  ${pass}/${pass + fails.length}`)
