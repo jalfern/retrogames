@@ -473,6 +473,11 @@ section('THE CEILING ANSWERS (#12901: falling icicles — deep-gap bundle item 1
     // the body lives, the spike takes the floor, no life is spent.
     const g = sim.makeGame(buildLevel(1))
     for (const e of g.beasts) e.stun = 1e9
+    // …and the swooper, same isolation as the band: the exit walk steps WEST,
+    // straight through the nitpicker patrol (max x 5.2, reach ~5.95). The two
+    // laws are proven apart — the dive in its own section, the composed world
+    // by the planner gate below — so this block proves the spike alone.
+    g.nitpickers.length = 0
     const c = g.climbers[0]
     c.x = 5.2; c.y = 32; c.grounded = true
     let told = false, out = false
