@@ -496,6 +496,21 @@ export function buildGround(pal = PALETTE) {
     band(P.apronShade, ROAD_R + 16)
     band(P.apronMid, ROAD_R + 12)
     band(P.apron, ROAD_R + 7)
+    // #13143: the apron keeps its grain. The opaque strokes above wipe the
+    // desert floor's speckle off the one band the camera stares at for a whole
+    // lap, leaving card-stock tan (the palette promises "grain and scattered
+    // pebbles" here). Re-stamp it in world space at the road fleck's texel
+    // law — mid grain over the lit sand, a pebble every fifth, BOTH shoulders —
+    // so the shoulder reads as sand at play scale, not as printed stock.
+    for (let i = 0; i < TRACK.N * 7; i++) {
+        const q = TRACK.pts[i % TRACK.N]
+        const h1 = crackHash(i * 29 + 13); const h2 = crackHash(i * 31 + 6)
+        const lat = (ROAD_R + 3 + h1 * 14) * (i % 2 ? 1 : -1)
+        const px = q.x + Math.cos(q.a + Math.PI / 2) * lat + (h2 - 0.5) * 10
+        const py = q.y + Math.sin(q.a + Math.PI / 2) * lat + (h2 - 0.5) * 10
+        if (i % 5 === 4) { x.fillStyle = P.pebble; x.fillRect(px, py, 4, 3) }
+        else { x.fillStyle = P.grain; x.fillRect(px, py, 3, 3) }
+    }
     // #502 item 4: the banking cue — the outside rim goes dark through the
     // banked sweepers (tall wall, long shadow), straights stay lit rim-to-rim
     x.fillStyle = 'rgba(28, 14, 8, 0.5)'
