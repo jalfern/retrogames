@@ -95,25 +95,35 @@ export const RULES = {
     // One printed line — the wall's fit law (layout.js) is the reason the
     // text stays short: day 7 is the deepest wall the booth is allowed.
     PORTRAIT: { text: 'THE PHOTO MUST MATCH THE FACE.', reads: 'passport.photo + entrant face' },
+    // SCOUT ROUND 3 (#13260): the desk never changed — passport and ID card
+    // across the whole week while the original's documents multiply as the
+    // week bites. The ENTRY PERMIT is the first new paper: entrants from
+    // VESKOLE must carry one, it must name their own country, and it must
+    // not be void. The violators are the guilty (breakRule), so they slide
+    // money like every other trap (#11375).
+    PERMIT: { text: 'ENTRY FROM VESKOLE NEEDS A PERMIT — ITS COUNTRY MUST MATCH, UNVOID.', reads: 'passport.country + permit' },
 }
 
 // the rulebook grows one line a day; day 7 is the full sheet. PORTRAIT
 // (#1938) rides from day 1: the +1-per-day growth law leaves no free slot
 // (day 6 wakes IDREQ, day 7 CURFEW), and unlike the paper laws the photo
 // check needs no teaching — the two faces sit side by side on the wall.
+// SCOUT ROUND 3 (#13260): the PERMIT wakes day 5 — the desk gains its third
+// paper mid-week, the original's shape — and the finale morning wakes the
+// paperwork and the curfew together (the state tightens twice at once).
 const DAY_RULES_BASE = ['PASSPORT', 'ALLOWED', 'PORTRAIT']
 export const DAY_RULES = [
     DAY_RULES_BASE,
     ['PASSPORT', 'ALLOWED', 'PORTRAIT', 'EXPIRED'],
     ['PASSPORT', 'ALLOWED', 'PORTRAIT', 'EXPIRED', 'WEIGHT'],
     ['PASSPORT', 'ALLOWED', 'PORTRAIT', 'EXPIRED', 'WEIGHT', 'WANTED'],
-    ['PASSPORT', 'ALLOWED', 'PORTRAIT', 'EXPIRED', 'WEIGHT', 'WANTED', 'IDMATCH'],
-    ['PASSPORT', 'ALLOWED', 'PORTRAIT', 'EXPIRED', 'WEIGHT', 'WANTED', 'IDMATCH', 'IDREQ'],
+    ['PASSPORT', 'ALLOWED', 'PORTRAIT', 'EXPIRED', 'WEIGHT', 'WANTED', 'PERMIT'],
+    ['PASSPORT', 'ALLOWED', 'PORTRAIT', 'EXPIRED', 'WEIGHT', 'WANTED', 'PERMIT', 'IDMATCH'],
     // day 7: the state tightens again — a passport must carry a full week
-    // of validity. (Where that meets the expires-TODAY doctrine, the newer,
-    // harsher law speaks; both booths — decide and judge — agree, and the
-    // prover is the referee.)
-    ['PASSPORT', 'ALLOWED', 'PORTRAIT', 'EXPIRED', 'WEIGHT', 'WANTED', 'IDMATCH', 'IDREQ', 'CURFEW'],
+    // of validity, and the ID law lands with it. (Where that meets the
+    // expires-TODAY doctrine, the newer, harsher law speaks; both booths —
+    // decide and judge — agree, and the prover is the referee.)
+    ['PASSPORT', 'ALLOWED', 'PORTRAIT', 'EXPIRED', 'WEIGHT', 'WANTED', 'PERMIT', 'IDMATCH', 'IDREQ', 'CURFEW'],
 ]
 export const newRuleOfDay = (day) => (day >= 2 ? DAY_RULES[day - 1][DAY_RULES[day - 1].length - 1] : null)
 
@@ -167,6 +177,17 @@ export function decide(view) {
         const hit = view.wanted.find((w) => w.name === pp.name && w.id === pp.id)
         if (hit) v.push({ rule: 'WANTED', evidence: `WANTED: ${hit.name} #${hit.id}` })
     }
+    // SCOUT ROUND 3 (#13260) THE PERMIT — the booth's eye on the third paper:
+    // a VESKOLE entrant without one is void on the spot; one it carries must
+    // name its own country and not be expired. Every field is printed on the
+    // card in the hand — the promise decide keeps holds.
+    if (has('PERMIT') && pp.country === 'VESKOLE') {
+        if (!p.permit) v.push({ rule: 'PERMIT', evidence: 'ENTRY FROM VESKOLE WITHOUT AN ENTRY PERMIT' })
+        else {
+            if (p.permit.country !== pp.country) v.push({ rule: 'PERMIT', evidence: `PERMIT ${p.permit.country} vs PASSPORT ${pp.country}` })
+            if (dnum(p.permit.expiry) < view.dateNum) v.push({ rule: 'PERMIT', evidence: `PERMIT EXPIRED ${dshow(p.permit.expiry)} < TODAY ${dshow(view.date)}` })
+        }
+    }
     if (has('IDMATCH') && p.idcard && p.idcard.name !== pp.name) {
         v.push({ rule: 'IDMATCH', evidence: `ID "${p.idcard.name}" vs PASSPORT "${pp.name}"` })
     }
@@ -201,6 +222,17 @@ export function judge(day) {
     // day is proven unfair, not merely inconvenient).
     if (has('WEIGHT') && p.passport && p.passport.weight !== t.trueWeight) v.push({ rule: 'WEIGHT' })
     if (has('WANTED') && t.wanted) v.push({ rule: 'WANTED' })
+    // THE PERMIT is a paper law on both paths: the wall's clause names the
+    // country printed on the passport, so judge keys on the SAME stated
+    // country and grades the paper against the truth (hasPermit / country /
+    // expiry) — a forged-country head cannot split the two booths apart.
+    if (has('PERMIT') && p.passport && p.passport.country === 'VESKOLE') {
+        if (!t.hasPermit) v.push({ rule: 'PERMIT' })
+        else {
+            if (t.permitCountry !== p.passport.country) v.push({ rule: 'PERMIT' })
+            if (dnum(t.permitExpiry) < dnum(day.date)) v.push({ rule: 'PERMIT' })
+        }
+    }
     if (has('IDMATCH') && p.idcard && t.idName !== t.trueName) v.push({ rule: 'IDMATCH' })
     if (has('IDREQ') && !t.hasIdCard && isAdult(t.dob, day.date)) v.push({ rule: 'IDREQ' })
     if (has('CURFEW') && dnum(t.expiry) - dnum(day.date) <= 6) v.push({ rule: 'CURFEW' })

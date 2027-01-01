@@ -19,7 +19,7 @@ import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../..
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { decide, RULES, dfmt, dshow, isAdult, stampLines, wrapQuote } from './rules.js'
-import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, FRISK, ASK, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DETAIN, CHAR, DRAG, HOME, SLIDE, POCKET, WATCH, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
+import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, PERMIT, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, FRISK, ASK, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DETAIN, CHAR, DRAG, HOME, SLIDE, POCKET, WATCH, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
 
 const SIM_MS = 1000 / 60
 
@@ -209,8 +209,8 @@ const PapersPleaseMinGame = () => {
         // a press that never travels stays exactly the old stamp/zoom press.
         // The desk is law in layout.js (DRAG): identity at home, never off
         // the counter, never over the entrant's face.
-        const CARDS = { pp: { x: PAPERS.x, y: PAPERS.y, w: PAPERS.w, h: PAPERS.h }, id: { x: ID.x, y: ID.y, w: ID.w, h: ID.h } }
-        let desk = { pp: { x: 0, y: 0 }, id: { x: 0, y: 0 } } // carry offsets, booth-side only
+        const CARDS = { pp: { x: PAPERS.x, y: PAPERS.y, w: PAPERS.w, h: PAPERS.h }, id: { x: ID.x, y: ID.y, w: ID.w, h: ID.h }, permit: { x: PERMIT.x, y: PERMIT.y, w: PERMIT.w, h: PERMIT.h } }
+        let desk = { pp: { x: 0, y: 0 }, id: { x: 0, y: 0 }, permit: { x: 0, y: 0 } } // carry offsets, booth-side only
         let carried = null        // {which, grabX, grabY, ox, oy, tilt, moved, lastX}
         let topCard = 'id'        // z-order: the last grabbed card rides on top
         // The desk is cleared whenever new papers take the counter: a ruling
@@ -218,7 +218,7 @@ const PapersPleaseMinGame = () => {
         // #1891 drop lays the next applicant's papers home. Yesterday's stack
         // is off the counter — the drag never accumulates across applicants.
         const clearDesk = () => {
-            desk.pp.x = desk.pp.y = desk.id.x = desk.id.y = 0
+            desk.pp.x = desk.pp.y = desk.id.x = desk.id.y = desk.permit.x = desk.permit.y = 0
             carried = null
             topCard = 'id'
         }
@@ -1048,6 +1048,18 @@ const PapersPleaseMinGame = () => {
             text(`${id.name}`, x + 8, y + 32)
             text(`HT ${id.height}CM  WT ${id.weight}KG`, x + 8, y + 46, 10)
             text(`DOB ${dshow(id.dob)}`, x + 8, y + 59, 10)
+        }
+
+        // SCOUT ROUND 3 (#13260) THE ENTRY PERMIT — the desk's third paper:
+        // a small green slip under the guard plate. The country it names and
+        // the day it dies print like every other field the booth reads, so
+        // the wall's clause and the card in the hand are the same promise.
+        const drawPermit = (pm, x, y) => {
+            box(x, y, 152, 58, '#b9c9ae', '#5f7355')
+            text('ENTRY PERMIT', x + 7, y + 13, 10, '#2a3a22')
+            text(`COUNTRY ${pm.country}`, x + 7, y + 29, 10)
+            text(`EXPIRES ${dshow(pm.expiry)}`, x + 7, y + 43, 10)
+            text('MINISTRY OF ADMISSION', x + 7, y + 54, 8, '#57684c')
         }
 
         // #11296 THE PURSE HAS A FACE — the room at the foot of the morning
@@ -2099,9 +2111,14 @@ const PapersPleaseMinGame = () => {
                         ctx.shadowOffsetX = 3; ctx.shadowOffsetY = 4
                     }
                     if (k === 'pp') drawPassport(shown.passport, cx, cy, photoZoom)
-                    else drawId(shown.idcard, cx, cy)
+                    else if (k === 'id') drawId(shown.idcard, cx, cy)
+                    else drawPermit(shown.permit, cx, cy)
                     ctx.restore()
                 }
+                // the permit slip sits apart from the card stack (its own
+                // pocket under the guard plate), so it draws first and the
+                // pp/id z-order law stands untouched.
+                if (shown.permit) drawCard('permit')
                 if (topCard === 'pp') { if (shown.idcard) drawCard('id'); drawCard('pp') }
                 else { drawCard('pp'); if (shown.idcard) drawCard('id') }
             } else {
@@ -2606,8 +2623,9 @@ const PapersPleaseMinGame = () => {
             const fromPhoto = holdInPhoto
             const judgedNow = (stamp && stamp.ticks > 0) || !!(insp && insp.ticks > 0)
             if (!judgedNow && !carried && current(gs).view.person?.passport) {
-                for (const k of (topCard === 'pp' ? ['pp', 'id'] : ['id', 'pp'])) {
+                for (const k of (topCard === 'pp' ? ['pp', 'id', 'permit'] : ['permit', 'id', 'pp'])) {
                     if (k === 'id' && !current(gs).view.person?.idcard) continue
+                    if (k === 'permit' && !current(gs).view.person?.permit) continue
                     const c = CARDS[k], o = desk[k]
                     if (sx >= c.x + o.x && sx <= c.x + o.x + c.w && sy >= c.y + dyNow + o.y && sy <= c.y + dyNow + o.y + c.h) {
                         carried = { which: k, grabX: sx, grabY: sy, ox: o.x, oy: o.y, tilt: 0, moved: false, lastX: sx, fromPhoto }
