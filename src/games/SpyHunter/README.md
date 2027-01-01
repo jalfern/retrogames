@@ -264,6 +264,18 @@ counts spawn ids booked over each stage clock, not table lengths).
 
 ## Honest gaps
 
+- **SHIPPED (#13082, scout round 2): the campaign wore three numbers for one
+  stage.** The HUD's stage box and the clear card count the stages 1-4, while
+  the start banner wore the data's own name — so on the second highway a
+  player saw a box reading **3**, a banner reading **STAGE 2**, and a clear
+  card reading **STAGE 3 CLEAR!** in the same run: three surfaces, two
+  numbering schemes, no way to tell which stage just ended. Now `stageLabel()`
+  (`script.js`) is the single source the box, the start banner, the clear card
+  and the DEV state line all read — roads wear their ordinal, the
+  intermissions keep their named banners — and four huntercheck pins hold the
+  law. Mutation proof: reverting the label to the data name reddens two of
+  them (363/365).
+
 - ~~The river deepens on every loop now, but the autopilot winnability proof
   reaches loop 1 (the road precedent's bar — the first deepened loop). The
   saturated loop-2+ roster runs the same channel at ramp 1.2+, where the

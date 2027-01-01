@@ -14,7 +14,7 @@
 //                                     # a surviving mutant means a check
 //                                     # stopped touching the code
 import { makeGame, step, CFG, PY, ROAD_L, ROAD_R, stateHash, FAC_TYPES, rackInert } from '../src/games/SpyHunter/sim.js'
-import { STAGES, L1, L2, L3, stageEvents } from '../src/games/SpyHunter/script.js'
+import { STAGES, L1, L2, L3, stageEvents, stageLabel } from '../src/games/SpyHunter/script.js'
 import { plan, decide } from '../src/games/SpyHunter/planner.js'
 import fs from 'node:fs'
 
@@ -24,6 +24,18 @@ const fails = []
 const ok = (c, m) => { if (c) pass++; else fails.push(m) }
 const section = (s) => console.log(`\x1b[1m${s}\x1b[0m`)
 const LANES = [L1, L2, L3]
+
+section('STAGE LABEL — one numbering on every surface (#13082, scout round 2)')
+// The HUD box and the clear card count the campaign 1..4; the start banner
+// used to wear the data's own names, so road 2 announced "STAGE 2" beside a
+// box reading 3. stageLabel is the single source all three read now.
+for (let s = 0; s < STAGES.length; s++) {
+    const st = STAGES[s]
+    const label = stageLabel(s)
+    if (st.kind == null) ok(label === `STAGE ${s + 1}`, `stageLabel(${s}) is the box/clear-card ordinal, got ${label}`)
+    else ok(label === st.name, `stageLabel(${s}) keeps the named intermission banner, got ${label}`)
+}
+ok(stageLabel(2) === 'STAGE 3', 'road 2 announces STAGE 3 — the number the box wore all along', stageLabel(2))
 
 // Project one road stage as data: a ghost camera drives the real step() and
 // the laws are read off the world — oil seal, wall spawns, which scripted

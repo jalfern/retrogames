@@ -18,7 +18,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
 import { W, H, PY, ROAD_L, ROAD_R, RIVER_X, CFG, RACKS, makeGame, step, stateHash, isRiver, inBridge, inRiver, scriptFor, rackInert } from './sim.js'
-import { STAGES } from './script.js'
+import { STAGES, stageLabel } from './script.js'
 import { plan, decide } from './planner.js'
 import { PRESS, MESSAGES } from './attract.js'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
@@ -229,7 +229,7 @@ const SpyHunterGame = () => {
                     const riv = STAGES[e.stage] && STAGES[e.stage].kind === 'river'
                     // the river's clear is no longer the end of the run — the
                     // beat follows it and the mission loops (#7242 stage 4)
-                    say(riv ? 'FAR BANK REACHED!' : fac ? 'INTERMISSION COMPLETE!' : `STAGE ${e.stage + 1} CLEAR!`)
+                    say(riv ? 'FAR BANK REACHED!' : fac ? 'INTERMISSION COMPLETE!' : `${stageLabel(e.stage)} CLEAR!`)
                     audioController.playSweep(392, 1568, 0.5, 'square', 0.08)
                 }
                 // the full loop (#7242 stage 4): the beat IS the achievement
@@ -247,7 +247,7 @@ const SpyHunterGame = () => {
                     }
                 }
                 else if (e.type === 'bonusstart') say('BONUS CAR — SHOOT IT!')
-                else if (e.type === 'stage') say(e.loop > 0 ? `LOOP ${e.loop + 1} — ${STAGES[gs.stage].name}` : STAGES[gs.stage].name)
+                else if (e.type === 'stage') say(e.loop > 0 ? `LOOP ${e.loop + 1} — ${stageLabel(gs.stage)}` : stageLabel(gs.stage))
                 // the factory line (#7242 stage 2): a new weapon indexes onto
                 // the conveyor, and a shipped one is the enemy's — not yours
                 else if (e.type === 'facspawn') audioController.playTone(160, 0.04, 'square', 0.025)
@@ -1715,7 +1715,7 @@ const SpyHunterGame = () => {
             mountDbg({
                 title: 'SPY HUNTER',
                 getState: () => [
-                    `${STAGES[gs.stage].name}  stage ${gs.stage + 1}/${STAGES.length}${gs.loop > 0 ? `  LOOP ${gs.loop + 1}` : ''}  lives ${gs.lives}  score ${gs.score}  msl ${gs.missiles}${gs.gunUp ? '  GUN+' : ''}`,
+                    `${stageLabel(gs.stage)}  stage ${gs.stage + 1}/${STAGES.length}${gs.loop > 0 ? `  LOOP ${gs.loop + 1}` : ''}  lives ${gs.lives}  score ${gs.score}  msl ${gs.missiles}${gs.gunUp ? '  GUN+' : ''}`,
                     `rack ${RACKS[gs.rack]}  smoke ${gs.smoke}  oil ${gs.oilAmmo}  clouds ${gs.smokes.length}`,
                     `car ${gs.player.x.toFixed(0)} spin ${gs.player.spin} offT ${gs.player.offT} heat ${gs.player.heat.toFixed(0)}${gs.player.lock ? ' LOCKED' : ''}  phase ${gs.phase}`,
                     STAGES[gs.stage].kind === 'factory'

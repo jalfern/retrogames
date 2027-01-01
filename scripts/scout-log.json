@@ -581,11 +581,12 @@
     ]
   },
   "SpyHunter": {
-    "last": "2026-12-25T07:35:00Z",
-    "found": 2,
-    "note": "scout (SCOUT SPY HUNTER round 1, #11023, slot c): played as a player \u2014 attract dwell over the live demo, desktop legs on real keys (road 1 organic to the factory banner, factory line drive, road 2, bridge act, river act, the MISSION COMPLETE card and the loop it feeds, deliberate death into the GAME OVER card and back to attract), and phone 390x844 + 844x390 on real CDP touch (tap-to-start, floating-stick steer both ways, rack cycle via the stick, held FIRE chip fires; sub-frame taps do not \u2014 a human tap spans frames); zero pageerrors everywhere. Found 2: (1) the rack refused weapons were silent dead ends \u2014 OIL on the moving river and SMOKE/OIL on the factory floor killed the trigger with no event, no spend, no signal; BUILT same session: the chip wears its inert state (rackInert) and a dry pull books one named rackdry per weapon per rack interval (chip flash + blip), throttle p.dryCd never p.rcd so the proven cadence holds; 13 huntercheck pins + mutation proof (5 red with the inRiver guard dropped). (2) the HEAT bar is hidden below 640px (display:none w0 at 390 vs w97 desktop) \u2014 a phone player has no continuous heat readout or pre-warning before the lock; logged, not built. Ruled out by play, not filed: phone controls (stick/fire/rack all live on real touch), the boat-on-the-highway gunboat and the rack-for-transform design (settled #7242 law), juice (bursts, shake, toasts all land), the empty HALL OF FAME on a first credit (wording class).",
+    "last": "2027-01-01T11:40:00Z",
+    "found": 1,
+    "note": "scout (SCOUT SPY HUNTER round 2, #13082, slot e): played as a player - desktop 1280x720 real keys (attract dwell over the live demo, organic run to the STAGE 2 clear with one death, benches: overheat lock at heat 24.6, smoke + oil with their toasts, factory no-shoot 8 shipped, death -> GAME OVER -> attract) and the whole finale through setup (bridge act heli strafes, launch at tick 954, river run mines/patrols/rafts, MISSION COMPLETE count-up, loop 1 with score carrying), phone 390x844 trusted CDP touch (tap-to-start, held FIRE chip fires where the sub-frame tap drops, rack chip tap selects 0->2, stick drag 112->160.6) plus 844x390 landscape; zero pageerrors everywhere. Found 1: the campaign wore three numbers for one stage - the HUD box and the clear card count 1-4 while the start banner wore the data name, so road 2 showed box 3 beside banner STAGE 2 and clear STAGE 3 CLEAR! - BUILT same session: stageLabel() is the single source the box, banner, clear card and DEV line read, 4 huntercheck pins, mutation proof red on revert. Ruled out by play or code, not filed: the MISSION COMPLETE 0 PTS is the #7334 count-up at p=0, collapse spans telegraph by scrolling in with noise+shake, the phone sub-frame FIRE tap is the driver not the game, pause is Shift+Slash (driver key artifact), the factory shipped counter is an honest announcement (the harder-road price is README prose, not player-visible), and the bridge/river/mission/loop acts all read.",
     "issues": [
-      "#11023"
+      "#11023",
+      "#13082"
     ]
   },
   "TenDeep": {
