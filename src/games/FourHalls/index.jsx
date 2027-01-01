@@ -1378,7 +1378,10 @@ const FourHallsGame = () => {
             audioController.playSweep(330, 660, 0.25, 'square', 0.07)
         }
         const onKeyDown = (ev) => {
-            if (ev.code === 'Escape' || ev.code === 'Backquote') { ev.preventDefault(); setPaused((p) => !p); return }
+            // #13205 scout r2: the house '?' dialect (#437) — the chrome PAUSE button and
+            // the Controls line below both speak it, and a phone has no Escape at all.
+            // Gauntlet took the same dialect in #11657.
+            if (ev.code === 'Escape' || ev.code === 'Backquote' || ev.key === '?' || (ev.shiftKey && ev.code === 'Slash')) { ev.preventDefault(); setPaused((p) => !p); return }
             const sc = screenRef.current
             // #1637 WATCH: Y seats the proven maze brain; any driving input takes it back.
             if (isWatchKey(ev)) {
@@ -1560,7 +1563,11 @@ const FourHallsGame = () => {
 
     return (
         <div className="relative w-full h-full flex flex-col items-center justify-center bg-[#05050c] select-none">
-            <div ref={stageRef} className="relative w-full max-w-[720px] aspect-[320/240] shadow-[0_0_40px_rgba(224,58,58,0.25)]" />
+            {/* #13205 scout r2: the house --shell-h height cap (TidyBot/GravelYard family,
+                same 4:3 shape). A width-driven box ran 720x540 CSS inside a 390px landscape
+                shell — the top of the view and the whole bottom HUD row cropped off-screen.
+                The -64px clears the SCORE/MAZE/LIVES strip that rides below the stage. */}
+            <div ref={stageRef} className="relative aspect-[320/240] shadow-[0_0_40px_rgba(224,58,58,0.25)]" style={{ width: 'min(100%, 720px, calc((var(--shell-h) - 64px) * 4 / 3))' }} />
             <div className="flex gap-6 mt-2 text-[11px] font-mono tracking-widest text-[#8fa3d8]">
                 <span>SCORE <span ref={setHud('score')} className="text-[#ffd23f]">000000</span></span>
                 <span>MAZE <span ref={setHud('level')} className="text-[#e9f7ff]">1/4</span></span>
