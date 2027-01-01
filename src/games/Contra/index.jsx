@@ -1669,6 +1669,10 @@ export default function ContraGame () {
                     // span — walking right lights the fuse (bridgeX aims further in, onto it).
                     if (opts.bridgeHere) { gs.p.x = opts.bridgeX ?? BRIDGE.x0 - 16; gs.p.y = CFG.ground; gs.p.vy = 0; gs.p.onGround = true }
                     if (opts.hangarOpen !== undefined && gs.boss) { gs.boss.hangar.open = opts.hangarOpen; gs.boss.hangar.launchAt = 0; gs.sortieT = 1e9 }
+                    // #12996: stage the core's weakness or the cascade for the
+                    // bay's heat/dark pixel legs — the read's own thresholds.
+                    if (opts.coreAt !== undefined && gs.boss) gs.boss.core = opts.coreAt
+                    if (opts.dyingNow && gs.boss) gs.boss.dying = opts.dyingNow ?? 60
                     if (opts.podHere) gs.pods.push({ x: gs.p.x + (opts.podDX ?? 40), y: CFG.ground - 2, vx: CFG.podVx, vy: 0, kind: opts.podKind || 'laser' })
                     // #2885: hide the canopy (pixel-baseline leg) or stand the hero
                     // airborne right on a swinging tip for the grab legs (vineAt
