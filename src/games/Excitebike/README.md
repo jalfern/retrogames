@@ -161,6 +161,30 @@ faster heat.
 
 ## Honest gaps
 
+- **CLOSED by #13089 (2027-01-01):** SCOUT ROUND 2 (slot d)'s top gap —
+  **the over screen announced FIRST PLACE! on every finish.** The headline
+  spoke `end.win` — "the clock was beaten" — not the placing: the desktop
+  leg's own sixth-place run ended on a green FIRST PLACE! directly above its
+  own "finished 6th" line, so the one celebration the race ever showed was
+  wrong on five finishes in six. Landed: `overPlace` (index.jsx) is the one
+  law — green FIRST PLACE! earned by rank 1 alone (and by a finished solo
+  run, whose verdict line carries the truth), the podium in yellow wearing
+  its ordinal, the rest of the field in plain type, the clock still owning
+  red; the sub-line, the HALL OF FAME and the solo verdict are untouched.
+  Proven by excitecheck's OVER PLACE block (+6: the law exists, the old lie
+  is gone, green is rank-gated, the ordinals ride, the DOM hook holds) and
+  exciteplay's two rigged finishes (rank 1 → green FIRST PLACE!; rank 6 →
+  "6TH PLACE", no green) — driven live by the scout leg that found it.
+- **OPEN — SCOUT ROUND 2: the original's second menu entry has no seat.**
+  Excitebike's NES menu lists 1 PLAYER, 2 PLAYER and the track editor; this
+  port's M-fork covers the solo run (A, #11216) and the five-rival league
+  (B), and EDIT covers the third — but two humans cannot ride together: no
+  second seat exists on the keyboard anywhere in the game. Jon's shape for
+  multiplayer makes it a desktop option (a P2 key set on P1's board — Joust's
+  W/A/S/D + F precedent — and the original's red-vs-blue duel bikes; never a
+  second touchpad). The contact laws already carry two riders on one line
+  (pack, rub, bump); what is missing is the seat, the splash row and the
+  finish verdict for it.
 - **CLOSED by #11216 (2026-12-25):** SCOUT ROUND 1 (slot e)'s top gap —
   **SELECTION A — the solo run**. The original's first-listed mode (Excitebike,
   Nintendo, 1984) rides the course ALONE: two solo laps against the clock with

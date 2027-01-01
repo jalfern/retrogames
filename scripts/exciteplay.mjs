@@ -464,6 +464,44 @@ r.check('the start-gate lifts (countdown reaches GO)', ready, `count=${(await pr
     r.check('holding the gas BOILS the engine (the throttle is a real risk)', boiled, `hot=${after.hot} heat peaked ${peak.toFixed(0)}/100`)
 }
 
+// ---- the over screen speaks the PLACING (#13089 scout r2) ----
+{
+    // Two rigged finishes, same WOT seat at the line (x = 2 laps − 500, so the
+    // crossing is the finish): the pack parked BEHIND earns rank 1, the pack
+    // parked AHEAD earns rank 6. The headline must read the placing both times
+    // — the old law read end.win and shouted FIRST PLACE! at a sixth.
+    await page.evaluate(() => window.__bikeTest.setup({ track: 0, x: 12300, v: 4, rivals: { MARIO: { d: 12200, v: 0 }, KATO: { d: 12100, v: 0 }, GORDON: { d: 12000, v: 0 }, SONJA: { d: 11900, v: 0 }, IVAN: { d: 11800, v: 0 } } }))
+    await page.keyboard.down('ArrowUp')
+    for (let i = 0; i < 200; i++) { if ((await probe()).end) break; await wait(50) }
+    await page.keyboard.up('ArrowUp')
+    let s = await probe()
+    let place = await page.locator('[data-over-place]').textContent().catch(() => null)
+    let cls = await page.locator('[data-over-place]').getAttribute('class').catch(() => '')
+    r.check('a rank-1 finish earns the green FIRST PLACE! (the headline reads the placing, #13089)',
+        s.end === 'win' && s.rank === 1 && /FIRST PLACE!/.test(place || '') && /text-green-300/.test(cls || ''),
+        JSON.stringify({ end: s.end, rank: s.rank, place, cls }))
+    await wait(1100)
+    await page.keyboard.press('KeyZ'); await wait(250)   // over -> attract
+    await page.keyboard.press('KeyZ'); await wait(250)   // attract -> splash
+    await page.keyboard.press('Enter'); await wait(400)  // seat -> play
+    await page.evaluate(() => window.__bikeTest.setup({ track: 0, x: 12300, v: 4, rivals: { MARIO: { d: 13300, v: 4 }, KATO: { d: 13200, v: 4 }, GORDON: { d: 13100, v: 4 }, SONJA: { d: 13000, v: 4 }, IVAN: { d: 12900, v: 4 } } }))
+    await page.keyboard.down('ArrowUp')
+    for (let i = 0; i < 200; i++) { if ((await probe()).end) break; await wait(50) }
+    await page.keyboard.up('ArrowUp')
+    s = await probe()
+    place = await page.locator('[data-over-place]').textContent().catch(() => null)
+    cls = await page.locator('[data-over-place]').getAttribute('class').catch(() => '')
+    r.check('a sixth-place finish reads its own ordinal — no green FIRST PLACE! above "finished 6th" (#13089)',
+        s.end === 'win' && s.rank === 6 && /6TH PLACE/.test(place || '') && !/FIRST PLACE/.test(place || '') && !/text-green-300/.test(cls || ''),
+        JSON.stringify({ end: s.end, rank: s.rank, place, cls }))
+    // leave the suite seated in a race: over -> attract -> splash -> seat,
+    // because the next block's setup rig only answers on `play`.
+    await wait(1100)
+    await page.keyboard.press('KeyZ'); await wait(250)
+    await page.keyboard.press('KeyZ'); await wait(250)
+    await page.keyboard.press('Enter'); await wait(400)
+}
+
 // ---- a drained clock ends the race, and a real key loops back through attract ----
 {
     // clock counts DOWN once per real second (60 ticks); 2s is enough to watch

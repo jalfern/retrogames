@@ -36,6 +36,20 @@ const SIM_MS = 1000 / 60
 const IS_TOUCH = typeof window !== 'undefined'
     && (window.matchMedia?.('(pointer: coarse)')?.matches === true || 'ontouchstart' in window)
 const g2s = (h) => (H - 46) - (h - 40) * 0.95
+// #13089 scout r2 — the over screen speaks the PLACING, not the clock. The old
+// headline read `end.win` ("the clock was beaten"), so a sixth-place run ended
+// on a green FIRST PLACE! above its own "finished 6th". Green is earned by
+// rank 1 alone (and by a finished solo run, whose verdict line carries the
+// truth); the podium wears yellow; the rest of the field reads its own ordinal
+// in plain type; the clock still owns red.
+const ORD = ['st', 'nd', 'rd']
+const overPlace = (end) => {
+    if (!end.win) return { text: 'GAME OVER', cls: 'text-red-400' }
+    if (end.solo) return { text: 'RUN COMPLETE!', cls: 'text-green-300' }
+    if (end.rank === 1) return { text: 'FIRST PLACE!', cls: 'text-green-300' }
+    if (end.rank <= 3) return { text: `${end.rank}${ORD[end.rank - 1].toUpperCase()} PLACE`, cls: 'text-yellow-300' }
+    return { text: `${end.rank}${(ORD[end.rank - 1] || 'th').toUpperCase()} PLACE`, cls: 'text-yellow-50' }
+}
 const PAL = {
     sky: '#5c94fc', hillFar: '#4fb069', hillNear: '#1d7a2a',
     dirt: '#d07c30', dirt2: '#b5651d', edge: '#f0d080',
@@ -2025,7 +2039,7 @@ const ExcitebikeGame = () => {
 
             {screen === 'over' && end && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-yellow-50 font-mono px-6">
-                    <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-green-300' : 'text-red-400'}`}>{end.win ? (end.solo ? 'RUN COMPLETE!' : 'FIRST PLACE!') : 'GAME OVER'}</h2>
+                    <h2 data-over-place className={`text-4xl font-black mb-1 ${overPlace(end).cls}`}>{overPlace(end).text}</h2>
                     <p className="text-lg mb-3">{end.score} pts {end.win ? `· finished ${end.rank}${['st', 'nd', 'rd'][end.rank - 1] || 'th'}` : '· the clock ran out'}</p>
                     {/* #11216 SELECTION A — the verdict against the targets. */}
                     {end.solo && (
