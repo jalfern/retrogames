@@ -216,3 +216,7 @@ const seconds = Math.round((Date.now() - t0) / 1000)
 const bytes = readdirSync(outDir, { recursive: true }).reduce((n, f) => { try { return n + readFileSync(join(outDir, f)).length } catch { return n } }, 0)
 writeFileSync(join(outDir, 'baseline.json'), JSON.stringify({ sha, seconds, bytes, port, recorder: 'contrabaseline', runs: record }, null, 1))
 console.error(`contrabaseline: ${seconds}s, ${bytes} bytes → ${outDir}/baseline.json`)
+// The final stdout line is the machine contract (#13148: squadchampion spawns
+// this recorder exactly as it spawns grindbaseline and parses the last line):
+// one JSON object with the recording's sha and dir.
+console.log(JSON.stringify({ sha, outDir, seconds, bytes, sheets: record.length, runs: record.map((r) => r.id) }))

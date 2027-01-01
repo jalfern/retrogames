@@ -335,6 +335,15 @@ async function judge() {
     if (!frames[cam].before.length || !frames[cam].after.length) die(`no frames for camera "${cam}"${filterRun ? ` on run "${filterRun}"` : ''} (before: ${frames[cam].before.length}, after: ${frames[cam].after.length}) — record both sides with --runs ${filterRun || 'flat,rail,flip,ramp,line,bar'}`)
   }
   if (!frames.judging) die('no judging-camera frames')
+  if (!camSplit) {
+    // #13148: the fallback the note at the end of every single-camera verdict
+    // has always promised — implemented. A judge-only recorder (contrabaseline
+    // #13022: "Contra has no second lens") carries no game camera; the
+    // game-camera qualities (camera, park, momentum, look) judge from the
+    // judging frames. Before this the pair/absolute legs read
+    // sheets['game|…'] — undefined — and crashed inside the pool.
+    frames.game = frames.judging
+  }
 
   // Sheets: per camera per side, the two comparison words plus one neutral
   // sheet for the absolute leg (a stray NORTH on a single-sheet score would
