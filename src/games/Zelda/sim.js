@@ -10,6 +10,12 @@ import { TILE, COLS, ROWS, W, PLAY_H, screenOf, at, isWall } from './world.js'
 export const CFG = {
     spd: 1.05, dmgBig: 2, dmgSmall: 1, iframe: 72, swingDur: 12,
     bombFuse: 70, bombR: 26, shopPrice: 8, invulnPickup: 0,
+    // #13126: the 1986 manual's law — "Link can carry at most eight bombs."
+    // The purse never counts past the cabinet's capacity: a gift that would
+    // overflow lands at the cap (the capacity is the cabinet's, not the
+    // gift's), and the HUD never reads above it. One law at every
+    // bomb-grant site: giveBombs().
+    bombCap: 8,
     // #11245: bow & arrows — the original's Level-1 bow hides under a
     // push-block staircase; arrows are a one-time 80-rupee shop trade and
     // then cost one rupee per shot. Arrow damage matches a bomb (2): the
@@ -314,6 +320,18 @@ function swordBox(s) {
 }
 const inBox = (e, b) => e.x + 12 > b.x && e.x + 4 < b.x + b.w && e.y + 13 > b.y && e.y + 4 < b.y + b.h
 
+// #13126: one law at every bomb-grant site — the purse clamps at the
+// cabinet's capacity (CFG.bombCap; the 1986 manual: "Link can carry at most
+// eight bombs"). A gift that would overflow lands at the cap, and the
+// returned `got` lets the grant event tell the truth about what landed
+// instead of eating the excess silently. The authored gift sizes are the
+// port's content; the cap is the cabinet's rule that constrains them.
+function giveBombs(s, n) {
+    const got = Math.max(0, Math.min(n, CFG.bombCap - s.bombs))
+    s.bombs += got
+    return got
+}
+
 export function step(s, inp) {
     if (s.noCross > 0) s.noCross--
     s.tick++
@@ -350,10 +368,14 @@ export function step(s, inp) {
                 const g = s.talk.gives
                 if (g === 'sword' && !s.flags.swordTaken) { s.flags.sword = s.flags.swordTaken = true; s.flags.swordTier = Math.max(s.flags.swordTier, 1); s.gotT = 90; s.gotWhat = 'sword'; s.events.push({ e: 'give', what: 'sword' }) } // #11245 gap 5: the gift is the wooden blade — it never downgrades a world-found white/magical sword; #11245: gotWhat picks the get-banner (a later bow must not re-banner as a sword)
                 if (g === 'bombs5' && !s.flags.bombsTaken) {
-                    s.flags.bombsTaken = true; s.bombs += s.slack ? 4 : 5; s.events.push({ e: 'give', what: 'bombs' })
+                    // #13126: the gift keeps its authored size; the purse's cap is the rule that constrains it.
+                    s.flags.bombsTaken = true
+                    const got = giveBombs(s, s.slack ? 4 : 5)
+                    s.events.push({ e: 'give', what: 'bombs', got })
                 }
                 if (g === 'buy') {
-                    if (s.rupees >= s.price) { s.rupees -= s.price; s.ledger.rupeeSpent += s.price; s.bombs += 4; s.flags.bought = true; s.events.push({ e: 'buy' }) }
+                    // #13126: the trade charges its spoken price; the cap is what lands.
+                    if (s.rupees >= s.price) { s.rupees -= s.price; s.ledger.rupeeSpent += s.price; const got = giveBombs(s, 4); s.flags.bought = true; s.events.push({ e: 'buy', got }) }
                     else { s.events.push({ e: 'buyfail' }); s.cool = 45 } // #11245: the refused trade shuts the talk for ~0.75s — without the beat a broke player stood in a talk-restart loop forever
                 }
                 if (g === 'arrows') { // #11245: the arrow trade — one-time 80 rupees, then a rupee per shot (the original's law)
