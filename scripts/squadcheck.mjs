@@ -597,13 +597,6 @@ ok(forgeSrc.includes('.critic') && forgeSrc.includes('lane_label "$sq_critic_id"
     'forge status shows the squad\'s critic seat (#7941 item 1)');
 ok(warden.includes(".critic // empty") && warden.includes('(critic=$sq_critic)'),
     'the warden pulse line carries (critic=<lane>) (#7941 item 1)');
-// The real grind-city config: the seat is named (Jon's plan: M5 Studio 3 = e)
-// and stands outside the build lanes.
-if (existsSync(join(realDir, 'grind-city.json'))) {
-    const gc = JSON.parse(readFileSync(join(realDir, 'grind-city.json'), 'utf8'));
-    ok(gc.critic === 'e', 'the real grind-city squad names its critic seat (Jon\'s plan: e, M5 Studio 3)');
-    ok(!gc.lanes.includes(gc.critic), 'the seat stands outside the squad\'s build lanes');
-}
 rmSync(seatDir, { recursive: true, force: true });
 
 // ---------- 13. the critic seat trigger (criticseat, fixture gh — never the network) ----------
@@ -851,13 +844,27 @@ copyFileSync(join(ROOT, 'scripts', 'lib', 'squads.mjs'), join(csMimic, 'lib', 's
 copyFileSync(join(ROOT, 'scripts', 'lib', 'laneNames.mjs'), join(csMimic, 'lib', 'laneNames.mjs'));
 // #8462: criticseat imports lib/zerocall.mjs — the closure must carry it
 copyFileSync(join(ROOT, 'scripts', 'lib', 'zerocall.mjs'), join(csMimic, 'lib', 'zerocall.mjs'));
-csFresh();
-r = spawnSync(process.execPath,
-    [join(csMimic, 'criticseat-run.mjs'), '--squad', 'grind-city', '--lane', 'e', '--job', 'com.jalfern.forge-e',
-        '--pat', 'opencode run.*THE FORGE on slot e\\.', '--squads', realDir, '--dir', csState, '--dry'],
-    { encoding: 'utf8', env: { ...process.env, GH: ghBin, LAUNCHCTL: lcBin, PGREP: pgBin } });
-ok(csOut(r).includes('DRY-LABEL pr #100') && !csOut(r).includes('no squad'),
-    'criticseat from a foreign dir with --squads finds the real squad and triggers (#7957)');
+// The squad name rides the LIVE dir: a rotation must not redden the gate. This
+// test was born when the warden's /tmp copy lost the repo's squads dir (#7957),
+// not when a squad changed — so it proves the wiring against whichever squad
+// exists and names a seat (the warden triggers no seat otherwise). An empty dir
+// or a seatless squad is the no-trigger forge: the static call-site pin above
+// carries the proof there.
+const liveSeat = existsSync(realDir) ? parseSquadsDir(realDir).find((s) => s.critic) : null;
+if (liveSeat) {
+    csFresh();
+    r = spawnSync(process.execPath,
+        [join(csMimic, 'criticseat-run.mjs'), '--squad', liveSeat.game, '--lane', liveSeat.critic, '--job', 'com.jalfern.forge-e',
+            '--pat', 'opencode run.*THE FORGE on slot e\\.', '--squads', realDir, '--dir', csState, '--dry'],
+        { encoding: 'utf8', env: { ...process.env, GH: ghBin, LAUNCHCTL: lcBin, PGREP: pgBin,
+            // the fixture gh serves issue #500's labels from CS_ISSUE: the slice
+            // must carry the LIVE squad's label or it is not this squad's slice
+            CS_ISSUE: JSON.stringify({ number: 500, title: 'test slice (#500)', labels: [`squad:${liveSeat.game}`, 'building'] }) } });
+    ok(csOut(r).includes('DRY-LABEL pr #100') && !csOut(r).includes('no squad'),
+        `criticseat from a foreign dir with --squads finds the real squad (${liveSeat.game}) and triggers (#7957)`);
+} else {
+    ok(true, 'no live squad names a critic seat — the #7957 call-site pin carries the proof (the warden triggers no seat then)');
+}
 const forgeShSrc = readFileSync(join(ROOT, 'scripts', 'forge.sh'), 'utf8');
 ok(forgeShSrc.includes('critic-$SLOT') && forgeShSrc.includes('CRITIC SEAT hat'),
     'forge.sh consumes critic-<slot> as a CRITIC-SEAT prompt (#7941 item 3)');
