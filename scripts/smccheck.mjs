@@ -1,6 +1,6 @@
 // Gameplay proofs for SUPER MARIO BROS (ORIGINAL).
 //
-// Four rules, four proofs, all read straight off the DEV hook:
+// Five rules, five proofs, all read straight off the DEV hook:
 //
 //   1. The red Koopa patrols the island between the lifts and TURNS at its
 //      ledges — it never walks into the pit, never falls (y constant), and
@@ -18,6 +18,9 @@
 //      on 1-2, the Starman's bed swaps in on the grab and the room's bed
 //      returns on expiry, and death stops the music outright — the jingles
 //      ride silence, the restart brings the bed back.
+//   5. The stomp chain climbs the cabinet table (#12931): consecutive kills
+//      without a landing pay 100→8000 and the 10th of a chain pays a 1UP.
+//      The airborne fireball kill chains; a grounded throw pays flat 200.
 //
 // Usage:
 //   npm run smccheck
@@ -253,6 +256,82 @@ m = await music()
 r.check('[music] the restart brings the bed back — pristine 1-1, overworld',
     !!reborn && m.playing && m.track === 'overworld',
     `state=${reborn && reborn.state} playing=${m.playing} track=${m.track}`)
+
+// ---- 5. the stomp chain climbs the cabinet table (#12931) ------------------
+// Consecutive kills without a landing climb STOMP_POINTS (100, 200, 400,
+// 500, 800, 1000, 2000, 4000, 8000) and the 10th of a chain pays a 1UP.
+// The airborne fireball kill is the chain's proof route: Mario is parked at
+// x=768 (col 48 — solid ground, just right of the col-46 pipe so no wall
+// stands between him and the col-51 goomba at x=816, which walks left at
+// 0.6 px/t). The fireball (vx +4, thrown right — Mario spawns facing right)
+// closes the 36 px gap in ~8 ticks. Throw, hop 20 ms later: the fireball
+// needs ~66 ms to reach the goomba, so an early hop is always airborne at
+// the kill — and the chain counter is only readable in the air, landing
+// resets it. A ten-kill chain is mechanically unreachable in one
+// jump (two fireballs max in flight, 16-tick cooldown), so the 10th-kill
+// leg seeds the counter with setChain(9) — but MID-AIR: the grid snap
+// zeroes stompChain on every grounded frame, so a seed planted before the
+// hop is wiped by the landing. That leg throws, hops 20 ms later, seeds in
+// the air, and the fireball's kill lands 40 ms+ after the seed. A grounded
+// throw pays flat 200 and never chains — the third leg pins that too.
+// Every leg asserts score/lives as DELTAS: section 4 leaves the run mid-1-1.
+{
+    // leg 1 — the airborne kill chains: first entry of the table, 100
+    await page.evaluate(() => {
+        const h = window.__smcTest
+        h.warp(0, 768)
+        h.setFire()                                   // small Mario's KeyX does nothing
+    })
+    await sleep(300)                                   // Mario lands, goombas spawn
+    const c0 = await probe()
+    await page.keyboard.press('KeyX')                 // fireball, vx +4
+    await sleep(20)
+    await page.keyboard.down('Space')                 // hop early: the fireball needs
+    await sleep(160)                                  // ~66 ms to reach the goomba, so
+    await page.keyboard.up('Space')                   // an early hop is always airborne
+    const hit = await waitUntil(p => p.chain >= 1, 4000)
+    r.check('[chain] the airborne fireball kill chains — first entry, 100',
+        !!hit && hit.score - c0.score === 100,
+        hit ? `delta=${hit.score - c0.score} chain=${hit.chain}` : 'chain never read >=1 in the air within 4s')
+
+    // leg 2 — the 10th kill of a chain: top of the table (8000) + a 1UP.
+    // The seed must land MID-AIR: the grid snap zeroes stompChain on every
+    // grounded frame, so setChain(9) before the hop is wiped by the landing.
+    // Throw first, hop 20 ms later, seed in the air — the fireball's kill
+    // lands 40 ms+ after the seed, one kill from the 1UP.
+    await page.evaluate(() => {
+        const h = window.__smcTest
+        h.warp(0, 768)
+        h.setFire()
+    })
+    await sleep(300)
+    const c1 = await probe()
+    await page.keyboard.press('KeyX')
+    await sleep(20)
+    await page.keyboard.down('Space')                 // hop early: airborne before the seed
+    await page.evaluate(() => window.__smcTest.setChain(9))   // seeded in the air
+    await sleep(160)
+    await page.keyboard.up('Space')
+    const hit2 = await waitUntil(p => p.chain >= 10, 4000)
+    r.check('[chain] the 10th kill pays 8000 and a 1UP',
+        !!hit2 && hit2.score - c1.score === 8000 && hit2.lives === c1.lives + 1,
+        hit2 ? `delta=${hit2.score - c1.score} lives=${c1.lives}->${hit2.lives}` : 'chain never reached 10 in the air')
+
+    // leg 3 — the grounded throw pays flat 200, never chains
+    await page.evaluate(() => {
+        const h = window.__smcTest
+        h.warp(0, 768)
+        h.setFire()
+    })
+    await sleep(300)
+    const c2 = await probe()
+    await page.keyboard.press('KeyX')                 // no hop — grounded throw
+    const paid = await waitUntil(p => p.score >= c2.score + 200, 6000)
+    const c3 = await probe()
+    r.check('[chain] a grounded fireball kill pays flat 200 — the chain is the air game',
+        !!paid && c3.score - c2.score === 200 && c3.chain === 0,
+        paid ? `delta=${c3.score - c2.score} chain=${c3.chain}` : 'never paid within 6s')
+}
 
 await page.screenshot({ path: 'scripts/.shots/smccheck.png' }).catch(() => {})
 r.exit(browser)

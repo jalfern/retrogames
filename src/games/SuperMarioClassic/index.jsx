@@ -351,6 +351,12 @@ const PLANT_CYCLE = PLANT_RISE + PLANT_OUT + PLANT_SINK + PLANT_GONE
 // plays through the AudioController, and pits and the clock still kill — the
 // window is enemy immunity, not a force field.
 const STAR_TICKS = 600
+// #12931: the cart's stomp-chain price table — the cabinet's values, the
+// sibling's precedent (#9893). Consecutive air kills without a landing climb
+// it (100 .. 8000); the 10th of a chain pays a 1UP. #9811's semitone rise on
+// the stomp sound stays, capped at the table's last note — the PRICE keeps
+// climbing past that, the pitch does not.
+const STOMP_POINTS = [100, 200, 400, 500, 800, 1000, 2000, 4000, 8000]
 const STAR_W = 12, STAR_H = 14
 const STAR_WALK = 1.1           // it leaves the block walking, mushroom-style
 const STAR_HOP = -5.4           // the hop, but only on ground-level solids
@@ -700,13 +706,36 @@ const SuperMarioGame = () => {
             }
         }
 
-        // #9811: the cart's stomp chain — consecutive air-stomps without a
-        // ground landing rise a semitone each (capped at 8 steps); collideY
-        // resets the chain on every landing. Sound only: scores and physics
-        // are untouched.
+        // #9811: the cart's stomp-chain pitch — consecutive air stomps rise a
+        // semitone each (capped at 8 steps for the sound); collideY resets the
+        // chain on every landing. #12931: sound only — the PRICE is chainScore's.
         const stompSound = (base) => {
-            mario.stompChain = Math.min(mario.stompChain + 1, 8)
-            audioController.playTone(base * Math.pow(2, (mario.stompChain - 1) / 12), 0.08, 'square', 0.14)
+            const step = Math.min(mario.stompChain, 8)
+            audioController.playTone(base * Math.pow(2, (step - 1) / 12), 0.08, 'square', 0.14)
+        }
+
+        // #12931: the 1-UP reward — the jingle always, the life only below 9.
+        const extraLife = () => {
+            const notes = [523, 659, 784, 1047, 1319]
+            notes.forEach((f, i) => {
+                const last = i === notes.length - 1
+                audioController.playTone(f, last ? 0.14 : 0.055, 'square', 0.12, i * 0.055)
+            })
+            if (lives < 9) lives++
+        }
+
+        // #12931: the cart's stomp-chain price. Consecutive kills without a
+        // landing climb the cabinet's table (STOMP_POINTS); the 10th of a chain
+        // pays a 1UP. Landing resets (collideY); deaths and warps reset too —
+        // spawnMario carries stompChain: 0. Chain partners: goomba stomps,
+        // koopa stomp → shell, airborne fireball kills. Grounded fireball kills,
+        // shell kicks, shell wipes, plant and star kills stay flat (sibling law,
+        // #9893). Call BEFORE stompSound: the pitch reads the fresh count.
+        const chainScore = (e) => {
+            const pts = STOMP_POINTS[Math.min(mario.stompChain, STOMP_POINTS.length - 1)]
+            mario.stompChain++
+            addScore(pts, e.x, e.y - 8, String(pts))
+            if (mario.stompChain % 10 === 0) extraLife()
         }
 
         const die = () => {
@@ -1038,16 +1067,7 @@ const SuperMarioGame = () => {
                     co.taken = true; coins++; addScore(200, co.x, co.y - 6, '200')
                     audioController.playTone(988, 0.05, 'square', 0.12)
                     setTimeout(() => audioController.playTone(1319, 0.1, 'square', 0.12), 60)
-                    if (coins % 100 === 0 && lives < 9) {
-                        lives++
-                        // #9811: the 1-UP jingle was silent. Rising arpeggio,
-                        // same note table as the sibling SuperMario title
-                        // (#6134), scheduled through the audio delay parameter
-                        // so it never masquerades as the coin chirp.
-                        const notes = [523, 659, 784, 1047, 1319]
-                        notes.forEach((f, i) => audioController.playTone(
-                            f, i === notes.length - 1 ? 0.14 : 0.055, 'square', 0.12, i * 0.055))
-                    }
+                    if (coins % 100 === 0) extraLife()
                 }
             }
 
@@ -1111,7 +1131,11 @@ const SuperMarioGame = () => {
                             break
                         }
                         e.flip = true; e.vy = -6; f.dead = true
-                        addScore(e.shell ? 200 : 100, e.x, e.y - 8, e.shell ? '200' : '100')
+                        // #12931: an airborne fireball kill chains like a stomp
+                        // (sibling law, #9893); a grounded thrower pays flat 200
+                        // — the chain is the air game.
+                        if (!mario.onGround) chainScore(e)
+                        else addScore(200, e.x, e.y - 8, '200')
                         audioController.playNoise(0.1, 0.18)
                         break
                     }
@@ -1194,7 +1218,7 @@ const SuperMarioGame = () => {
                         if (stomping) {
                             e.squash = 24; e.vx = 0
                             mario.vy = keys.jump ? -6.5 : -4.5
-                            addScore(100, e.x, e.y - 8, '100')
+                            chainScore(e)
                             stompSound(220)
                         } else hurt()
                     } else if (!e.shell) {
@@ -1202,7 +1226,7 @@ const SuperMarioGame = () => {
                         if (stomping) {
                             e.shell = true; e.still = true; e.vx = 0; e.h = 14; e.y += 10
                             mario.vy = keys.jump ? -6.5 : -4.5
-                            addScore(100, e.x, e.y - 8, '100')
+                            chainScore(e)
                             stompSound(330)
                         } else hurt()
                     } else if (stomping) {
@@ -2182,6 +2206,9 @@ const SuperMarioGame = () => {
                     marioH: mario ? mario.h : 0,
                     marioFeet: mario ? Math.round(mario.y + mario.h) : -1,
                     cameraX: Math.round(cameraX), lives, score,
+                    // #12931: the chain's live count, so a proof reads the
+                    // climb (and the landing reset) straight off the frame.
+                    chain: mario ? mario.stompChain : 0,
                     // #10428: lift + guardian telemetry — each lift's y in
                     // level order, and the red Koopa's patrol state, so a
                     // proof reads the lift cadence and the island's ledge
@@ -2216,6 +2243,16 @@ const SuperMarioGame = () => {
                 dropStar: (dx = 8) => {
                     if (mario) stars.push({ x: mario.x + dx, y: mario.y + mario.h - STAR_H, w: STAR_W, h: STAR_H, emerging: 0, vy: 0, vx: 0, taken: false })
                 },
+                // #12931: the fire state and the chain's seed. A ten-kill chain
+                // is mechanically unreachable in one jump (two fireballs max in
+                // flight), so the 10th-kill proof seeds the counter; setFire
+                // grants what the fire flower grants (fire only — small Mario's
+                // jump physics stay untouched, unlike grow()). Same law as
+                // warp: a DEV route to a moment, no full playthrough. Seed
+                // AFTER warp — warp reloads the level, and loadLevel resets
+                // the chain with it.
+                setFire: () => { if (mario) mario.fire = true },
+                setChain: (n = 0) => { if (mario) mario.stompChain = n },
             }
         }
 

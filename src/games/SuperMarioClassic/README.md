@@ -230,18 +230,27 @@ and RUN faces); zero page errors on every leg. Variable jump measured live
    their jingles ride silence. No cart melody was transcribed. Proof: `npm run
    smccheck`'s `[music]` section reads `__smcTest.musicState()` through a real
    run — bed on load, underground in 1-2, the star swap, and the stops.
-3. **Flat stomp/shell scoring — no cart chain.** The cart escalates consecutive
-   kills without a landing (100 → 200 → 400 → 800 → … → 1-UP, shells chaining
-   the same). Here every stomp pays a flat 100 and every shell 200 — #9811's
-   `stompChain` lifts the stomp's pitch but never its price. A player chaining
-   stomps sees a flat tally where the cart was building toward a 1-UP. OPEN.
+3. ~~**Flat stomp/shell scoring — no cart chain.**~~ **SHIPPED (#12931).** The
+   cart's escalation is now the spec: consecutive air-kills without a landing
+   pay `STOMP_POINTS` = 100 → 200 → 400 → 500 → 800 → 1000 → 2000 → 4000 →
+   8000 and the 10th pays a 1-UP, per the cabinet table (#9893 sibling law).
+   Chain partners: goomba stomp, koopa stomp → shell, airborne fireball kills;
+   landing, death and warp reset the chain. Grounded fireball kills pay a flat
+   200, shell kick/bump and shell wipes stay flat (400/200), plant-fire and
+   star kills stay flat — only the stomp/air-fire chain escalates. #9811's
+   semitone rise is preserved: `stompSound` reads `min(chain, 8)`, so the
+   pitch still climbs for the first 8 kills while the price keeps climbing.
+   Proof: `npm run smccheck`'s `[chain]` section — three legs (unseeded stomp
+   pays 100 chain 1; a mid-air-seeded 9th kill pays 8000 + 1-UP; a grounded
+   fireball throw pays flat 200, chain 0), plus a mutation run that flattens
+   `chainScore` and reddens the two escalation legs.
 4. **No skid on a turn at speed.** The cart's signature feel: Mario decelerates
    with a skid pose when he reverses at run speed. Here a direction change is
    instant — no skid state exists in the code. A feel/readability gap at speed.
    OPEN.
 
 (Round 1's five gaps stand shipped as marked above; this round found four new
-bullets and the top two have shipped (#12861, #12890). Ruled out by play, not
+bullets and the top three have shipped (#12861, #12890, #12931). Ruled out by play, not
 filed: the goomba
 deaths during blind chase legs (goombas bounce off the col-128 pipe and walk
 right at 0.6 px/t — the cart's law, driver error), the power-up mechanics
