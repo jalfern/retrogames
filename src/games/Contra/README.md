@@ -389,7 +389,12 @@ Three laws survive it untouched, all pinned in `contracheck`:
   rides the unhashed event stream (one chokepoint helper, `pop()`), the digits
   are original 5x5 bitmap stamps (the GLYPH idiom — no text APIs on the world
   grid), gold on a warm shadow, rising 12 px over 48 world ticks and blinking
-  out at the tail. Presentation outside the referee, the #3035 class: the helper
+  out at the tail. #13088 tiers the shout: the rank-and-file rows (+100/+150/
+  +300) stamp in a stepped-down `popDim` gold while the loud rows (+500 and
+  up) keep the full-gold two-tone read — same idiom, same shadow, same life,
+  only the tonal weight separates, so a cluster of small stamps sits under the
+  payout moments instead of competing with them. Presentation outside the
+  referee, the #3035 class: the helper
   draws zero `gs.r`, digit sites pair 1:1 with score sites (19/19 static pin),
   a duplicate capture pays nothing and owes no digit, the blue seat pays through
   the same `killSoldier` path, and twin runs stamp byte-identical trails — every

@@ -33,7 +33,10 @@ const C = {
     ink: '#f4f2e6', gold: '#ffd23c',
     // #3057 score popups: the payout digits — gold on a warm near-black, the
     // cabinet two-tone read (same gold the HUD scores and the gold FX use).
-    popGold: '#ffd23c', popShadow: '#241804',
+    // #13088 the tier: the rank-and-file pays in a stepped-down gold of the
+    // same hue (the cabinet's own dim-gold idiom), so a cluster of small
+    // stamps sits UNDER the payout moments instead of shouting with them.
+    popGold: '#ffd23c', popShadow: '#241804', popDim: '#c99b2f',
     // S3 — the weapon wheel + the new roster
     letterM: '#2b6fd4', letterF: '#e23b2e', letterL: '#8a3ad4', letterS: '#ff8c1a',
     // #3060 the barrier reads cyan — a coolant glow no other object in the
@@ -83,10 +86,19 @@ const NUM = {
     '8': [0b11111, 0b10001, 0b11111, 0b10001, 0b11111],
     '9': [0b11111, 0b10001, 0b11111, 0b00001, 0b11111],
 }
+// #13088 the payout table's loud line: barrel/carrier chains pay +500, the
+// letter +1000, the gate core +5000 — those keep the full-gold shout. The
+// rank-and-file (soldier +100, sniper +150, turret/cannon +300) wear the
+// stepped-down popDim: same 5x5 idiom, same shadow legibility, same life —
+// only the tonal weight separates, so a cluster of small stamps sits UNDER
+// the payout moments instead of shouting with them.
+const POP_LOUD = 500
+
 // Drawn INSIDE the world transform (the caller's camera translate stands): the
 // digits ride the board where the point fell. One dark shadow pass, one gold
-// pass — the cabinet's two-tone read at 384x224. Returns false when the life
-// is spent (the caller retires it).
+// pass (the stepped-down popDim under the loud line, #13088) — the cabinet's
+// two-tone read at 384x224. Returns false when the life is spent (the caller
+// retires it).
 export function drawScorePop (ctx, x, y, v, t) {
     if (t >= POP_T) return false
     // blink out: the last eight ticks flicker, the board's own exit idiom
@@ -95,7 +107,7 @@ export function drawScorePop (ctx, x, y, v, t) {
     const w = (s.length + 1) * 6 - 1
     const bx = Math.round(x - w / 2)
     const by = Math.round(y - (t * 12) / POP_T)
-    const passes = [[bx + 1, by + 1, C.popShadow], [bx, by, C.popGold]]
+    const passes = [[bx + 1, by + 1, C.popShadow], [bx, by, v >= POP_LOUD ? C.popGold : C.popDim]]
     for (const [px, py, col] of passes) {
         ctx.fillStyle = col
         let cx = px

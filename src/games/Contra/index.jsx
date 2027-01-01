@@ -1573,6 +1573,7 @@ export default function ContraGame () {
                 probe: () => ({
                     screen, tick: gs.tick, x: +gs.p.x.toFixed(2), y: +gs.p.y.toFixed(2), onGround: gs.p.onGround,
                     lives: gs.lives, score: gs.score, nextExt: gs.nextExt, weapon: gs.p.weapon, end: gs.end, cam: Math.round(gs.cam),   // #3041 the extend mark is observable
+                    pops: pops.map((q) => q.v),   // #13088 the payout digits are observable — the tier pass counts and reads them
                     loop: gs.loop, lk: +gs.lk.toFixed(3), seed: gs.seed,   // #2894 the arcade loop is observable
                     loopFx: loopFx ? { t: loopFx.t, n: loopFx.n, k: +loopFx.k.toFixed(3) } : null,   // #2902 the banner is observable
                     extFx: extFx ? { t: extFx.t } : null,   // #3041 the extend salute is observable
