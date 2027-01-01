@@ -458,7 +458,30 @@ export function parseGaps(md) {
         // does not name. Repo-wide sweep measured the blast radius at exactly
         // the one phantom (Round 29's twin idiom was already declined by the
         // #10876 session-phrase law).
-        && !/\bfound and built\b/i.test(boldHeading(g)))
+        && !/\bfound and built\b/i.test(boldHeading(g))
+        // #13174: the BUILT-HERE heading declaration — the receipt family's
+        // twentieth shape. DoubleDragon's Round 47 scout record (2027-01-01,
+        // scout #13160, slot a) heads its bullet `**Round 47 (…) — one gap,
+        // built here. … Found: 1.**` — the lead clause declares the round's
+        // own find was built INSIDE the round, and no BUILT law reaches it:
+        // the #12139 law needs the literal `found and built` (this idiom
+        // writes `gap, built here`), and every anchored law (#11394 and
+        // siblings) demands a `#\d+` the receipt never gives. The receipt
+        // parsed as gap 0 and the picker phantomed `KICK DOUBLE DRAGON 0`
+        // (observed 2027-01-01, issue #13174). Heading-scoped and
+        // count-anchored on purpose, same scoping law as #12139: the bold
+        // heading is the record's declaration; the count (digit or
+        // one/two/three) must sit within 32 chars of the built-verb with no
+        // `.`/`;` boundary and no `not` between (negation survives —
+        // TidalRush's `gap 2, not built here` OPEN records are noun-first
+        // AND negated, both out of the law's reach); a bullet with no bold
+        // heading is fail-open. `Round NN — one gap open: …` still scores
+        // (no verb phrase). Repo-wide sweep measured the blast radius at
+        // exactly the one phantom: Round 45's partial receipt (`The small
+        // one is built here`) sits behind a period boundary and is already
+        // declined by the #11394 BUILT-(`#N`) law via its nested `STRUCK —
+        // built this session (#12682)`.
+        && !/\b(?:one|two|three|\d+)\s+gaps?\b(?:(?!\bnot\b)[^.;]){0,32}?\b(?:built here|built this round|shipped here|built in this session)\b/i.test(boldHeading(g)))
 }
 
 // The #9710 sweep's claim law (gapclosurecheck consumes it here so the picker
