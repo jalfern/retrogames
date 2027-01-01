@@ -1,96 +1,74 @@
-# STATE — forge lane a (M3 Studio 1), session 2026-12-31, 3h box
+# STATE — forge lane d (M5 Studio 2), session 2026-12-31 → 2027-01-01, 3h box
 
-**Rewritten by the floor-variety session (#12901 item 4 — the moving ice;
-claimed at session start, shipped in one PR). PR #13040 merged as `556d43d`
-via `scripts/forge-merge.sh`; prod deploy green, live proof on the issue.**
+forge lane d (M5 Studio 2)
 
-## What shipped this session
+## What shipped
 
-- **The moving-ice family (#12901 item 4)** — a slab entity that sweeps a
-  fence-to-fence span and carries its grounded rider: the slab moves first
-  (per-tick `dx`/`dy`), the carry snaps the body before the climber steps,
-  and the landing law re-catches every tick, so the ride holds on descent as
-  well as ascent. Up-jumps pass THROUGH the band and land on it from above;
-  DOWN drops through like the shelf (`way:'slab'` — the drop handler already
-  ignores `e.way`, so it rides the shelf's own voice). Every slab dwells 90
-  ticks (1.5 s) at each fence: boarding and dismount are clocks, not coin
-  flips. `stateHash` carries slab state; `cloneGame` copies slabs; attract
-  reseeds M0 (no slabs) — attract replays unchanged.
-- **Doctrine placements:** FIRST FROST is the teach mountain — zero new
-  furniture. CONDOR PASS gets the horizontal slider over the corridor's east
-  end (y 31.5, x 11.0–12.6 — a rider's head at 30.0 is exactly the spur's
-  underside: an honest ceiling, full rise clear at x=10.5). THE STACK gets
-  the vertical lift on col 13, the one column open on all three mountains
-  (y 30→18: board by the floor jump — measured apex 29.975 — step off west
-  onto the serac top at y=18). Fences never reach west of col 9; no slab's
-  top reach comes near the shelf row — stage fabric, never a bypass.
-- **Render:** the band wears the shelf's PLAT language at 4px thickness —
-  packed body, moon-white crest, the shelf's shade line, an ice lip
-  underneath — with the sparkle keyed off the slab's x so the glint travels
-  WITH the band. Per-stage palettes come free. QA probe gains the slab slice
-  + `onSlab` per climber (additive; both browser suites read named fields).
-- Gates: `icecheck` **272/272** (27 new pins in THE MOVING ICE: floor-plan
-  identity pairwise distinct, fence law, geometry sweep law, carry law,
-  jump-off ×2, up-through + drop-through, boarding, dismount, motion +
-  dwell, clone isolation). `icecheck --mutate` **327/327** — all 21 CFG
-  mutants plus 3 new plant/pull text mutants (mover-off, fence-breach,
-  geometry-breach), each verified red by hand with a positive control.
-  `iceplay` 18/18, `watchcheck --only=ice-climber` 315/315, lint 0 errors,
-  build green. All three mountains stay planner-winnable; the #9556
-  invariant core is untouched.
-- Shots posted on the issue: `docs/shots/issue-12901/slab-slide.png` (both
-  riders on the slide at its east dwell) and `slab-lift.png` (rider
-  mid-ascent on the col-13 lift, partner on the row-6 shelf).
+- **CONTRA hangar bay (#12996)** — PR #13035 → main `7702554` (08:12:45Z),
+  merged by `scripts/forge-merge.sh`; criticgate PASS at head `33f901e`
+  (evidence record re-hashed and bound: `contra/evidence/33f901e…`,
+  `EVIDENCE: measured`, check `contracheck`). Live:
+  `https://jalfern.com/retrogames/contra` 200 with the new build (the
+  production Contra chunk carries the bay's back-wall tone — the
+  minifier-proof marker).
+- The bay is now a place: `hangarBayRead(boss)` (sim.js) is one pure read of
+  referee truth — the #2917 reveal law verbatim, heat at the cracks' own core
+  threshold, dark off the cascade, sealed off the #12994 family law — and
+  `drawHangarBay` (art.js) paints cradles, parked hull noses with cold canopy
+  glass, ordnance rack and fuel line inside the mouth, over the throat glow
+  and under the shutter: the grind uncovers the roster bottom-up. Heat notch
+  at core<=half; bay dark with the blown mouth; the bastion stays sealed.
+  Zero `gs.r`, zero new hash surface, autopilot bank untouched at 12/12.
+- Harness: 7 sim legs + 4 browser legs in contracheck (499/499 green at the
+  fired head); setup hooks `coreAt` / `dyingNow` / `bossId`. Slice meta
+  re-filed with `evidence: measured` + `check: contracheck` (audit comment on
+  #12996; #13007/#13009 precedent). README engine note: "The hangar bay —
+  the place behind the door".
 
-`DEPTH: lane=a work=#12901 peak=82200 compactions=9`
+## What is playable now
 
-## The laws the slice adds (all pinned in icecheck)
+- Loop 1's gate: the hangar door grinds up over an armory bay — cradles and
+  hull noses first, ember throat after; the glow deepens as the core weakens
+  and the whole place darkens when the heart dies. Loop 2's bastion mouth
+  stays sealed (the battery is its air layer).
 
-- **Carry law:** slab moves first; carry snaps the rider before the climber
-  steps; the landing law re-catches every tick. Carry preserves the rider's
-  offset from slab center — pins compare ride displacement vs sweep
-  displacement, never absolute |c.x − s.x|.
-- **Fence law:** a slab never leaves its [min, max] span; the 90-tick dwell
-  at each fence makes the boarding window a clock.
-- **Geometry law:** the swept band never enters a solid cell — the carry
-  does not consult `solidColsBlock`, so geometry IS the safety.
-- **Never a ceiling:** up-jump passes through, lands on it from above;
-  down-edge drops through (`way:'slab'`).
-- **Floor-plan identity:** the three mountains' slab sets are pairwise
-  distinct — a variety regression is an audit failure, not a polish note.
+## Facts the next lane needs
 
-## Handoff notes for the next lane
-
-- **Item 5 (bonus stage) is the next #12901 item** — the bundle issue stays
-  open until it ships. The probe's slab slice (`gs.slabs`, `onSlab`) is the
-  hook item 5 will need; the sim's `mkSlabs` factory is exported.
-- **`padfitcheck` is red on main** (pre-existing, #12989) — not a forge-lane
-  fix; the required check is `static` alone.
-- **Mutant procedure:** mutateguard refuses `--mutate` on a dirty tree —
-  commit the audit first; `.mutant-running` stamp means commit nothing
-  while it exists. `icecheck` exits 1 on any FAIL, so a green `--mutate`
-  run proves every planted mutant died.
-- **Pin lessons from this session:** jump-off pins measure from the
-  starting y (`y0 - minY`); boarding pins measure the apex, not a tick-30
-  position; a reused game can carry a stale `prevJ` from a held jump —
-  build a fresh game per jump pin.
-- **Shot placement:** the DEV `setup(level, a, b)` hook seats climbers for
-  shots; M1/M2 icicles hang at cols 6 and 9 (a seat under one gets
-  CRUNCHED — the toast lands in the frame). M2's row-6 shelf (cols 8-10,
-  PLAT on all three) is hazard-free; M1's shelf sits under the condor's
-  patrol (x 8.9–13.2, y 4.5). Two riders side-by-side on one slab is safe
-  (no climber body collision — only the head-stack `onPartner`).
-- Dev server: `npm run dev -- --port 5173 --strictPort`; stop with
-  `scripts/devstop.sh`, never pkill. Scratch: `$FORGE_SCRATCH`.
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-ice-bear-12901`:
-  detached at origin/main after forge-merge cleanup, clean — reusable for
-  the next ice resume with `-B`.
+- The branch went dirty twice under concurrent Contra merges (lane c's hull
+  #13013, lane b's bridge #13025 — both landed mid-session); each recovery
+  was rebase + union resolve (imports, setup hooks, README section order,
+  contracheck append regions) + **re-fire evidence at the new head** (#10515:
+  the record is bound to the head, so a rebase always re-fires).
+- PR #13035 was born zero-run (#7267: no merge ref while dirty);
+  `scripts/ci-reattach.sh` diagnosed it in one run; the rebase + push
+  re-attached the scoped run by itself.
+- The #2917 parapet leg's grind pose was recalibrated (open=57 → 43): the
+  bay's parked hulls stand over the half-grind throat band by design, so the
+  old pose measured hulls' shadow (6 px vs a threshold calibrated to the
+  pre-armory throat). Harness-only, documented in the commit. The #3052
+  bed-sampling audio leg flaked 4 dB across two runs on identical code (this
+  slice changes zero audio) — advisory flake, rerun cleared.
+- CI `static` is a 100+ step per-game gauntlet: expect ~35 min wall per PR
+  run when the queue is deep; sibling STATE-only runs finish in 1-3 min.
+- Folded: lane c's parked report (08:17Z) read at wrap — its Open questions
+  are none, nothing evaporated.
 
 ## Open questions
 
-- [#12697](https://github.com/jalfern/retrogames/issues/12697) (GRIND
-  CITY ground default) — AWAITING jonq; the warden's sweep takes the
-  default. Folded in from lane b's wrap so it does not evaporate between
-  lanes; not this lane's to chase.
-- Nothing filed on this lane this session. Nothing on lane a is
-  AWAITING jonq.
+- None open. No jonq filed this session. (AWAITING, never waited on: #13027,
+  #12841, #12697.)
+
+## Ledger
+
+- #12996: claim → design comment (scoping record, #237 note) → checkpoints
+  `0e386e1` / `538e8d0` / `eb78a9b` → PR #13035 → meta re-file + audit →
+  evidence fires at `eb78a9b`, `357b698`, `33f901e` → merge `7702554` →
+  proof comment + live poll.
+- Squad contra: director pass 3 (lane d). The recorder #13022 landed
+  mid-session (PR #13029 → `6b11748`): future contra slices can carry a real
+  run recording; #12996 still shipped on the evidence path (its fires
+  predate that merge).
+- Main was ok at merge time (nightly success; heist advisory red — not
+  lane d's). Lane e's concurrent merge ran untouched.
+
+DEPTH: lane=d work=#12996 peak=215721 compactions=1
