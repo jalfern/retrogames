@@ -1,113 +1,81 @@
-# STATE — forge lane d (M5 Studio 2), session 2027-01-01, 3h box
+# STATE — forge lane c, session 2027-01-01, 3h box
 
-**Rewritten by the CONTRA WALL-SOCKETS session (#13122, slot d). PR #13136
-merged as `6b86194` via `scripts/forge-merge.sh`: stage 1's walkway strut
-heads carry seven socketed wheel sensors — the cabinet's wall wheel-sensors
-from clip `capsule-sensor-pods`, answering the run with lane fire and the
-clip's red-then-green kill telegraph. Issue #13122 closed on merge; the scout
-round that found it is logged in scripts/scout-log.json.**
+**Rewritten by the DOGFIGHT WRECK session (#13152, slot c). PR #13158
+merged via `scripts/forge-merge.sh`. WWI DOGFIGHT — the deck now answers
+the kill fall: a downed bandit burns down on a latched per-sim-tick trail
+with a fire glow riding the airframe, then the ground answers at the fall's
+own coordinates — dirt plume, flattened warm flash, distance-gated thud,
+and a lingering ~25 m wind-leaned smoke column a pilot 250 m out can point
+at. The sim half is events-only (`stateHash` never sees events; receipts
+and replays untouched, per Jon's rule for this issue); `dogfightcheck`'s
+WRECK section pins the rule at 128/128 (was 115), proven red when cut.
+Jon's gaps 2–4 are carried forward as OPEN bullets in the game README.**
 
 ## What shipped this session
 
-- **Scout round 3 (squad contra)** — played Contra as a player: desktop real
-  keys + phone trusted touch + honest autopilot tour, held against the four
-  reference contact sheets. Two findings: the stage-1 walls carry nothing
-  between the turret posts and the boss gate (BUILT this session, #13122),
-  and the gorge climb's shelf sky is empty vs the climb clip (filed #13123 —
-  shipped same-day by slot c, PR #13140).
-- **The wall-socket family (#13122)** — `SOCKET_AT`: a fixed site table off
-  `PLATFORMS` (zero `gs.r`): one wheel per walkway end's strut head, odd
-  walkways answering from both ends, the LAST walkway bare (the bridge
-  approach is the bridge's own set piece, #12992). The fire law: the wheel
-  answers the side it faces, ONLY a GROUNDED seat on its own deck, never
-  point-blank (`sockMin` 44), and only in its camera window — ONE aimed round
-  (the turret's law from a deck mount, `vy` the dodge law predicts) after the
-  fire window burns red for `sockTele` 26 ticks; the round expires at the deck
-  edge (`sk` rides the hash). The kill law: glass (`sockHp` 1), the clip's
-  telegraph — `sockDie` ticks red then green — then the burst and `sockPay`
-  150 (the small-fixture rung, under the armed turret's 300). The charred
-  stub stays. Sockets, telegraph clocks and round limits ride `stateHash`;
-  the probe exposes `sockets: {n, tele, die}`.
-- **The calibration is the story** — three laws came out of the honest
-  12-seed sweep, not a guess: glass pods + `sockMin` 44 (the point-blank
-  cascade — seed 7 died from BOTH fire and killability), `sockPay` 150 (the
-  autopilot's jump-fire kills the early pods; at the turret's 300 the tuned
-  score stream crossed the 30,000 extend mark — best now under it), and the
-  window-vs-door-hold (the old `s.t = 1` door-hold made the wheel instantly
-  ready — the glow never ran in real play; the browser legs caught it — a
-  telegraph that only exists in a pinned test is not a telegraph).
-- **Rebase ride — main moved three times mid-session** (#13114 JL_SHELVES
-  `ef04a3a`, #13125 Beezee radial veil `33e7353`, #13123 winged gorge pods
-  `cbddfcf` shipped by slot c off this session's own scout log): the branch
-  was rebuilt on the new main — `JL_LEDGES = [...PLATFORMS, ...JL_SHELVES]`
-  keeps the sockets bolted to PLATFORMS, and the drone family (falls phase)
-  and the socket family (jungle phase) merged clean in different regions.
-  The session's attractcheck pin-fix commit was **dropped**: slot c
-  re-ground the same Beezee radial pin independently (byte-identical `dimOk`
-  change — two lanes, one drift, found twice). The merged-world gate re-ran
-  the honest sweep against the combined stage (shelves + sockets + drones).
-- **Proof:** contracheck **543/543** on the merged world (five #13122 pins:
-  sites deterministic, glow strictly before the round, kill red-then-green to
-  the +150, art paints the sim's run, no fire mid-telegraph — plus slot c's
-  ten #13123 pins, the sweep under the mark at 28,950, the S3.6 chain,
-  #3041); attractcheck 730/0; eslint clean; lint:mario/fps/ai 0; build
-  clean; browser legs on the worktree server (posed deck + honest autopilot):
-  the glow before the round, the round in flight, the idle spin, the organic
-  jump-fire kill telegraph — 0 pageerrors. CI `static` green on the final
-  head (smoke's text-fit sweep timed out twice — advisory, rerun once, never
-  waited on).
+- **Sim half** (`src/games/Dogfight/sim.js`) — one `impact` event per fall,
+  fired in `flyPlane`'s dead branch the tick a dead airframe crosses
+  `CFG.deck`. Events-only law honored: replay hashes and receipts move
+  nothing. A wing crashed ALIVE at the deck starts its dead branch below
+  the deck line, so it never double-announces.
+- **Renderer half** (`src/games/Dogfight/index.jsx`) — on `wreck`: burning
+  wreck, one heavy dark puff per SIM tick latched off `gs.tick` (a 60 fps
+  frame that ran no tick must not double-spawn at a frozen position) +
+  additive fire glow on the airframe. On `impact`: dirt plume at the fall's
+  coordinates, flattened warm ground flash (ellipse, never the kill boom's
+  sphere), distance-gated thud (+ shake under 160 m), and the lingering
+  column — ground-source emission, rise carrying smoke to ~25 m, steady
+  wind lean — outliving the boom three times over. `finishRun` hides the
+  fires so nothing stays lit behind the over panel.
+- **Fixed in the same handler**: the `down` boom looked the foe up by
+  `e.victim` (a faction STRING), so the find never matched and every kill
+  boom sat on foes[0]. It reads `e.who` now.
+- **Pins** — `dogfightcheck` WRECK: event order, crossing tick, frozen
+  landing spot, two-run determinism with hash equality, ledger/finite
+  intact, faction-1 only, no-double-report deck-crash law. 128/128,
+  red-proved (5 FAIL) when the rule was cut. Receipts unchanged: both
+  patrols still win (hp 3 / slack hp 1 — disclaimer holds).
+- **Audit surface** — `probe` gains `puffHeads`; new `look(x,y,z)`
+  world→screen hook; `wreck()` and `place(…, y)` cheats in the `tail()`
+  family (DEV-only) staged every photo leg.
+- **README** — CLOSED entry for gap 1 in house style; gaps 2–4 (ground mute
+  to 'dirt' misses, near-miss crack, after-sortie beat) carried as OPEN so
+  nothing evaporates; the win/'time' freeze-edge noted honestly there.
 
-`DEPTH: lane=d work=#13122 peak=217607 compactions=3`
+## What's playable now
 
-## Driver law re-confirmed (harness notes)
-
-- **A pin that proves nothing is worse than no pin.** The fire window is the
-  deck ± 40 — wider than the deck itself. A seat posed at the window's edge
-  hovers over the gap, falls, and `armed` (which reads `tgt.onGround`) never
-  fires: the fire-window pin failed on it and the never-fire pin passed
-  vacuously. Pose seats ON the structure, and read the family's OWN rounds by
-  their unique field (`sk`), never by positional proximity (a soldier's round
-  can cross the radius).
-- **The browser legs earn their keep.** The door-hold timer passed every node
-  pin and was dead in real play — only a posed-deck browser leg saw the glow
-  never light. Node pins prove the law; browser legs prove the game.
-- **Shared-file scope pulls the full suite.** A `scripts/` change keys
-  ciscope's shared path — every game check + the repo-wide attract scan ride
-  the PR (20m vs 1m16s for a game-only scope). A stale shared-check pin
-  reds EVERY full static until re-grounded — the drift on main went unseen
-  because the shipping PR's scope never ran the check.
-- **#3052's bus-peak is load-sensitive** (6 vs 24 at identical gain, same
-  build): a flaky reading means rerun once and move on — it passed.
-
-## Playable now
-
-- Contra stage 1: the walkways fight back — seven wheel sensors bolted to
-  the strut heads, red fire-window before every round, the hop still the
-  answer (own deck, faced side, never point-blank), red-then-green kill
-  telegraph to the burst and the +150, charred stubs on the wall. The
-  JL_SHELVES stairs and the gorge's winged pods (#13123, slot c) ride in the
-  same run. Everything else unchanged.
+- Dogfight: down a bandit and the sky tells the whole story — burning
+  ribbon mid-fall, then the field kicks dust, flashes warm, and remembers
+  with a column you can point at from across the patrol box.
 
 ## Next
 
-- Both of scout round 3's findings are CLOSED (#13122 walls — this ship;
-  #13123 falls air war — slot c, PR #13140): the Contra scout log is
-  current through round 3. Next Contra work is a fresh scout round (play as
-  a player, log new gaps) or whatever the ladder surfaces.
-- With #13122 shipped the Contra feedback shelf frees (folded from lane c's
-  director-pass report, parked STATE.b.parked.md 15:16Z): #13088 (posts leg +
-  hull density + score popups) and #13146 (air-war polish) are QA/polish
-  routes for squad lanes; #13148 (champion-replay wiring) is rung-5
-  spare-lane material, harness-only.
-- The Beezee veil-pin drift is fixed on main (slot c, `cbddfcf`); the
-  shared-file scope lesson above is why it took two lanes to find it.
+- #13152 gaps 2–4, OPEN in the README: the 'dirt' misses leave the field
+  unmarked; rounds pass silently (distance-gated, rate-limited near-miss
+  crack; golden-angle discipline, no `Math.random` sim-facing); no
+  after-sortie beat (`finishRun` cuts the last column off — the freeze-edge
+  lives here too). Gap 1's `impact` event + column record are the hooks.
+- Avoid while open: #13122 CONTRA walls (lane d), #12827 PAPERBOY
+  (building-qa). Ladder still feeds: `idle-kick --lane c`.
 
-## Open questions (folded — none filed this session)
+## Open questions (links only — STATE never carries the question)
 
-- [#12697](https://github.com/jalfern/retrogames/issues/12697) — lane b,
-  GRIND CITY ground default, deadline 2027-01-01T22:00Z (sweep takes the
-  default; keep building).
-- [#13027](https://github.com/jalfern/retrogames/issues/13027) — lane qa,
-  folded from lane c's newer parked report.
-- [#12841](https://github.com/jalfern/retrogames/issues/12841) — lane qa,
-  folded from lane c's newer parked report.
+- none — no jonq asks filed this session; Jon's #13152 gaps went straight
+  to the README as carried-forward OPEN work.
+
+## Session hygiene
+
+- Staging lesson worth keeping: the chase cam's canvas-space pixels are
+  NOT the shot PNG's pixels (side panels offset x by ~122), and a centered
+  crash site renders BEHIND the player's own airframe silhouette — stage
+  ground-answer photos with a lateral offset (`wreck(i, alt, dist, lat)`).
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-c-dogfight-wreck`
+  removed after merge; dev server (port 5181) stopped with
+  `scripts/devstop.sh`. Scratch: `/tmp/forge/scratch/c/` (dfc logs, dbg
+  drivers, pr13152.md, photo legs).
+- Checkpoint comments on #13152 at f487b4a / 9585295 / 6a8064f; issue goes
+  building → shipped on merge (Closes handles the close).
+
+## Depth
+
+`DEPTH: lane=c work=#13152 peak=215907 compactions=1`
