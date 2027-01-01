@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { SCREENS, INTERIORS, GRAPH, screenOf, isWall, COLS, ROWS } from '../src/games/Zelda/world.js'
-import { makeGame, step, stateHash, SWORD_DMG, SWORD_PLACES, RECORDER_PLACE, RAFT_PLACE, BOOMERANG_PLACE, LADDER_PLACE } from '../src/games/Zelda/sim.js'
+import { makeGame, step, stateHash, CFG, SWORD_DMG, SWORD_PLACES, RECORDER_PLACE, RAFT_PLACE, BOOMERANG_PLACE, LADDER_PLACE } from '../src/games/Zelda/sim.js'
 import { plan } from '../src/games/Zelda/planner.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -1523,6 +1523,69 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     for (let i = 0; i < 6; i++) evs = evs.concat(step(s, {}))
     ok(s.ledger.rupeeGot === got0 + 5 && evs.some((e) => e.e === 'rupee' && e.v === 5),
         'walking over the drop: the purse takes +5 in one audited event')
+}
+
+// ---- 24. the bomb purse obeys the cabinet's cap: 8, never 9 (#13126) ----------
+// The manual (1986): "Link can carry at most eight bombs." The port's
+// authored economy hands out 4 (shop trade) + 5 (cave gift) with no clamp,
+// so a player who takes both gifts carried 9 — the HUD counted one bomb the
+// cabinet never allows. One law: giveBombs() clamps every grant at
+// CFG.bombCap. The gifts keep their authored sizes; the cap is the rule that
+// constrains them. The overflow lands at the cap and the grant event reports
+// what actually landed (`got`) — nothing is eaten silently.
+{
+    const talkThrough = (s, def) => {
+        s.talk = { ...def, i: 0 }
+        const evs = []
+        for (let i = 0; i < def.lines.length; i++) { evs.push(...step(s, { a: true })); evs.push(...step(s, { a: false })) }
+        return evs
+    }
+    ok(CFG.bombCap === 8, `the purse's cap is the manual's eight (CFG.bombCap reads ${CFG.bombCap})`)
+
+    // (a) shop trade first (+4), cave gift second (+5 overflows by one):
+    //     the gift lands at the cap and its event tells the truth.
+    const a = makeGame()
+    a.rupees = a.price
+    let evsA = talkThrough(a, INTERIORS.SHOP.talk)
+    ok(a.bombs === 4 && evsA.some((e) => e.e === 'buy' && e.got === 4), 'the shop trade lands its 4 from an empty purse')
+    evsA = evsA.concat(talkThrough(a, INTERIORS.CAVE_BOMBS.talk))
+    ok(a.bombs === 8, `the cave gift over the half-full purse lands at the cap, not 9 (purse ${a.bombs})`)
+    ok(evsA.some((e) => e.e === 'give' && e.what === 'bombs' && e.got === 4),
+        'the overflow gift books got:4 — the event says what landed, nothing is eaten silently')
+
+    // (b) cave gift first (+5), shop trade second (+4 overflows by one):
+    //     the trade still charges its spoken price — the cap lands what fits.
+    const b = makeGame()
+    let evsB = talkThrough(b, INTERIORS.CAVE_BOMBS.talk)
+    ok(b.bombs === 5 && evsB.some((e) => e.e === 'give' && e.what === 'bombs' && e.got === 5), 'the cave gift lands its 5 from an empty purse')
+    b.rupees = b.price
+    evsB = evsB.concat(talkThrough(b, INTERIORS.SHOP.talk))
+    ok(b.bombs === 8, `the trade over the five-deep purse lands at the cap, not 9 (purse ${b.bombs})`)
+    ok(evsB.some((e) => e.e === 'buy' && e.got === 3) && b.rupees === 0 && b.ledger.rupeeSpent === b.price && b.flags.bought,
+        'the overflowing trade charges its price and books got:3 — the cap lands what fits')
+
+    // (c) the invariant across both walks: at no tick does the purse read
+    //     above the cap — the number the HUD draws is the number the manual allows.
+    const c = makeGame()
+    c.rupees = c.price
+    let maxSeen = 0
+    const walk = (def) => {
+        c.talk = { ...def, i: 0 }
+        for (let i = 0; i < def.lines.length; i++) {
+            step(c, { a: true }); maxSeen = Math.max(maxSeen, c.bombs)
+            step(c, { a: false }); maxSeen = Math.max(maxSeen, c.bombs)
+        }
+    }
+    walk(INTERIORS.SHOP.talk)
+    walk(INTERIORS.CAVE_BOMBS.talk)
+    for (let i = 0; i < 120; i++) { step(c, {}); maxSeen = Math.max(maxSeen, c.bombs) }
+    ok(maxSeen === 8, `the purse never reads above the cap on the full gift route (max seen ${maxSeen})`)
+
+    // (d) the slack world stays thin: the cave's slack gift is still 4.
+    const d = makeGame({ slack: true })
+    const evsD = talkThrough(d, INTERIORS.CAVE_BOMBS.talk)
+    ok(d.bombs === 4 && evsD.some((e) => e.e === 'give' && e.what === 'bombs' && e.got === 4),
+        'the slack cave gift is still the thinner 4 — the cap never tops a thinner world up')
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

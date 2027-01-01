@@ -57,6 +57,12 @@ files, each doing one job:
 - BOMB SHOP: **4 bombs for 8 rupees** (`CFG.shopPrice`); slack mode prices it
   at 5. The shop refuses (and thuds, #6981) when you can't pay.
 - `CAVE_BOMBS` gift: 5 bombs (4 in slack).
+- **The purse law (#13126):** every bomb grant runs through `giveBombs`,
+  which clamps at `CFG.bombCap` — the 1986 manual's "Link can carry at most
+  eight bombs." The gifts keep their authored sizes; the cap is the rule
+  that constrains them, so a player who takes both gifts carries 8 and the
+  HUD never counts the ninth. The overflow lands at the cap and the grant
+  event books `got` — what actually landed — so nothing is eaten silently.
 - Pots drop `rupee5` / `heart` / `rupee1` per `POT_LOOT`; enemy drops follow
   the fixed ledger tables — the D1 moblin carries the key to its west door
   (#11282), the stalfos pays the cabinet table's modal row, 5 rupees (#13113).
@@ -412,13 +418,20 @@ Five player-visible gaps; three were built the same session.
   #11282 comment always claimed. zeldacheck §23 scripts the slay (one magical
   -blade arc kills the 2-hp stalfos) and pins the 5-rupee drop at the death
   tile, the kill ledger, and the +5 pickup event.
-- **Bomb carry tops out at 9 where the cabinet caps at 8.** The manual:
+- ~~**Bomb carry tops out at 9 where the cabinet caps at 8.** The manual:
   "Link can carry at most eight bombs." The port's authored economy hands
   out 4 (shop) + 5 (CAVE_BOMBS) with no clamp, so a player who takes both
   gifts carries 9 — the HUD counts one bomb the cabinet never allows.
   Parked: clamping to 8 would silently eat the cave's fifth bomb, which is
   a re-authoring of the gift, not a fix; the cap and the gift sizes want
-  one hand.
+  one hand.~~ — **CLOSED (#13126):** the manual's law is now one clamp at
+  every grant site — `giveBombs` lands each gift at `CFG.bombCap` (8), and
+  the HUD never counts the ninth in either order (shop→cave, cave→shop).
+  The gifts keep their authored sizes; the cap is the rule that constrains
+  them, and the grant event books `got` — what actually landed — so the
+  overflow is never silent. zeldacheck §24 pins the cap value, both
+  overflow orders, the per-tick invariant across the full gift route, and
+  the thinner slack gift.
 - **The floating stick draws nothing at rest on the dark board.** The phone
   pad band is pure black under the canvas and the stick zone paints no ring
   or floor until a thumb lands (#11129/#11301 family; Frogger #12436 floored
