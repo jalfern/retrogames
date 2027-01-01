@@ -809,6 +809,42 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #12969 round 40 (forge slot c, 2027-01-01) — played as a player:
+### desktop 1280×720 at FULL quality (the attract with the lit mode chips;
+### the select; a WHOLE freeride ride — INDY AIR +187 banked, a valley-wall
+### wipeout, the sheet banked at 1729 m; race warmup and heat 1 with the five
+### rig field; boost to 130 on a full meter with the streaks and spray live)
+### AND phone 390×844 + 844×390 with real touch (the FREERIDE chip lit on
+### attract, tap-into ride, all 13 [data-vc] controls in view while playing,
+### the pause card; the landscape ride) — zero page errors on every leg.
+### Found: 1, built: 1.
+
+- ~~**Bullet 1 (top gap, found AND built this session) — on a portrait phone
+  the trick meter painted across the centre card band.** The portrait anchor's
+  fixed `16rem` top sat exactly where the GO! banner (top 34%, ~96 px tall) and
+  the warmup instructor card (bandBottom+8, up to ~120 px on the 11 rem cap)
+  reach down: measured at 390×844 in real play the meter box [67,256 256×69]
+  overlapped the GO! banner by 173×38 and the bar painted across the
+  instructor's middle line on every phone run (frame proof in lane scratch).
+  #7778 lifted the meter out of the stick ring's band into that spot without
+  re-checking the centre column. Built as a two-floor anchor: top = max(GO!
+  bottom + 4 px, pad band top + 4 px), the pad side riding `--vcpad-h` so
+  every pad arm is honoured and the cluster lands in the band's dead top
+  margin on a tall phone. Proof: rect probe in real tap-entry play — meter
+  [464,533] at 390×844 with 0 px overlap against both the GO! and coach rects
+  (was 38 px), the frame clean above the pad chip row; ssxcheck 685/685,
+  eslint 0, build green (DOM-only change — the sim hash is untouched). Two
+  residuals ride with the fix and are NOT bullets here — `neverbudry` pins
+  `parseGaps(SSX) === 0`, this list's spent state is the SCOUT rotation's
+  premise: (1) the ≤667 px portrait, where the FULL pad arm's 384 px band
+  inverts the free window and the cluster keeps the cards clear but sinks
+  ~40 px into the band (no shipping phone is that short; a bar-only
+  readout below 700 px is the shape a future round wants); (2) landscape
+  WATCH mode, where the compact cluster stacks over the right column's
+  WATCH pill, mode chip and clock while normal landscape play measures clean.
+  Both live as filed bug notes and in the scout-log note.~~
+  #12969: BUILT this session.
+
 ### Scout #12685 round 39 (forge slot d, 2026-12-30) — played as a player:
 ### desktop 1280×720 at FULL quality (the attract reel riding itself — tick
 ### 156→526 with the message row cycling; the select's eight seats, board rack

@@ -207,9 +207,9 @@
     "issues": []
   },
   "SSX": {
-    "last": "2026-12-30T22:10:43Z",
-    "found": 0,
-    "note": "scout (SCOUT SSX round 39, #12685, slot d): played as a player - desktop 1280x720 FULL (attract demo live tick 156->526 with the message row cycling; the select eight seats, board rack and lock ladder; a WHOLE freeride ride banked 11461.5 pts / 14 tricks / 4 bails / 1:15.46 with NEW MOUNTAIN BEST + secret venue UNTRACKED; a full race tournament on real keys - warmup chained, heats P2/P3/P1 with PIPE AIR +2132 on BIG AIR BASIN, the scoped interlude live, lost 22/25 to a competitive field; showoff cleared 37177 vs the house 8000 earning SIG + PIPE DREAM; venue row, board rack, couch 2P, WATCH seat with real-key takeover) AND phone 390x844 real CDP touch (FREERIDE chip lit, tap-anywhere + card ride, 13/13 [data-vc] in view while playing, pause card, landscape live; the FULL pad faces measured ON THEIR OWN DISCS by data-key - GRAB face 70 ms TAP and 250 ms hold each latch INDY at 61 fps (#10597 pulse law live on the default pad), B-FLIP/F-FLIP shoulders drive the flip ledger to 112/234 deg, INVERT face rolls a latched grab on the full first flight (42 deg x3 attempts); all three steer surfaces ramp the press while held - canvas 0.94 / fixed stick 0.8 / STICK-arm stick 1.0; PADS pill cycles mid-run and the STICK arm chips bank); zero pageerrors on every leg. found: 0 - the written list is spent. Ruled out by measurement or shipped law: fixed stick not steering + GRAB face dead + INVERT face dead (probe artifacts - steer checks read the tilt axis; face taps matched the facediamond CONTAINER, innerText slices to 14 chars, centre = the empty grid cell; the INVERT window was eaten by the ollie one-tick touchdown + crest/lip re-launch resetting the ledger - standard mountain law #791/#9829 - and the desktop trusted-key combo rolls 105-140 deg 3/3); flip faces 0->0 (single after-read straddles the landing); venue row missing on RACE (#9023 by design; tappable data-venue button on the modes that have one); showoff clock at 0 (live countdown ceil(showoffLeft), the end moment); locked-seat confirm refusal (the lock is the tease); MANUAL unreachable on phone (d-pad down / stick back-tilt are the scrub #3901 reads); PUNCH face dead (whiff unobservable solo - punchPass needs a rival in range; the face shares GRAB exBind->pulse mechanism); leg C stick well absent (fresh-phone pad is FULL by registry declaration #3108). Round 40 rotates.",
+    "last": "2027-01-01T02:52:00Z",
+    "found": 1,
+    "note": "scout (SCOUT SSX round 40, #12969, slot c): played as a player - desktop 1280x720 FULL (attract with the lit mode chips; select; a WHOLE freeride ride banked INDY AIR +187 with a valley-wall wipeout and the sheet at 1729 m; race warmup + heat 1 with the five-rig field; boost to 130 on a full meter with streaks and spray) AND phone 390x844 + 844x390 real touch (FREERIDE chip lit, tap-into ride, 13/13 [data-vc] in view while playing, pause card); zero page errors on every leg. found: 1, built: 1 - the portrait trick meter's fixed 16rem anchor sat in the centre card band: measured [67,256 256x69] overlapping the GO! banner 173x38 and painting the bar across the warmup instructor's middle line on every phone run (#7778's lift into that spot never re-checked the centre column); rebuilt as a two-floor anchor, top = max(GO! bottom + 4px, --vcpad-h pad-band top + 4px), so the cluster lands in the pad band's dead top margin on a tall phone; rect probe in real tap-entry play shows 0px overlap against GO! and coach (was 38px), frame clean above the pad chips, ssxcheck 685/685. Two residuals carried in the round's polish-pass issue, not README bullets (neverbudry pins parseGaps(SSX)===0 — the spent list is the SCOUT rotation's premise): <=667px portrait inverts the free window with the FULL pad band (384px), and landscape watch mode stacks the meter over the right column's WATCH/mode/clock (normal landscape play measures clean). Round 41 rotates.",
     "issues": [
       "#10689",
       "#10774",
@@ -225,7 +225,8 @@
       "#11976",
       "#12528",
       "#12558",
-      "#12685"
+      "#12685",
+      "#12969"
     ]
   },
   "Myst": {
