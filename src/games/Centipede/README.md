@@ -339,21 +339,30 @@ on every leg. Four player-visible bullets:
   strip. docs/ART.md rule 5 asks for a death animation; ours is the one kill
   with none, and a player re-orients after every death instead of watching it
   land.
-- **The column enters ragged — its tail trips the left wall before the wave
-  begins.** `spawnCentipede` seats the head at width/2 with the body trailing
+- **CLOSED (#12945 stage 1, `084b3ce`) — The column enters ragged — its tail
+  trips the left wall before the wave begins.** `spawnCentipede` seats the head
+  at width/2 with the body trailing
   to x=-32, so the last segments start off-screen and meet the wall-bounce
   law on tick one: they drop a row and flip while the head still rides right,
   and the wave opens with the tail already a row down and heading back out.
   The original's centipede enters from the top as one whole column (ten 16px
   segments fit the 224px field; the machine's exact seat x is UNVERIFIED, but
   a tail that starts off-screen trips before the player acts). The attract
-  demo enters the same way.
-- **The marquee carries no HIGH SCORE column and the run's best is never
-  remembered.** SCORE is live on the strip; HI is absent, and a 7,429 run
+  demo enters the same way. Fixed: `columnSeat` in sim.js seats the whole
+  chain on screen, centred, CELL_SIZE apart — the tail never starts past the
+  wall law; pinned by `centipedechek` §#12945 column seat (+ ragged-seat
+  mutant).
+- **CLOSED (#12945 stage 2) — The marquee carries no HIGH SCORE column and
+  the run's best is never remembered.** SCORE is live on the strip; HI is
+  absent, and a 7,429 run
   evaporates when the tab closes. The cabinet keeps the machine's best across
   runs, and the shelf's house pattern has since #12594 (`arcade.<slug>.top`,
   SpaceInvaders / Asteroids): load once at mount, draw-side only, attract
-  never writes.
+  never writes. Fixed: the marquee's right edge is a two-line score block —
+  SCORE live over HI, the machine's best (`arcade.centipede.top`: loaded at
+  mount, banked at the terminal with the compare as the guard, never written
+  from attract, never reset by a fresh run); pinned by `centipedechek`
+  §#12945 high score (+ three mutants: mirror, no-bank, erase-on-restart).
 - **No two-player mode.** The original cabinet shipped alternating two-player
   (the Wikipedia infobox lists Modes: single-player, multiplayer); ours is
   single-seat only. Jon's multiplayer law (2026-10-11 — CPU opponent default,
