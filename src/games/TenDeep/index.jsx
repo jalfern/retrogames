@@ -33,7 +33,6 @@ import WatchButton, { WatchToast, AttractWatchButton } from '../../components/Wa
 import AttractMessage from '../../components/AttractMessage'
 import { MESSAGES, PRESS } from './attract.js'
 import { paintPix, pixWidth, fitPix, paintMark } from './pixfont.js'
-import { vpadSize } from '../../components/vpadSize'
 
 const SIM_MS = 1000 / 60
 const DEMO_MS = 170
@@ -1727,27 +1726,43 @@ const TenDeepGame = () => {
         }
         window.addEventListener('keydown', onDown)
 
-        const onPointer = () => {
+        const onPointer = (e) => {
             const sc = screenRef.current
             if (sc === 'attract') { startPlay(); return }
             if (sc === 'over') { if (performance.now() - overAtRef.current > 900) setMode('attract'); return }
+            // #12881 — WATCH_HELP promises "any other key or a touch takes
+            // over", but the key arm (isTakeoverKey in onDown) was the only
+            // one that kept it: taps on the open band — the landscape side
+            // layout's whole dead centre — did nothing, so the solver ran on
+            // past the player's reach. The watch pill is exempt: its own tap
+            // is the toggle, and eating it would strand the solver on.
+            if (sc === 'play' && watchingRef.current && !(e.target?.closest && e.target.closest('[data-watch-toggle]'))) {
+                watchingRef.current = false; setWatching(false); playWatchStop()
+            }
         }
         window.addEventListener('pointerdown', onPointer)
 
         const resize = () => {
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
-            // #1351: on touch the pad band owns the bottom of the screen —
-            // the fixed d-pad (vpadSize's stick, the band's tallest member)
-            // left, the face buttons right. The party strip must sit above
-            // the whole band, so the letterbox reserves it and lifts the
-            // stage. Keyboard play keeps the old 40 px breathing room.
+            // #12881 — the shell's band law, not a private reserve.
+            // VirtualControls publishes --vcpad-h (#8920): the pad band's
+            // height in portrait, and 0 in the landscape side layout where the
+            // clusters pin to the margins and the dead centre between them is
+            // the playfield's (#10073, measured on this very glass at 844x390).
+            // The old vpadSize reserve always claimed the stick band on touch,
+            // so the stage collapsed to a 233x204 strip — the HUD wrapping one
+            // word per line, the marquee painting over black — while the side
+            // pad sat under nothing. The wrapper now carries the published band
+            // as padding and the content box is what we scale against; the
+            // ResizeObserver below re-runs this when the band lands or travels.
+            // Keyboard keeps the old 40 px breathing room.
             const touch = window.matchMedia?.('(pointer: coarse)')?.matches === true || 'ontouchstart' in window
-            const reserve = touch ? vpadSize(r.width, r.height).stick + 24 : 40
-            const sc = Math.min(r.width / W, r.height / (H + reserve))
+            const pad = touch ? (parseFloat(getComputedStyle(wrap).paddingBottom) || 0) : 40
+            const availH = r.height - pad
+            const sc = Math.min(r.width / W, availH / H)
             holder.style.width = `${W * sc}px`
             holder.style.height = `${H * sc}px`
-            holder.style.marginBottom = touch ? `${reserve}px` : '0px'
             // Canvas-anchored chrome: the HUD row rides the letterboxed canvas,
             // not the viewport's corners — on 1200px+ screens the fixed side
             // rails sit out in the void and would otherwise sit on top of it.
@@ -1770,6 +1785,12 @@ const TenDeepGame = () => {
         }
         window.addEventListener('resize', resize)
         resize()
+        // #9218 — --vcpad-h lands an rAF after the pad mounts and moves with
+        // every rotation; the wrapper's content box travels with it, and the
+        // ResizeObserver sees exactly that change (window resize alone can
+        // miss the pad's late publish).
+        const ro = new ResizeObserver(resize)
+        ro.observe(wrap)
         raf = requestAnimationFrame(frame)
 
         if (import.meta.env.DEV) {
@@ -2009,6 +2030,7 @@ const TenDeepGame = () => {
             window.removeEventListener('keydown', onDown)
             window.removeEventListener('pointerdown', onPointer)
             window.removeEventListener('resize', resize)
+            ro.disconnect()
             cancelAnimationFrame(raf)
             holder.remove()
         }
@@ -2019,7 +2041,11 @@ const TenDeepGame = () => {
 
     return (
         <div ref={rootRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
-            <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
+            {/* #12881 — the pad band's published height (#8920/#10073) as the
+                wrapper's bottom padding: portrait reserves the stick band, the
+                landscape side layout publishes 0 and the dead centre becomes
+                playfield. resize() scales against the content box this leaves. */}
+            <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" style={{ paddingBottom: 'var(--vcpad-h, 0px)' }} />
             <canvas ref={mapRef} data-deep-map="1" width={134} height={114}
                 className="absolute border border-indigo-500/40 bg-black/80 rounded opacity-90 pointer-events-none"
                 style={{ imageRendering: 'pixelated', display: play ? 'block' : 'none', width: '162px', height: '144px', left: 'var(--dt-left, 0.75rem)', bottom: 'var(--dt-bottom, 0.75rem)' }} />
