@@ -12,7 +12,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { mushroomField, fieldTop, fieldBottom, LOGICAL_W, LOGICAL_H, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, MAX_BULLETS, extraLifeAward, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, LADDER_BASE, LADDER_RUNG, DETACHED_SPEED_UP, waveColumnLength, columnSeat, waveDetachedHeads, detachedSpd, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_ROWS, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from '../src/games/Centipede/sim.js'
+import { mushroomField, fieldTop, fieldBottom, LOGICAL_W, LOGICAL_H, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, MAX_BULLETS, extraLifeAward, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, LADDER_BASE, LADDER_RUNG, DETACHED_SPEED_UP, waveColumnLength, columnSeat, waveDetachedHeads, detachedSpd, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_ROWS, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec, matchWinner } from '../src/games/Centipede/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -224,14 +224,54 @@ console.log('#12945 high score: the cabinet keeps the machine\u2019s best')
     const src = readFileSync('src/games/Centipede/index.jsx', 'utf8')
     ok(/let topScore = 0[\s\S]{0,220}localStorage\.getItem\('arcade\.centipede\.top'/.test(src),
         'the machine best loads once at mount — house pattern arcade.<slug>.top')
-    ok(/if \(state\.score > topScore\) \{[\s\S]{0,200}localStorage\.setItem\('arcade\.centipede\.top', String\(topScore\)\)/.test(src),
+    ok(/if \(best > topScore\) \{[\s\S]{0,200}localStorage\.setItem\('arcade\.centipede\.top', String\(topScore\)\)/.test(src),
         'the terminal banks the run best — the compare is the guard')
-    ok(/if \(isAttractMode\) \{ respawnAt = tickN \+ 60; return \}[\s\S]{0,700}?if \(state\.score > topScore\)/.test(src),
+    ok(/if \(isAttractMode\) \{ respawnAt = tickN \+ 60; return \}[\s\S]{0,2200}?if \(best > topScore\)/.test(src),
         'attract never writes — the bank sits behind the demo early-return')
     ok(/HI \$\{Math\.max\(topScore, state\.score, 0\)\}/.test(src),
         'the marquee carries an HI column — the best rides the live score up, never mirrors it')
     const seeds = src.match(/topScore = 0/g) || []
     ok(seeds.length === 1, 'topScore is seeded once at mount — no restart path can erase the machine best', `${seeds.length}`)
+}
+
+// ---------------------------------------- #12945 two-player seat (bullet 3) ----
+console.log('#12945 two-player: the cabinet seats two, alternating turns')
+{
+    // The pure law first — centipedechek can pin the winner rule with no canvas.
+    ok(matchWinner(300, 100) === 1, 'the higher seat wins — P1 over P2')
+    ok(matchWinner(100, 300) === 2, 'the higher seat wins — P2 over P1')
+    ok(matchWinner(250, 250) === 0, 'a dead tie crowns nobody — the cabinet draws')
+
+    const src = readFileSync('src/games/Centipede/index.jsx', 'utf8')
+    ok(/const startRun = \(newPlayers = 1\) => \{/.test(src),
+        'startRun takes the seat count — the mode select has a door')
+    ok(/startRun\(e\.code === 'Digit2' \? 2 : 1\)/.test(src),
+        '2 at the title arms the duel — any other key stays solo')
+    ok(/const handleCanvasTap = \(\) => \{[\s\S]{0,150}?if \(over \|\| isAttractMode\) startRun\(\)/.test(src),
+        'a tap still starts SOLO — the phone never guesses the mode (Jon: no second touchpad)')
+    ok(/if \(players === 2 && seat === 1\) \{[\s\S]{0,400}?seat = 2/.test(src),
+        'the handoff: seat 1 out of lives passes the garden to seat 2')
+    ok(/scores\[seat\] = state\.score/.test(src),
+        'the seat banks its own total before the handoff moves state.score')
+    ok(/winner = matchWinner\(scores\[1\], scores\[2\]\)/.test(src),
+        'the terminal crowns via the pure sim law — not a second copy of the rule')
+    ok(/const best = Math\.max\(scores\[1\], scores\[2\]\)/.test(src),
+        'the high-score bank takes the best seat — the duel cannot hide a record')
+    ok(/if \(banner > 0\) \{ banner--; return \}/.test(src),
+        'the garden holds its breath under the banner — the handoff is a pause, not a surprise')
+    ok(/reset: \(s, p = 1\) => \{[\s\S]{0,700}?players = p === 2 \? 2 : 1/.test(src),
+        'the QA contract door carries the players argument — bots can drive the duel')
+    ok(/players, player: seat, scores: \[scores\[1\], scores\[2\]\], winner, banner/.test(src),
+        'the exposed state reads the duel — mode, hot seat, totals, crown, banner')
+    ok(/P1 \$\{scores\[1\] \+ \(seat === 1 && !over \? state\.score : 0\)\}/.test(src)
+        && /P2 \$\{scores\[2\] \+ \(seat === 2 && !over \? state\.score : 0\)\}/.test(src),
+        'the marquee carries both seatboards — banked total plus the live seat\u2019s run, never the bank twice at the terminal')
+    ok(/seat === 1 \? '#ffe14d' : '#55555f'/.test(src) && /seat === 2 \? '#4fc3f7' : '#55555f'/.test(src),
+        'only the hot seat burns bright — P1 amber, P2 cyan, the waiting seat rests dim')
+    ok(/PLAYER \$\{seat === 1 \? '1' : '2'\}/.test(src) || /seat === 1 \? 'PLAYER 1 — YOUR TURN' : 'PLAYER 2 — YOUR TURN'/.test(src),
+        'the banner names the incoming seat — the handoff is announced, not guessed')
+    ok(/DRAW — NO CROWN/.test(src),
+        'the terminal admits a tie — DRAW, no color claims the win')
 }
 
 // --------------------------------------------------------- arcade scoring ----
@@ -269,10 +309,11 @@ console.log('component wiring: pin, lives, head rule, terminal')
     const respawn = src.match(/if \(!playerAlive\(\) && tickN >= respawnAt\) \{[\s\S]*?\n            \}/)
     ok(!!respawn && /resetPlayer\(\)/.test(respawn[0]) && /spawnCentipede\(\)/.test(respawn[0]) && !/init\(\)/.test(respawn[0]),
         'death respawns the zapper + restarts the centipede without touching the field (mushrooms persist)')
-    const sr = src.match(/const startRun = \(\) => \{[\s\S]*?\n        \}/)
+    const sr = src.match(/const startRun = \(newPlayers = 1\) => \{[\s\S]*?\n        \}/)
     ok(!!sr && /state\.score = 0/.test(sr[0]) && /lives = START_LIVES/.test(sr[0]),
         'startRun resets score and lives (pre-batch the score was DEAD code)')
-    ok(/if \(over \|\| isAttractMode\) \{ startRun\(\); return \}/.test(src), 'any key starts/restarts the run')
+    ok(/if \(over \|\| isAttractMode\) \{ startRun\(e\.code === 'Digit2' \? 2 : 1\); return \}/.test(src),
+        'any key starts/restarts the run — 2 arms the duel, everything else stays solo')
     ok(/handleCanvasTap/.test(src), 'phones can tap the field to start/restart')
     ok(/exposeGame\(\{[\s\S]*?id: 'centipede'/.test(src), 'QA contract exposeGame wired')
     ok(!/state\.player\.dead/.test(src), 'the dead-flag hard-reset is gone (lives loop replaced it)')
@@ -468,7 +509,7 @@ console.log('#3664 §revive: the garden heals with the zapper')
     ok(!!respawn && !/init\(\)/.test(respawn[0]),
         'the heal is a revive, not a rebuild — no init on the death path')
     ok(/revivedTotal \+= healed/.test(src), 'the run counts its regenerations for the probe')
-    const sr = src.match(/const startRun = \(\) => \{[\s\S]*?\n        \}/)
+    const sr = src.match(/const startRun = \(newPlayers = 1\) => \{[\s\S]*?\n        \}/)
     ok(!!sr && /revivedTotal = 0/.test(sr[0]), 'startRun zeroes the revival counter')
     ok(/damaged: state\.mushrooms\.filter\(m => m\.health < MUSHROOM_HEALTH\)\.length/.test(src) &&
         /revived: revivedTotal/.test(src), 'the QA probe watches damaged + revived')
@@ -622,8 +663,8 @@ console.log('#9554: four-shot caps, the venom dive, the extra life')
         'the extra life chimes a rising triad the wave jingle (660/990/1320) never plays')
     ok((src.match(/state\.score \+=/g) || []).length === 1, 'one raw score write remains — inside addScore')
     ok((src.match(/addScore\(/g) || []).length === 6, 'six payment sites ride addScore (mushroom, segment, spider, scorpion, flea, revive)')
-    ok((src.match(/nextExtraAt = EXTRA_LIFE_EVERY/g) || []).length === 3,
-        'the threshold law declares once and restarts on both run-reset paths')
+    ok((src.match(/nextExtraAt = EXTRA_LIFE_EVERY/g) || []).length === 4,
+        'the threshold law declares once and restarts on all three run-reset paths (start, contract, seat handoff)')
 }
 
 // ------------------------------------------- #9387 §crawl: the bottom law ----
@@ -842,14 +883,24 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
             `HI \${Math.max(topScore, state.score, 0)}`,
             `HI \${state.score}`],
         ['the terminal never banks the best (it evaporates with the tab)', I,
-            `if (state.score > topScore) {`,
-            `if (state.score > topScore && false) {`],
+            `if (best > topScore) {`,
+            `if (best > topScore && false) {`],
         ['a fresh run erases the machine best', I,
             `            state.score = 0
             lives = START_LIVES`,
             `            state.score = 0
             topScore = 0
             lives = START_LIVES`],
+        // #12945 bullet 3 — the two-player laws are laws too: every one mortal.
+        ['#12945: the winner law is inverted (the lower seat is crowned)', S,
+            `s1 > s2 ? 1 : 2`,
+            `s1 > s2 ? 2 : 1`],
+        ['#12945: the handoff never changes seats (P1 keeps the garden forever)', I,
+            `seat = 2`,
+            `seat = 1`],
+        ['#12945: the bank only sees seat 1 (a P2 record can never be kept)', I,
+            `const best = Math.max(scores[1], scores[2])`,
+            `const best = scores[1]`],
         ['human start ignores ?seed (pin removed)', I,
             `seed = seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000)`,
             `seed = Math.floor(Math.random() * 1000000)`],

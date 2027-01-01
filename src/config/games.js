@@ -1010,7 +1010,7 @@ export const GAMES = [
         label: 'CENTIPEDE',
         theme: 'dark',
         description: 'Shoot the centipede as it winds down the screen. Avoid spiders and fleas.',
-        controls: ['Arrow Keys: Move', 'Space: Shoot']
+        controls: ['Arrow Keys: Move', 'Space: Shoot', '2 at the title: two players alternating turns (shared keyboard — P1 until out, then P2 on a fresh board; highest score wins)', 'Tap the screen to start and restart', '?: Pause and read the controls']
     },
     {
         path: '/defender',

@@ -375,3 +375,10 @@ export const sideHeadSpec = (rand, wave, width, height) => {
         spd: waveSpeed(wave),
     }
 }
+
+// #12945 — THE TWO-PLAYER LAW (the original cabinet's alternating-turn rule,
+// Jon's multiplayer reading): seat 1 plays until out of lives, then seat 2
+// takes the same garden; when seat 2 is out the match ends and the higher
+// banked score wins. A dead tie is a draw — the cabinet crowns nobody.
+// Pure so centipedechek can pin it without a canvas.
+export const matchWinner = (s1, s2) => (s1 === s2 ? 0 : s1 > s2 ? 1 : 2)
