@@ -461,3 +461,30 @@ the #1096 options switched on.
   a re-seated challenger's choice always reaches the host, whenever it is
   ready. Both are dev-invisible-in-prod subtleties the two-Chrome tier exists
   to catch.
+- **FOUND + CLOSED by #13245 (scout r42, same session):** grey bokeh discs
+  hung in the pit during the fight — pale 20–40px blobs around the fighters
+  that read as lens smudge. Identified by color-split probes (every Points
+  system + lamp halos force-colored, then `spark()` forced magenta): the hit
+  sparks — full 0.12-radius spheres at a constant 22px on a 14-frame linear
+  fade, so the pale hit colours (`0xffe8e0` / `0xbfd8ff`) spent most of their
+  life mid-opacity, as floating balls. Fixed: each spark is stretched into a
+  streak along its own velocity (`scale 0.62/0.16/0.16`, rotated to its
+  launch angle) and burns out in 10 frames — an impact flash, not a ball.
+  Pinned by `viperpitcheck` source gates (streak shape + 10-frame fade) with
+  a live landed-hit phone leg.
+- **FOUND + CLOSED by #13245 (scout r42, same session):** phone-portrait
+  overlay overflow — every cabinet string is sized off H, but on a 390x844
+  portrait W is the short side: the attract title clipped both edges
+  ("IPER PIT"), the select header clipped, and the card name/tag bands
+  (75–90px of text over ~69px tiles) collided across neighbours into an
+  unreadable jumble. Fixed with a `uiFit(text, px, maxW, floor)` law next to
+  `ui()`: it measures the string and shrinks its font until it fits; applied
+  to every overlay line (attract title/tagline/marquee, select header, card
+  name + tag, intro quote, pick line, MODE line, roll call, CONTINUE?, budget
+  line, GAME OVER + rung). A tag that would need sub-8px is dropped, not
+  printed as noise — the hovered card's intro carries the flavour. The pinned
+  `GAME OVER` line keeps its exact position; only its size is fitted. Pinned
+  by `viperpitcheck`: source gates on every fitted site + a mutant that
+  un-shrinks the fit, plus a live 390x844 leg proving the fit law as data
+  (long line shrinks, short name keeps size, over-long tag reports under the
+  floor so the card drops it).

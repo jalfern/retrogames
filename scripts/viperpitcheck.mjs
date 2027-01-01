@@ -650,6 +650,35 @@ if (MUT) {
     ok(!/if \(continuesLeft > 0\) armContinue\(\)/.test(mutSrc), 'mutant: disarmed card fails the gate (harness bites)')
 }
 
+// ---- #13245 scout r42 — phone-portrait overlay fit + spark streak gate --------------
+// Every overlay string is sized off H, but on a portrait phone W is the short
+// side: the title clipped both edges and the card name/tag bands (75-90px of
+// text on a 69px tile) collided across tiles into a jumble. uiFit measures and
+// shrinks; a tag below the floor is dropped. And the hit sparks, full 0.12
+// spheres on a 14-frame linear fade, hung in the pit as grey bokeh balls — they
+// are streaks that burn out in 10 frames now. Source gates + one mutant.
+{
+    const fs = await import('node:fs')
+    const gsrc = fs.readFileSync(path.join(HERE, '../src/games/ViperPit/index.jsx'), 'utf8')
+    const rsrc = fs.readFileSync(path.join(HERE, '../src/games/ViperPit/render.js'), 'utf8')
+    const fitGates = [
+        ['uiFit measures the string and shrinks to the width', /const uiFit = \(text, px, maxW, floor = 8\) => \{[\s\S]{0,240}\(px \* maxW\) \/ w/],
+        ['the attract title is width-fit', /uiFit\('VIPER PIT', Math\.max\(40, H \* 0\.11\), W \* 0\.92\)/],
+        ['the select header is width-fit', /uiFit\(hdr, Math\.max\(20, H \* 0\.045\), W \* 0\.92\)/],
+        ['card names fit their tile', /uiFit\(rd\.name, Math\.max\(11, H \* 0\.022\) \* zc, tw \* 0\.96\)/],
+        ['a tag that cannot fit the tile is dropped, not shrunk to noise', /uiFit\(rd\.tag, Math\.max\(8, H \* 0\.014\) \* zc, tw \* 0\.96, 0\) >= 8/],
+        ['the continue card fits at rest size before the zoom', /const cpx = uiFit\('CONTINUE\?', Math\.max\(26, H \* 0\.068\), W \* 0\.9\)/],
+        ['GAME OVER keeps its pinned line but a fitted size', /uiFit\('GAME OVER', Math\.max\(28, H \* 0\.07\), W \* 0\.92\)/],
+        ['the fit law is exposed as data for the live walk', /fit\(text, px, maxW, floor = 8\) \{ return uiFit\(text, px, maxW, floor\) \}/],
+        ['sparks are streaks, not balls', /m\.scale\.set\(0\.62, 0\.16, 0\.16\)/],
+        ['sparks burn out in 10 frames', /s\.mesh\.material\.opacity = s\.t \/ 10/],
+    ]
+    for (const [label, re] of fitGates) ok(re.test(label.includes('sparks') ? rsrc : gsrc), `fit gate: ${label}`)
+    // mutant: un-shrink the fit — a constant-size overlay clips on a phone again
+    const mutFit = gsrc.replace('Math.max(floor, (px * maxW) / w)', 'px')
+    ok(!/\(px \* maxW\) \/ w/.test(mutFit), 'mutant: constant-size overlay fails the gate (harness bites)')
+}
+
 // ---- #1106 stage-life wiring gate ---------------------------------------------------
 // The pits must live: foundry molten pulses and casts light, alley rain falls,
 // a subway train light-sweeps past. Source-level gates + a mutant proving the
@@ -2402,6 +2431,21 @@ if (!MUT) {
         const pc = pinv.find((e) => e.vc === 'c')
         const pd = pinv.find((e) => e.vc === 'd')
         ok(!!pc && pc.key === 'KeyK' && !!pd && pd.key === 'KeyI', `phone pad carries HP (KeyK) and HK (KeyI) beside the actzone (${pc ? pc.key : '-'} / ${pd ? pd.key : '-'})`)
+        // #13245 scout r42 — the portrait fit law as data: a long line shrinks
+        // toward the width, a short name keeps its size, and a tag too long for
+        // a tile reports under the floor so the card drops it instead of printing
+        // noise the neighbouring tiles collide with.
+        const fitRes = await phone.evaluate(() => {
+            const f = window.__viperPitTest.fit
+            return {
+                title: f('VIPER PIT', 92, 390 * 0.92),
+                name: f('RIV', 18.5, 66, 0),
+                tag: f('Money never sleeps, and neither do my knuckles.', 11.8, 66, 0),
+            }
+        })
+        ok(fitRes.title < 92 && fitRes.title >= 8, `the attract title shrinks onto the portrait width (${fitRes.title.toFixed(1)}px of a 92px request, floor respected)`)
+        ok(fitRes.name === 18.5, `a short card name keeps its size on a phone tile (${fitRes.name}px)`)
+        ok(fitRes.tag > 0 && fitRes.tag < 8, `a tag too long for the tile reports under the floor — the card drops it (${fitRes.tag.toFixed(1)}px < 8)`)
         // #11930 — the engine eats attack presses while a fighter is stunned,
         // downed or between rounds (the rule, not a flake: a press only lands
         // from an actionable stance), so a blind tap failed this gate whenever

@@ -98,6 +98,20 @@ const ViperPitGame = () => {
         hud.style.pointerEvents = 'none'
         wrap.appendChild(hud)
         const hctx = hud.getContext('2d')
+        // #13245 scout gap: every overlay line is sized off H, but on a
+        // portrait phone W is the short side — the title clips both edges
+        // and the card name/tag bands (75-90px of text on a 69px tile)
+        // collide across tiles into an unreadable jumble. uiFit measures
+        // the string and shrinks its font until it fits maxW; it returns
+        // the size actually set so a caller can drop a line that would
+        // need more shrink than the floor allows.
+        const uiFit = (text, px, maxW, floor = 8) => {
+            hctx.font = `bold ${px}px "Arial Black", "Courier New", monospace`
+            const w = hctx.measureText(text).width
+            const s = w <= maxW || w <= 0 ? px : Math.max(floor, (px * maxW) / w)
+            hctx.font = `bold ${s}px "Arial Black", "Courier New", monospace`
+            return s
+        }
 
         const scene = createScene(gl)
         let stageFx = null
@@ -1099,18 +1113,19 @@ const ViperPitGame = () => {
             if (scr === 'attract') {
                 hctx.fillStyle = 'rgba(5,4,10,0.5)'; hctx.fillRect(0, 0, W, H)
                 const pulse = 0.7 + 0.3 * Math.sin(Date.now() / 320)
-                ui(Math.max(40, H * 0.11))
+                uiFit('VIPER PIT', Math.max(40, H * 0.11), W * 0.92)
                 hctx.textAlign = 'center'
                 hctx.strokeStyle = 'rgba(30,120,110,0.9)'; hctx.lineWidth = Math.max(4, H * 0.012)
                 hctx.strokeText('VIPER PIT', W / 2, H * 0.3)
                 hctx.fillStyle = '#59e0c8'
                 hctx.fillText('VIPER PIT', W / 2, H * 0.3)
-                ui(Math.max(11, H * 0.022))
+                uiFit('NO RULES · NO MERCY · NO BACK-WALK BLOCKING', Math.max(11, H * 0.022), W * 0.94)
                 hctx.fillStyle = 'rgba(220,220,235,0.75)'
                 hctx.fillText('NO RULES · NO MERCY · NO BACK-WALK BLOCKING', W / 2, H * 0.37)
                 ui(Math.max(12, H * 0.024))
                 hctx.fillStyle = `rgba(255,255,255,${pulse.toFixed(2)})`
                 hctx.fillText('PRESS ANY KEY', W / 2, H * 0.44)
+                uiFit(MESSAGES[attractMsg % MESSAGES.length], Math.max(11, H * 0.022), W * 0.94)
                 hctx.fillStyle = 'rgba(200,205,225,0.85)'
                 hctx.fillText(MESSAGES[attractMsg % MESSAGES.length], W / 2, H * 0.85)
                 ui(Math.max(10, H * 0.02))
@@ -1147,10 +1162,11 @@ const ViperPitGame = () => {
                     })
                     : null
                 const lockedId = gl ? gl.lockedId : null
-                ui(Math.max(20, H * 0.045))
+                const hdr = gl ? gl.header : (p2Picked ? 'PLAYER 2 — CHOOSE' : 'CHOOSE YOUR FIGHTER')
+                uiFit(hdr, Math.max(20, H * 0.045), W * 0.92)
                 hctx.textAlign = 'center'
                 hctx.fillStyle = '#59e0c8'
-                hctx.fillText(gl ? gl.header : (p2Picked ? 'PLAYER 2 — CHOOSE' : 'CHOOSE YOUR FIGHTER'), W / 2, H * 0.12)
+                hctx.fillText(hdr, W / 2, H * 0.12)
                 const total = ROSTER.length
                 const cw = Math.min(H * 0.5, (W * 0.94) / (total * 1.06)), ch = cw * 0.78
                 // #2172 ease every card toward its zoom target (hovered = 1)
@@ -1221,40 +1237,44 @@ const ViperPitGame = () => {
                         ui(Math.max(9, H * 0.017))
                         hctx.fillText('ARRIVED', x + tw / 2, y - Math.max(6, H * 0.014))
                     }
-                    ui(Math.max(11, H * 0.022) * zc)
+                    uiFit(rd.name, Math.max(11, H * 0.022) * zc, tw * 0.96)
                     hctx.textAlign = 'center'
                     hctx.fillStyle = '#fff'
                     // #2172 names sit UNDER the tile, arcade-style — the fit fills
                     // the card with the fighter, so a name at 0.85 landed on their
                     // shins and read as a bug in the screenshots.
                     hctx.fillText(rd.name, x + tw / 2, y + th + Math.max(14, H * 0.03) * zc)
-                    ui(Math.max(8, H * 0.014) * zc)
-                    hctx.fillStyle = 'rgba(190,195,215,0.85)'
-                    hctx.fillText(rd.tag, x + tw / 2, y + th + Math.max(28, H * 0.055) * zc)
+                    // #13245: a tag that needs sub-8px to fit the tile is noise,
+                    // not text — the hovered card's intro line carries the flavour.
+                    if (uiFit(rd.tag, Math.max(8, H * 0.014) * zc, tw * 0.96, 0) >= 8) {
+                        hctx.fillStyle = 'rgba(190,195,215,0.85)'
+                        hctx.fillText(rd.tag, x + tw / 2, y + th + Math.max(28, H * 0.055) * zc)
+                    }
                 }
                 ROSTER.forEach((rd, i) => { if (i !== cursor) drawCard(rd, i) })
                 drawCard(ROSTER[cursor], cursor)
-                ui(Math.max(10, H * 0.019))
+                uiFit(`"${ROSTER[cursor].intro}"`, Math.max(10, H * 0.019), W * 0.94)
                 hctx.textAlign = 'center'
                 hctx.fillStyle = 'rgba(89,224,200,0.85)'
                 // #2172: names/tags now sit under each tile, so the hovered
                 // fighter's intro blurb drops below the whole name row.
                 hctx.fillText(`"${ROSTER[cursor].intro}"`, W / 2, H * 0.24 + ch + Math.max(52, H * 0.115))
                 if (pickLine && pickLine.t > 0) {
-                    ui(Math.max(13, H * 0.03))
+                    uiFit(pickLine.text, Math.max(13, H * 0.03), W * 0.9)
                     hctx.strokeStyle = 'rgba(8,5,8,0.92)'; hctx.lineWidth = Math.max(2, H * 0.006)
                     hctx.fillStyle = `rgba(255,246,232,${Math.min(1, pickLine.t / 30 + 0.2).toFixed(2)})`
                     hctx.strokeText(pickLine.text, W / 2, H * 0.74)
                     hctx.fillText(pickLine.text, W / 2, H * 0.74)
                 }
-                ui(Math.max(11, H * 0.021))
+                const modeLine = gl ? gl.bottom
+                    : `MODE: ${mode === 'local' ? (p2Picked ? 'P2 PICK' : 'P1 PICK') : 'STREET LADDER'} — 1/2 SWITCH · ARROWS · SPACE`
+                uiFit(modeLine, Math.max(11, H * 0.021), W * 0.94)
                 hctx.textAlign = 'center'
                 // #2482 item 3: the WAITING/AWAITING line breathes (the attract
                 // shimmer law, slower) — presentation-only, hashes never see it.
                 hctx.fillStyle = gl && gl.pulse ? `rgba(255,255,255,${awaitingPulse(Date.now()).toFixed(2)})` : 'rgba(255,255,255,0.9)'
-                hctx.fillText(gl ? gl.bottom
-                    : `MODE: ${mode === 'local' ? (p2Picked ? 'P2 PICK' : 'P1 PICK') : 'STREET LADDER'} — 1/2 SWITCH · ARROWS · SPACE`, W / 2, H * 0.92)
-                ui(Math.max(9, H * 0.017))
+                hctx.fillText(modeLine, W / 2, H * 0.92)
+                uiFit('EACH FIGHTER OWNS A FINISHING MOVE — FULL BAR, DOWN-BACK-DOWN-FORWARD + PUNCH', Math.max(9, H * 0.017), W * 0.94)
                 hctx.fillStyle = 'rgba(140,145,170,0.9)'
                 hctx.fillText('EACH FIGHTER OWNS A FINISHING MOVE — FULL BAR, DOWN-BACK-DOWN-FORWARD + PUNCH', W / 2, H * 0.965)
             }
@@ -1278,13 +1298,13 @@ const ViperPitGame = () => {
                     }
                     const bt = champT - 1 - bi * ROLL_BEAT
                     const a = Math.max(0, Math.min(1, Math.min(bt / 10, (ROLL_BEAT - bt) / 8)))
-                    ui(Math.max(12, H * 0.024))
+                    uiFit(`RUNG ${bi + 1} OF ${LADDER.length}`, Math.max(12, H * 0.024), W * 0.94)
                     hctx.fillStyle = `rgba(140,145,170,${(a * 0.9).toFixed(2)})`
                     hctx.fillText(`RUNG ${bi + 1} OF ${LADDER.length}`, W / 2, H * 0.36)
-                    ui(Math.max(24, H * 0.055))
+                    uiFit(def.name, Math.max(24, H * 0.055), W * 0.9)
                     hctx.fillStyle = rgba(def.color.accent, a)
                     hctx.fillText(def.name, W / 2, H * 0.46)
-                    ui(Math.max(13, H * 0.027))
+                    uiFit(`"${def.lose}"`, Math.max(13, H * 0.027), W * 0.94)
                     hctx.fillStyle = `rgba(255,246,232,${(a * 0.92).toFixed(2)})`
                     hctx.fillText(`"${def.lose}"`, W / 2, H * 0.55)
                 } else {
@@ -1303,10 +1323,10 @@ const ViperPitGame = () => {
                     ui(Math.min(Math.max(28, H * 0.07), W * 0.078))
                     hctx.fillStyle = rgba(0x59e0c8, ease)
                     hctx.fillText('KING OF THE PIT', W / 2, H * (0.4 + 0.06 * (1 - ease)))
-                    ui(Math.max(13, H * 0.026))
+                    uiFit(`${wd.name} SURVIVES THE NIGHT`, Math.max(13, H * 0.026), W * 0.94)
                     hctx.fillStyle = `rgba(255,255,255,${ease.toFixed(2)})`
                     hctx.fillText(`${wd.name} SURVIVES THE NIGHT`, W / 2, H * 0.5)
-                    ui(Math.max(12, H * 0.024))
+                    uiFit(`"${wd.win}"`, Math.max(12, H * 0.024), W * 0.94)
                     hctx.fillStyle = rgba(wd.color.accent, ease)
                     hctx.fillText(`"${wd.win}"`, W / 2, H * 0.565)
                     ui(Math.max(10, H * 0.019))
@@ -1330,7 +1350,8 @@ const ViperPitGame = () => {
                 hctx.textAlign = 'center'
                 hctx.strokeStyle = 'rgba(8,5,8,0.92)'
                 hctx.lineWidth = Math.max(2, H * 0.006)
-                ui(Math.max(26, H * 0.068) * zc)
+                const cpx = uiFit('CONTINUE?', Math.max(26, H * 0.068), W * 0.9)
+                ui(cpx * zc)
                 hctx.strokeText('CONTINUE?', W / 2, H * 0.27)
                 hctx.fillStyle = '#ff4030'
                 hctx.fillText('CONTINUE?', W / 2, H * 0.27)
@@ -1340,8 +1361,8 @@ const ViperPitGame = () => {
                 hctx.fillStyle = remainS <= 3 ? '#ffd23e' : '#fff'
                 hctx.fillText(String(remainS), W / 2, H * 0.47)
                 if (tIn >= 1) {
-                    ui(Math.max(11, H * 0.022))
                     const bl = `${continuesLeft} CONTINUE${continuesLeft === 1 ? '' : 'S'} LEFT — ANY KEY OR TAP`
+                    uiFit(bl, Math.max(11, H * 0.022), W * 0.94)
                     hctx.strokeText(bl, W / 2, H * 0.6)
                     hctx.fillStyle = 'rgba(255,246,232,0.92)'
                     hctx.fillText(bl, W / 2, H * 0.6)
@@ -1351,13 +1372,14 @@ const ViperPitGame = () => {
                 // #11825 — GAME OVER mirrors the champion card: the run's end
                 // is printed as loud as its beginning, over the frozen fight.
                 hctx.fillStyle = 'rgba(5,4,10,0.6)'; hctx.fillRect(0, 0, W, H)
-                ui(Math.max(28, H * 0.07))
+                uiFit('GAME OVER', Math.max(28, H * 0.07), W * 0.92)
                 hctx.textAlign = 'center'
                 hctx.fillStyle = '#ff4030'
                 hctx.fillText('GAME OVER', W / 2, H * 0.4)
-                ui(Math.max(13, H * 0.026))
+                const fallLine = `${(BY_ID[p1Char] || ROSTER[0]).name} FALLS AT RUNG ${ladderIdx + 1} OF ${LADDER.length}`
+                uiFit(fallLine, Math.max(13, H * 0.026), W * 0.94)
                 hctx.fillStyle = '#fff'
-                hctx.fillText(`${(BY_ID[p1Char] || ROSTER[0]).name} FALLS AT RUNG ${ladderIdx + 1} OF ${LADDER.length}`, W / 2, H * 0.5)
+                hctx.fillText(fallLine, W / 2, H * 0.5)
                 hctx.fillText('PRESS ANY KEY', W / 2, H * 0.62)
             }
             if (paused && scr === 'play') {
@@ -1487,6 +1509,9 @@ const ViperPitGame = () => {
                 setChars(a, b) { p1Char = a; p2Char = b; startFight(7, mode === 'cpu' ? 'cpu' : mode) },
                 start() { startFight(7, 'cpu') },
                 koP2() { if (gs) forceKO(gs, 0) },
+                // #13245 — the overlay fit law as data: the check calls this on
+                // a phone viewport and proves long lines shrink to the width.
+                fit(text, px, maxW, floor = 8) { return uiFit(text, px, maxW, floor) },
                 finisherReady() { if (gs) { gs.fighters[0].meter = 100; gs.fighters[1].hp = Math.min(gs.fighters[1].hp, 25) } },
                 stage(i) { startFight(i, 'cpu', i) },
                 // #11853 — jump the ladder to any rung (QA: the climb's arena
