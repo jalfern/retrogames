@@ -38,10 +38,53 @@ let p = await settle((q) => q.screen === 'play')
 r.check('any key starts the match vs CPU', p.screen === 'play' && p.mode === 'cpu', `${p.screen}/${p.mode}`)
 
 {
+    // drawn state == logical state: count non-empty board cells and non-background
+    // pixels inside the left well; they must move together across a drop barrage.
+    // Runs on the EMPTY board right after the match starts, and the two drops land
+    // in SEPARATED columns (the spawn column, then slid to the far column) — no
+    // group can form, so the barrage cannot pop: cells and lit pixels must both
+    // climb. Run in place after the rotate legs it was trajectory-dependent: under
+    // the #13108 vertical spawn the second drop legitimately popped a four-group
+    // and the board shrank mid-check (measured: cells 2->2, lit px 6->2) — a
+    // renderer-faithful board still "fails" a monotonic-fill assertion when the
+    // game pops, and a pop is gameplay, not a drawing bug.
+    await page.waitForTimeout(200) // let the renderer clear the attract frame first
+    const evalPx = () => page.evaluate(() => {
+        const cb = document.querySelector('canvas[data-blobbattle-stage]')
+        const g = cb.getContext('2d')
+        const img = g.getImageData(0, 0, cb.width, cb.height).data
+        let n = 0
+        const X0 = 24, Y0 = 26, C = 16
+        for (let r = 0; r < 12; r++) {
+            for (let c = 0; c < 6; c++) {
+                const x = X0 + c * C + C / 2 | 0
+                const y = Y0 + r * C + C / 2 | 0
+                const i = (y * cb.width + x) * 4
+                const lum = img[i] + img[i + 1] + img[i + 2]
+                if (lum > 150) n++
+            }
+        }
+        return n
+    })
+    const evalCells = () => page.evaluate(() => window.__blobbattleTest.board(0).filter((v) => v).length)
+    // scale-aware: the canvas backing store matches the sim resolution
+    const n1 = await evalPx(), c1 = await evalCells()
+    await page.keyboard.press('KeyB', { delay: 120 }) // drop 1: the spawn column, vertical
+    await page.waitForTimeout(300)
+    for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowRight', { delay: 60 }); await page.waitForTimeout(60) }
+    await page.keyboard.press('KeyB', { delay: 120 }) // drop 2: slid to the far column — separated, no pop
+    const n2 = await evalPx(), c2 = await evalCells()
+    r.check('drawn pixels appear as the board fills (sprites match logic)', c2 >= c1 && n2 > n1, `cells ${c1}->${c2}, lit px ${n1}->${n2}`)
+}
+
+{
     // real inputs move the LIVE pair: rotate, slide, hard-drop; and the drawn
     // pixels agree with the logical board (sampled in the same evaluate).
     // The settle is RELATIVE to the captured rot — the spawn is vertical now
     // (#13108, rot 3), so an absolute `rot !== 0` wait would return instantly.
+    // The pixel leg's last drop leaves the well in its spawn beat (cur null for
+    // DROP_BEAT ticks) — wait for the live pair before capturing the state.
+    await settle((q) => q.cur, 3000)
     const before = await probe()
     const rot0 = before.cur ? before.cur.rot : -1
     await page.keyboard.press('ArrowUp', { delay: 120 })
@@ -74,36 +117,6 @@ r.check('any key starts the match vs CPU', p.screen === 'play' && p.mode === 'cp
     } else {
         r.check('Z turns the pair anticlockwise — the cabinet turns both ways', false, 'no live pair')
     }
-}
-
-{
-    // drawn state == logical state: count non-empty board cells and non-background
-    // pixels inside the left well; they must move together after a drop barrage.
-    const evalPx = () => page.evaluate(() => {
-        const cb = document.querySelector('canvas[data-blobbattle-stage]')
-        const g = cb.getContext('2d')
-        const img = g.getImageData(0, 0, cb.width, cb.height).data
-        let n = 0
-        const X0 = 24, Y0 = 26, C = 16
-        for (let r = 0; r < 12; r++) {
-            for (let c = 0; c < 6; c++) {
-                const x = X0 + c * C + C / 2 | 0
-                const y = Y0 + r * C + C / 2 | 0
-                const i = (y * cb.width + x) * 4
-                const lum = img[i] + img[i + 1] + img[i + 2]
-                if (lum > 150) n++
-            }
-        }
-        return n
-    })
-    const evalCells = () => page.evaluate(() => window.__blobbattleTest.board(0).filter((v) => v).length)
-    // scale-aware: the canvas backing store matches the sim resolution
-    const n1 = await evalPx(), c1 = await evalCells()
-    await page.keyboard.press('KeyB', { delay: 120 })
-    await page.waitForTimeout(300)
-    await page.keyboard.press('KeyB', { delay: 120 })
-    const n2 = await evalPx(), c2 = await evalCells()
-    r.check('drawn pixels appear as the board fills (sprites match logic)', c2 >= c1 && n2 > n1, `cells ${c1}->${c2}, lit px ${n1}->${n2}`)
 }
 
 {
