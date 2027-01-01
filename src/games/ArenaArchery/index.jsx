@@ -1155,12 +1155,13 @@ const ArenaArcheryGame = () => {
             resetJuice()
             bgDirty = true
             setMode('play')
-            // #10928 scout: rotating in from the result screen names the new
-            // ground — the HUD's arena chip follows on the next sync, but the
-            // toast is the moment the player learns they are on a new board.
-            say(nextGround
-                ? `NEXT GROUND: ${ARENA_NAMES[arenaIdx] || 'CROSSGLOVE'} — FIRST TO 3`
-                : m === '2p' ? 'DUEL — FIRST TO 3' : 'YOU vs THE BOT — FIRST TO 3')
+            // #13015 — the rotation's announcement IS the stage card: it names
+            // the ground on the board itself ('NEXT GROUND' / name / 'FIRST
+            // TO 3') for the whole STAGE_MS hold, richer than any toast. The
+            // duplicate say() used to paint over it for the same 1.8 s — two
+            // announcements of one moment. The duel-START toasts stay (2p/bot):
+            // those starts carry no stage card, and the ceremony is theirs.
+            if (!nextGround) say(m === '2p' ? 'DUEL — FIRST TO 3' : 'YOU vs THE BOT — FIRST TO 3')
             if (nextGround) {
                 // #10967 item 5: the rotation is STAGED, not teleported — the
                 // new board sits built and painted under the ground card while

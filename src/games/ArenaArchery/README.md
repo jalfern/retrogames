@@ -293,15 +293,22 @@ danger. Probe `fx: { ash, homes, warnNotes, dryFx, warnStep }` receipts.
   froggercheck #12436 pattern); the rest-state shot rides the PR.
 - **A ground rotation says the same thing twice at once** (scout round 2,
   #12982): the feedback toast (`NEXT GROUND: KNOCKBACK — FIRST TO 3`) and the
-  stage card (`NEXT GROUND / KNOCKBACK / FIRST TO 3`) paint simultaneously for
-  the whole 1.8 s hold — the player reads one announcement two ways. Not an
-  ART.md attract violation (the rule is about the marquee), but a readability
-  redundancy the stage could absorb: the toast is the announcement, the card
-  is the ceremony. Open.
+  stage card (`NEXT GROUND / KNOCKBACK / FIRST TO 3`) painted simultaneously
+  for the whole 1.8 s hold. **CLOSED by #13015**: the stage card IS the
+  announcement now — it names the ground on the board itself for the full
+  hold, richer than any toast; the duplicate `say()` is gone. The duel-START
+  toasts (2p/bot) stay: those starts carry no stage card, and the ceremony is
+  theirs. archeryplay's rotation pin reads the `probe().stage` receipt (the
+  card is canvas-rendered, the DOM never saw it).
 - **Landscape parks the PAD · STICK pill over the playfield** (scout round 2,
-  #12982): in portrait the pill rides the letterbox dead zone; at 844×390 the
-  band collapses and the pill floats mid-arena, over the stone the duel is
-  playing on. Readability, phone-landscape only. Open.
+  #12982): at 844×390 the band collapses and the pill floated mid-arena over
+  the stone. **CLOSED by #13015**: the side-letterbox law (#8880) now reaches
+  the UNDOCKED chip — a chip whose bar home lands on a height-bound canvas
+  (#10073 side-band release) rides the letterbox in compact form; the
+  stick-well well floor (and the float stick's left-half zone) is a
+  full-height drag band, so the chip takes the RIGHT band and never steals
+  aim drags. padFit law + six padtypecheck pins; before/after shots ride the
+  PR.
 - **One duel shape against the depth bar** (scout round 2, #12982): TowerFall
   — the declared feel bar — is built on a roster of movement-distinct archers
   and modes beyond the versus duel (the tower climb, the puzzles); this shelf

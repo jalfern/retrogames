@@ -270,8 +270,12 @@ page.on('pageerror', () => { pageErrors++ })
     const rot = await probe()
     r.check('N from the result screen takes the next arena (#10928)',
         rot.screen === 'play' && rot.arena === (ov.arena + 1) % 3, `screen=${rot.screen} arena=${rot.arena}`)
-    const announced = await page.evaluate(() => document.body.textContent.includes('NEXT GROUND'))
-    r.check('the rotated duel announces its ground', announced)
+    // #13015 — the announcement is the stage card itself (canvas-rendered),
+    // and the probe publishes its beat receipt; the old DOM pin read the
+    // toast, which this fix removed as the duplicate of the card.
+    const announced = !!(rot.stage && rot.stage.ms > 0 && rot.stage.name === 1)
+    r.check('the rotated duel announces its ground (stage-card receipt, #13015)', announced,
+        rot.stage ? `ms=${rot.stage.ms} name=${rot.stage.name}` : 'no stage receipt')
     // hand the next block the arena-0 duel its comments describe
     await page.evaluate(() => window.__archeryTest.start('1p', 0))
     await sleep(250)

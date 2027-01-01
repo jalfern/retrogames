@@ -192,9 +192,13 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     // chip's 'bar' home — and opt the chip into the top chrome band itself.
     // The declaration is the game's: only it knows where its kart rides. Additive
     // and default-off, so every other title keeps the chipHome law byte for byte.
+    // #13015 — leftFull: the left band is a full-height stick drag zone (the
+    // stickWell well floor, or the float stick's left-half zone), so an
+    // undocked side-docked chip takes the RIGHT band instead of stealing aim
+    // drags from it.
     const chipHome = chipTop
         ? 'top'
-        : chipHomeOf(barH, vp.h, vp.w, stage ? stage.canvas : null, stage ? stage.barTop : 0, stage ? stage.sal : 0, stage ? stage.sar : 0)
+        : chipHomeOf(barH, vp.h, vp.w, stage ? stage.canvas : null, stage ? stage.barTop : 0, stage ? stage.sal : 0, stage ? stage.sar : 0, stickWell || floatMode)
     const chipSide = chipHome === 'left' || chipHome === 'right'
     // The side letterbox's free band runs from under the corner pills (ARCADE
     // + FeedbackButton, left; PAUSE + mute, right) to just above the bar; the
