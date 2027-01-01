@@ -102,6 +102,36 @@ features — a trained seat can never eat one world and play another. The gate
 proves in `plaicraft:datasetcheck` (fixture carol verifies with 35 feats; the
 adapter-bypass and leak-reopen mutants go RED).
 
+## Model seat (#13145 — `policy.js` + `bombdefuse-train.mjs`)
+
+The WATCH seat's second brain: `?brain=model` seats the trained BC policy
+instead of `solvePads`. The seat laws are untouched — take-back, the #1656
+online no-op and the run-end release are the shared upstream WATCH gates; the
+brain only swaps which pads are chosen while the seat is seated. The sim never
+learns a model exists: THE one pad out, like every other seat source.
+
+- **Trainer** — `npm run bombdefusetrain` (`scripts/bombdefuse-train.mjs`,
+  learnedwalk precedent #1205; retrogames-rl #2394 stays the canonical
+  cross-machine path). Deterministic mulberry32 takes, replay-verified against
+  THE engine's checkpoint hashes, pre-step `featurize` rows (the deployment
+  conditioning — ONE definition), Adam BCE, weights quantized to 4 decimals
+  BEFORE grading, held-out seeds 100..107 scored once. The label source is the
+  **sharp-hands crew**: engine-true two-hand play whose decision rules are
+  functions of the BINARY features (immediate SYNC press, toggle-cadence CUT
+  cycle on the autoregressive lane, full-zone VENT seat). The solver's
+  staggered rhythm labels rules a 16-unit net cannot represent — it clones into
+  smeared sub-threshold marginals that never fire (traced deadlocks); binary
+  rules carve sharply. Guard: held-out wins ≥ 75% or no file is written.
+- **Seat** — `createModelPolicy()` in `model.js` (Gauntlet #1625 forward
+  shape: tanh hidden, sigmoid outputs, 0.5 threshold), banks its emitted pad
+  into `mem.pa` (the intent lane the rows were trained with), `reset()` on
+  re-seat.
+- **Witness** — `npm run bombdefuseseatcheck`: the shipped file is exactly the
+  file that was scored (quantization + meta), the deployed seat reproduces the
+  held-out grade deterministically, `decide()` is hash-pure (the brain holds no
+  game state — nothing to steal a hand with), pads are always the dpad-six, and
+  the zero-weight mutant injection point answers all-false.
+
 ## Online room (#1819 — `net.js` + shared Lobby)
 
 Two boxes, one bomb: `?net=host` opens a DEFUSE CREW room, a friend opens the
@@ -155,6 +185,8 @@ CONTRACT_ONLY=bomb-defuse npm run contractcheck
 DEV_PORT=5178 npm run plaicraft:evidence -- --self-test   # fifth-title synths + mutants
 npm run defusedrive                      # real-key drive: start→play→bed/pause→boom→restart (+coach, press-tick, pre-flash, win-salad, teach-panel, attract marquee cuts)
 DEV_PORT=5173 npm run watchcheck -- --only bomb-defuse   # WATCH pilot: seat/advance/takeover/re-seat/resume/release + 5 source pins
+npm run bombdefuseseatcheck            # model-seat witness (#13145): shipped-file identity, deterministic held-out grade, hash-pure decide, dpad-six pads
+npm run bombdefusetrain                # regenerate policy.js (deterministic; guard: held-out ≥75% or no write)
 npm run defuselinkdrive                # two browsers over a live relay: join→lockstep→hash→walkaway→in-flight reseat
 ```
 
@@ -339,8 +371,10 @@ restore → 201/201.
 - **CLOSED by #1637 batch 12**: the WATCH seat shipped — Y seats `solvePads`
   (the same two-hand crew defusecheck wins 40/40 seeds with) driving both
   seats; any input takes back your hand, online play no-ops the seat.
-  watchcheck pilot + 5 source pins prove it. A model seat (learned policy)
-  remains open.
+  watchcheck pilot + 5 source pins prove it. **CLOSED by #13145**: the model
+  seat — `?brain=model` seats the trained BC policy (`policy.js`, 8/8 held-out
+  wins, zero strikes); the seat laws are the shared upstream gates, and
+  `bombdefuseseatcheck` proves the brain half.
 - **CLOSED by #1932**: VENT role coaching — the first vent of a run now teaches
   YOUR seat by name (`YOU HOLD THE BAR` / `YOU SEAT THE NEEDLE`, keys included),
   the bar that must be pinned pulses until it IS pinned and the gauge pulses

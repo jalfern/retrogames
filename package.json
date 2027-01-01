@@ -147,6 +147,8 @@
     "koineoncheck": "node scripts/koineoncheck.mjs",
     "platecheck": "node scripts/platecheck.mjs",
     "defusecheck": "node scripts/defusecheck.mjs",
+    "bombdefusetrain": "node scripts/bombdefuse-train.mjs",
+    "bombdefuseseatcheck": "node scripts/bombdefuseseatcheck.mjs",
     "defuselinkcheck": "node scripts/defuselinkcheck.mjs",
     "tmdlinkcheck": "node scripts/tmdlinkcheck.mjs",
     "tmdboomcheck": "node scripts/tmdboomcheck.mjs",

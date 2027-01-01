@@ -1558,6 +1558,8 @@ const PILOTS = [
             await key(page, 'KeyY')
             await seatPoll(page, H)
             rep.check('bomb-defuse: Y seats the solver crew', await watching())
+            rep.check('bomb-defuse: the seat runs the solver brain by default',
+                (await page.evaluate((h) => window[h].brain(), H)) === 'solver')
             rep.check('bomb-defuse: handoff blip at seat', (await sfx()).at(-1) === 'start')
             const a = await probe()
             const adv = (x, y) => y.score > x.score || y.bomb > x.bomb || (!!y.won && !x.won)
@@ -1578,6 +1580,40 @@ const PILOTS = [
                 `score ${c.score} -> ${d.score}, bomb ${d.bomb + 1}/3 step ${d.step + 1}, fuse ${Math.ceil(d.fuse / 60)}s`)
             await key(page, 'KeyY')
             rep.check('bomb-defuse: Y again releases the crew', !(await watching()))
+        },
+    },
+    // #13145 — the model brain under the SAME seat laws: ?brain=model seats the
+    // trained BC policy (policy.js); take-back, re-seat and release are the
+    // shared upstream gates, proven here on the learned brain. The brain itself
+    // is graded by bombdefuseseatcheck (held-out 8/8 wins, hash-pure decide).
+    {
+        id: 'bomb-defuse-model', url: `${BASE}/bomb-defuse?brain=model&seed=100`, hook: '__bdTest',
+        async run(page, rep) {
+            const H = '__bdTest'
+            const watching = () => page.evaluate((h) => window[h].watching(), H)
+            const probe = () => page.evaluate((h) => window[h].probe(), H)
+            await key(page, 'Space')
+            await page.waitForFunction(() => window.__bdTest.screen() === 'select', null, { timeout: 10000 }).catch(() => {})
+            await key(page, 'Space')
+            await page.waitForFunction(() => window.__bdTest.screen() === 'play', null, { timeout: 20000 }).catch(() => {})
+            await key(page, 'KeyY')
+            await seatPoll(page, H)
+            rep.check('bomb-defuse-model: Y seats the model brain', await watching())
+            rep.check('bomb-defuse-model: the seat runs the model brain (?brain=model)',
+                (await page.evaluate((h) => window[h].brain(), H)) === 'model')
+            const a = await probe()
+            const adv = (x, y) => y.score > x.score || y.bomb > x.bomb || (!!y.won && !x.won)
+            const b = await pollAdvance(page, probe, adv, a, 6000)
+            rep.check('bomb-defuse-model: the learned crew works untouched', adv(a, b),
+                `score ${a.score} -> ${b.score}, bomb ${b.bomb + 1}/3 step ${b.step + 1}, fuse ${Math.ceil(b.fuse / 60)}s`)
+            await page.keyboard.down('ArrowLeft')
+            rep.check('bomb-defuse-model: steer key takes the hand back (take-back law on the learned brain)', !(await watching()))
+            await page.keyboard.up('ArrowLeft')
+            await key(page, 'KeyY')
+            await seatPoll(page, H)
+            rep.check('bomb-defuse-model: Y re-seats the model brain mid-run', await watching())
+            await key(page, 'KeyY')
+            rep.check('bomb-defuse-model: Y releases the model brain', !(await watching()))
         },
     },
     // #1637 batch 22 — the quota-crew family: Y seats the game's OWN harness
@@ -3060,10 +3096,18 @@ for (const [name, f] of Object.entries(B4_SRC)) {
 // #1637 batch 12 — BOMB DEFUSE seats the solver crew. The honesty rules that
 // don't need Chrome (the driver itself is graded by defusecheck's 40/40 win
 // gate; these pins prove the seat wires the driver, never fakes one).
+// #13145 adds the model brain: the pins below prove the swap sits INSIDE the
+// watching gate (the seat laws stay upstream and shared).
 {
     const BD = readFileSync('src/games/BombDefuse/index.jsx', 'utf8')
     rep.check('BOMB DEFUSE: the watch seat feeds solvePads per play tick',
-        /if \(watchingRef\.current && gsw && !gsw\.done\) \{ pads = E\.solvePads\(gsw\)/.test(BD))
+        /if \(watchingRef\.current && gsw && !gsw\.done\) \{[\s\S]{0,400}?pads = E\.solvePads\(gsw\)/.test(BD))
+    rep.check('BOMB DEFUSE: the model brain is chosen only inside the watching gate',
+        /if \(watchingRef\.current && gsw && !gsw\.done\) \{[\s\S]{0,200}?watchBrainRef\.current === 'model'[\s\S]{0,300}?modelSeatRef\.current\.decide\(gsw, 0\), modelSeatRef\.current\.decide\(gsw, 1\)/.test(BD))
+    rep.check('BOMB DEFUSE: solver is the default brain — model only via ?brain=model',
+        /\.get\('brain'\) === 'model' \? 'model' : 'solver'/.test(BD))
+    rep.check('BOMB DEFUSE: re-seating resets the model intent lane',
+        /if \(modelSeatRef\.current\) modelSeatRef\.current\.reset\(\)/.test(BD))
     rep.check('BOMB DEFUSE: the seat supplies seat 2 even in solo runs',
         /g\.players > 1 \|\| watchingRef\.current/.test(BD))
     rep.check('BOMB DEFUSE: watch never lingers — cleared at done AND at every start',

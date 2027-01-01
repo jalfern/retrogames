@@ -400,6 +400,9 @@ export const MANUAL_CHECKS = [
   "scripts/deepglasscheck.mjs",
   "scripts/defendercheck.mjs",
   "scripts/defusecheck.mjs",
+  // #13145: the model-seat witness — Node-only, lane-advisory beside
+  // defusecheck: npm run bombdefuseseatcheck.
+  "scripts/bombdefuseseatcheck.mjs",
   "scripts/defuselinkcheck.mjs",
   "scripts/doscheck.mjs",
   "scripts/emberwoodcheck.mjs",

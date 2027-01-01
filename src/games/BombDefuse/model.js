@@ -23,6 +23,7 @@ import {
     BOMBS, COLORS, SYNC, CUT, VENT,
     curStep, curWindow, needleOf, ZONE_HALF, seatAsk,
 } from './engine.js'
+import { POLICY } from './policy.js' // #13145: the trained BC weights (generated — scripts/bombdefuse-train.mjs)
 
 export const FEAT_NAMES = [
     'bombFrac', 'stepFrac', 'fuseFrac', 'strikesFrac',
@@ -94,4 +95,55 @@ export function featurize(gs, seat, mem) {
         f[34] = pa.b ? 1 : 0
     } else { f.fill(0, 29, N_FEAT) }
     return f
+}
+
+// --- #13145: the trained policy as a seat ---------------------------------------
+// forward pass over { arch, w, b } — tanh hidden layers, sigmoid outputs
+// (Gauntlet's model.js shape, #1625 lineage — one house forward).
+export function forward(policy, x) {
+    const { arch, w, b } = policy
+    let a = x
+    let off = 0, bOff = 0
+    for (let l = 0; l < arch.length - 1; l++) {
+        const ni = arch[l], no = arch[l + 1]
+        const out = new Array(no)
+        for (let j = 0; j < no; j++) {
+            let s = b[bOff + j]
+            for (let i = 0; i < ni; i++) s += w[off + j * ni + i] * a[i]
+            out[j] = l < arch.length - 2 ? Math.tanh(s) : 1 / (1 + Math.exp(Math.max(-35, Math.min(35, -s))))
+        }
+        off += ni * no
+        bOff += no
+        a = out
+    }
+    return a // N_ACT sigmoids: left, right, up, down, A, B
+}
+
+// Make the WATCH seat's model brain: decide(gs, seat) -> THE one pad for that
+// seat. `policy` defaults to the shipped weights; the harness injects mutants
+// through the argument. The seat reads featurize() — the same sensors the
+// solver crew's seat reads — and banks its emitted pad into mem.pa after the
+// label (the autoregressive lane the dataset rows were trained with, one
+// discipline). The sim never learns a model exists: pads out, like every
+// seat source. The seat laws (take-back, the #1656 online no-op, the run-end
+// release) live upstream in the WATCH wiring — shared with the solver seat.
+export function createModelPolicy(policy = POLICY) {
+    const mems = [{}, {}]
+    const off = () => ({ up: false, down: false, left: false, right: false, a: false, b: false })
+    return {
+        name: policy.meta ? policy.meta.name : 'model/v1',
+        meta: policy.meta || null,
+        reset() { mems[0] = {}; mems[1] = {} },
+        decide(gs, seat) {
+            const s = seat === 1 ? 1 : 0
+            if (!gs || gs.done) return off()
+            const pr = forward(policy, featurize(gs, s, mems[s]))
+            const pad = {
+                left: pr[0] > 0.5, right: pr[1] > 0.5, up: pr[2] > 0.5,
+                down: pr[3] > 0.5, a: pr[4] > 0.5, b: pr[5] > 0.5,
+            }
+            mems[s].pa = pad // bank after the label — intent continues across ticks
+            return pad
+        },
+    }
 }
