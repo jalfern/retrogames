@@ -922,6 +922,28 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         /screenRef\.current === 'play' && !mt2\.seen && q\.over/.test(jsx) &&
         /h\.meterTeach2\.style\.display = 'none'/.test(jsx))
 }
+{ // #12989 residual 1 unit: ≤700px portrait retires the meter cluster's
+  // caption + OVER!! rows — the FULL pad arm's band starts at 283px on a
+  // 667px-tall viewport and the rows sank the bar onto the pad chip row.
+  // The bar alone reads the meter there, blink moved onto its own flash
+  // layer; tall portrait, landscape and the 2P plate keep the full plate.
+  // Chrome-only: the sim never sees it.
+    const jsx = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#12989 the tiny-portrait gate exists — portrait and max-height 700px, live listener',
+        (jsx.match(/\(orientation: portrait\) and \(max-height: 700px\)/g) || []).length === 2 &&
+        /const \[tinyPortrait, setTinyPortrait\] = useState/.test(jsx) &&
+        /const on = \(e\) => setTinyPortrait\(e\.matches\)/.test(jsx))
+    ok('#12989 the cluster is conditional — tinyPortrait swaps in the bar-only readout, full plate stays in the else',
+        /tinyPortrait \? \([\s\S]*?setHud\('meterBar'\)/.test(jsx) &&
+        jsx.includes("setHud('meterTeach')") &&
+        jsx.includes("setHud('meterFull')") &&
+        (jsx.match(/setHud\('meterBar'\)/g) || []).length === 1)
+    ok('#12989 the bar keeps its full-meter blink — flash layer, same 160ms cadence as the plate',
+        jsx.includes('bg-yellow-300/70') &&
+        /h\.meterBar\.style\.opacity = p\.meter >= 100 \? \(Math\.floor\(now \/ 160\) % 2 \? '1' : '0\.3'\) : '0'/.test(jsx))
+    ok('#12989 seat 2 is untouched — the 2P plate never mounts on touch, no tiny gate on it',
+        !/meterBar2/.test(jsx) && jsx.includes('data-hud="meter2"'))
+}
 { // #7764: a classified rider crossing during the pause does not double-book
     const g = makeGame('race'); run(g, 181); clear(g)
     const finishS = g.course.finish * DS

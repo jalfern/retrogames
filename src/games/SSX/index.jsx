@@ -2063,6 +2063,12 @@ const SSXGame = () => {
             if (h.mult) { h.mult.textContent = `x${Math.min(CFG.comboCap, p.chain + 1)}`; h.mult.style.opacity = p.chain > 0 ? '1' : '0.35' }
             if (h.meterFill) h.meterFill.style.width = `${p.meter.toFixed(0)}%`
             if (h.meterFull) h.meterFull.style.opacity = p.meter >= 100 ? (Math.floor(now / 160) % 2 ? '1' : '0.3') : '0'
+            // #12989 residual 1: the bar-only tiny-portrait readout retires the
+            // OVER!! row, so the full-meter blink rides the bar's own flash
+            // layer instead. meterBar only mounts under tinyPortrait, so exactly
+            // one of the two blink writers is alive at a time (callback refs
+            // null on unmount).
+            if (h.meterBar) h.meterBar.style.opacity = p.meter >= 100 ? (Math.floor(now / 160) % 2 ? '1' : '0.3') : '0'
             // #9880: status is not teaching. The caption's suffix teaches what a
             // full arm does; it retires the moment the player has thrown their
             // first OVER — the sim's own r.over (takeoff with a full meter) rides
@@ -3020,6 +3026,21 @@ const SSXGame = () => {
         mq.addEventListener('change', on)
         return () => mq.removeEventListener('change', on)
     }, [])
+    // #12989 residual 1 — ≤700px portrait: the FULL pad arm's band starts at
+    // 283px on a 667px-tall viewport, and the meter cluster's caption + OVER!!
+    // rows (each a glass chip above/below the bar) sank the bar onto the pad
+    // chip row. Those two rows retire here; the bar alone — with its blink
+    // moved onto the bar's own flash layer — stays the readout. The 700px leg
+    // (not 667) covers 667–700px phones too; landscape and tall portrait keep
+    // the full plate untouched. State so the blink follows the cluster's own
+    // shape — the plate's OVER!! writer is inert while the bar is mounted.
+    const [tinyPortrait, setTinyPortrait] = useState(() => window.matchMedia('(orientation: portrait) and (max-height: 700px)').matches)
+    useEffect(() => {
+        const mq = window.matchMedia('(orientation: portrait) and (max-height: 700px)')
+        const on = (e) => setTinyPortrait(e.matches)
+        mq.addEventListener('change', on)
+        return () => mq.removeEventListener('change', on)
+    }, [])
     // #9156 — the coach card rides a measured anchor, not a painted one. The
     // top band's bottom edge moves with compactness, banner wrap and the
     // safe-area inset, and every painted slot was tuned to the geometry it
@@ -3266,31 +3287,45 @@ const SSXGame = () => {
                     #8002 item 3: compact landscape lifts it into the right
                     column under SPEED — the bottom band is pad + rider there. */}
                 <div data-hud="meter" className={`absolute w-64 ${meterAnchor.cls}`} style={meterAnchor.style}>
-                    {/* #7588: the pill was unlabeled — the caption says what fills
-                        it and what it is for. Compact drops the meter a step so
-                        the caption never collides with the centered trick row. */}
-                    {/* #8922: the caption was light text on bare snow — ~2:1 over
-                        day snow and all but gone. It rides the same /60 glass as
-                        the chips now, so it reads in both themes. */}
-                    <div className="text-center mb-1">
-                        {/* #9880: status is not teaching — the suffix retires on the
-                            player's first thrown OVER (syncHud fades it, then the pill
-                            collapses to the status word). The warmup instructor already
-                            teaches the meter, and the blinking OVER!! proves it live;
-                            the status word never leaves — it labels the bar. */}
-                        <span className="inline-block bg-black/60 border border-cyan-300/30 rounded px-2 py-0.5 text-[9px] tracking-[0.25em] text-cyan-100">TRICK METER<span ref={setHud('meterTeach')} className="transition-opacity duration-700"> · FULL ARMS OVER</span></span>
-                    </div>
-                    <div className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
-                        <div ref={setHud('meterFill')} className="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: '0%' }} />
-                    </div>
-                    {/* #10264: the arm label was bare yellow text on raw snow —
-                        the one HUD chip without a plate, ~1.2:1 on day snow, and
-                        the one the player must catch mid-run. Same /60 glass as
-                        the #8922 caption above; the blink is syncHud's opacity,
-                        untouched. */}
-                    <div className="text-center mt-1">
-                        <span ref={setHud('meterFull')} className="inline-block bg-black/60 border border-yellow-300/40 rounded px-2 py-0.5 text-xs font-black tracking-widest text-yellow-300" style={{ opacity: 0 }}>OVER!!</span>
-                    </div>
+                    {tinyPortrait ? (
+                        /* #12989 residual 1: ≤700px portrait — the FULL pad arm's
+                            band starts at 283px on a 667px-tall viewport and the
+                            caption + OVER!! rows sank the bar onto the pad chip
+                            row. Those rows retire; the bar alone reads the meter,
+                            with its full-meter blink on its own flash layer. */
+                        <div className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden relative">
+                            <div ref={setHud('meterFill')} className="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: '0%' }} />
+                            <div ref={setHud('meterBar')} className="absolute inset-0 bg-yellow-300/70" style={{ opacity: 0 }} />
+                        </div>
+                    ) : (
+                        <>
+                            {/* #7588: the pill was unlabeled — the caption says what fills
+                                it and what it is for. Compact drops the meter a step so
+                                the caption never collides with the centered trick row. */}
+                            {/* #8922: the caption was light text on bare snow — ~2:1 over
+                                day snow and all but gone. It rides the same /60 glass as
+                                the chips now, so it reads in both themes. */}
+                            <div className="text-center mb-1">
+                                {/* #9880: status is not teaching — the suffix retires on the
+                                    player's first thrown OVER (syncHud fades it, then the pill
+                                    collapses to the status word). The warmup instructor already
+                                    teaches the meter, and the blinking OVER!! proves it live;
+                                    the status word never leaves — it labels the bar. */}
+                                <span className="inline-block bg-black/60 border border-cyan-300/30 rounded px-2 py-0.5 text-[9px] tracking-[0.25em] text-cyan-100">TRICK METER<span ref={setHud('meterTeach')} className="transition-opacity duration-700"> · FULL ARMS OVER</span></span>
+                            </div>
+                            <div className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
+                                <div ref={setHud('meterFill')} className="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: '0%' }} />
+                            </div>
+                            {/* #10264: the arm label was bare yellow text on raw snow —
+                                the one HUD chip without a plate, ~1.2:1 on day snow, and
+                                the one the player must catch mid-run. Same /60 glass as
+                                the #8922 caption above; the blink is syncHud's opacity,
+                                untouched. */}
+                            <div className="text-center mt-1">
+                                <span ref={setHud('meterFull')} className="inline-block bg-black/60 border border-yellow-300/40 rounded px-2 py-0.5 text-xs font-black tracking-widest text-yellow-300" style={{ opacity: 0 }}>OVER!!</span>
+                            </div>
+                        </>
+                    )}
                 </div>
                 {/* #10430: seat 2's own plate — the right half's strip mirrored
                     score/rank/speed, but the meter, the readout the whole OVER
