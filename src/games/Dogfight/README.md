@@ -156,6 +156,18 @@ untouched: a tell, never a rule.
 
 ## Honest gaps
 
+- **CLOSED (#12948 gap 1, QA lane studio 2026-12-31 — art & fidelity pass):
+  the prop wash survives at chase distance.** After #12936 killed the coin
+  edge the radial wash peaked at 0.6 × 0.18 = 0.11 alpha and nothing moved
+  inside it, so at chase distance the nose read prop-less: measured at the
+  chase cam, the nose band sat at luminance 123.4 against an unchanged 126.9
+  control strip under the airframe. The band now peaks at 0.8 × 0.26 = 0.21 —
+  rim still alpha zero, so #12936's coin edge stays dead — and a swirl layer
+  of three soft arc streaks (two-pass round-capped strokes: no hard angular
+  edge to alias into spokes) turns with the throttle under the strobe floor
+  (0.04 + throttle × 0.05 rad/frame, ~16°/frame apparent over the three
+  streaks). Measured after: nose band 116.8, and consecutive frames show the
+  arcs in different places. Render-only: `sim.js` untouched.
 - **CLOSED (#12375, QA lane studio 2026-12-29 — art & fidelity pass): the
   tracers never arrived.** The streams were one attenuated 2.4px point per
   bullet — sub-pixel at chase distance, and additive gold on the pale dawn
