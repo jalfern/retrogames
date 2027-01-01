@@ -1570,6 +1570,15 @@ const IceGame = () => {
                     }
                 },
                 start: startPlay,
+                // #12901 item 5: the field on demand — the same call the
+                // BONUS NOW debug action makes (the shot rig needs it; the
+                // player reaches the field through the clear gate).
+                bonusNow: () => {
+                    if (gs.bonus || gs.end) return false
+                    startBonus(gs)
+                    handleEvents(gs.events)
+                    return true
+                },
                 // #1637 batch 7: planning IS seating — the rAF re-plan (#1650)
                 // resolves within a frame; the pill already answers "planning…"
                 // for this window. Honesty holds: a declined plan never raises
