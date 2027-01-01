@@ -232,6 +232,27 @@ function guardGold(g, gd) {
     }
 }
 
+// The runner must win its gold back, so a hole never EATS it (scout r2, #13252).
+// The 1983 trapped guard "surrenders any gold he was carrying"; here a grave
+// that regrows over a nugget, or a thief buried mid-carry, used to destroy the
+// gold for good — a vault could be stranded unwinnable (the no-dig solver never
+// digs, so the winnability gate never saw it). surrenderGold puts the nugget
+// back in the world at the first open cell above the grave — the mouth — where
+// the runner can still reach it; cells already holding gold are stepped over so
+// two nuggets never stack in one cell.
+function surrenderGold(g, x, y, id) {
+    for (let sy = y - 1; sy >= 0; sy--) {
+        const t = cellT(g, x, sy)
+        if (t === EMPTY) {
+            g.grid[idx(x, sy)] = GOLD
+            push(g, { type: 'goldDrop', id, x, y: sy })
+            return true
+        }
+        if (t === GOLD) continue            // occupied: keep climbing, never stack
+    }
+    return false
+}
+
 // One place an entity lands in a cell: the runner pockets gold and the exit
 // is tested; a guard pockets gold it can drop later. Keeps goldCollect from
 // ever crediting a guard, and guardGold from ever touching the runner.
@@ -470,9 +491,11 @@ export function step(g) {
         if (g.holeAge[i] < CFG.refill) continue
         const tx = i % W, ty = (i - tx) / W
         g.holeAge[i] = 0
+        const hadGold = g.grid[i] === GOLD     // a nugget dropped into a live hole is surrendered, not buried (#13252)
         g.grid[i] = BRICK
         const depth = graveDepth(g, tx, ty)
         push(g, { type: 'refill', x: tx, y: ty, depth })
+        if (hadGold) surrenderGold(g, tx, ty, -1)
         const caught = []
         let playerRode = false
         for (const e of g.ents) {
@@ -488,6 +511,8 @@ export function step(g) {
         if (caught.length) {
             const pay = CFG.guardPay * (CFG.chainLadder[Math.min(caught.length, CFG.chainLadder.length) - 1] + CFG.deepPay * (depth - 1))
             for (const e of caught) {
+                // the thief surrenders its loot at the grave mouth before it dies (#13252)
+                if (e.carry) surrenderGold(g, tx, ty, e.id)
                 // dies in the hole and re-enters at the top of the vault
                 e.x = e.home.x; e.y = e.home.y; e.mode = 'stand'; e.trapCount = 0; e.carry = false; e.carryCount = 0; e.onLip = false
             }

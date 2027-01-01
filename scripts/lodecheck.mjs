@@ -286,6 +286,46 @@ section('RULES — the 1983 contract, each pinned by a scenario')
     ok(gd.x === gd.home.x && gd.y === gd.home.y, 'the buried guard did not respawn at the top')
 }
 {
+    // THE THIEF SURRENDERS (#13252 scout r2): a hole never eats the runner's gold.
+    // A refill that buries a CARRYING guard puts its loot back at the grave mouth
+    // (the 1983 trapped guard surrenders any gold he was carrying); the leak used
+    // to reset `carry` with no drop, stranding the vault unwinnable — and the
+    // no-dig solver never digs, so the winnability gate never saw it.
+    const b = buildLevel(0); const g = makeGame(b.meta, b.grid)
+    const need = g.need
+    const countGold = () => { let n = 0; for (let i = 0; i < g.grid.length; i++) if (g.grid[i] === GOLD) n++; return n }
+    const gd = g.guards[0]
+    const goldCell = 15 * W + 14                    // the floor nugget the thief pockets
+    g.grid[goldCell] = EMPTY; gd.carry = true; gd.carryCount = 0
+    gd.x = 14; gd.y = 15; gd.mode = 'stand'
+    g.holeAge[goldCell] = 1                        // the player's grave opens under it
+    const saveTrap = CFG.guardTrap; CFG.guardTrap = 1e6   // pinned in the hole until the refill
+    const saveCarry = CFG.guardCarry; CFG.guardCarry = 1e6 // no carry-clock drop: isolate the burial surrender
+    let buried = false
+    for (let k = 0; k < CFG.refill + 20 && !buried; k++) { step(g); if (g.events.some((e) => e.type === 'guardBuried')) buried = true; g.events.length = 0 }
+    CFG.guardTrap = saveTrap; CFG.guardCarry = saveCarry
+    ok(buried, 'the carrying guard was never buried — the surrender scenario did not run')
+    ok(countGold() === need, `a buried thief ate its gold: ${countGold()} of ${need} recoverable — the grave must surrender it`)
+    ok(gd.carry === false, 'the buried thief still carries its gold')
+}
+{
+    // THE REGROW NEVER EATS A NUGGET (#13252): gold the carry clock drops into a
+    // live hole (a trapped thief drops where it stands) is surrendered to the
+    // mouth by the refill, not buried with the brick.
+    const b = buildLevel(0); const g = makeGame(b.meta, b.grid)
+    const need = g.need
+    const countGold = () => { let n = 0; for (let i = 0; i < g.grid.length; i++) if (g.grid[i] === GOLD) n++; return n }
+    const saveChase = CFG.guardChase; CFG.guardChase = false   // no roaming thief to re-steal
+    const cell = 16 * W + 14                       // the first stratum under the (14,15) nugget
+    g.grid[15 * W + 14] = EMPTY                    // lift the nugget out of the walk row
+    g.grid[cell] = GOLD                            // ...and drop it into a live hole
+    g.holeAge[cell] = 1
+    for (let k = 0; k < CFG.refill + 4; k++) step(g)
+    CFG.guardChase = saveChase
+    ok(g.grid[cell] === BRICK, 'the hole over the nugget did not refill to brick')
+    ok(countGold() === need, `the regrow buried a nugget: ${countGold()} of ${need} recoverable — the refill must surrender it`)
+}
+{
     // CLIMB OUT: a guard in a shallow pit sits it out, then climbs back to the floor.
     const b = buildLevel(0); const g = makeGame(b.meta, b.grid); const p = g.player
     applyAction(g, p, 'ArrowRight'); applyAction(g, p, 'ArrowDown')   // a 1-cell pit below-right
