@@ -324,7 +324,7 @@ player would miss in the first two minutes:
   crossings and bundles, no door window of its OWN side inside the trigger —
   MAPLE s=2540 (left), RADISH s=3220 (right), IRON HILL s=2800 (left).
   Still open: breakdancers from the original's list (the car shipped as
-  family five, below).
+  family five and the drunkard as family six, both below).
 - ~~The rolling tire~~ SHIPPED (#12827): the original's one hazard that moves
   ALONG the street toward the boy — every family before it crosses or stands.
   `tires: [{ s, x }]` in levels.js (IRON HILL s=4500, x=-18, the only tire):
@@ -342,7 +342,7 @@ player would miss in the first two minutes:
   never enters the world, and the mutant dies for the roll. The audit row
   locks the placement: fully on the road, run-out both ways, ≥60px from
   houses and crates, ≥80px from dogs, crossings and bundles. Still open: the
-  rest of the original's list — breakdancers, drunkards, tornado.
+  rest of the original's list — breakdancers, tornado.
 - ~~The lawn mower~~ SHIPPED (#12827 family four): the hazard with NO trigger —
   every family before it waits on the boy's s (the dog's lunge, the rider's
   commit, the tire's roll); the mower mows whether or not he is there. One per
@@ -384,6 +384,30 @@ player would miss in the first two minutes:
   tires and mowers, same-family ≥100. The route map draws the lane as a bright
   dash with the car's body and headlight dots on it (papercheck pins the data
   link).
+- ~~The drunkard~~ SHIPPED (#12827 family six): the hazard that walks the
+  street on his OWN clock — the stagger is the rule, the sway is only the
+  render. `drunks: [{ s, from }]` in levels.js (MAPLE s=4160 from the left
+  kerb, RADISH s=2500 from the right, IRON HILL s=3200 from the left — each
+  anchor ≥80px from the nearest hazard): the s-trigger commits the stagger
+  `drunkLead` px BEFORE the anchor (the `drunk` event — a slurred mumble, two
+  descending sawtooth tones, fired once on his anchor), and the drunkard steps
+  off his kerb (`from * 60`) crossing at `drunkSpd` px/tick with a
+  walk/freeze cadence — `drunkWalk` walking ticks then `drunkPause` frozen
+  ticks, forever — and is GONE once he reaches the far kerb (he never parks
+  there, the rider's law). Dodge-only like the tire: a forward paper does not
+  stop him, and a dormant drunkard (never committed) is not on the road — the
+  collision guards on `tC` — and `drunkWander: false` keeps the kerb's man
+  inert scenery (the mutant dies for the stagger). The keys are `drunk*`
+  because no other family walks. The planner rides the closed form
+  `drunkX(d, k)` — the commit tick itself is walk slot 1, the same convention
+  the tick loop uses — blocking the union of the commit tick and the tick
+  before and closing the lane only while the drunkard is within `drunkS + pad`
+  of the boy, so the proven run routes around him and the form and the loop
+  can never drift (witness 6f pins slot-for-slot agreement over two full
+  stagger cycles). The audit row locks the placement: anchor with run-out,
+  kerb start on the road, ≥80px from houses, crates, dogs, crossings, bundles,
+  riders, tires, mowers and cars, same-family ≥100. The route map draws the
+  kerb tick and the shirted dot on the walk (papercheck pins the data link).
 - ~~One target per house — the original accepts a paper at the mailbox OR the
   doorstep, the mailbox worth more (MobyGames: "delivering to a mailbox is
   worth more than landing a paper on a porch"). Ours has a single door-window

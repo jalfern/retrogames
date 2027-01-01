@@ -107,6 +107,23 @@ export const CFG = {
     mowerSpd: 1.1,                         // px/tick across the band
     mowerS: 8,                             // |m.s - s| hit window along the street
     mowerHit: 9,                           // |mowerX - x| hitbox across the street
+    // #12827 hazard roster family six — the DRUNKARD: the pedestrian with the
+    // stagger. One per street, kerbing on a side (levels.js `drunks`:
+    // `{ s, from }`, from = the kerb side he starts on). The s-trigger commits
+    // him drunkLead BEFORE the anchor (the tell — a slurred mumble), and from
+    // then he stagger-walks across the street: drunkWalk ticks at drunkSpd,
+    // stop drunkPause, repeat, until he is past the far kerb (dir * x >= 60)
+    // and gone. drunkS is the |anchor - s| hit window along the street,
+    // drunkHit his half-width across it. The stagger is the law and the
+    // witnessable rule — drunkX below is its closed form, and the planner
+    // rides the form, so the tick loop and the form must agree exactly.
+    drunkWander: true,                     // master switch — off, he is inert scenery
+    drunkLead: 90,                         // commit this far BEFORE the anchor
+    drunkSpd: 0.7,                         // px/tick across the street while walking
+    drunkWalk: 26,                         // walk this many ticks per stride
+    drunkPause: 22,                        // ... then stop this many ticks
+    drunkS: 26,                            // |d.s - s| hit window along the street
+    drunkHit: 14,                          // |d.x - x| hitbox across the street
     carW: 14, carBand: 12, carSpd: 3, carAhead: 26,   // the sweeper
     crateW: 12, crateS: 11,
     stun: 45, iframes: 120, lives: 3, sparePapers: 6,
@@ -195,6 +212,9 @@ export function stateHash(g) {
     // the car's s MOVES (it drives toward the boy), so it is hashed with the
     // same toFixed(2) discipline as the tire's
     for (const c of g.cars) s += `|C${c.s0},${c.x},${c.tC ?? -1},${c.s.toFixed(2)},${c.gone ? 1 : 0}`
+    // the drunkard's x MOVES on his stagger (walk / pause / walk), so it is
+    // hashed with the same toFixed(2) discipline as the tire's and car's
+    for (const d of g.drunks) s += `|D${d.s},${d.from},${d.tC ?? -1},${d.x.toFixed(2)},${d.gone ? 1 : 0}`
     // the mower's x MOVES on its own clock (it mows whether or not the boy is
     // there), so it is hashed with the same toFixed(2) discipline — the band's
     // own endpoints ride along so the machine's identity is in the hash too
@@ -227,6 +247,9 @@ function loadStage(g, i) {
     // #12827 family five: the car spawns autoAhead past its anchor and only
     // DRIVES once the horn commits — dormant, it is not on the road at all
     g.cars = (st.cars ?? []).map((c) => ({ s0: c.s, x: c.x, s: c.s + CFG.autoAhead, tC: null, horned: false, gone: false }))
+    // #12827 family six: the drunkard starts on his kerb (from * 60) and only
+    // STAGGERs once the s-trigger commits — dormant, he stands on the kerb
+    g.drunks = (st.drunks ?? []).map((d) => ({ ...d, tC: null, x: d.from * 60, wc: 0, pause: 0, gone: false }))
     // #12827 family four: the mowers patrol from tick 0 — no spawn, no
     // trigger, the machine is mid-band wherever the week's clock has it
     g.mowers = (st.mowers ?? []).map((m) => ({ ...m }))
@@ -252,7 +275,7 @@ export function makeGame(stageIdx = 0, mult = 1, day = stageIdx) {
         stun: 0, inv: 0,
         type: 'route', y: 0, vy: 0, timeLeft: 0,
         end: null, win: false,
-        houses: [], crates: [], dogs: [], riders: [], tires: [], mowers: [], cars: [], crossings: [], flights: [], bills: [],
+        houses: [], crates: [], dogs: [], riders: [], tires: [], mowers: [], cars: [], drunks: [], crossings: [], flights: [], bills: [],
         bundles: [],
         targets: [], ramps: [], barriers: [],
         cmds: [], events: [],
@@ -300,6 +323,20 @@ export function mowerDir(m, tick) {
     const period = 2 * span
     const k = ((tick * CFG.mowerSpd) % period + period) % period
     return k < span ? 1 : -1
+}
+
+// The drunkard's stagger, closed form (#12827 family six). k counts stagger
+// slots since the commit, the COMMIT TICK ITSELF BEING SLOT 1 — the commit
+// loop runs before the movement loop in the same step, so the commit tick is
+// one walk tick. The schedule: walk CFG.drunkWalk slots at CFG.drunkSpd, stop
+// CFG.drunkPause slots, repeat. `from` is the kerb side he starts on (+1 right,
+// -1 left): he walks from `from * 60` toward the far kerb. This is the same
+// law the tick loop in step() walks, slot for slot — papercheck's witness 6f
+// pins the agreement, and the planner rides this form.
+export function drunkX(d, k) {
+    const cycle = CFG.drunkWalk + CFG.drunkPause
+    const walked = Math.floor(k / cycle) * CFG.drunkWalk + Math.min(k % cycle, CFG.drunkWalk)
+    return d.from * (60 - CFG.drunkSpd * walked)
 }
 
 export function push(g, e) { if (!g.search) g.events.push(e) }
@@ -423,6 +460,31 @@ export function step(g, inp = {}) {
             }
             if (c.s < c.s0 - CFG.autoTail) c.gone = true
         }
+    }
+
+    // #12827 family six — the drunkard: the pedestrian with the stagger. Same
+    // s-trigger law as the tire and the car: the commit tell fires drunkLead
+    // BEFORE the anchor, and from then on he stagger-walks across the street —
+    // drunkWalk ticks at drunkSpd, stop drunkPause, repeat — until he is past
+    // the far kerb (dir * x >= 60) and gone. TWO loops on purpose: the commit
+    // loop runs BEFORE the movement loop in this same step, so the commit tick
+    // itself is ONE walk tick (k=1 in drunkX's closed form — witness 6f pins
+    // the agreement). With drunkWander off he never commits: inert scenery on
+    // his kerb, nothing to render, nothing to hit (the collision guards tC).
+    for (const d of g.drunks) {
+        if (d.gone || d.tC !== null) continue
+        if (CFG.drunkWander && g.s >= d.s - CFG.drunkLead && g.s < d.s + 30) {
+            d.tC = g.tick
+            push(g, { type: 'drunk', s: d.s })
+        }
+    }
+    for (const d of g.drunks) {
+        if (d.gone || d.tC === null) continue
+        if (d.pause > 0) { d.pause--; continue }
+        d.x += -d.from * CFG.drunkSpd
+        d.wc++
+        if (d.wc >= CFG.drunkWalk) { d.wc = 0; d.pause = CFG.drunkPause }
+        if (-d.from * d.x >= 60) d.gone = true
     }
 
     // #12827 family four — the lawn mower: NO trigger, NO commit. Its x at
@@ -648,6 +710,13 @@ export function step(g, inp = {}) {
         if (c.gone || c.tC === null) continue
         if (Math.abs(c.s - g.s) < CFG.autoS && Math.abs(c.x - g.x) < CFG.autoHit) { crash(g, 'car'); break }
     }
+    // the drunkards (#12827 family six) — only a COMMITTED drunkard is on the
+    // road; a dormant one (drunkWander off, or not yet triggered) is not in the
+    // world
+    for (const d of g.drunks) {
+        if (d.gone || d.tC === null) continue
+        if (Math.abs(d.s - g.s) < CFG.drunkS && Math.abs(d.x - g.x) < CFG.drunkHit) { crash(g, 'drunk'); break }
+    }
     // the lawn mowers (#12827 family four) — pure timeline: the machine is
     // where mowerX says it is, in its band, whether or not the boy is near.
     // The hit window is the anchor's s ± mowerS and the machine's mowerHit.
@@ -714,7 +783,7 @@ export function makeCourse(mult = 1) {
         stun: 0, inv: 0,
         y: 0, vy: 0, timeLeft: COURSE.time,
         end: null, win: false,
-        houses: [], crates: [], dogs: [], riders: [], tires: [], mowers: [], cars: [], crossings: [], flights: [], bills: [],
+        houses: [], crates: [], dogs: [], riders: [], tires: [], mowers: [], cars: [], drunks: [], crossings: [], flights: [], bills: [],
         bundles: [],
         targets: COURSE.targets.map((t) => ({ ...t, hit: false })),
         ramps: COURSE.ramps.map((r) => ({ ...r, used: false })),
