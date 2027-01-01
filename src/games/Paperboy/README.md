@@ -15,6 +15,13 @@
 - **Palette and light:** day suburban light — one grass green carries the
   field, warm wall tones carry the houses, the sun rides high-right as a
   Bayer-dithered halo; dusk and night themes take the later stages.
+- **Night street lamps (#12827 gap 5):** IRON HILL's dark stretch carries
+  slim posts (30k) on alternating kerbs at 150-unit pitch slots (offset 45,
+  so they never share a slot with the 90m kerb trees or the 260+190i
+  house/mailbox lines), the arm reaching toward the road, the head a warm
+  Bayer-dithered halo in the same grammar as the moon, a low-alpha light
+  pool on the asphalt. Only palettes carrying `lampPost` paint them — the
+  day street never sees a post.
 - **The route map (#12807):** the day's sheet is the banner's paper voice
   widened to a full page — newsprint stock, ink rules and fold ticks, a
   monospace masthead — with the street flattened into the theme's light:

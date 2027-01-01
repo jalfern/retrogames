@@ -238,5 +238,9 @@ export const PALETTES = {
         wall: ['#6b5a3e', '#64413c', '#4e5c70'], wall2: ['#57482f', '#513531', '#404c5c'],
         roof: '#38242b', door: '#2c1c12', win: '#ffe9a0', box: '#5c2226', cart: '#8f3535',
         cloud: '#7d86ad', haze: 'rgba(28,38,80,0.55)',
+        // #12827 finding 5: the night street's lamps. Both keys sit >24 RGB
+        // from P.grass (the #186 law) — the post is a near-black silhouette,
+        // the head the same warm read as the house windows.
+        lampPost: '#14161f', lampHead: '#ffedb0',
     },
 }
