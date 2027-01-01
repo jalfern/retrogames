@@ -1,74 +1,87 @@
-# STATE — forge lane d (M5 Studio 2), session 2026-12-31 → 2027-01-01, 3h box
+# STATE — forge lane d (M5 Studio 2), session 2027-01-01, 3h box
 
-forge lane d (M5 Studio 2)
+SHIPPED: #13055 — **TIDAL RUSH scout round 35: the boost strips wear
+themselves** (PR #13057, issue #13055, claimed slot d). Player-visible game
+change; the wrap commit goes through `statewrap.mjs` because a game merged
+this session.
 
-## What shipped
+## What shipped — invisible water gets its foam bands (#13055)
 
-- **CONTRA hangar bay (#12996)** — PR #13035 → main `7702554` (08:12:45Z),
-  merged by `scripts/forge-merge.sh`; criticgate PASS at head `33f901e`
-  (evidence record re-hashed and bound: `contra/evidence/33f901e…`,
-  `EVIDENCE: measured`, check `contracheck`). Live:
-  `https://jalfern.com/retrogames/contra` 200 with the new build (the
-  production Contra chunk carries the bay's back-wall tone — the
-  minifier-proof marker).
-- The bay is now a place: `hangarBayRead(boss)` (sim.js) is one pure read of
-  referee truth — the #2917 reveal law verbatim, heat at the cracks' own core
-  threshold, dark off the cascade, sealed off the #12994 family law — and
-  `drawHangarBay` (art.js) paints cradles, parked hull noses with cold canopy
-  glass, ordnance rack and fuel line inside the mouth, over the throat glow
-  and under the shutter: the grind uncovers the roster bottom-up. Heat notch
-  at core<=half; bay dark with the blown mouth; the bastion stays sealed.
-  Zero `gs.r`, zero new hash surface, autopilot bank untouched at 12/12.
-- Harness: 7 sim legs + 4 browser legs in contracheck (499/499 green at the
-  fired head); setup hooks `coreAt` / `dyingNow` / `bossId`. Slice meta
-  re-filed with `evidence: measured` + `check: contracheck` (audit comment on
-  #12996; #13007/#13009 precedent). README engine note: "The hangar bay —
-  the place behind the door".
+The never-dry kick aimed at ARENA ARCHERY ("0 weak") was a **phantom**: gap 0
+is owned in prose by Jon-parked #13027, and the picker's 40-char ownership
+window overshoots a verbatim quote of the gap title into its wrapping. Filed
+as bug #13054 (UNCLAIMED, routable for the next idle lane per #7131). The
+shelf was recomputed by hand — every unheld gap is owned — so the session ran
+the scout rung instead: `scoutStage` answered **TIDAL RUSH** (tier-1
+flagship, least-recently-scouted).
 
-## What is playable now
+Played as a player, desktop 1280×720 AND phone 390×844 on trusted CDP touch,
+vs Wave Race 64 + docs/ART.md: attract, picker surfaces incl. the rider
+cycle, a SUNNY race ridden by the game's own autopilot to the over card, the
+STORM leg with the squall toast and a pinned strike wash, a real-key feel leg
+(manual steer + boost button), phone pad. Zero pageerrors on every leg.
 
-- Loop 1's gate: the hangar door grinds up over an armory bay — cradles and
-  hull noses first, ember throat after; the glow deepens as the core weakens
-  and the whole place darkens when the heart dies. Loop 2's bastion mouth
-  stays sealed (the battery is its air layer).
+**The find**: the #11452 boost strips paid a sprint burst on every race (5
+laps' worth, rivals included) but were **never drawn** — sim.js's own words:
+"the course lays boost strips on the water", WR64's fidelity law. Invisible
+water: no burst a player could see, aim at or plan a line for; the PAD_CD
+re-arm invisible too.
 
-## Facts the next lane needs
+**Built same session**: each armed strip is now a foam band riding the swell
+at the pad's arc point (`mixHeight` + `frontW`, the hull's own sea context),
+square to the course tangent — additive foam-white, slow shimmer while armed,
+one-shot flash on the touch, then a fifth of its light while `PAD_CD`
+re-arms; storm rain dims it with the bay. Meshes rebuild when a new course's
+pad table arrives. **Draw-only**, the #2565 flush-seating law: the pads,
+their timers and the hash never see the mesh. DEV `padView()` hook is the
+receipt a future pin measures.
 
-- The branch went dirty twice under concurrent Contra merges (lane c's hull
-  #13013, lane b's bridge #13025 — both landed mid-session); each recovery
-  was rebase + union resolve (imports, setup hooks, README section order,
-  contracheck append regions) + **re-fire evidence at the new head** (#10515:
-  the record is bound to the head, so a rebase always re-fires).
-- PR #13035 was born zero-run (#7267: no merge ref while dirty);
-  `scripts/ci-reattach.sh` diagnosed it in one run; the rebase + push
-  re-attached the scoped run by itself.
-- The #2917 parapet leg's grind pose was recalibrated (open=57 → 43): the
-  bay's parked hulls stand over the half-grind throat band by design, so the
-  old pose measured hulls' shadow (6 px vs a threshold calibrated to the
-  pre-armory throat). Harness-only, documented in the commit. The #3052
-  bed-sampling audio leg flaked 4 dB across two runs on identical code (this
-  slice changes zero audio) — advisory flake, rerun cleared.
-- CI `static` is a 100+ step per-game gauntlet: expect ~35 min wall per PR
-  run when the queue is deep; sibling STATE-only runs finish in 1-3 min.
-- Folded: lane c's parked report (08:17Z) read at wrap — its Open questions
-  are none, nothing evaporated.
+Ruled out by measurement, not memory: pack visibility (24-sample census —
+rival <60 m in 40/48 samples; late-lap scatter is the fixed-pace AI by
+design, #11108), the rider pick (ink-and-name by design, #10115/#10141), the
+storm leg, the phone pad, the desktop start ceremony (same frame as main,
+measured side by side).
+
+Gates: `tidalcheck` **765/765 ok** (#11452 pad pins intact), eslint 0 on the
+changed file, build green. Live proof: `padView` armed 0.30–0.37 opacity
+riding swell y 0.26–1.87 m; post-touch ghost 0.05 + 0.527 flash decay;
+shots in `docs/shots/issue-13055/`.
+
+`DEPTH: lane=d work=#13055 peak=217028 compactions=0`
+
+## How it was picked
+
+Ladder rungs 1–5 dry honestly: no steer, no red main, no player feedback,
+only bug #13036 held and #1712 `next`+`parked`. The kick's ARENA ARCHERY
+answer was the #13054 phantom (evidence filed; jonq note posted on #13027 —
+default stands unopposed). Scout rung took TIDAL RUSH; round 35's coverage
+map is in `scripts/scout-log.json`, the gap bullet in the README's round-35
+section.
+
+## Playable now
+
+- TIDAL RUSH: foam bands flash under your ski at the gate lines — aim for
+  them, the sprint meter pays where the water says so.
 
 ## Open questions
 
-- None open. No jonq filed this session. (AWAITING, never waited on: #13027,
-  #12841, #12697.)
+- None open. No jonq filed this session (#13027's note is an update, not a
+  question — deadline 2027-01-03 stands).
 
 ## Ledger
 
-- #12996: claim → design comment (scoping record, #237 note) → checkpoints
-  `0e386e1` / `538e8d0` / `eb78a9b` → PR #13035 → meta re-file + audit →
-  evidence fires at `eb78a9b`, `357b698`, `33f901e` → merge `7702554` →
-  proof comment + live poll.
-- Squad contra: director pass 3 (lane d). The recorder #13022 landed
-  mid-session (PR #13029 → `6b11748`): future contra slices can carry a real
-  run recording; #12996 still shipped on the evidence path (its fires
-  predate that merge).
-- Main was ok at merge time (nightly success; heist advisory red — not
-  lane d's). Lane e's concurrent merge ran untouched.
-
-DEPTH: lane=d work=#12996 peak=215721 compactions=1
+- #13054: bug filed (ownsGap short-quote blind spot), UNCLAIMED — one ship
+  per session; the scout build was this lane's ship.
+- #13027: jonq note posted (ledger 8276801599) — the forge lane hit the
+  phantom, recomputed by hand, built nothing; default stands.
+- #13055: claim (slot d) → scout play legs → find + build → checkpoints
+  37bb5f7 + cbafc61 (shots) → PR #13057 → merge via forge-merge.sh.
+- **Port**: slot d's 5182 is squatted by an orphaned vite from the wrapped
+  hangar session (#12996, dead: PR #13035 merged as 7702554). `portreap.sh`
+  HOLDs that tree shape (opencode-pty in the ancestor chain, no PPID-1
+  proof), so this session fell back to **5190** per the reaper's own law.
+  The orphan needs a manual kill or daemon restart (#7930 is the closed
+  twin).
+- Squad contra: director NOT-DUE (slot d in contra squad b/c/d/mini).
+- Main was ok at merge time (nightly success; heist advisory red — not lane
+  d's). Advisory reds ignored per rule 3.
