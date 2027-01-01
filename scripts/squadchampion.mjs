@@ -109,7 +109,7 @@ function resolveChampion(squad) {
   if (existing.length > 1) die(`several champion dirs (${existing.join(', ')}) — name one with --champion <sha>`)
   const hint = slug === 'grind-city'
     ? ' (GRIND CITY: 4d206d68295072e0e27a5483eb06e671ad8b3b99, PR #7804\'s merge base)'
-    : ` (the squad's formation commit — the store's earliest baseline/ recording${existsSync(baselineRoot) ? `; candidates: ${readdirSync(baselineRoot).filter((f) => !f.startsWith('champion-')).join(', ') || 'none yet'}` : ''})`
+    : ` (the squad's formation commit — the store's first COMPLETE baseline/ recording, every run the quality map names captured${existsSync(baselineRoot) ? `; candidates: ${readdirSync(baselineRoot).filter((f) => !f.startsWith('champion-')).join(', ') || 'none yet'}` : ''})`
   die(`no champion recorded for ${slug} — the squad's formation commit is the champion: run npm run squadchampion -- ${game} --record-champion --champion <formation sha>${hint}`)
 }
 

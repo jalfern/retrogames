@@ -344,8 +344,17 @@ function legC() {
     const last = readScores(store, slug).filter((s) => s.verdict === 'CHAMPION').pop()
     const words = last?.words ? Object.entries(last.words).map(([k, w]) => `${k}:${w}`).join(' ') : ''
     console.log(`  ${slug}: champion ${short || 'none'} — last replay ${last?.stamp ?? 'never'}${words ? ` (${words})` : ''}`)
-    if (slug === 'grind-city' && !short) {
-      console.log("  grind-city backfill: npm run squadchampion -- grind-city --record-champion --champion 4d206d68295072e0e27a5483eb06e671ad8b3b99  (PR #7804's merge base — the commit the squad formed on, 2026-12-15)")
+    if (!short) {
+      if (slug === 'grind-city') {
+        console.log("  grind-city backfill: npm run squadchampion -- grind-city --record-champion --champion 4d206d68295072e0e27a5483eb06e671ad8b3b99  (PR #7804's merge base — the commit the squad formed on, 2026-12-15)")
+      } else {
+        // #13148: every squad has a backfill line from its OWN recorder — the
+        // formation sha is the director's call; the store's candidates printed.
+        const cands = existsSync(join(store, slug, 'baseline'))
+          ? readdirSync(join(store, slug, 'baseline')).filter((f) => !f.startsWith('champion-')).sort()
+          : []
+        console.log(`  ${slug} backfill: npm run squadchampion -- ${slug} --record-champion --champion <formation sha>  (${recorderFor(slug)}; store candidates: ${cands.join(', ') || 'none'})`)
+      }
     }
   }
 }
