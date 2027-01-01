@@ -244,13 +244,25 @@ and RUN faces); zero page errors on every leg. Variable jump measured live
    pays 100 chain 1; a mid-air-seeded 9th kill pays 8000 + 1-UP; a grounded
    fireball throw pays flat 200, chain 0), plus a mutation run that flattens
    `chainScore` and reddens the two escalation legs.
-4. **No skid on a turn at speed.** The cart's signature feel: Mario decelerates
-   with a skid pose when he reverses at run speed. Here a direction change is
-   instant — no skid state exists in the code. A feel/readability gap at speed.
-   OPEN.
+4. **No skid on a turn at speed — SHIPPED (#12959).** The cart's signature
+   feel: Mario decelerates with a skid pose when he reverses at run speed.
+   Here a direction change was instant — no skid state existed in the code.
+   Shipped: reversing above the walk cap (SKID_MIN 2.0, over WALK_MAX 1.9 — a
+   walk turn never reaches it) latches a brake; facing flips on the press as
+   the cart's, vx keeps its old sign and decays at SKID_DECEL 0.8 (faster than
+   friction's 0.86 coast) until it crosses zero, then the new direction
+   accelerates away. The latch holds a skid pose (front arm thrown forward at
+   chest height, back trailing low, braced stance — both scales) and a one-shot
+   descending chirp; airborne, released or re-pressed, it drops straight back
+   to normal control, and the pipe descent never rides the brake. Proof:
+   `npm run smccheck`'s `[skid]` section — three legs read off the vx/facing/
+   latch telemetry (the run-speed latch with the slide observed across frames,
+   the release through zero into the new direction, and the walk-turn control
+   that never latches), star-covered so the level's early goombas can't
+   interrupt.
 
 (Round 1's five gaps stand shipped as marked above; this round found four new
-bullets and the top three have shipped (#12861, #12890, #12931). Ruled out by play, not
+bullets and all four have shipped (#12861, #12890, #12931, #12959). Ruled out by play, not
 filed: the goomba
 deaths during blind chase legs (goombas bounce off the col-128 pipe and walk
 right at 0.6 px/t — the cart's law, driver error), the power-up mechanics
