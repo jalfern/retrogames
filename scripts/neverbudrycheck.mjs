@@ -1146,6 +1146,44 @@ ok(weakestStage({ games: [
         '#12139: DoubleDragon\'s Round 43 build receipt declines on the real README — the phantom `KICK DOUBLE DRAGON 0` can never re-enter')
 }
 
+// ---- #13174: the BUILT-HERE heading declaration — the twentieth shape ----
+// DoubleDragon's Round 47 scout record (2027-01-01, scout #13160, slot a)
+// heads its bullet `**Round 47 (…) — one gap, built here. … Found: 1.**` —
+// the lead clause declares the round's own find was built inside the round.
+// No existing law reaches the idiom: #12139 needs the literal `found and
+// built` (this writes `gap, built here`), and every anchored BUILT law
+// demands a `#\d+` the receipt never gives. The receipt parsed as gap 0 and
+// the picker phantomed `KICK DOUBLE DRAGON 0` (issue #13174). The law is
+// HEADING-SCOPED and COUNT-ANCHORED on purpose (the #12139 scoping law):
+// count + `gaps?` within 32 chars of the built-verb, no `.`/`;` boundary
+// and no `not` between — negation survives, a no-heading bullet is
+// fail-open, and `one gap open: …` (no verb) still scores. Repo-wide sweep
+// measured the blast radius at exactly the one phantom; Round 45's partial
+// receipt sits behind a period boundary (and is already declined by the
+// #11394 BUILT-(`#N`) law via its nested `STRUCK — built this session
+// (#12682)`), so the new law stays away from it either way.
+{
+    ok(parseGaps('## Honest gaps\n- **Round 47 (2027-01-01, scout #13160, slot a, played as a player) — one gap, built here. The stage-clear banner\'s next-stage line rode on the street\'s own signage; the caption now rides below the board. Found: 1.** Played: desktop 1280×720 on real keys, zero pageerrors.\n').length === 0,
+        '#13174: the built-here heading declaration declines — the shipped Round 47 receipt must not phantom-kick `KICK DOUBLE DRAGON 0`')
+    ok(parseGaps('## Honest gaps\n- **Round 48 (2027-01-02, scout #13200, slot a) — one gap open: the stage-2 ladder clip on the phone leg. No fix landed.** No pass has re-walked it on real keys.\n').length === 1,
+        '#13174 boundary: `one gap open: …` is a live gap — a count with no built-verb still scores')
+    ok(parseGaps('## Honest gaps\n- **Two gaps, not built here — the wave-3 spawner and the boss entry clip are both owed.**\n').length === 1,
+        '#13174 boundary: `two gaps, not built here` — the negation guard keeps an open receipt scoring even when the count precedes the verb phrase')
+    ok(parseGaps('## Honest gaps\n- **OPEN (scout round 12, #13100) — gap 2, not built here: the tidal surge timing is still owed.**\n').length === 1,
+        '#13174 boundary: the TidalRush OPEN shape (`gap 2, not built here`) survives — noun-first count and negation are both out of the law\'s reach')
+    ok(parseGaps('## Honest gaps\n- Round 47 found one gap and built it here, written without a bold heading.\n').length === 1,
+        '#13174 boundary: the law is bold-heading-scoped — the same phrase with NO heading declaration is fail-open (the #12139 scoping law)')
+    ok(parseGaps('## Honest gaps\n- **The crest scan on the plateau lip is still owed.** No pass has walked it on real keys.\n').length === 1,
+        '#13174 boundary: a real open gap survives — the new clause removes phantoms and nothing else')
+}
+{
+    // The phantom on the real README. The pin asserts the phantom's ABSENCE,
+    // not a gap count — the honest list moves as rounds ship, but a declined
+    // phantom must never re-enter.
+    ok(!parseGaps(read('src/games/DoubleDragon/README.md')).some((g) => /Round 47/i.test(g) && /built here/i.test(g)),
+        '#13174: DoubleDragon\'s Round 47 build receipt declines on the real README — the phantom `KICK DOUBLE DRAGON 0` can never re-enter')
+}
+
 // ------------------------------------------------------ jonq pure fixtures ----
 // #8424: ask now carries a plain title and a one-sentence recommendation, so
 // every fixture passes those too — each one must trip exactly the rule it
