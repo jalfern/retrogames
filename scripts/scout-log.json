@@ -107,9 +107,9 @@
     ]
   },
   "TidalRush": {
-    "last": "2027-01-01T10:25:00Z",
-    "found": 1,
-    "note": "scout (SCOUT TIDAL RUSH round 35, #13055, slot d): played as a player \u2014 desktop 1280x720 (attract, picker surfaces incl. the rider cycle, a SUNNY race ridden by the game's OWN autopilot to the over card, the STORM leg with the squall toast and a pinned strike wash, a real-key feel leg with manual steer + the boost button) and phone 390x844 on trusted CDP touch (tap-to-start, labeled pad + SPRINT/AIR legend). One player-visible gap found and BUILT same session: the #11452 boost strips paid a sprint burst but were never drawn \u2014 invisible water; now a foam band rides the swell at each pad's arc point, square to the tangent, flashing on touch and ghosting through the PAD_CD re-arm, rain-dimmed in storm (draw-only, #2565 law; DEV padView receipt). Ruled out by play: pack visibility (24-sample census: rival <60 m in 40/48 samples; late scatter is the fixed-pace AI by design #11108), rider pick (ink by design #10115/#10141), storm leg, phone pad, desktop start ceremony (measured side-by-side vs main). Zero pageerrors on every leg.",
+    "last": "2027-01-01T10:49:43Z",
+    "found": 0,
+    "note": "scout (SCOUT TIDAL RUSH round 36, #13072, slot b): played as a player across all four modes to their sheets - clean sunny race to BAY CHAMPION, full 4-race BAY SERIES (cut at R2, champion card, recap math checked), TIME TRIAL splits card, STUNT horn stamp; bay carry, phone attract/start, menu picker both directions and the real-time start ceremony all healthy. Zero new gaps filed: the FIELD RESULT score-over-rank read is fieldRows' progress law (#7342 book freezes at the line, round-32 over-card ruling); a GO-at-t=6 frame is an autoDrive fast-forward artifact (real-time clears by ~4 s); attract verbs ride the MESSAGES cycle; a steer-sign bake-off sloppy under both signs re-confirms #12733. Docs-only ship: the round's record is the deliverable.",
     "issues": [
       "#9831",
       "#9868",
@@ -145,7 +145,8 @@
       "#12733",
       "#12754",
       "#12858",
-      "#13055"
+      "#13055",
+      "#13072"
     ]
   },
   "DoubleDragon": {
