@@ -1945,6 +1945,7 @@ const PaperboyGame = () => {
                     // #12774: the street's pay multiplier — the course carries it too (cg.mult)
                     mult: gs.mult,
                     pedal: gs.pedal, lives: gs.lives, score: gs.score, streak: gs.streak, papers: gs.papers,
+                    parts: part.length, // #12827: live burst particles — the beat's own clock, readable by proofs
                     delivered: gs.delivered, end: gs.end, keys: { ...keys }, lastDir,
                     subs: gs.subs, tips: gs.tips, broken: cg ? 0 : gs.broken, breakage: cg ? 0 : gs.breakage, // #12724: the course keeps no breakage ledger
                     houses: gs.houses.map((h) => ({ s: h.s, side: h.side, done: h.done, want: h.want, sub: h.sub, broken: h.broken })),
