@@ -568,9 +568,28 @@ const DashGame = () => {
             const shaftShade = 0.09 + Math.pow(tRow, 1.7) * 0.47
             ctx.fillStyle = `rgba(14,6,2,${shaftShade.toFixed(3)})`
             ctx.fillRect(px, py, TS, TS)
-            if (tRow < 0.42) {
-                const lift = (1 - tRow / 0.42) ** 2 * 0.16
+            // #13033 gap 2: the pool read as nothing at play scale — a 0.16 peak
+            // over the 0.09 dark shade is a tint, not a light, so the frame kept
+            // saying nothing about where its light came from and the top rows sat
+            // at middle brightness by eye. The shaft now pays its declared bill in
+            // two stacked washes, both the lip family: a wider, stronger pool
+            // (peak 0.34, reach 0.52 of the field) and a brighter mouth band on
+            // the top rows — the soil mouth catching the beam — so the top reads
+            // LIT and the falloff reads as distance from the source. Smooth
+            // quadratics, never banded; one earth family; renderer only.
+            // Second pass, measured on the shot: a ^2 decay puts the pool at
+            // +5/255 by the fourth row — the wash stops before the eye does.
+            // The pool now reaches 0.62 of the field on a ^1.6 curve (light
+            // from above is a wash over the upper half, not a stripe on the
+            // first rows) and the mouth band reaches 0.22 at peak 0.5.
+            if (tRow < 0.62) {
+                const lift = (1 - tRow / 0.62) ** 1.6 * 0.42
                 ctx.fillStyle = `rgba(164,104,46,${lift.toFixed(3)})`
+                ctx.fillRect(px, py, TS, TS)
+            }
+            if (tRow < 0.22) {
+                const mouth = (1 - tRow / 0.22) ** 2 * 0.5
+                ctx.fillStyle = `rgba(205,132,62,${mouth.toFixed(3)})`
                 ctx.fillRect(px, py, TS, TS)
             }
         }
