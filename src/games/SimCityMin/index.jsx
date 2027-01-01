@@ -280,6 +280,22 @@ const SimCityMinGame = () => {
                     ? (hashNoise(x, y) === 1 ? '#2b6a8e' : '#265e83')
                     : (hashNoise(x, y) === 1 ? '#1e5279' : '#1a4668')
                 ctx.fillRect(px, py, TILE, TILE)
+                // #13204 water grain: the #10460 density cure at last on the
+                // river. Turf, rock and scar all wear ~9% seeded speckle because
+                // a flat base averages to a sheet at play scale; the creditor
+                // still wore two ripple dashes over a flat fill and read as a
+                // blue plate. Eighteen 2px speckles split 6/6/6 across the
+                // river's own dark/mid/light tones — the dark pair reads on the
+                // shore bases, mid and light on every base (the ripples already
+                // proved those two registers read everywhere) — same tileRand
+                // register as every grain on the map, zero motion, no hex
+                // outside the water palette.
+                ctx.fillStyle = '#1a4668'
+                for (let k = 0; k < 6; k++) ctx.fillRect(px + 1 + (tileRand(x, y, 300 + k * 6) % 25), py + 1 + (tileRand(x, y, 301 + k * 6) % 25), 2, 2)
+                ctx.fillStyle = '#2f6690'
+                for (let k = 0; k < 6; k++) ctx.fillRect(px + 1 + (tileRand(x, y, 306 + k * 6) % 25), py + 1 + (tileRand(x, y, 307 + k * 6) % 25), 2, 2)
+                ctx.fillStyle = '#3f7fae'
+                for (let k = 0; k < 6; k++) ctx.fillRect(px + 1 + (tileRand(x, y, 312 + k * 6) % 25), py + 1 + (tileRand(x, y, 313 + k * 6) % 25), 2, 2)
                 // #3887 wave texture: two seeded ripple dashes per tile, so no
                 // two water cells are twins; the tick glint stays the bright one.
                 ctx.fillStyle = '#2f6690'
