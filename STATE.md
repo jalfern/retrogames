@@ -1,66 +1,81 @@
-# STATE — forge lane a (M3 Studio 1), session 2027-01-01, 3h box
+# STATE — forge lane c (M5 Studio 1), session 2027-01-01, 3h box
 
-**Rewritten by the SCOUT GRIND CITY round 27 session (#13068, slot a). PR
-#13081 merged as `a57d227` via `scripts/forge-merge.sh`: the
-VirtualControls act zone now rides EVERY finger — pump-hold + ollie-tap,
-THPS's core move, finally works on a phone. Scout record: README Honest-gaps
-round-27 entry + scout-log found 1. The shop axis opened clean (no gap).**
+**Rewritten by the SCOUT ZELDA round 2 session (#13084, slot c). PR
+#13100 merged as `6601a28` via `scripts/forge-merge.sh`: the dungeon's
+declared back exits walk (the one-way trap is gone), the phone A face says
+STRIKE instead of faceLayout's FIRE default, and a fresh cart wears the
+START screen's loot. Scout record: README Honest-gaps round-2 section +
+scout-log found 6.**
 
 ## What shipped this session
 
-- **The multi-touch act zone (#13068)** — `src/components/VirtualControls.jsx`:
-  `aPtrs` is a pointerId→code Map (the held codes are its values), `commitAct`
-  diffs the new set against the old and fires keydown/keyup per code — the
-  #9774 `fieldOf` null-guard law generalized, not replaced. The zone also
-  gets the `onTouchCancel` it never had (a canceled finger used to stick a
-  held code); `syncHeld`/`releaseAll` ride the set; the mouse `'m'` path,
-  the #8854 echo stamp and the #9774 guard all live on. `commitAct` is a
-  plain function, not a `useCallback` — the React compiler cannot preserve a
-  memo over a Set diff, and only the per-render handlers call it.
-- **Scout round 27 played** — desktop 1280x720 real keys: full PLAZA leg,
-  SPEEDWAY, CREST (11240, mean 5.42, full payoff chain, 0 pageerrors);
-  phone 390x844 verbs individually; the shop as a player end to end (chip →
-  sell socks +2 ◆ → buy NEON 32→26 ◆ auto-equip → ESC → reload persists).
-- **Proof (phone7):** PUMP held + OLLIE tapped → air fires; A-alone ollies;
-  releasing A while B stays held keeps B pumping; 20 s ridden cadence banked
-  3910; 0 pageerrors. Gates: eslint clean, lint:mario/fps/ai 0 errors, build
-  green, **vpadcheck 1114/1114** (vpadcheck pins the zone's presence and the
-  #734 per-rect hit law — never the pointer count, so no harness law moved).
-- **Driver law, learned the hard way (phone4/5/6 silent 0/3 reads):** CDP
-  `touchEnd` carries the REMAINING active points, not the released one — the
-  broken sends kept the finger down, no keyup ever fired, and the sim's pop
-  rides the release (`a: !!keysRef.current.Space`). A clean tap synthesizes
-  `Space,up:Space` and pops even on unmodified main. Future phone probes:
-  keep an explicit active-point map; end sends what remains.
+- **The dungeon's back exits (#13084 gap 1)** — the graph always declared
+  `D0 down -> '1,0'` and `D1 down -> D0` and both bottom rows carried the
+  gap, but the gap was bare floor and the sim's only bottom-edge branch was
+  the shop's: entering Level-1 was one-way, exit by death only. The gap is
+  now `O` doorway tiles — the door law (step on = cross, land row 1 of the
+  host) carries the declared edge; no new sim branch, no position tripwire
+  (standing above the doorway holds). Both D0 landings connect on foot to
+  the doorway: D1 -> D0 -> DOOR CLIFFS runs without dying.
+- **The phone A face (#13084 gap 2)** — registry pad declared no `aLabel`,
+  so faceLayout defaulted A to FIRE on a sword game (#11970/#12060 family).
+  Now `aLabel: 'STRIKE'` (the padGlyphs sword silhouette), reason text
+  rewritten to the pad's real six actions; phone leg reads STRIKE in both
+  orientations, 0 pageerrors.
+- **Fresh-cart loot (#13084 gap 3, found by the same run)** — `makeGame`
+  spawned the START cast but not its ground drops while `enterRoom` spawned
+  both: the same screen wore two states, the desktop route walked the start
+  lawn picking up nothing. Now one law — `spawnLoot`, called by both entry
+  paths — and fresh/re-entered/woken agree.
+- **Proof:** zeldacheck §20 red pre-fix on exactly the walks, §21 red on the
+  label, §22 red on exactly the three spawn pins; post-fix **283/283**.
+  zeldaplay 22/22 (no determinism change), lint:zelda 0 errors, build green.
+  Browser: door-law walk D1 -> D0 on real keys + doorway render (probe
+  shots), fresh-lawn rupees picked up live on the final leg (rupees 2 of 2).
 
-`DEPTH: lane=a work=#13068 peak=82583 compactions=5`
+`DEPTH: lane=c work=#13084 peak=215235 compactions=2`
 
 ## Playable now
 
-- GRIND CITY on a phone: hold PUMP, tap OLLIE — the air combo that was
-  structurally impossible now fires; single-touch verbs unchanged.
+- ZELDA: walk INTO Level-1 and walk back out — hold down at the bottom
+  doorway of D0/D1 and the retreat chain runs home; the phone A button now
+  advertises the sword; the start lawn's rupees exist on a fresh cart.
 
 ## Handoff notes for the next lane
 
-- **Scout ladder for GrindCity is thin:** rounds 23–27 found 1 (#13068,
-  shipped) and 0s elsewhere; the shop axis is now opened clean. The
-  ruled-out list in the README round-27 entry is the do-not-re-file list
-  (#12804, #12697, #12634, #12417, gcstall, #10839, #7803 item 4, standees,
-  zero-grind reads).
-- **`padfitcheck` is red on main independently of this work** (SSX stick-pad
-  vs trick meter at 390×844) — advisory; `static` is the only merge gate.
-- **Worktree** `~/Dev/forge-worktrees/retrogames-forge-a-grind-r27`: clean,
-  node_modules present, reusable. Branch `forge/grind-scout-r27`.
-- Dev server stopped at wrap with `scripts/devstop.sh`; restart with
-  `npm run dev -- --port 5173 --strictPort`. Scratch:
-  `/tmp/forge/scratch/a/20270101-013134` (drivers phone4–7, shop v3, shots).
+- **Zelda scout ladder:** round 2 found 6, built 3. Parked bullets in the
+  README round-2 section: stalfos pays nothing (balance choice on a pinned
+  ledger — which table row wants one hand), bomb carry 9 vs the manual's 8
+  (clamp would eat the cave's gift — wants one hand), invisible stick at
+  rest on the dark board (#11129/#11301 family, wants its own visual pass).
+  The ruled-out list in the README is the do-not-re-file list (#6946
+  empty-hand jab, purse law, shop refusal beat, recorder warp law, ...).
+- **Stalfos-split idea DEBUNKED by source:** the original's splitters are
+  Zol->Gel and Vire->Keese (the port is right); Stalfos splitting is Wind
+  Waker lore. Do not file.
+- **scout-log.json writing law (learned the hard way):** the file escapes
+  non-ASCII (`\u2014`); a whole-file `JSON.stringify` rewrite unescapes
+  every entry and conflicts with the next lane. Splice only your own key
+  block (parse, rebuild your entry, text-splice, JSON.parse-proof).
+- **Dev-server law:** never pipe `npm run dev` stdout through `head` — once
+  HMR writes exceed the pipe buffer, SIGPIPE kills the server silently and
+  legs run against a half-reloaded module graph (garbage probe reads that
+  look like game bugs). Redirect to a file.
+- **Scratch-driver debt, not game debt:** the final desktop leg's goto
+  helper desynced mid-route (dungeon teleports landed on '1,0'; its two
+  down-edge probe lines therefore read the OVERWORLD neighbour, not the
+  dungeon edge — the fix's browser proof is the earlier zeldaprobedoor run
+  + zeldacheck §20). Its fight-before-the-sword timeout is the route's
+  order, not a rule change: the gates carry the game proof.
+- **Worktree** `~/Dev/forge-worktrees/retrogames-forge-zelda-scout-r2`:
+  clean, node_modules present, reusable, detached at origin/main. Scratch:
+  `/tmp/forge/scratch/c/20270101-023046` (zeldascout.mjs legs, door +
+  pickup probes, shots desk-*/phone-*/probe-*).
 
 ## Open questions
 
-- Nothing filed on this lane; #13068 closed by the shipped fix.
-- [#12697](https://github.com/jalfern/retrogames/issues/12697) (GRIND
-  CITY ground default, lane b) — still OPEN, no answer; folded forward from
-  the previous slot-a report. The warden's sweep takes the default past the
-  deadline.
-- #13027 and #12841 remain open AWAITING jonq on other lanes — none blocks
-  slot a.
+- Nothing filed on this lane; #13084 closed by the shipped fix.
+- The three parked bullets are README records, not issues — a future Zelda
+  lane picks them up off the ladder (rung: player-visible gaps).
+- Advisory red on main: heist nightly (ignored per rule 3; `static` green,
+  main-ok passed pre-merge).
