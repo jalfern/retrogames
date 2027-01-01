@@ -377,13 +377,37 @@ function build() {
     })()
 
     // --- service window ------------------------------------------------------
+    // #12978 gap 3: the old tile was a dark green box with one lamp stripe —
+    // at play scale it read as an unlabeled bin floating in the checker, and
+    // the service half carried no tell of what happens there. The hatch now
+    // says "pass": ink-outlined steel frame, lit PASS lamp over a dark opening,
+    // a chrome ledge with clean plates waiting on it (the same decor language
+    // as the #7680 counter plate stacks). Serve still fires from this cell;
+    // nothing about the sim changed.
     S.window = mk(TILE, TILE)[0]
     {
         const g = S.window.getContext('2d')
         g.fillStyle = PAL.steelLo; g.fillRect(0, 0, TILE, TILE)
-        g.fillStyle = '#1d3a24'; g.fillRect(2, 2, TILE - 4, TILE - 4) // dark pass
-        g.fillStyle = '#38d058'; g.fillRect(4, 4, TILE - 8, 2) // PASS lamp
-        g.fillStyle = PAL.chrome; g.fillRect(0, 0, TILE, 1); g.fillRect(0, TILE - 1, TILE, 1)
+        // ink frame: the hatch sits in the steel language instead of floating
+        g.fillStyle = PAL.ink
+        g.fillRect(0, 0, TILE, 1); g.fillRect(0, TILE - 1, TILE, 1)
+        g.fillRect(0, 0, 1, TILE); g.fillRect(TILE - 1, 0, 1, TILE)
+        // header band + PASS lamp (the lamp keeps its old stripe)
+        g.fillStyle = PAL.steel; g.fillRect(1, 1, TILE - 2, 6)
+        g.fillStyle = PAL.steelHi; g.fillRect(1, 1, TILE - 2, 1)
+        g.fillStyle = '#38d058'; g.fillRect(4, 3, TILE - 8, 2)
+        // the opening: dark pass with a top inner shadow and lamp spill
+        g.fillStyle = '#1d3a24'; g.fillRect(3, 8, TILE - 6, 12)
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(3, 8, TILE - 6, 2)
+        g.fillStyle = 'rgba(240,216,96,0.10)'; g.fillRect(3, 10, TILE - 6, 3)
+        // chrome ledge + two clean plate stacks waiting on it
+        g.fillStyle = PAL.chrome; g.fillRect(2, 20, TILE - 4, 2)
+        g.fillStyle = PAL.chromeLo; g.fillRect(2, 22, TILE - 4, 1)
+        g.fillStyle = PAL.steelHi; g.fillRect(5, 17, 7, 1)
+        g.fillStyle = PAL.paper; g.fillRect(5, 18, 7, 1)
+        g.fillStyle = PAL.steelHi; g.fillRect(5, 19, 7, 1)
+        g.fillStyle = PAL.paper; g.fillRect(13, 18, 6, 1)
+        g.fillStyle = PAL.steelHi; g.fillRect(13, 19, 6, 1)
     }
 
     // --- items (12px) ---------------------------------------------------------
