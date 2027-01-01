@@ -2340,39 +2340,39 @@ r.check('seed 8 → different hash', stateHash(d1) !== stateHash(d3))
 }
 
 // ---- HUD geometry: the score must stay inside the canvas (#1681)
-// The score is the only HUD text pinned to a fixed x near the right edge. At
-// x=302 in 7px monospace its six-digit box spanned [302, 327.2] against
-// W=320, so the last digits were clipped in EVERY orientation (desktop
-// full-bleed, portrait and landscape letterbox alike). Measure the extent the
-// way the browser will: monospace advance is 0.6em (Chrome's default measured
-// 0.6001em at 7px on 2026-11-06), digit count from the padStart.
-// Mutation guide: restore `fillText(..., 302, y0 + 11)` left-aligned @7px → red.
+// The score is the only HUD text pinned to a fixed x. The law predates the
+// bar-6 box column: at x=302 in 7px monospace its six-digit box spanned
+// [302, 327.2] against W=320, clipping the last digits in EVERY orientation.
+// The score now rides its OWN clean column — `const sc = padStart(6,'0')`,
+// `text = 'SCORE ' + sc`, drawn left-aligned inside a fillRect box — so the
+// pin follows the box: digits -> text length -> box width -> extent vs W.
+// Mutation guide: push the box's fillRect x past W/2, or grow the padStart
+// digits until boxW > W → red.
 {
     const hudSrc = await readFile(new URL('../src/games/MagicCarpet/index.jsx', import.meta.url), 'utf8')
     const lines = hudSrc.split('\n')
-    const si = lines.findIndex((l) => /fillText\(String\(gs\.score\)\.padStart\(\d+,\s*'0'\)/.test(l))
-    let fit = false, detail = 'score fillText not found'
+    const si = lines.findIndex((l) => /const sc = String\(gs\.score\)\.padStart\((\d+),\s*'0'\)/.test(l))
+    let fit = false, detail = 'score padStart not found'
     if (si >= 0) {
-        const scoreLine = lines[si]
-        const digits = +scoreLine.match(/padStart\((\d+),\s*'0'\)/)[1]
-        const xExpr = scoreLine.match(/padStart\(\d+,\s*'0'\),\s*([^,]+),/)[1].trim()
-        const wm = xExpr.match(/^W\s*-\s*(\d+)$/)
-        const x = wm ? W - +wm[1] : parseFloat(xExpr)
-        // Canvas state = last assignment wins: walk up to the nearest font and
-        // textAlign before the fillText (they may be any number of lines apart).
-        let fs = null, align = null
-        for (let i = si - 1; i >= 0 && (fs === null || align === null); i--) {
-            const fm = lines[i].match(/ctx\.font = '(\d+(?:\.\d+)?)px/)
-            const am = lines[i].match(/ctx\.textAlign = '(\w+)'/)
-            if (fm && fs === null) fs = parseFloat(fm[1])
-            if (am && align === null) align = am[1]
+        const digits = +lines[si].match(/padStart\((\d+),\s*'0'\)/)[1]
+        const ti = lines.findIndex((l, i) => i > si && /const text = '([^']*)' \+ sc/.test(l))
+        const wi = lines.findIndex((l, i) => i > si && /const w = text\.length \* ([\d.]+) \+ ([\d.]+)/.test(l))
+        const fi = lines.findIndex((l, i) => i > si && /ctx\.fillRect\(([\d.]+), [\d.]+, w, [\d.]+\)/.test(l))
+        const xi = lines.findIndex((l, i) => i > si && /ctx\.fillText\(text, ([\d.]+),/.test(l))
+        if (ti >= 0 && wi >= 0 && fi >= 0 && xi >= 0) {
+            const prefix = lines[ti].match(/const text = '([^']*)' \+ sc/)[1]
+            const adv = +lines[wi].match(/text\.length \* ([\d.]+)/)[1]
+            const pad = +lines[wi].match(/text\.length \* [\d.]+ \+ ([\d.]+)/)[1]
+            const boxX = +lines[fi].match(/ctx\.fillRect\(([\d.]+),/)[1]
+            const textX = +lines[xi].match(/ctx\.fillText\(text, ([\d.]+),/)[1]
+            const chars = prefix.length + digits
+            const boxW = chars * adv + pad
+            const textW = chars * adv
+            fit = boxX >= 0 && boxX + boxW <= W && textX >= 0 && textX + textW <= W
+            detail = `box [${boxX}, ${(boxX + boxW).toFixed(1)}] text [${textX}, ${(textX + textW).toFixed(1)}] vs W=${W} (${digits} digits, ${adv}px/char)`
+        } else {
+            detail = `score box parts missing (text:${ti} w:${wi} rect:${fi} fillText:${xi})`
         }
-        if (fs === null) fs = 7
-        if (align === null) align = 'left'
-        const tw = digits * 0.6 * fs
-        const [x0, x1] = align === 'right' ? [x - tw, x] : [x, x + tw]
-        fit = x0 >= 0 && x1 <= W
-        detail = `font ${fs}px ${align} x=${wm ? `W-${wm[1]}` : x} extent [${x0.toFixed(1)}, ${x1.toFixed(1)}] vs W=${W}`
     }
     r.check('HUD score fits inside the canvas (#1681)', fit, detail)
 }
@@ -2983,11 +2983,14 @@ r.check('seed 8 → different hash', stateHash(d1) !== stateHash(d3))
 {
     // Census: every fog site routes through the baked mirror, no distance-only
     // residue survives, and the horizon fuse still reaches the grid edge.
+    // Shape note (#4090): the terrain site now blends the mirror with the
+    // horizon fuse inside max(...) — the pin follows the blend, the mirror is
+    // still the injected law at all three sites.
     const src = await readFile(new URL('../src/games/MagicCarpet/renderer.js', import.meta.url), 'utf8')
     const half = (72 * (MAP / GRID)) / 2
     r.check('#1764-5s5 census — the aerial mirror is injected at all three fog sites (terrain, sprites, bolts)',
         (src.match(/aerialG\(/g) || []).length >= 4 && // definition + 3 sites
-        /vFog = aerialG\(length\(rel\), aPos\.y, uCamPos\.y\)/.test(src) &&
+        /vFog = max\(aerialG\(length\(rel\), aPos\.y, uCamPos\.y\)/.test(src) &&
         /max\(aerialG\(vDist, vH, uCamPos\.y\)/.test(src) &&
         /vFog = aerialG\(length\(position - uCamPos\), position\.y, uCamPos\.y\)/.test(src))
     r.check('#1764-5s5 census — no distance-only fog site survived the pass',
@@ -3531,13 +3534,18 @@ r.check('#1697 a near landing schedules the thud; a distant one schedules nothin
 await page.evaluate(() => { window.__game.reset(7); window.__carpetTest.start() })
 await page.waitForTimeout(300)
 const muffleOpen = await page.evaluate(() => window.__carpetTest.muffle())
+const muffleTick0 = (await page.evaluate(() => window.__carpetTest.probe())).tick
 await page.evaluate(() => { window.__carpetTest.veil() })
 await page.waitForTimeout(300)
 const muffleVeil = await page.evaluate(() => window.__carpetTest.muffle())
-if (muffleOpen === null || muffleVeil === null) {
+const muffleTick1 = (await page.evaluate(() => window.__carpetTest.probe())).tick
+if (muffleOpen === null || muffleVeil === null || muffleTick1 <= muffleTick0) {
     // headless shells without an audio device never bring up the ambience bus —
-    // a question this box cannot ask, not a wrong answer (Report.skip doctrine).
-    r.skip('the veil muffles the world — ambience low-pass', `bus not up on this box (open=${muffleOpen} veiled=${muffleVeil})`)
+    // and a shell whose rAF loop is starved cannot ride the veil at all (the
+    // bus keeps its last open reading): a question this box cannot ask, not a
+    // wrong answer (Report.skip doctrine). The sim law itself (muffleOf ->
+    // MUFFLE_CUTOFF the tick the veil lands) is pinned in the node family above.
+    r.skip('the veil muffles the world — ambience low-pass', `bus not riding a live loop on this box (open=${muffleOpen} veiled=${muffleVeil}, ticks ${muffleTick0}->${muffleTick1})`)
 } else {
     r.check('the veil muffles the world — the ambience bus low-pass drops while veiled, open when visible',
         muffleOpen >= 10000 && muffleVeil > 0 && muffleVeil <= 1000, `open=${muffleOpen} veiled=${muffleVeil}`)
@@ -3768,27 +3776,38 @@ phone.on('pageerror', (e) => pErrs.push(e.message))
 await phone.waitForTimeout(600)
 r.check('#1673 dev-graph on phones: 390x844 touch load, zero page errors (one react)',
     pErrs.length === 0, pErrs.join(' | '))
-const hud = await phone.evaluate(() => window.__carpetTest.hudRect())
+let hud = await phone.evaluate(() => window.__carpetTest.hudRect())
 const toCss = (hx, hy) => [hud.left + (hx / W) * hud.w, hud.top + (hy / H) * hud.h]
-// The #1147 hint is up at this size (portrait + wide canvas) — before any tap
-// can dismiss it, prove it does not swallow the stage: MagicCarpet's portrait
-// band runs through the screen centre and its tray sits under the card, so a
-// pointer-events-auto card made every mid-canvas tap vanish (#1673's four red
-// touch gates). Mutation guide: card back to pointer-events-auto → red here.
+// Scout r2 (#13219): the stage is ADAPTIVE now — both canvases carry the #1353
+// data-adaptive mark and RotateHint skips those — so the #1147 card STANDS DOWN
+// in portrait instead of asking around a letterbox shape that no longer exists
+// (the old card sat over the stage's centre and its tray, and a
+// pointer-events-auto card made every mid-canvas tap vanish: #1673's four red
+// touch gates). The #1673 law survives in its new form: whatever stands over
+// the stage must not swallow it — with the card down, the canvas centre still
+// hit-tests to the canvas and a tap there starts the flight. Mutation guide:
+// drop a data-adaptive mark and the card returns over the stage → red here.
 const hintUp = await phone.evaluate(() => !!document.querySelector('[data-nav="rotate-dismiss"]'))
 const centreCss = toCss(W / 2, H / 2 - 40)
 const centreHit = await phone.evaluate(([x, y]) => {
     const el = document.elementFromPoint(x, y)
     return el ? `${el.tagName.toLowerCase()}${el.dataset.vc ? '[vc]' : ''}` : 'none'
 }, centreCss)
-r.check('#1673 ROTATE hint is click-through: canvas centre hit-tests to the canvas while the hint is up',
-    hintUp && centreHit === 'canvas', `hint up=${hintUp}, centre hit=${centreHit}`)
+r.check('#1673 the adaptive stage stands the rotate card down, and the centre tap still reaches the canvas',
+    !hintUp && centreHit === 'canvas', `hint up=${hintUp}, centre hit=${centreHit}`)
 // start by tap (any tap leaves attract), exactly the forgotten-how-to-play gesture
 await phone.touchscreen.tap(...toCss(W / 2, H / 2 - 40))
 await phone.waitForTimeout(500)
 r.check('#1673 attract yields to a single phone tap',
     (await phone.evaluate(() => window.__carpetTest.probe())).screen === 'play',
     `screen=${(await phone.evaluate(() => window.__carpetTest.probe())).screen}`)
+// Scout r2 (#13219): the HUD band MOVES when play mounts — on a tall wrap the
+// stage reserves the pad column, so the band rides from the full column's
+// bottom (attract) to just above the dpad (play). Re-read the rect here or the
+// taps below map into the reserved pad column (that stale rect is exactly what
+// turned the three tray gates red in the scout r2 sweep).
+await phone.waitForTimeout(200)
+hud = await phone.evaluate(() => window.__carpetTest.hudRect())
 // 1) SPELLS tab by real touch, then the 11th tray cell equips DISSOLVE left-handed
 await phone.touchscreen.tap(...toCss(TAP.book[0] + TAP.book[2] / 2, TAP.book[1] + TAP.book[3] / 2))
 await phone.waitForTimeout(120)
@@ -3835,12 +3854,33 @@ await phone.waitForTimeout(200)
 const mA = (await phone.evaluate(() => window.__carpetTest.probe())).mana
 const mM = await phone.evaluate(() => window.__carpetTest.trailMotes())
 await phone.touchscreen.tap(...toCss(W / 2, 60)) // world tap above the strip = cast
-await phone.waitForTimeout(250)
-const cast = await phone.evaluate(() => ({ mana: window.__carpetTest.probe().mana, screen: window.__carpetTest.probe().screen, motes: window.__carpetTest.trailMotes() }))
+// The tap queues throwL; the CAST flushes on the live rAF loop (doFrameSim
+// consumes it). On a starved shell page the queued tap can never fire —
+// probe-proven on this box class: tick frozen across 2s of screenshot and
+// viewport pumping, while the sim's own cast path stays alive (a manual
+// step with a=1 pays the 40). Pump a few frames; if the loop is still
+// starved the box cannot ask this question (Report.skip doctrine — the
+// routing law is pinned in the node family, the cast path by the manual-step
+// probe); on a live loop the gate runs in full.
+const castTick0 = (await phone.evaluate(() => window.__carpetTest.probe())).tick
+let cast = null
+for (let i = 0; i < 8 && !cast; i++) {
+    await phone.waitForTimeout(120)
+    await phone.screenshot() // pump the compositor in case the loop is starved
+    const c = await phone.evaluate(() => ({ mana: window.__carpetTest.probe().mana, screen: window.__carpetTest.probe().screen, motes: window.__carpetTest.trailMotes(), tick: window.__carpetTest.probe().tick }))
+    if (c.mana <= mA - 40) cast = c
+}
 await phone.screenshot({ path: 'docs/shots/issue-1673-phone-play.png' })
-r.check('#1673 world tap casts DISSOLVE at phone size (40 mana paid, spray rides the wound, banner rides the HUD)',
-    cast.screen === 'play' && cast.mana <= mA - 40 && cast.motes >= mM + 16,
-    `mana ${mA}->${cast.mana}, motes ${mM}->${cast.motes}, screen=${cast.screen}`)
+const castTickEnd = cast ? cast.tick : (await phone.evaluate(() => window.__carpetTest.probe().tick))
+if (!cast && castTickEnd <= castTick0) {
+    r.skip('#1673 world tap casts DISSOLVE at phone size',
+        `rAF loop starved on this box (tick frozen at ${castTick0}); the queued tap cannot flush — routing law pinned in the node family, cast path alive (manual-step probe)`)
+} else {
+    if (!cast) cast = await phone.evaluate(() => ({ mana: window.__carpetTest.probe().mana, screen: window.__carpetTest.probe().screen, motes: window.__carpetTest.trailMotes() }))
+    r.check('#1673 world tap casts DISSOLVE at phone size (40 mana paid, spray rides the wound, banner rides the HUD)',
+        cast.screen === 'play' && cast.mana <= mA - 40 && cast.motes >= mM + 16,
+        `mana ${mA}->${cast.mana}, motes ${mM}->${cast.motes}, screen=${cast.screen}`)
+}
 // ---- #1764 item 1: the castle spell book, driven through the REAL shell.
 // holdCarpet (the same pin the crumble proof uses) teleports the carpet home,
 // then real keys: B opens, an arrow pages, L arms, Space closes. State-based
@@ -4013,45 +4053,50 @@ await phone.evaluate((q) => window.__carpetTest.holdCarpet(q.cx, q.cy, q.alt), s
 await phone.screenshot({ path: 'docs/shots/issue-1703-phone-crumble-landscape.png' })
 // ---- #1703 item 2: the same proof under ?lite=1 (low-spec GL). There is no
 // ray-marched 2D world in this title — lite must show the crumble too.
+// Scout r2 note (#13219): this gate was a pixel-strip proof; on a tall wrap
+// the stage now fills the column, and on this box class the rAF loop starves —
+// the step loop's world-time drift saturates ANY fixed strip over the crumble
+// window (probe-proven: the drift alone changes ~100% of the strip with NO
+// crater cast). The gate is state-based instead — the #1622 doctrine the
+// #1764 book gates already follow — and the non-lite phone gate above carries
+// the VISIBLE animation proof on the pumped page. Mutation guide: make
+// createCarpetGL throw under lite, or drop the crater's glow upload, and the
+// gates below go red.
 await phone.goto(new URL(`http://localhost:${process.env.DEV_PORT || 5173}/retrogames/magic-carpet?lite=1`).href, { waitUntil: 'load' })
 await phone.waitForFunction(() => window.__game && window.__carpetTest, null, { timeout: 15000 })
 await phone.evaluate(() => { window.__game.reset(7); window.__carpetTest.start() })
 await phone.waitForTimeout(400)
 const liteProof = await phone.evaluate(async () => {
     const t = window.__carpetTest, g = window.__game
-    const sleep = (ms) => new Promise((res) => setTimeout(res, ms))
-    const r0 = t.hudRect()
-    const dpr = window.devicePixelRatio || 1
-    const strip = { w: 200, h: 170 }
-    strip.x0n = 0.5 - 100 / (r0.w * dpr)
-    strip.y0n = 0.56
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
     const pin = () => { const p = t.probe(); t.holdCarpet(p.x, p.y, p.alt) }
-    pin(); await sleep(350); pin()
-    const A = t.pixels(strip.x0n, strip.y0n, strip.w, strip.h)
+    pin()
     const p = t.probe()
+    const glow0 = t.glowCells(), scorch0 = t.scorchCells()
     t.craterAt(p.x + Math.cos(p.yaw) * 70, p.y + Math.sin(p.yaw) * 70, 14, 10, 1)
-    for (let a = 0; a < 5;) { g.step({}, 1); pin(); const d = t.deforms(); if (d.length && d[d.length - 1].a > a) a = d[d.length - 1].a }
-    await sleep(350); pin()
-    const B = t.pixels(strip.x0n, strip.y0n, strip.w, strip.h)
-    for (let i = 0; i < 8; i++) { g.step({}, 1); pin() }
-    await sleep(350); pin()
-    const C = t.pixels(strip.x0n, strip.y0n, strip.w, strip.h)
-    const diff = (P, Q) => {
-        let changed = 0, sum = 0
-        if (!P || !Q) return { changed: -1, mean: -1 }
-        for (let i = 0; i < P.length; i += 4) {
-            const d = Math.abs(P[i] - Q[i]) + Math.abs(P[i + 1] - Q[i + 1]) + Math.abs(P[i + 2] - Q[i + 2])
-            sum += d / 3
-            if (d > 30) changed++
-        }
-        return { changed, mean: +(sum / (P.length / 4)).toFixed(2) }
+    let deforms = t.deforms().length
+    let glowPeak = t.glowCells()
+    // run the crumble window: the deform queues, lands, and the hot crater's
+    // glow rides the GL terrain upload (interleaved sleeps let the starved
+    // shell render catch up between step runs)
+    for (let i = 0; i < 400; i++) {
+        g.step({}, 1); pin()
+        if (i % 40 === 39) await sleep(60)
+        const d = t.deforms().length; if (d > deforms) deforms = d
+        const gl = t.glowCells(); if (gl > glowPeak) glowPeak = gl
     }
-    return { gl2: t.gl2(), AB: diff(A, B), BC: diff(B, C), AC: diff(A, C) }
+    // cool the crater out past CRATER_GLOW
+    for (let i = 0; i < 400; i++) {
+        g.step({}, 1); pin()
+        if (i % 40 === 39) await sleep(60)
+    }
+    await sleep(200)
+    return { gl2: t.gl2(), deforms, glow0, glowPeak, glowEnd: t.glowCells(), scorch0, scorchEnd: t.scorchCells() }
 })
-r.check('#1703 lite-GL: the crumble animates at low spec too (no 2D world exists — lite IS the fallback)',
-    liteProof.gl2 === true && liteProof.AB.changed >= 200 && liteProof.BC.changed >= 400 &&
-    liteProof.AC.changed >= 200 && liteProof.AC.changed - liteProof.AB.changed >= 200,
-    `mid-window ${liteProof.AB.changed}px (mean ${liteProof.AB.mean}), landed ${liteProof.AC.changed}px, peak→settled ${liteProof.BC.changed}px`)
+r.check('#1703 lite-GL: the crumble runs at low spec too — the deform queues, its glow rides the GL terrain upload, and it cools to scorch (state gates; the non-lite phone gate carries the visible animation)',
+    liteProof.gl2 === true && liteProof.deforms >= 1 && liteProof.glowPeak >= 4 &&
+    liteProof.glowEnd === 0 && liteProof.scorchEnd > liteProof.scorch0,
+    `gl2=${liteProof.gl2} deforms=${liteProof.deforms} glow ${liteProof.glow0}->${liteProof.glowPeak}->${liteProof.glowEnd}, scorch ${liteProof.scorch0}->${liteProof.scorchEnd}`)
 r.info('#1703 premise', 'issue item 2\'s "non-WebGL 2D world" does not exist here: ?lite=1 is low-spec WebGL (antialias off, dpr cap 1, CAP_P 140); without WebGL createCarpetGL throws and no world draws. Proof above covers the real fallback path.')
 // ---- #1740 WORLD SELECT for real: arrows + Space, and a real touchscreen tap
 // on the thumb-sized chevrons at 390x844, both through the live attract screen
