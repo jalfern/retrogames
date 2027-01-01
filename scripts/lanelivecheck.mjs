@@ -35,7 +35,10 @@
 // registration.
 // Mutant proof: drop any gh_lane_live call site -> C5/C6 red; widen
 // WINDOW_MIN -> A2/A3 red; drop the release lookahead in the lib -> A4 red;
-// drop slot_exited from gh_lane_live -> C4 red; re-add a 45-min age cap to
+// drop slot_exited from gh_lane_live -> C4 red; drop session_store_live or
+// session_done from gh_lane_live -> C4b red here + E2/E3 red in
+// sessionlivecheck + F8/F9 red here (#13036 — the tail is the CLIENT's death,
+// the kick path must ask the session); re-add a 45-min age cap to
 // slot_exited -> C4e + E2 + F8 red (#7575 — the cap that locked an exited
 // lane behind leftover-job comments); gh_lane_live's dead-record `return 2`
 // back to `return 0` -> C3a + F1 red (#7499 — the mislabel that turned a
@@ -180,12 +183,13 @@ section('C. warden wiring');
     ok(warden.includes('origin/main:scripts/lib/lanelive.mjs'), 'C1 the lib is materialised from origin/main (keysync pattern)');
     ok(warden.includes('issues/comments?per_page=100&sort=created&direction=desc&since='), 'C2 the fetch is the WINDOWED comment page (since=now-90m)');
     ok(warden.includes('[[ -n "$GH_COMMENTS" ]] || return 2'), 'C3a a failed fetch fails CLOSED — with its own verdict code, not a dead ringer for a live lane (#7499)');
-    ok(warden.includes('LIVE*|INCONCLUSIVE*|FAIL*) return 0'), 'C3b LIVE/INCONCLUSIVE/FAIL all read as alive');
+    ok(/LIVE\*\|INCONCLUSIVE\*\|FAIL\*\)\s*\n\s*GH_WHO=[^\n]*\n\s*return 0/.test(warden), 'C3b LIVE/INCONCLUSIVE/FAIL all read as alive — and the record arm names itself in GH_WHO (#13036)');
     ok((warden.match(/lane record UNREADABLE/g) || []).length === 3, 'C3c all three #1782 log sites separate "record UNREADABLE" from "posted a fresh comment" — on 2026-12-14 a dead resolver masqueraded as hours of live lanes (#7499)');
     ok(warden.includes('local GHLRC=$?') && warden.includes('local NDRC=$?') && warden.includes('local QARC=$?'), 'C3d the three call sites read the verdict code, not just its truth (#7499)');
     ok(/gh_comments\(\) \{[\s\S]*?for try in 1 2[\s\S]*?\n {4}\}/.test(warden), 'C3e the windowed fetch retries once per tick before fail-closing (#7499)');
     ok(warden.includes('slot_exited() {'), 'C4a the provable-death override exists');
-    ok(warden.includes('slot_exited "${2:-}" && return 1'), 'C4b gh_lane_live honours it before consulting the record');
+    ok(warden.includes('if slot_exited "${2:-}"; then') && warden.includes('session_store_live "$1"; then') && warden.includes('session_done "$1" "${2:-}" && return 1'),
+        'C4b gh_lane_live honours the tail through the SESSION witnesses before consulting the record (#13036: store first, then the end-stamp)');
     ok(warden.includes('session exit=[0-9]'), 'C4c the override matches the launcher token');
     ok(slotlive.includes('session exit=') && slotlive.includes('DEFAULT_LOG_CAP_MIN = 45'), 'C4d slotlive keeps the same token and ITS OWN 45-min cap (its verdict, not the warden\'s)');
     ok(!warden.includes('age <= 2700'), 'C4e the override carries NO age cap — an exit tail at any age is DONE (#7575: the 45-min cap let leftover-job comments lock an exited lane for 2h20m)');
@@ -325,17 +329,20 @@ section('F. gh_lane_live: dead record is rc 2, closed but named');
     // section's pattern: verdict engine is lanelive.mjs's own, for real.
     // Interpreter: zsh where it exists (the warden's production shell); the
     // CI ubuntu runners have NO zsh (lanecheck F11's first red run proved
-    // it, 2026-12-14), so the harnesses fall back to bash — both extracted
+    // it, 2026-12-14), so the harnesses fall back to bash — all four extracted
     // functions parse and behave identically there, with TWO shims: bash
     // has no `print`, so a last-argument printf stands in for the
-    // `print -r -- "$GH_COMMENTS"` pipe inside gh_lane_live; and F8's real
-    // log path reaches slot_exited's `${f:A}`, so the shared shimA resolves
-    // it (the F1–F7 cases ride a missing log path and return before that
-    // line).
+    // `print -r -- "$GH_COMMENTS"` pipe inside gh_lane_live; and F8–F11's
+    // real log paths reach slot_exited's `${f:A}`, so the shared shimA
+    // resolves it (the F1–F7 cases ride a missing log path and return before
+    // that line).
     const mLive = warden.match(/gh_lane_live\(\) \{[\s\S]*?\n {4}\}/);
     const mExit = warden.match(/slot_exited\(\) \{[\s\S]*?\n {4}\}/);
+    const mStore = warden.match(/session_store_live\(\) \{[\s\S]*?\n {4}\}/);
+    const mDone = warden.match(/session_done\(\) \{[\s\S]*?\n {4}\}/);
     ok(mLive !== null && mExit !== null, 'F0 both functions extract from warden.sh verbatim');
-    if (mLive && mExit) {
+    ok(mStore !== null && mDone !== null, 'F0b the #13036 session witnesses extract from warden.sh verbatim');
+    if (mLive && mExit && mStore && mDone) {
         // Same hook as section E — LANELIVE_FORCE_SHELL=bash exercises F8's
         // shimA path on a zsh host too (CI ubuntu has no zsh and lands here
         // naturally).
@@ -350,18 +357,29 @@ section('F. gh_lane_live: dead record is rc 2, closed but named');
         writeFileSync(harness, [
             `#!/bin/${fshell}`,
             `LANEL="${lib}"`,
+            // #13036 environment for the two session witnesses: the store lib
+            // is OFF in this layer (SLKW empty -> session_store_live returns 1,
+            // no store opinion — sessionlivecheck's E section pins the real
+            // wiring), the done-marker verdict runs the REAL lib against the
+            // test dir's markers.
+            `LOG_DIR="${dir}"`,
+            'SLKW=""',
+            `SDN="${join(here, 'lib', 'sessiondone.mjs')}"`,
             'GH_COMMENTS="$CASE"',
             'gh_comments() { :; }', // the fetch result rides in $CASE
             ...(fshell === 'bash' ? ['print() { printf "%s\\n" "${@: -1}"; }'] : []),
             exitBody,
+            mStore[0],
+            mDone[0],
             mLive[0],
             'gh_lane_live "$1" "$2"',
             'echo "rc=$?"',
             '',
         ].join('\n'));
         // F1–F5 ride a missing log path on purpose: slot_exited returns 1
-        // (no provable death) and the record decides alone. F8 passes a REAL
-        // aged log — the #7575 shape.
+        // (no provable death) and the record decides alone. F8–F11 pass REAL
+        // logs — the #7575/#13036 shapes (their paths reach ${f:A}, resolved
+        // by shimA on the bash fallback).
         const missing = join(dir, 'no-such-session.log');
         const run = (lane, cmt, log = missing) => {
             const r = spawnSync(fshell, [harness, lane, log],
@@ -376,17 +394,38 @@ section('F. gh_lane_live: dead record is rc 2, closed but named');
         ok(run('a', 'garbage') === 'rc=0', 'F4 an unparseable record fails CLOSED (FAIL reads as alive, rc 0)');
         ok(run('b', freshA) === 'rc=1', 'F5 lane separation still holds under the new code (b sees no a-comment)');
 
-        // F8 — the #7575 shape end-to-end: an exited lane whose leftover
-        // background waiter kept posting. The log's tail carries
-        // `session exit=0` written 60 min ago; a FRESH `FORGE (d):` comment
-        // rides the record. The exit tail must win — rc 1, kickable, the
-        // record never even consulted. Under the old 45-min cap this read
+        // F8 — the #7575 shape end-to-end, #13036-style: a WRAPPED lane whose
+        // leftover background waiter kept posting. The log's tail carries
+        // `session exit=0` written 60 min ago AND the session stamped its own
+        // end (the wrap tools stamp it — LANES.md); a FRESH `FORGE (d):`
+        // comment rides the record. The provable finish wins — rc 1, kickable,
+        // the record never even consulted (#3419's law survives for every
+        // ending but the detached one). Under the old 45-min cap this read
         // rc 0 and slot d sat locked for 2h20m on 2026-12-14.
         const dlog = join(dir, 'last-forge-d.log');
         writeFileSync(dlog, 'FORGE (d): working #7417\nsession exit=0\n');
         execFileSync('touch', ['-t', stamp(Date.now() - 60 * 60e3), dlog]);
+        writeFileSync(join(dir, 'sessiondone-d'), `${Math.floor(Date.now() / 1000)} d\n`);
         const freshD = JSON.stringify([{ body: 'FORGE (d): leftover waiter posting', created_at: iso(10 * 60000) }]);
-        ok(run('d', freshD, dlog) === 'rc=1', 'F8 an exited lane with a fresh leftover-job comment is kickable (rc 1) — the exit tail outranks the record at any age (#7575)');
+        ok(run('d', freshD, dlog) === 'rc=1', 'F8 a WRAPPED exited lane (exit tail + done-marker) is kickable (rc 1) — the provable finish outranks the record at any age (#7575/#3419)');
+
+        // F9 — the #13036 shape: the client detached (exit=0) with NO stamp —
+        // the session may live on waiting for a background notification. The
+        // record decides: a fresh comment holds the lane (rc 0). This is the
+        // 2026-12-31 triple-fire: every witness read the exit tail as
+        // provable death and the slot re-fired onto a LIVE session.
+        const clog = join(dir, 'last-forge-c.log');
+        writeFileSync(clog, 'FORGE (c): checkpoint abc123\nsession exit=0\n');
+        const freshC = JSON.stringify([{ body: 'FORGE (c): checkpoint def456 — working the ladder', created_at: iso(10 * 60000) }]);
+        ok(run('c', freshC, clog) === 'rc=0', 'F9 a DETACHED lane (exit=0, no stamp) with a fresh comment is HELD (rc 0) — the tail is the client\'s death, not the session\'s (#13036)');
+        // F10 — detached, nothing to read: the empty record fails CLOSED (rc
+        // 2) — a phantom kick burns a lane (#3836's law), so hold.
+        ok(run('c', '', clog) === 'rc=2', 'F10 a detached lane with no record fails closed (rc 2) — hold rather than phantom-kick (#13036)');
+        // F11 — a forced kill exits nonzero: recovery, never taxed (#3419's
+        // law, unchanged for every ending but the clean one).
+        const klog = join(dir, 'last-forge-k.log');
+        writeFileSync(klog, 'FORGE (k): working\nsession exit=137\n');
+        ok(run('k', freshD, klog) === 'rc=1', 'F11 a crashed lane (exit=137) is kickable (rc 1) even over a fresh comment — #3419\'s law');
 
         // F6-F8 — the REAL gh_comments out of warden.sh, driven with a stubbed
         // gh and a stubbed sleep (the retry backoff is instant under test): the

@@ -34,6 +34,7 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { stampDone } from './lib/sessiondone.mjs'
 
 const args = process.argv.slice(2)
 const flag = (name) => {
@@ -127,6 +128,7 @@ if (staged2.filter((p) => p !== 'STATE.md').length) {
 // Nothing to commit? The report on main already equals this copy.
 if (git('diff', '--cached', '--quiet', 'HEAD', '--', 'STATE.md').status === 0) {
     console.log('WRAP-EMPTY: the staged STATE.md equals HEAD — main already carries this report; nothing to commit')
+    stampDone(slot) // #13036: the wrap landed (empty) — stamp the done-marker
     process.exit(0)
 }
 
@@ -139,4 +141,5 @@ if (files.length !== 1 || files[0] !== 'STATE.md') {
     die(`the commit touches ${files.join(', ')} — not STATE.md alone; inspect before pushing`)
 }
 console.log(`WRAPPED ${git('rev-parse', '--short', 'HEAD').out} — ${message}`)
+stampDone(slot) // #13036: the wrap commit landed — stamp the done-marker
 process.exit(0)

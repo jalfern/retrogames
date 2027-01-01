@@ -45,7 +45,7 @@
 //   node sessiondone.mjs stamp --lane <id> [--dir <log dir>]
 //     -> writes <dir>/sessiondone-<lane> = "<epoch> <lane>"; fail-open
 //
-// Pure decision (sessionDone): pinned by `npm run firelockcheck` (layer E).
+// Pure decision (sessionDone): pinned by `npm run sessionlivecheck` (E10).
 
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
