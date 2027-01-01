@@ -132,6 +132,14 @@ export const LEVELS = [
             { x: 3.6, min: 3.6, max: 5.2, spd: 0.022, dir: 1, phase: 0 },
             { x: 4.4, min: 3.6, max: 5.2, spd: 0.022, dir: 1, phase: 0 },
         ],
+        // #12901 item 4: the floor's variety — a snow-topped slab patrols the
+        // corridor's east end under the spur (fence 11.0-12.6; the spur's
+        // underside at row 29 keeps a rider's head at exactly 30.0, the spur's
+        // own ceiling law). PLAT-law stage fabric: up-throughable, landable
+        // from above, never blocking sideways; the fence tops out far below
+        // the shelf, so no slab is ever a bore bypass. FIRST FROST stays
+        // clean — the teach mountain introduces no new furniture.
+        slabs: [{ kind: 'slide', y: 31.5, hw: 1.0, min: 11.0, max: 12.6, spd: 0.03 }],
         proves: ['dig', 'dodge'],
         build: () => mountain({ spur: true }),
     },
@@ -150,6 +158,13 @@ export const LEVELS = [
         beasts: [{ x: 4.8, min: 3.7, max: 4.8, spd: 0.025, dir: -1, kind: 'bear' }],
         icicles: [{ col: 6 }, { col: 9 }],   // #12901: the stack lives on the shelf, 24 cells above the trigger law
         nitpickers: [{ x: 4.4, min: 3.6, max: 5.2, spd: 0.022, dir: 1, phase: Math.PI / 2 }],
+        // #12901 item 4: a vertical lift on col 13 — the one column open on
+        // every mountain (rows 1-31 EMPTY on all three). The bottom fence
+        // y=30 is boardable by the full jump (rise 2.1 from the floor, apex
+        // 29.9); the top fence y=18 steps off WEST onto the serac top (cols
+        // 11-12, surface y=18) through the grid law's own shoulder. The lift
+        // waits 90 ticks at each end — a clock to read, like the condor's.
+        slabs: [{ kind: 'lift', x: 13.5, hw: 0.5, min: 18, max: 30, spd: 0.025 }],
         proves: ['dig', 'shoulder'],
         build: () => mountain({ high: true, stack: true }),
     },

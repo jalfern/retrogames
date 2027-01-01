@@ -16,7 +16,7 @@
 // the other's head and jumps twice — 1.5 + 2.1 ≥ 3, the only height in the
 // game that reaches the carrot shelf.
 
-import { CFG, step, makeGame, cloneGame, mkBeasts, mkIcicles, mkNitpickers, SPAWN_DX } from './sim.js'
+import { CFG, step, makeGame, cloneGame, mkBeasts, mkIcicles, mkNitpickers, mkSlabs, SPAWN_DX } from './sim.js'
 import { buildLevel } from './levels.js'
 
 const idle = () => ({ a: {}, b: {} })
@@ -255,6 +255,7 @@ export function nextMountain(g) {
     g.beasts = mkBeasts(meta)
     g.icicles = mkIcicles(meta)     // #12901: the ceiling is per-mountain, like the bands
     g.nitpickers = mkNitpickers(meta)
+    g.slabs = mkSlabs(meta)         // #12901 item 4: the floor variety rides the level meta, like the bands
     g.hammer = meta.hammer ? [...meta.hammer] : null
     g.hammerTaken = false
     g.hammerWho = -1
@@ -265,7 +266,7 @@ export function nextMountain(g) {
     g.timeLeft = CFG.stageTime     // #9940: every mountain gets its own clock
     g.climbers.forEach((c, i) => Object.assign(c, {
         x: meta.spawn.x + SPAWN_DX[i], y: meta.spawn.y, vy: 0, grounded: false, climbing: false,
-        punchT: 0, down: false, downT: 0, invuln: 0, onPartner: false, jumps: 0, prevJ: false,
+        punchT: 0, down: false, downT: 0, invuln: 0, onPartner: false, onSlab: -1, jumps: 0, prevJ: false,
     }))
     g.spawn = { x: meta.spawn.x, y: meta.spawn.y }
     g.end = null

@@ -117,6 +117,8 @@ export const CFG = {
     icicleHit: 0.55,           // half-width of the FALLING icicle's hit column (the condor's own)
     icicleLen: 0.6,            // the spike's length in cells — hangs at head height in the 2-cell corridor
     nitpickers: true,          // #12901 the swooping nitpickers: the corridor's sine-swoop hazard
+    slabs: true,               // #12901 item 4: the moving ice — slides and lifts are the floor's variety
+    slabHold: 90,              // ticks a slab waits at each fence (1.5 s — the lift's boarding window)
     hammer: true,              // #9556 the hammer power-up
     steal: true,               // #9940 the thief condor: the carrot is CARGO until its dive resolves
     cornLife: true,            // #7294 scout r3: the original's corn buys a climber back (lives carry)
@@ -198,6 +200,31 @@ export const mkNitpickers = (level) =>
         y: (b.baseY ?? 30.2) + (b.amp ?? 1.7) * Math.sin(b.phase ?? 0),
     }))
 
+// The moving ice (#12901 item 4): level data in, live entity out — the floor's
+// variety, the same factory contract as the bands above. A slab is PLAT-law
+// stage fabric: up-throughable, landable from above, never blocking sideways.
+// 'slide' rides the triangle wave along x (the condor's own idiom); 'lift'
+// rides it along y. holdTicks is the pause at each fence — a lift waits at the
+// bottom long enough to be jumped onto and waits at the top long enough to be
+// stepped off onto. y is the slab's TOP surface (the feet's landing row); the
+// band is SLAB_H thick. Both makeGame and the planner's nextMountain call
+// this, so a mountain change can never leave a stale slab behind.
+export const SLAB_H = 0.25
+export const mkSlabs = (level) =>
+    (level.slabs || []).map((e, i) => {
+        const lift = e.kind === 'lift'
+        return {
+            id: i, kind: e.kind || 'slide',
+            x: lift ? e.x : e.min,          // a slide starts at its west fence…
+            y: lift ? e.max : e.y,          // …a lift starts at its bottom fence
+            min: e.min, max: e.max,
+            spd: e.spd ?? 0.025, hw: e.hw ?? 1.0,
+            dir: lift ? -1 : 1,             // a lift's first move after the hold is UP (y shrinks)
+            hold: e.holdTicks ?? CFG.slabHold, holdTicks: e.holdTicks ?? CFG.slabHold,
+            dx: 0, dy: 0,                   // this tick's displacement — the carry reads it
+        }
+    })
+
 export function cellAt(g, cx, cy) {
     if (cx < 0 || cx >= W || cy < 0 || cy >= H) return ROCK   // world edges are rock
     return g.grid[idx(cx, cy)]
@@ -221,6 +248,7 @@ export function stateHash(g) {
     for (const e of g.beasts) s += `|e${e.x.toFixed(4)},${e.dir},${e.stun},${e.tell},${e.charge}`
     for (const ic of g.icicles || []) s += `|i${ic.col},${ic.y.toFixed(3)},${ic.state},${ic.t}`
     for (const b of g.nitpickers) s += `|n${b.x.toFixed(4)},${b.y.toFixed(4)},${b.dir}`
+    for (const sl of g.slabs || []) s += `|S${sl.x.toFixed(4)},${sl.y.toFixed(4)},${sl.dir}`
     s += `|h${g.hammerTaken ? 1 : 0},${g.hammerWho},${g.hammerT},${g.swingT}`
     s += '|' + (g.carrot ? g.carrot.join(',') : '-') + (g.carrotTaken ? '!' : '')
     s += `|v${g.vegTally || 0}`
@@ -239,6 +267,7 @@ export function cloneGame(g) {
         beasts: g.beasts.map(e => ({ ...e })),
         icicles: (g.icicles || []).map(i => ({ ...i })),
         nitpickers: g.nitpickers.map(b => ({ ...b })),
+        slabs: (g.slabs || []).map(s => ({ ...s })),
         carrot: g.carrot ? [...g.carrot] : null,
         hammer: g.hammer ? [...g.hammer] : null,
         steal: g.steal ? { ...g.steal } : null,
@@ -320,7 +349,7 @@ function swingHammer(g, c) {
 
 function newClimber(x, y, id) {
     return { id, x, y, vy: 0, grounded: false, climbing: false, punchT: 0,
-        down: false, invuln: 0, onPartner: false, jumps: 0, digs: 0, prevJ: false,
+        down: false, invuln: 0, onPartner: false, onSlab: -1, jumps: 0, digs: 0, prevJ: false,
         prevD: false, pushT: 0, downT: 0, kickT: 0, kickTo: 0 }
 }
 
@@ -342,6 +371,7 @@ function goDown(g, c, cause) {
     c.climbing = false
     c.grounded = false
     c.onPartner = false
+    c.onSlab = -1
     c.vy = 0
     g.lives--
     g.events.push({ type: 'down', who: c.id, cause })
@@ -487,6 +517,13 @@ function stepClimber(g, c, inp, partner) {
             if (c.onPartner) {
                 c.onPartner = false; c.grounded = false
                 ev.push({ type: 'drop', who: c.id, way: 'head', x: Math.round(c.x), y: Math.round(c.y) })
+            } else if (c.onSlab >= 0) {
+                // #12901 item 4: the classic drop-through — a slab answers DOWN
+                // like the shelf does. The body is set below the band and falls
+                // free; the landing law's prevY test then lets it pass.
+                c.onSlab = -1; c.grounded = false
+                c.y += SLAB_H + 0.05
+                ev.push({ type: 'drop', who: c.id, way: 'slab', x: Math.round(c.x), y: Math.round(c.y) })
             } else {
                 const sy = Math.floor(c.y + 0.001)
                 let onShelf = false
@@ -511,7 +548,7 @@ function stepClimber(g, c, inp, partner) {
         } else if (!inp.u) c.pushT = 0
         if (inp.j && c.grounded && !c.prevJ) {
             c.vy = -CFG.jumpV
-            c.grounded = false; c.onPartner = false; c.jumps++
+            c.grounded = false; c.onPartner = false; c.onSlab = -1; c.jumps++
             ev.push({ type: 'jump', x: Math.round(c.x), y: Math.round(c.y) })
         }
         c.prevJ = !!inp.j
@@ -525,10 +562,23 @@ function stepClimber(g, c, inp, partner) {
         }
 
         let landed = false
+        c.onSlab = -1   // the ground under the feet is re-earned every tick — slab, shelf, floor or head
         if (c.vy >= 0) {
             if (CFG.shoulder && partner && !partner.down && !partner.onPartner &&
                 Math.abs(c.x - partner.x) < 0.55 && prevY <= partner.y - CFG.h + 0.05 && ny >= partner.y - CFG.h - 0.02) {
                 ny = partner.y - CFG.h; landed = true; c.onPartner = true
+            }
+            // #12901 item 4: the slab catch — PLAT law in the landing law's own
+            // voice. A body falling onto the slab's top surface lands; the band
+            // is never a ceiling (the up-through pass lives in the jump branch
+            // above, which only the grid can stop). The tolerance band is the
+            // same shape the shoulder catch uses.
+            if (!landed && CFG.slabs) {
+                for (const s of g.slabs) {
+                    if (prevY <= s.y + 0.05 && ny >= s.y - 0.02 && Math.abs(c.x - s.x) < s.hw + 0.1) {
+                        ny = s.y; landed = true; c.onSlab = s.id; break
+                    }
+                }
             }
             if (!landed) {
                 const prevRow = Math.floor(prevY - 0.001)
@@ -779,6 +829,37 @@ export function step(g, inputs = { a: {}, b: {} }) {
         } else { g.hammerT = 0; g.swingT = 0; g.hammerWho = -1 }
     }
 
+    // ---- the moving ice (#12901 item 4): the slabs ride the triangle wave
+    // (the condor's own idiom, with a hold at each fence) and CARRY a grounded
+    // rider — the same re-earned-per-tick contract the partner's head keeps.
+    // The slab moves first, the carry snaps the body to the new position, and
+    // the landing law inside stepClimber re-catches it every tick. solidCols-
+    // Block is NOT consulted: a slab never blocks sideways, and the slab's own
+    // sweep never enters a solid cell (the geometry pin proves it), so the
+    // carry can never shove a body into a wall.
+    if (CFG.slabs) {
+        for (const s of g.slabs) {
+            const ox = s.x, oy = s.y
+            if (s.hold > 0) {
+                s.hold--
+            } else if (s.kind === 'lift') {
+                s.y += s.dir * s.spd
+                if (s.y >= s.max) { s.y = s.max; s.dir = -1; s.hold = s.holdTicks }
+                else if (s.y <= s.min) { s.y = s.min; s.dir = 1; s.hold = s.holdTicks }
+            } else {
+                s.x += s.dir * s.spd
+                if (s.x >= s.max) { s.x = s.max; s.dir = -1; s.hold = s.holdTicks }
+                else if (s.x <= s.min) { s.x = s.min; s.dir = 1; s.hold = s.holdTicks }
+            }
+            s.dx = s.x - ox; s.dy = s.y - oy
+            for (const c of g.climbers) {
+                if (c.down || !c.grounded || c.onSlab !== s.id) continue
+                if (Math.abs(c.x - s.x) >= s.hw + 0.1) { c.onSlab = -1; continue }
+                c.x += s.dx; c.y = s.y; c.vy = 0
+            }
+        }
+    }
+
     const [a, b] = g.climbers
     stepClimber(g, a, inputs.a || {}, b)
     stepClimber(g, b, inputs.b || {}, a)
@@ -883,7 +964,7 @@ export function step(g, inputs = { a: {}, b: {} }) {
                 dn.down = false
                 dn.x = g.spawn.x; dn.y = g.spawn.y
                 dn.vy = 0; dn.climbing = false; dn.grounded = false
-                dn.onPartner = false; dn.jumps = 0; dn.punchT = 0
+                dn.onPartner = false; dn.onSlab = -1; dn.jumps = 0; dn.punchT = 0
                 dn.invuln = CFG.invuln
                 dn.downT = 0
                 g.events.push({ type: 'respawn', who: dn.id })
@@ -911,6 +992,7 @@ export function makeGame(level) {
         beasts: mkBeasts(level),
         icicles: mkIcicles(level),
         nitpickers: mkNitpickers(level),
+        slabs: mkSlabs(level),
         hammer: level.hammer ? [...level.hammer] : null,
         hammerTaken: false,
         hammerWho: -1,
