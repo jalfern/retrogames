@@ -361,7 +361,11 @@ function spawnEnemy(gs) {
     const patrolY = 100 + ((gs.enemySeq % 3) * 14)
     gs.enemies.push({
         x: gate,
-        y: CFG.ceilY + 4,
+        // #12977 — the entry seat clears the ceiling rail + cap + shadow band
+        // (y 0..10) with the whole sprite: the sphere's top is y-6, the crab's
+        // y-5. At ceilY+4 the enemy materialised half-buried in the ceiling
+        // edge, a half-enemy against the machine's own rail.
+        y: CFG.ceilY + 12,
         // render-only: which silhouette draws (crab scuttler / sphere diver).
         // Deterministic from the spawn counter; physics and stateHash ignore it.
         kind: gs.enemySeq % 2 ? 'sphere' : 'crab',
@@ -716,7 +720,7 @@ export function step(gs, inp) {
             e.y += e.vy
             if (e.y > H) {
                 e.state = 'enter'
-                e.y = CFG.ceilY + 4
+                e.y = CFG.ceilY + 12 // #12977 — re-enters on the same seat spawnEnemy gives it
                 e.x = ROUNDS[gs.round].gates[gs.enemySeq % ROUNDS[gs.round].gates.length]
                 e.vy = 1.2
                 e.diveAt = gs.tick + 140 + (gs.enemySeq % 4) * 40
