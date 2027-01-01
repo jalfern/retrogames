@@ -904,19 +904,26 @@ const FroggerGame = () => {
                 // hash2, drifting with the row's current (#6142) — read-only
                 // off tickN. Fixed constants only, so frames stay repeatable
                 // and the checks' pins (rails/dashes) are untouched.
-                for (let line = 0; line < 2; line++) {
-                    const ry = y - 5 + line * 9
-                    const off = ((gs.tickN * (r % 2 ? 0.18 : -0.14) * (line ? 0.6 : 1)) % 26 + 26) % 26
+                // #13269 art pass — the current gains a body: a third, slower
+                // crest octave (1px, fainter, 0.35 of the lane's rate) under
+                // the two original lines, and every lane carries its own phase
+                // (r * 9) so no two rows pulse in lockstep. Same hash2 dash
+                // language, same fixed constants, read-only off tickN — frames
+                // stay repeatable and the sim is untouched.
+                for (let line = 0; line < 3; line++) {
+                    const ry = line === 2 ? y - 1 : y - 5 + line * 9
+                    const rate = (r % 2 ? 0.18 : -0.14) * (line === 2 ? 0.35 : line ? 0.6 : 1)
+                    const off = ((gs.tickN * rate + r * 9) % 26 + 26) % 26
                     // #10717 art pass — the crests were 1px at 0.10/0.16 and
                     // read as flat paint at play scale; the front line gets a
                     // 2px crest and both alphas lift one notch. Same drift,
                     // same hash2 pattern, same fixed constants.
-                    ctx.fillStyle = line ? 'rgba(160,215,255,0.17)' : 'rgba(160,215,255,0.26)'
+                    ctx.fillStyle = line === 2 ? 'rgba(160,215,255,0.11)' : line ? 'rgba(160,215,255,0.17)' : 'rgba(160,215,255,0.26)'
                     for (let x = 0; x < 22; x++) {
                         const seg = hash2(x + line * 31, r * 13 + line)
                         if (seg % 3 === 0) continue
                         const len = 5 + (seg % 5)
-                        ctx.fillRect(((x * 13 + off) % (W + 26)) - 13, ry + ((seg >> 3) % 3) - 1, len, line ? 1 : 2)
+                        ctx.fillRect(((x * 13 + off) % (W + 26)) - 13, ry + ((seg >> 3) % 3) - 1, len, line === 0 ? 2 : 1)
                     }
                 }
             }
