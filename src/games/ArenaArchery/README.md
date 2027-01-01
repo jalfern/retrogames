@@ -269,6 +269,44 @@ danger. Probe `fx: { ash, homes, warnNotes, dryFx, warnStep }` receipts.
 
 ## Honest gaps
 
+- **A death has no body** (scout round 2, #12982): the archer stops existing
+  the tick the hit lands — `drawArcher` returns on `!p.alive`, so the victim
+  blinks out mid-air or mid-stride and only the seat-tinted rings, the puff and
+  the THUD mark where they stood. ART.md's bar names a death animation and its
+  Rule 2 wants hurt as a distinct pose; the kill juice (#2565) sells the blow
+  but not the body. A player watching their own KO sees a teleport-vanish.
+  **BUILT same session (#12982):** a paint-side topple-and-settle corpse — the
+  body rotates about its feet away from the shooter over 8 sim ticks, lies
+  squashed for 14, fades over 8 — hashed off the SIM tick so pause freezes it
+  with the stone and the replay hashes never see it (draw-only, same law as
+  #2565's flush seating). `juice.falls` is the receipt; `archeryplay` grades
+  one fall per graded kill.
+- **The phone stick has no resting affordance on this near-black board**
+  (scout round 2, #12982): at 390×844 at rest the floating stick's zone is
+  invisible — between the 253 px letterbox and the pad row there is ~200 px of
+  pure black and nothing says where the move thumb lands; the "PAD · STICK"
+  pill names the mode, not the zone. Same family as #11129/#11301 (Frogger
+  took `stickWell` on its shell for exactly this read on a night board).
+  Open — the fix is one prop plus a rest-state shot.
+- **A ground rotation says the same thing twice at once** (scout round 2,
+  #12982): the feedback toast (`NEXT GROUND: KNOCKBACK — FIRST TO 3`) and the
+  stage card (`NEXT GROUND / KNOCKBACK / FIRST TO 3`) paint simultaneously for
+  the whole 1.8 s hold — the player reads one announcement two ways. Not an
+  ART.md attract violation (the rule is about the marquee), but a readability
+  redundancy the stage could absorb: the toast is the announcement, the card
+  is the ceremony. Open.
+- **Landscape parks the PAD · STICK pill over the playfield** (scout round 2,
+  #12982): in portrait the pill rides the letterbox dead zone; at 844×390 the
+  band collapses and the pill floats mid-arena, over the stone the duel is
+  playing on. Readability, phone-landscape only. Open.
+- **One duel shape against the depth bar** (scout round 2, #12982): TowerFall
+  — the declared feel bar — is built on a roster of movement-distinct archers
+  and modes beyond the versus duel (the tower climb, the puzzles); this shelf
+  ships one duel shape on three boards, and the solo opponent (skill 0) never
+  touches the vertical game the WATCH brain owns, so the ledges are scenery
+  until the player climbs them alone. Roster and modes are ours to design
+  (the look page's law), but the absence is the gap. Open — big, needs its own
+  issue and Jon's taste on whose archers these are.
 - **DISCLAIMER** — single-row undersides declined by ruling (#2585
   answered B, 2026-11-17; the record rides #2579).
   Multi-course ceilings hang their rising hits tip-up in the air below
@@ -377,3 +415,28 @@ with the human's seat driven by the proven brain). Known gap: bot-vs-bot can
 stalemate ~15-20 s after the first kill until the stuck-arrow TTL reopens the
 duel — filed as #1685; the `watchcheck` pilot's choreography (`resumeWait:
 30000`) waits through it honestly rather than faking the window.
+
+## Scout round 2 (#12982, slot d, 2027-01-01)
+
+Played as a player, zero pageerrors on every leg. Desktop 1280×720 on real
+keys: cold attract (demo tick 45→97 across 1.6 s), a naive first-timer run
+(walk right, mashed draws, hops — KO'd at tick 142 with the score 1-1), then
+an informed run that took CROSSGLOVE 3-2 with two KOs; the result screen's
+N rotated to KNOCKBACK through the staged ground card, Y seated the WATCH
+autopilot and a seat-1 key took the bow back, `?` paused and resumed. Phone
+390×844 on trusted CDP touch: tap-to-start, stick drag walked 132→213, the
+DRAW chip charged (0.43) and loosed on a LIVE player — an earlier hold that
+read dead was the harness pressing on a respawning body, not a dead button —
+and the stick-plus-second-thumb diagonal lob and the straight-down aim both
+flew. Landscape 844×390 glanced once.
+
+Ruled out by play, not filed: the phone pad (walk/DRAW/diagonal/down-aim all
+land; `aLabel: DRAW` already reads the verb), the draw-state readability (the
+charge bar over the head and the gold nocked head paint on both seats — the
+yellow marks at match start are the bot mid-draw, not a glitch), the result
+screen's clock-expiry edge (`end: 'time'` names the higher score and DRAW on
+a tie), the attract marquee (live demo behind a clean instruction stack), and
+the kill juice's marks (rings, puff, THUD, shake and hit-stop all land — the
+gap is the missing body, filed above). Five bullets filed from this round;
+the top one (the death corpse) built and shipped in the same session.
+

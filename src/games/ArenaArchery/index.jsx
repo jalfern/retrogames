@@ -222,6 +222,11 @@ const ArenaArcheryGame = () => {
         //             victim's seat colour + a low THUD under the existing crack.
         // killFx is the receipt the browser harness grades.
         const SHAKE_PAT = [[0, 3], [-2, -2], [3, -1], [-3, 2], [2, 3], [-1, -3], [3, 1], [-2, 2]]
+        // #12982 the corpse's life in SIM ticks: topple away from the shooter,
+        // lie squashed, fade. Off the SIM tick like every ember (pause freezes
+        // it with the stone); paint-only, so the replay hashes never see it.
+        const FALL_TOPPLE = 8, FALL_LIE = 14, FALL_FADE = 8
+        const FALL_TOTAL = FALL_TOPPLE + FALL_LIE + FALL_FADE
         let shake = 0            // paint frames of flinch remaining
         let hitstop = 0          // sim-ms the accumulator holds
         let ceremony = 0         // #2565 item 3: ms of duel ceremony left (world holds)
@@ -231,6 +236,11 @@ const ArenaArcheryGame = () => {
         // these the way it grades the ceremony's.
         let stageName = 0, stageSub = 0, stageBeat = 0
         let killFx = 0           // receipts: kills that made the board flinch
+        // #12982 the corpses: every kill leaves a body — the victim topples and
+        // lies where it fell instead of blinking out of existence. Shell state,
+        // hashed off the SIM tick; the sim and its replay hashes never see it.
+        let falls = []           // { x, y, color, dir, born }
+        let fallCount = 0        // receipts: corpses spawned
         const seatLoose = [0, 0] // #2565 receipts: looses counted per seat (the pitch split is readable by ear)
         // #2565 item 3 duel ceremony receipts: pings rung (P1 then P2) and the
         // DRAW beat landed. The browser harness grades these + the painted chips.
@@ -253,6 +263,7 @@ const ArenaArcheryGame = () => {
             landCount = 0; blockCount = 0
             warnLatch = 0
             killFx = 0; shake = 0; hitstop = 0
+            falls.length = 0; fallCount = 0 // #12982 a stale corpse never rides into the next round
             ceremony = 0; seatPing[0] = 0; seatPing[1] = 0; drawBeat = 0
             stageMs = 0; stageName = 0; stageSub = 0; stageBeat = 0 // #10967 item 5: a stale card never rides into the next round
             fbToast = 0 // #10967 item 3: a stale heat/cool flash never rides into the next round
@@ -963,6 +974,39 @@ const ArenaArcheryGame = () => {
             }
             drawArcher(ctx, g.p[0], '#ff5d6c', play ? squash[0] : 0, g.tick)
             drawArcher(ctx, g.p[1], '#4ad7ff', play ? squash[1] : 0, g.tick)
+            // #12982 the corpses: a death has a body. The victim topples away
+            // from the shooter about its feet over FALL_TOPPLE sim ticks, lies
+            // for FALL_LIE, fades over FALL_FADE — the same volume language as
+            // drawArcher (legs, torso, shade column, belt, head, visor slit)
+            // collapsed into one silhouette, so the corpse reads as the archer
+            // that fell, not a debris sprite. Draw-only: cell, ledger and
+            // stateHash never see it (#2565's flush-seating law).
+            if (falls.length) {
+                falls = falls.filter((f) => g.tick - f.born <= FALL_TOTAL)
+                for (const f of falls) {
+                    const age = g.tick - f.born
+                    const alpha = age > FALL_TOPPLE + FALL_LIE
+                        ? Math.max(0, 1 - (age - FALL_TOPPLE - FALL_LIE) / FALL_FADE) : 1
+                    const topple = Math.min(1, age / FALL_TOPPLE)
+                    const shade = ARCHER_SHADE[f.color] || ARCHER_DARK
+                    ctx.save()
+                    ctx.globalAlpha = alpha
+                    ctx.translate(f.x, f.y + 8)
+                    ctx.rotate(topple * (Math.PI / 2) * f.dir)
+                    ctx.fillStyle = shade
+                    ctx.fillRect(-2, -5, 4, 5)
+                    ctx.fillStyle = f.color
+                    ctx.fillRect(-5, -14, 10, 10)
+                    ctx.fillStyle = shade
+                    ctx.fillRect(f.dir > 0 ? 2 : -5, -14, 3, 10)
+                    ctx.fillRect(-5, -7, 10, 2)
+                    ctx.fillStyle = f.color
+                    ctx.fillRect(-4, -21, 8, 7)
+                    ctx.fillStyle = ARCHER_DARK
+                    ctx.fillRect(f.dir > 0 ? 0 : -4, -19, 4, 2)
+                    ctx.restore()
+                }
+            }
             // #2565 item 3 — the ceremony painted: the seat chips name each
             // archer in their own colour (red/cyan, like the quiver bars and
             // fletching), and DRAW! crosses the board when the beat lands.
@@ -1056,6 +1100,17 @@ const ArenaArcheryGame = () => {
                     audioController.playTone(72, 0.16, 'square', 0.07) // the THUD under the crack
                     puffs.push({ x: v.x, y: v.y - 4, r: 6, age: 0, life: 34, tint: e.victim === 0 ? '#ff5d6c' : '#4ad7ff' })
                     puffs.push({ x: v.x, y: v.y - 4, r: 2, age: 0, life: 44, tint: '#ffd23e' })
+                    // #12982 the body falls: the corpse starts at the victim's own
+                    // position at the blow and topples AWAY from the shooter about
+                    // its feet — the direction the knockback already implies.
+                    const shooter = gs.p[e.who]
+                    falls.push({
+                        x: v.x, y: v.y,
+                        color: e.victim === 0 ? '#ff5d6c' : '#4ad7ff',
+                        dir: shooter && v.x >= shooter.x ? 1 : -1,
+                        born: gs.tick,
+                    })
+                    fallCount++
                 }
                 else if (e.type === 'respawn') audioController.playSweep(200, 420, 0.2, 'sine', 0.04)
                 else if (e.type === 'jump') audioController.playTone(300, 0.03, 'square', 0.02)
@@ -1349,7 +1404,9 @@ const ArenaArcheryGame = () => {
                     // #2314 juice is derived-only — the counters are its receipt
                     juice: { puffs: puffs.length, landings: landCount, blocked: blockCount,
                         // #2565 kill juice receipts: every kill flinched the board
-                        kills: killFx, shake, hitstop },
+                        kills: killFx, shake, hitstop,
+                        // #12982 death corpse receipts: every kill left a body
+                        falls: fallCount },
                     // #2385 heat telegraph + dryout FX receipts (derived-only):
                     // warnNotes must stay 0 through any honest bot duel, and
                     // a driven match must show dryout FX at least once.
