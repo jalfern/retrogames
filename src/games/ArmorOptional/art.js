@@ -576,6 +576,23 @@ export function paintWorld(ctx, gs, tick, camX) {
         }
     }
 
+    // the rampart answers the crypt's law (#13224 rung 7): the knight's own
+    // torch pools the walkway warm around him up here too — the warm source
+    // travels with the hero, breathing on the same tick clock as the wall
+    // flames, so the most-lit actor on the wall is the one the player drives
+    if (!crypt && !gs.k.dead) {
+        const kf = (tick >> 2) % 3
+        const kx = Math.round(gs.k.x - camX)
+        // the hot core at his feet: the torch is WITH him, so the pool starts
+        // warm the way the wall flames' pools do (#9285) — a single low-alpha
+        // gold disc over cold stone reads as a grey wash, not as light
+        ctx.globalAlpha = 0.1 + (kf === 1 ? 0.03 : 0)
+        disc(ctx, kx, CFG.GROUND_Y - 2, 9, '#f08020')
+        ctx.globalAlpha = 0.07 + (kf === 2 ? 0.02 : 0)
+        disc(ctx, kx, CFG.GROUND_Y - 4, 20, '#f8d048')
+        ctx.globalAlpha = 1
+    }
+
     // the warning bells — the stage's item surface (slice 2): struck by the
     // torch, they drop the gift
     for (const b of gs.bells) {
@@ -1802,7 +1819,15 @@ const CREST = '#d84048'
 const HAIR = '#6a4420'
 const SHORTS = '#e8e4dc'
 
-const SASH_W = [2.9, 2.5, 2.1, 1.6]
+// The sash taper, waist to tip (#13224 rung 7): the band reads at cabinet
+// scale — wider root and mid than the first pass, so the trailing ribbon is
+// the most-moving thing on the knight, not a few pixels at the waist.
+const SASH_W = [3.2, 2.8, 2.4, 2.0, 1.6]
+// The moon's answer on the plate (#13224 rung 7): the cold source sets the
+// knight, not just the ground — a moon-bright rim one pixel inside the ink
+// on the helm's crown and the breastplate's top curve. One constant for every
+// skin: moonlight is moonlight, the rival's plates catch it the same.
+const MOON_RIM = '#e4eefc'
 
 // The knight's palette is one bundle (#7753 item 6): the base is the authored
 // night-rampart look, and a race opponent may carry its own bundle through
@@ -1921,6 +1946,16 @@ function drawKnightBody(ctx, k, tick, pal = BASE_PAL) {
         ctx.beginPath()
         ctx.ellipse(-0.7, -5.2, 2.1, 1.0, -0.25, 0, Math.PI * 2)
         ctx.fill()
+        // the moon's rim on the plate (#13224 rung 7): a moon-bright band one
+        // pixel inside the top curve of the breastplate — the cold source sets
+        // the hero's silhouette, so pale steel stops being one value family
+        // with the moon-grey stone behind him
+        ctx.strokeStyle = MOON_RIM
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.moveTo(-2.6, -6.3)
+        ctx.quadraticCurveTo(0, -7.7, 2.6, -6.3)
+        ctx.stroke()
         ctx.fillStyle = pal.STEEL_D
         ctx.fillRect(-3.0, -1.7, 6.0, 1.4) // the belt
         ctx.fillStyle = pal.TABARD
@@ -1970,6 +2005,14 @@ function drawKnightBody(ctx, k, tick, pal = BASE_PAL) {
         ctx.beginPath()
         ctx.ellipse(headX - 1.2, headY - 2.2, 1.6, 0.9, -0.3, 0, Math.PI * 2)
         ctx.fill()
+        // the moon's rim rides the dome's crown (#13224 rung 7): one pixel
+        // inside the ink, the helm's top arc answers the cold source — the
+        // hero's highest point is the brightest edge in the frame
+        ctx.strokeStyle = MOON_RIM
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.arc(headX, headY - 0.6, 3.1, Math.PI * 1.1, -Math.PI * 0.1)
+        ctx.stroke()
         // the crest: a plume on the tick clock — secondary motion at the helm
         const sway = Math.sin(tick / 9) * 0.22
         ctx.lineCap = 'round'
@@ -2020,7 +2063,7 @@ function drawSash(ctx, k, camX, pal = BASE_PAL) {
             const p1 = nodes[i + 1]
             const w = SASH_W[i]
             ctx.strokeStyle = pass === 0 ? INK : pass === 1 ? base : sheen
-            ctx.lineWidth = pass === 0 ? w + 1.3 : pass === 1 ? w : w * 0.38
+            ctx.lineWidth = pass === 0 ? w + 1.3 : pass === 1 ? w : w * 0.5
             ctx.beginPath()
             ctx.moveTo(p0.x - camX, p0.y)
             ctx.lineTo(p1.x - camX, p1.y)
@@ -2037,17 +2080,19 @@ function drawSash(ctx, k, camX, pal = BASE_PAL) {
     for (const s of [-1, 1]) {
         const px = -uy * s
         const py = ux * s
+        // the fork reads at cabinet scale (#13224 rung 7): longer tines, a
+        // heavier ink under-stroke — the heraldic split is the sash's signature
         ctx.strokeStyle = INK
-        ctx.lineWidth = 2.2
+        ctx.lineWidth = 2.5
         ctx.beginPath()
         ctx.moveTo(t.x - camX, t.y)
-        ctx.lineTo(t.x - camX + ux * 2.0 + px * 1.4, t.y + uy * 2.4 + py * 1.7)
+        ctx.lineTo(t.x - camX + ux * 2.4 + px * 1.7, t.y + uy * 2.9 + py * 2.0)
         ctx.stroke()
         ctx.strokeStyle = base
-        ctx.lineWidth = 1.1
+        ctx.lineWidth = 1.2
         ctx.beginPath()
         ctx.moveTo(t.x - camX, t.y)
-        ctx.lineTo(t.x - camX + ux * 2.0 + px * 1.4, t.y + uy * 2.4 + py * 1.7)
+        ctx.lineTo(t.x - camX + ux * 2.4 + px * 1.7, t.y + uy * 2.9 + py * 2.0)
         ctx.stroke()
     }
 }
