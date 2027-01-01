@@ -293,9 +293,14 @@ function killEnemy(s, e, idx) {
     // hearts at low levels); keese pay the rent in rupees.
     if (e.type === 'tektite') s.items.push({ kind: 'rupee', worth: 1, x: e.x, y: e.y, t: 0 })
     // #11282: the moblin carries a key — the 1986 cabinet's dungeon enemies
-    // held the keys on fixed tables (the stalfos already pays rupees, the
-    // chart's C group), and D1's key door is the sink.
+    // held the keys on fixed tables, and D1's key door is the sink.
     if (e.type === 'moblin') s.items.push({ kind: 'key', x: e.x, y: e.y, t: 0 })
+    // #13113: the stalfos pays — the 1986 cabinet's Stalfos drops from a
+    // fixed ten-slot table: 5 rupees most often, then a rupee, a heart, a
+    // clock (59% of kills). The port's law is one fixed drop per enemy, and
+    // the modal row is the chart's C group — 5 rupees — the #11282 comment
+    // always claimed the stalfos wore. Now it does.
+    if (e.type === 'stalfos') s.items.push({ kind: 'rupee', worth: 5, x: e.x, y: e.y, t: 0 })
     if (e.type === 'blueoc' || e.type === 'octorok' || e.type === 'keese' || (e.type === 'gel' && e.i % 3 === 0)) s.items.push({ kind: 'heart', x: e.x, y: e.y, t: 0 })
     if (e.type === 'keese') s.items.push(e.i % 2 === 0 ? { kind: 'heart', x: e.x, y: e.y, t: 0 } : { kind: 'rupee', worth: 1, x: e.x, y: e.y, t: 0 })
     if (e.type === 'aquamentus') { s.flags.bossDead = true; s.events.push({ e: 'bossdown' }) }

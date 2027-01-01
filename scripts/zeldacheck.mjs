@@ -1485,5 +1485,45 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     ok(w.scr === '1,1' && w.items.length >= 2, 'death rebuilds the START cast with its loot — fresh and re-woken agree')
 }
 
+// ---- 23. the stalfos pays: the cabinet table's modal row (#13113) --------------
+// killEnemy's #11282 comment claimed "the stalfos already pays rupees, the
+// chart's C group" — but the drop table had no stalfos row, so slaying D1's
+// two stalfos yielded nothing. The 1986 cabinet's Stalfos drops from a fixed
+// ten-slot table: 5 rupees most often, then a rupee, a heart, a clock (59% of
+// kills). The port's idiom is one fixed drop per enemy, and the modal row is
+// the C group the comment always cited: { kind: 'rupee', worth: 5 }.
+{
+    const goto = (s, id, c, r) => { s.trans = { t: 0, kind: 'wipe', to: id, c, r, dir: 'up' }; for (let i = 0; i < 40; i++) step(s, {}) }
+    const s = makeGame()
+    goto(s, 'D1', 6, 6)
+    ok(s.enemies.some((e) => e.type === 'stalfos'), 'D1 carries its stalfos')
+    s.flags.sword = true
+    s.flags.swordTier = 3 // the magical blade: 4 damage — the 2-hp stalfos falls to one arc
+    // isolate the experiment: one stalfos, no pots (a pot drop would muddy the purse)
+    const st = s.enemies.find((e) => e.type === 'stalfos')
+    s.enemies = [st]
+    s.pots = []
+    s.shots.length = 0
+    let dropped = false
+    let evs = []
+    for (let i = 0; i < 900 && !dropped; i++) {
+        s.inv = 9999 // no knockback — the swing arc is the experiment
+        s.px = st.x + 18; s.py = st.y; s.dir = 'left'
+        evs = evs.concat(step(s, i % 14 === 0 ? { a: true } : {}))
+        dropped = s.items.some((it) => it.kind === 'rupee' && it.worth === 5 && it.x === st.x && it.y === st.y)
+    }
+    ok(dropped, 'the slain stalfos drops 5 rupees where it fell — the cabinet table\'s modal row')
+    ok(s.ledger.kills.stalfos === 1 && evs.some((e) => e.e === 'kill' && e.type === 'stalfos'),
+        'the slay books in the ledger and the sim says so')
+    // pickup: the 5 lands in the purse as one event, like any other rupee
+    const it5 = s.items.find((it) => it.kind === 'rupee' && it.worth === 5 && it.x === st.x && it.y === st.y)
+    const got0 = s.ledger.rupeeGot
+    s.px = it5.x; s.py = it5.y
+    evs = []
+    for (let i = 0; i < 6; i++) evs = evs.concat(step(s, {}))
+    ok(s.ledger.rupeeGot === got0 + 5 && evs.some((e) => e.e === 'rupee' && e.v === 5),
+        'walking over the drop: the purse takes +5 in one audited event')
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
