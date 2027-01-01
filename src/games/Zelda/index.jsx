@@ -320,6 +320,26 @@ function drawLink(ctx, s) {
     // side/chin shades leave ~26 centre px) and the 10px footprint are
     // unchanged. Presentation only; palette unchanged — bright highlight
     // #30c040, shadow #004010, brim #005818, belt/boots #583018, chin #d89800.
+    // #13132 art pass (rung 7): at play scale the hero read as a gold band
+    // under a pronged cap on an unoutlined green slab — the one sprite the
+    // eye follows all session was the flattest in the frame, and the only
+    // body on the board with no stroke language (trees, bricks and enemies
+    // wear the #11107 outline). Rebuild the silhouette in that language: a
+    // 1px ring in his own dark shade (#004010, the hem's own) hugging cap,
+    // brim ends and torso, and one pointed cap with a top-left highlight
+    // instead of the fragmented bright rows that read as a crown. The
+    // #f8b800 face geometry the zeldaplay probe counts, the eyes, the walk
+    // legs and the swing beats are untouched. Presentation only: no sim,
+    // hitbox or probe change.
+    const OL = '#004010'
+    ctx.fillStyle = OL
+    ctx.fillRect(x + 3, y - 6, 4, 1)                              // over the cap tip
+    ctx.fillRect(x + 3, y - 5, 1, 1); ctx.fillRect(x + 6, y - 5, 1, 1)
+    ctx.fillRect(x + 2, y - 4, 1, 1); ctx.fillRect(x + 7, y - 4, 1, 1)
+    ctx.fillRect(x + 1, y - 3, 1, 1); ctx.fillRect(x + 8, y - 3, 1, 1)
+    ctx.fillRect(x, y - 2, 1, 1); ctx.fillRect(x + 9, y - 2, 1, 1)
+    ctx.fillRect(x - 2, y - 1, 1, 2); ctx.fillRect(x + 11, y - 1, 1, 2)   // brim ends
+    ctx.fillRect(x - 2, y + 8, 1, 7); ctx.fillRect(x + 11, y + 8, 1, 7)   // torso sides
     ctx.fillStyle = '#583018'                                   // boots, under the hem
     if (!walking) { ctx.fillRect(x + 2, y + 15, 2, 3); ctx.fillRect(x + 6, y + 15, 2, 3) }
     ctx.fillStyle = '#007800'; ctx.fillRect(x - 1, y + 8, 1, 4); ctx.fillRect(x + 10, y + 8, 1, 4)  // sleeves
@@ -333,11 +353,13 @@ function drawLink(ctx, s) {
     ctx.fillStyle = '#d89800'
     ctx.fillRect(x + 1, y, 1, 5); ctx.fillRect(x + 8, y, 1, 5)     // head-side shade
     ctx.fillRect(x + 1, y + 5, 8, 1)                                // chin shade
-    ctx.fillStyle = '#30c040'; ctx.fillRect(x + 2, y - 4, 6, 1)     // cap dome highlight
-    ctx.fillStyle = '#00a800'; ctx.fillRect(x + 1, y - 3, 8, 2)     // cap dome
+    ctx.fillStyle = '#00a800'                                       // one pointed cap
+    ctx.fillRect(x + 4, y - 5, 2, 1); ctx.fillRect(x + 3, y - 4, 4, 1)
+    ctx.fillRect(x + 2, y - 3, 6, 1); ctx.fillRect(x + 1, y - 2, 8, 1)
+    ctx.fillStyle = '#30c040'; ctx.fillRect(x + 3, y - 4, 1, 1); ctx.fillRect(x + 2, y - 3, 1, 1) // top-left light
+    ctx.fillStyle = '#005818'; ctx.fillRect(x + 7, y - 2, 2, 1)     // cap side shade
     ctx.fillStyle = '#005818'; ctx.fillRect(x, y, 1, 2); ctx.fillRect(x + 9, y, 1, 2)  // cap side flaps
-    ctx.fillStyle = '#005818'; ctx.fillRect(x - 1, y - 1, 12, 2)     // brim
-    ctx.fillStyle = '#30c040'; ctx.fillRect(x - 1, y - 1, 12, 1)     // brim highlight
+    ctx.fillStyle = '#005818'; ctx.fillRect(x - 1, y - 1, 12, 2)     // brim, solid
     ctx.fillStyle = '#000'; const eo = s.dir === 'left' ? -1 : s.dir === 'right' ? 2 : 1
     if (s.dir !== 'up') { ctx.fillRect(x + 2 + eo, y + 2, 1, 2); ctx.fillRect(x + 6 + eo, y + 2, 1, 2) }
     if (s.swing) {

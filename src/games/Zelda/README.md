@@ -1,5 +1,26 @@
 # ZELDA — engine notes
 
+## Look page (ART.md Rule 1 — written in the #13132 art pass)
+
+- **What the player should remember seeing:** a small outlined hero crossing a
+  mown NES-green field, picket trees and a brick cave wall holding the horizon
+  — one hand-drawn board per screen, read at a glance.
+- **Technique:** 16px pixel sprites on a 256×240 canvas, NES hard edges — no
+  glow, no antialiasing, one pixel stroke language across the whole frame.
+- **Palette and light:** flat noon light. The field carries the greens
+  (#60b050 base, #58a848/#68b856 turf patches, #388838 shade); walls are brick
+  brown; dungeons and night run near-black, so the board reads as lit paper on
+  a dark table.
+- **The one thing that gets real care:** the hero's silhouette — a 1px outline
+  in his own dark shade around cap, brim and tunic, so the sprite the eye
+  follows all session never melts into the lawn (the #11107 stroke language
+  the trees, bricks and enemies wear).
+- **What it must not look like:** Frogger (a night board of black water and
+  neon lanes — here the ground is the brightest thing on screen) and Pitfall
+  (tan jungle on blue sky — here green on black).
+- **Ours:** hero, trees and walls are our own designs at NES-era resolution;
+  the 1986 cabinet is the bar for feel and depth, never a model sheet.
+
 The spine, in the words `scripts/zeldacheck.mjs` opens with: **the map is
 data, the sim is pure, and the autopilot's route must be provable.** Four
 files, each doing one job:
