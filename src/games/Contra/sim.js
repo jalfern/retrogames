@@ -156,6 +156,35 @@ export const CFG = {
                              //   never kill. He staggers jlLand ticks (dust + up
                              //   pose), then the plain runner contact law answers.
     rapLandMin: 28,          // he never lands at his own station: past hang + this
+    // --- #12994: THE BOSS ROSTER — the cabinet's boss inventory as data.
+    // The gate is the family's shipped member (its constants below stay the
+    // gate's, byte-for-byte); the BASTION is the gun family's second member —
+    // the wall face itself as a battery. Every bastion constant is fixed or
+    // seed/tick arithmetic: ZERO gs.r draws (#2847/#2917/#3060/#3064 lane), so
+    // the tuned autopilot stream and every rng-driven law byte-stand. Cadence
+    // ramps at HALF the tempo (sortieK — #2917's law); round SPEEDS never move
+    // (#2894: pressure compresses flight TIME, never flight paths).
+    battHp: 6,               // a barrel mount caves in six rounds — an exposed
+                             //   mount, not the gate's ten-round slab (#2880's
+                             //   tier stands: a caved barrel pays +300, the
+                             //   turret tier — it IS an emplacement)
+    battTele: 24,            // the muzzle glow window before a round leaves —
+                             //   the gate's own blink language (#2880's
+                             //   recharging tell) made law: nothing is ever
+                             //   born on screen (#2917's telegraph law)
+    battRearm: 320,          // fixed cadence between a barrel's rounds (+ per-
+                             //   barrel seed jitter), ramped at sortieK
+    battJit: 40,             // the per-barrel jitter window — (seed ^ i·K) % this
+    battCoreHp: 12,          // the bastion's core rides deeper than the gate's
+                             //   8 — the family's second member is the longer
+                             //   fight, and the phases key to its health
+    battPh2: 8,              // phase 2 opens at core ≤ 8 …
+    battPh3: 4,              // … phase 3 at core ≤ 4
+    battPh2Mul: 0.9,         // phase 2: re-arm ×0.9, the glow window +4 ticks
+    battPh3Mul: 0.8,         // phase 3: re-arm ×0.8, glow +8, doors ×0.8 — the
+                             //   wall bleeds faster as the core does (#12994's
+                             //   phase law: the second half is not the first
+                             //   half repeated)
     eBulletSpeed: 2.2,
     respawnFreeze: 50,
     invuln: 100,
@@ -682,6 +711,72 @@ export const CASCADE = [
     { x: 186, y: 110 },                           // the core housing cracks
     { x: 200, y: 96 },                            // and the heart goes last
 ]
+
+// #12994 THE BASTION — the gun family's second member: the wall face itself
+// as a battery. Three staggered barrel mounts along the face (the gate's two
+// cannon housings were the family's first read); each is MUZZLE-TELEGRAPHED —
+// the glow window (CFG.battTele, the gate's own #2880 blink language) precedes
+// every round, so nothing is ever born on screen. The family shares its weak
+// point: the core sits at the gate's exact position on the gate's exact
+// shutter law, because the autopilot's answer (up-right fire from the patrol
+// band into the opening) is the family's answer — #2917's law: the threat
+// bends toward the brain, the brain never changes.
+const BARS = [{ x: 208, y: 40 }, { x: 264, y: 64 }, { x: 320, y: 88 }]
+
+// #12994 THE BASTION'S SCRIPTED FINALE — the same choreography law as the
+// gate's (#2885): barrels blow first, the wall comes apart in tiers bottom to
+// top, the core goes LAST. Same sites on EVERY seed (zero gs.r — a replay and
+// a fresh fight show the identical fire), same sites the wall art draws.
+export const BASTION_CAST = [
+    { x: BARS[0].x, y: BARS[0].y - 4 },           // the near barrel blows out
+    { x: 210, y: 134 },                           // wall foot, left tier
+    { x: 250, y: 118 },                           // under the spawn arch
+    { x: BARS[1].x, y: BARS[1].y - 4 },           // the mid barrel follows
+    { x: 306, y: 122 },
+    { x: 354, y: 138 },                           // foot tier complete
+    { x: BARS[2].x, y: BARS[2].y - 4 },           // the far barrel
+    { x: 288, y: 50 },
+    { x: 222, y: 62 },                            // second tier, beside the core
+    { x: 214, y: 26 },                            // top tier along the parapet
+    { x: 300, y: 22 },
+    { x: 368, y: 42 },
+    { x: 186, y: 110 },                           // the core housing cracks
+    { x: 200, y: 96 },                            // and the core goes last
+]
+
+// #12994 THE BOSS ROSTER — the cabinet's boss inventory as data: one entry per
+// family, each carrying the telegraph, pattern, phase and score constants the
+// stepper reads. This is the seam the AREA slices call — the bridge (#12992)
+// and the alien hull (#12993) host their own entries at their own places; this
+// table never reaches into an area. The gate stays entry zero, byte-identical:
+// its constants are the shipped ones, moved onto the object and no further.
+export const BOSS_ROSTER = {
+    gate: {
+        id: 'gate',
+        guns: GUNS, gunHp: CFG.gunHp, gunT0: 90, gunTStep: 55,
+        doors: DOORS,
+        cascade: CASCADE,
+        coreHp: CFG.coreHp, cycle: CFG.coreCycle, openWin: CFG.coreOpen,
+        rndLaws: true,        // the gate's cannon/door cadences draw gs.r — the
+                              //   shipped law stands byte-for-byte (#2847)
+        hangar: true,         // #2917 the sortie layer is the gate's air layer
+    },
+    bastion: {
+        id: 'bastion',
+        guns: BARS, gunHp: CFG.battHp, gunT0: 140, gunTStep: 100,
+        doors: DOORS,
+        cascade: BASTION_CAST,
+        coreHp: CFG.battCoreHp, cycle: CFG.coreCycle, openWin: CFG.coreOpen,
+        rndLaws: false,       // zero gs.r — seed/tick arithmetic only
+        hangar: false,        // the battery IS the air layer (#2917's density
+                              //   lesson: one sky threat per boss, never two)
+    },
+}
+
+// #12994 the loop's boss moment calls the roster: LOOP 1 the gate (every
+// loop-1 pin byte-identical), LOOP 2+ the cabinet answers with the next
+// family. The area slices re-host entries at their own places when they ship.
+export function bossForLoop (loop) { return loop <= 1 ? 'gate' : 'bastion' }
 
 // #2885 hanging vines — the original put the odd vine on the way up. Each
 // hangs from a canyon overhang so its LOW point sits at chest height over a
@@ -1457,7 +1552,13 @@ function enterFalls (gs) {
     gs.ev.push({ type: 'enter' })
 }
 
-function makeBoss (gs) {
+function makeBoss (gs, id = bossForLoop(gs.loop)) {
+    // #12994 the roster builds the boss: the gate is entry zero (its object is
+    // the shipped object — every loop-1 pin byte-identical), the bastion is the
+    // gun family's second member (LOOP 2+). The family shares its weak point:
+    // the core sits at the gate's position on the gate's shutter law, so the
+    // brain's answer never changes (#2917: the threat bends, the brain doesn't).
+    const R = BOSS_ROSTER[id] || BOSS_ROSTER.gate
     gs.phase = 'boss'
     gs.camY = 0
     const p = gs.p
@@ -1475,20 +1576,39 @@ function makeBoss (gs) {
     p.vine = -1; p.grabI = -1; p.rideT = 0; p.vx = 0
     q.vine = -1; q.grabI = -1; q.rideT = 0; q.vx = 0
     gs.boss = {
-        core: CFG.coreHp,
+        id: R.id,
+        core: R.coreHp,
         coreT: 30,                                  // start armored; first opening soon
         dying: 0,                                   // cascade countdown after the core falls
-        guns: GUNS.map((g, i) => ({ x: g.x, y: g.y, t: 90 + i * 55, hp: CFG.gunHp, dead: false })),
-        doors: DOORS.map((d, i) => ({ x: d.x, y: d.y, t: 150 + i * 120 })),
+        gunHp: R.gunHp,
+        coreHp: R.coreHp,                           // #12994 the art reads the roster's core health (the cracks key to it)
+        cycle: R.cycle, openWin: R.openWin,         // #12994 the family's shutter law
+        rndLaws: R.rndLaws,                         //   (the gate's numbers = the shipped ones)
+        hangarOn: R.hangar,                         // #12994 the sortie layer is the gate's; the bastion's stays shut
+        guns: R.guns.map((g, i) => ({ x: g.x, y: g.y, t: R.gunT0 + i * R.gunTStep, hp: R.gunHp, dead: false })),
+        doors: R.doors.map((d, i) => ({ x: d.x, y: d.y, t: 150 + i * 120 })),
         // #2917 the hangar: `open` is the grind left on the door, `launchAt`
         // the tick the hull is due to appear in the mouth (0 = nothing armed).
+        // #12994 the bastion's hangar stays SHUT — the battery is its air layer.
         hangar: { open: 0, launchAt: 0 },
+        // #12994 the bastion's phase law keys to the core's health; the gate
+        // has no phase (the field stays undefined — the hash guard below keeps
+        // the gate's hash surface byte-identical).
+        ...(R.id === 'bastion' ? { phase: 1, battTele: CFG.battTele } : {}),
     }
-    // #2917 the second air layer: one sortie at a time, scheduled on seed/tick
-    // arithmetic (zero gs.r — the courier law #2847 verbatim).
-    gs.gunships = []
-    gs.sortieT = gs.tick + Math.round(CFG.gsFirst / sortieK(gs.lk))
-    gs.sortieN = 0
+    if (R.id === 'bastion') {
+        // #12994: no sortie layer — the schedule stays dead state (hashed, zero,
+        // consistent every run) and the stepper never arms the bastion's hangar.
+        gs.gunships = []
+        gs.sortieT = 0
+        gs.sortieN = 0
+    } else {
+        // #2917 the second air layer: one sortie at a time, scheduled on seed/tick
+        // arithmetic (zero gs.r — the courier law #2847 verbatim).
+        gs.gunships = []
+        gs.sortieT = gs.tick + Math.round(CFG.gsFirst / sortieK(gs.lk))
+        gs.sortieN = 0
+    }
     gs.ev.push({ type: 'enter' })
 }
 
@@ -1651,13 +1771,13 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
             // core is the ONE weak point — and only while its shutter is open.
             const bo = gs.boss
             if (Math.abs(b.x - CFG.coreX) <= CFG.coreHW && Math.abs(b.y - CFG.coreY) <= CFG.coreHH) {
-                const open = (bo.coreT % CFG.coreCycle) < CFG.coreOpen
+                const open = (bo.coreT % bo.cycle) < bo.openWin   // #12994: the shutter law reads the roster — the gate's numbers are the shipped ones
                 if (open) {
                     bo.core -= 1
                     gs.score += 100
                     gs.ev.push({ type: 'coreHit', x: CFG.coreX, y: CFG.coreY })
                     pop(gs, CFG.coreX, CFG.coreY - 14, 100)
-                    if (bo.core <= 0) { bo.core = 0; bo.dying = CASCADE.length * CFG.cascadeStep; gs.score += 5000; gs.ev.push({ type: 'roar' }); pop(gs, CFG.coreX, CFG.coreY - 26, 5000) }
+                    if (bo.core <= 0) { bo.core = 0; bo.dying = (bo.id === 'bastion' ? BASTION_CAST.length : CASCADE.length) * CFG.cascadeStep; gs.score += 5000; gs.ev.push({ type: 'roar' }); pop(gs, CFG.coreX, CFG.coreY - 26, 5000) } // #12994: the roster's cast length — the bastion's wall has its own choreography
                 } else {
                     gs.ev.push({ type: 'spark', x: b.x, y: b.y })
                 }
@@ -2175,30 +2295,74 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
         const bo = gs.boss
         bo.coreT += gs.lk   // #2894 loop n: the shutter cycle runs at tempo — open AND shut windows shrink by k, the duty ratio stands
         if (bo.dying > 0) {
-            // the core fell — the gate comes apart at SCRIPTED sites (#2885):
+            // the core fell — the boss comes apart at SCRIPTED sites (#2885):
             // guns first, then the wall in tiers bottom-to-top, the heart last.
             // Zero gs.r — the same finale on every seed, the original's choreo.
+            // #12994: the roster's cast — the bastion's wall has its own sites.
+            const cast = bo.id === 'bastion' ? BASTION_CAST : CASCADE
             bo.dying -= 1
             if (bo.dying % CFG.cascadeStep === 0) {
-                const site = CASCADE[CASCADE.length - 1 - bo.dying / CFG.cascadeStep]
+                const site = cast[cast.length - 1 - bo.dying / CFG.cascadeStep]
                 boom(gs, site.x, site.y, false, 'tnt')
             }
             if (bo.dying === 0) { gs.end = 'win'; gs.ev.push({ type: 'clear' }) }
             gs.eb.length = 0
             gs.gunships.length = 0   // #2917: with the heart gone the sky empties too
         } else {
-            const open = (bo.coreT % CFG.coreCycle) < CFG.coreOpen
+            // #12994: the shutter law reads the ROSTER's numbers — for the gate
+            // they are the shipped constants, value for value (byte-identical).
+            const open = (bo.coreT % bo.cycle) < bo.openWin
             if (open && !bo.wasOpen) gs.ev.push({ type: 'unlock' })
             bo.wasOpen = open
+            // #12994 THE PHASE LAW — the wall escalates as the core bleeds: at
+            // each threshold the re-arm compresses, the glow window widens (the
+            // tell gets louder as the fight gets louder) and phase 3's doors
+            // spit faster. The thresholds key to the CORE's health — the family's
+            // one weak point — so the escalation is readable off the cracks the
+            // art draws. The gate has no phase (the field stays undefined).
+            if (bo.id === 'bastion') {
+                const ph = bo.core <= CFG.battPh3 ? 3 : bo.core <= CFG.battPh2 ? 2 : 1
+                if (ph !== bo.phase) {
+                    bo.phase = ph
+                    bo.battTele = CFG.battTele + (ph - 1) * 4
+                    gs.ev.push({ type: 'phase', ph })
+                }
+            }
             const tgt = aimTarget(gs, CFG.wallX)
-            for (const g of bo.guns) {
-                if (g.dead) continue // #2880 a caved housing is silent — and unlit
-                g.t -= 1
-                if (g.t <= 0 && tgt) {
-                    const a = Math.atan2((tgt.lane - 14) - g.y, tgt.x - g.x)
-                    gs.eb.push({ x: g.x + Math.cos(a) * 12, y: g.y + Math.sin(a) * 12, vx: Math.cos(a) * 2.0, vy: Math.sin(a) * 2.0 })
-                    gs.ev.push({ type: 'cannon' })
-                    g.t = Math.round((170 + Math.floor(rnd(gs) * 110)) / gs.lk)   // #2894 loop n: the cannons answer faster
+            if (bo.rndLaws) {
+                // the gate's cannons — the shipped law, byte-for-byte (#2847):
+                // the cadence draws gs.r and the answer is the same answer.
+                for (const g of bo.guns) {
+                    if (g.dead) continue // #2880 a caved housing is silent — and unlit
+                    g.t -= 1
+                    if (g.t <= 0 && tgt) {
+                        const a = Math.atan2((tgt.lane - 14) - g.y, tgt.x - g.x)
+                        gs.eb.push({ x: g.x + Math.cos(a) * 12, y: g.y + Math.sin(a) * 12, vx: Math.cos(a) * 2.0, vy: Math.sin(a) * 2.0 })
+                        gs.ev.push({ type: 'cannon' })
+                        g.t = Math.round((170 + Math.floor(rnd(gs) * 110)) / gs.lk)   // #2894 loop n: the cannons answer faster
+                    }
+                }
+            } else {
+                // #12994 THE BASTION'S BATTERY — the gun family's second read of
+                // the telegraph-and-pattern law. Each barrel counts down on FIXED
+                // seed/tick arithmetic (ZERO gs.r — the #2917 lane); its muzzle
+                // glows for the last battTele ticks before the round leaves —
+                // nothing is ever born on screen. The round is lane-aimed at the
+                // PINNED cannon speed: the steep/flat families the autopilot
+                // already answers (sidestep the steep, hop the flat — #2917's law:
+                // the threat bends toward the brain, the brain never changes).
+                // Cadence ramps at HALF the tempo (sortieK); SPEEDS never move
+                // (#2894: pressure compresses flight TIME, never flight paths).
+                for (const [bi, g] of bo.guns.entries()) {
+                    if (g.dead) continue // a caved mount is silent — and unlit (#2880)
+                    g.t -= 1
+                    if (g.t <= 0 && tgt) {
+                        const a = Math.atan2((tgt.lane - 14) - g.y, tgt.x - g.x)
+                        gs.eb.push({ x: g.x + Math.cos(a) * 12, y: g.y + Math.sin(a) * 12, vx: Math.cos(a) * 2.0, vy: Math.sin(a) * 2.0 })
+                        gs.ev.push({ type: 'battery', x: g.x, y: g.y })
+                        const mul = bo.phase >= 3 ? CFG.battPh3Mul : bo.phase >= 2 ? CFG.battPh2Mul : 1
+                        g.t = Math.round((CFG.battRearm * mul) / sortieK(gs.lk)) + (((gs.seed ^ ((bi + 1) * 40503)) >>> 21) % CFG.battJit)
+                    }
                 }
             }
             const live = gs.soldiers.reduce((n, s) => n + (s.dead ? 0 : 1), 0)
@@ -2207,9 +2371,14 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
                 if (d.t <= 0 && live < CFG.doorCap) {
                     gs.soldiers.push({ x: d.x, y: d.y, hold: false, hp: 1, awake: true, t: 30, walk: 0, walkDir: d.x > 192 ? -1 : 1, dead: false, flash: 0, nade: false, throwT: 0 })
                     gs.ev.push({ type: 'door' })
-                    d.t = Math.round((300 + Math.floor(rnd(gs) * 150)) / gs.lk)   // #2894 loop n: the doors spit faster
+                    if (bo.rndLaws) d.t = Math.round((300 + Math.floor(rnd(gs) * 150)) / gs.lk)   // #2894 loop n: the doors spit faster
+                    // #12994: the bastion's doors are zero-gs.r — fixed cadence +
+                    // per-door seed jitter at half tempo, and phase 3 compresses
+                    // them by the same multiplier the battery runs at.
+                    else d.t = Math.round((300 * (bo.phase >= 3 ? CFG.battPh3Mul : 1)) / sortieK(gs.lk)) + (((gs.seed ^ ((d.x + 7) * 2654435761)) >>> 19) % 60)
                 }
             }
+            if (bo.hangarOn) {
             // --- #2917 THE SECOND AIR LAYER: the hangar sortie. The door grinds
             // open FIRST (the telegraph — nothing is ever born from a shut door),
             // the hull drops out of the mouth into its band, patrols left across
@@ -2289,6 +2458,7 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
             }
             gs.gunships = gs.gunships.filter((sh) => !sh.dead && sh.x >= gs.cam - 24)
             if (sortieGone) gs.sortieT = sortieGone + Math.round(CFG.gsNext / sortieK(gs.lk)) + (((gs.seed ^ (sortieGone * 2654435761)) >>> 19) % 220)
+            } // #12994 end of the hangarOn block — the bastion's hangar stays shut (the battery IS its air layer)
         }
     }
 
@@ -2555,6 +2725,7 @@ export function stateHash (gs) {
         for (const g of gs.boss.guns) { put(g.t); put(g.hp); put(g.dead ? 1 : 0) }
         for (const d of gs.boss.doors) put(d.t)
         put(gs.boss.hangar.open); put(gs.boss.hangar.launchAt)   // #2917 the door's grind is sim truth
+        if (gs.boss.phase !== undefined) put(gs.boss.phase)   // #12994 the bastion's phase is sim truth — the gate has no phase field, so the gate's hash surface stays byte-identical
     } else put(-1)
     put(gs.end ? (gs.end === 'win' ? 2 : 1) : 0)
     return (h >>> 0)

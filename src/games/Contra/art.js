@@ -2144,4 +2144,162 @@ export function drawGateStructure (ctx, boss, tick) {
 
 function recharging (g, tick) { return g.t < 24 && Math.floor(tick / 3) % 2 === 0 }
 
+// #12994 THE BASTION — the gun family's second member: the wall face itself as
+// a battery. Same fortress, same palette, same shuttered core (the family
+// shares its weak point) — but the body reads differently: three staggered
+// barrel mounts instead of two cannon housings, each MOUTH-GLOWING for its
+// whole telegraph window before a round leaves (the #2917 law made visible:
+// nothing is ever born on screen — the glow IS the tell), hazard chevrons on
+// the mounts once the phase law opens (gold at phase 2, red at phase 3 — the
+// escalation is readable off the wall), and the hangar mouth SEALED SHUT: the
+// battery is this boss's air layer, so the bay never grinds and the beacon
+// stays dark. The caved-mount idiom is the gate's (#2880): soot ring,
+// collapsed stub, dying ember, rising smoke.
+export function drawBastionStructure (ctx, boss, tick) {
+    const open = (boss.coreT % boss.cycle) < boss.openWin
+    // wall blocks the whole right reach — the same fortress the gate wears
+    ctx.fillStyle = C.steelLo
+    ctx.fillRect(168, 16, 216, 134)
+    ctx.fillStyle = C.steel
+    for (let ry = 0; ry < 7; ry++) {
+        for (let rx = 0; rx < 9; rx++) {
+            const off = (ry % 2) * 12
+            ctx.fillRect(170 + rx * 24 + off, 18 + ry * 19, 22, 17)
+        }
+    }
+    ctx.fillStyle = C.steelLit
+    ctx.fillRect(168, 16, 216, 2)
+    ctx.fillStyle = C.rust
+    for (let i = 0; i < 8; i++) {
+        const rx = 174 + Math.floor(h1(i * 13.7) * 200)
+        const ry = 22 + Math.floor(h1(i * 9.1) * 118)
+        ctx.fillRect(rx, ry, 2 + Math.floor(h1(i * 3.3) * 3), 1)
+    }
+    // bolts along the wall face
+    ctx.fillStyle = C.steelLit
+    for (let by = 24; by < 148; by += 22) { ctx.fillRect(172, by, 2, 2); ctx.fillRect(378, by, 2, 2) }
+    // the battery — three barrel mounts, each with its own telegraph glow
+    const ph = boss.phase || 1
+    for (const g of boss.guns) {
+        // mount housing: a wider slab than the gate's gun box — a battery mount
+        ctx.fillStyle = C.rockLo
+        ctx.fillRect(g.x - 13, g.y - 8, 26, 16)
+        ctx.fillStyle = C.rockDeep
+        ctx.fillRect(g.x - 13, g.y + 5, 26, 3)
+        // phase chevrons on the mount's lintel — the escalation reads off the wall
+        if (ph >= 2 && !g.dead) {
+            ctx.fillStyle = ph >= 3 ? '#e23b2e' : C.gold
+            for (let cx = 0; cx < 6; cx++) if (cx % 2 === 0) ctx.fillRect(g.x - 12 + cx * 4, g.y - 11, 3, 2)
+        }
+        if (!g.dead && g.hp <= boss.gunHp / 2) {
+            // spalled concrete toward the muzzle (the gate's dent language)
+            ctx.fillStyle = C.rockDeep
+            ctx.fillRect(g.x - 10, g.y - 6, 4 + (g.hp & 1), 3)
+            ctx.fillRect(g.x + 4, g.y + 1, 5, 3)
+        }
+        // the bore
+        ctx.fillStyle = '#141820'
+        ctx.fillRect(g.x - 8, g.y - 4, 16, 8)
+        if (g.dead) {
+            // a caved mount reads ruined — the #2880 idiom, verbatim family
+            ctx.fillStyle = C.rust
+            ctx.fillRect(g.x - 9, g.y - 5, 18, 2)
+            ctx.fillRect(g.x - 9, g.y + 3, 18, 2)
+            ctx.fillStyle = C.rockDeep
+            ctx.fillRect(g.x - 4, g.y - 2, 6, 5)
+            if (Math.floor(tick / 7 + g.x) % 3 === 0) {
+                ctx.fillStyle = '#b34a1e'
+                ctx.fillRect(g.x - 2, g.y - 1, 3, 2)
+            }
+            const sp = tick % 48
+            for (let i = 0; i < 3; i++) {
+                const a = (sp + i * 16) % 48
+                if (a > 40) continue
+                ctx.fillStyle = a < 16 ? '#6a707a' : '#454c58'
+                ctx.fillRect(g.x - 2 + Math.floor(Math.sin((a + g.x) / 6) * 2), g.y - 9 - a, 2, 2)
+            }
+        } else {
+            // THE TELEGRAPH — the mouth glows for the whole window before the
+            // round leaves (battTele ticks, phase-widened): the shot is never
+            // born in the dark. Blink cadence is the gate's own (#2880 family).
+            if (g.t < (boss.battTele || 24)) {
+                const hot = Math.floor(tick / 3) % 2 === 0
+                ctx.fillStyle = hot ? '#ff8c1a' : '#ffb347'
+                ctx.fillRect(g.x + 2, g.y - 3, 6, 6)
+                ctx.fillStyle = hot ? '#ffd23c' : '#ff8c1a'
+                ctx.fillRect(g.x + 4, g.y - 1, 4, 3)
+            } else {
+                ctx.fillStyle = '#3c4650'
+                ctx.fillRect(g.x + 2, g.y - 2, 5, 4)
+            }
+        }
+    }
+    // spawn doors — the family's two (same posts, same arch)
+    const d = boss.doors[0]
+    ctx.fillStyle = '#10141c'
+    ctx.fillRect(d.x - 14, d.y - 34, 28, 34)
+    ctx.fillStyle = C.steelLo
+    ctx.fillRect(d.x - 16, d.y - 36, 32, 3)
+    ctx.fillStyle = open ? '#e23b2e' : '#5a201c'
+    ctx.fillRect(d.x - 14, d.y - 34, 28, 2)
+    const d2 = boss.doors[1]
+    ctx.fillStyle = '#0c1118'
+    ctx.fillRect(d2.x - 4, d2.y - 30, 22, 30)
+    ctx.fillStyle = C.rockLo
+    ctx.fillRect(d2.x - 6, d2.y - 32, 26, 3)
+    ctx.fillStyle = C.rockHi
+    ctx.fillRect(d2.x - 6, d2.y - 32, 8, 2)
+    // the hangar mouth — SEALED for the bastion: the bay interior, the shutter
+    // fully down (no grind to read), the beacon dark. The battery is the air
+    // layer (#2917's density lesson), so the sky belongs to nobody here.
+    {
+        const hx = CFG.gsHangarX
+        ctx.fillStyle = '#0c1118'
+        ctx.fillRect(hx - 15, 16, 30, 18)
+        ctx.fillStyle = C.steelLo
+        ctx.fillRect(hx - 14, 17, 28, 16)
+        ctx.fillStyle = C.steel
+        for (let sy = 18; sy < 33; sy += 4) ctx.fillRect(hx - 14, sy, 28, 2)
+        ctx.fillStyle = C.rust
+        ctx.fillRect(hx - 14, 32, 28, 1)
+        ctx.fillStyle = C.steelLit
+        ctx.fillRect(hx - 16, 13, 32, 3)
+        ctx.fillStyle = C.gold
+        for (let cx = 0; cx < 8; cx++) if (cx % 2 === 0) ctx.fillRect(hx - 15 + cx * 4, 14, 2, 2)
+        ctx.fillStyle = '#4a201c'   // the dark beacon — nothing to warn of
+        ctx.fillRect(hx - 1, 9, 3, 3)
+    }
+    // the core housing — the family's weak point, at the gate's exact place
+    ctx.fillStyle = C.rockLo
+    ctx.fillRect(176, 74, 48, 44)
+    ctx.fillStyle = C.steelLo
+    ctx.fillRect(180, 78, 40, 36)
+    if (open) {
+        const pulse = Math.floor(tick / 6) % 2
+        ctx.fillStyle = pulse ? C.coreRed : '#ff6a4a'
+        ctx.fillRect(186, 84, 28, 24)
+        ctx.fillStyle = '#ffd0a0'
+        ctx.fillRect(192 + Math.floor(h1(tick % 7) * 8), 90 + Math.floor(h1(tick % 5) * 8), 4, 4)
+        ctx.fillStyle = C.coreDark
+        ctx.fillRect(186, 84, 28, 2); ctx.fillRect(186, 106, 28, 2)
+    } else {
+        ctx.fillStyle = C.shutter
+        ctx.fillRect(184, 82, 32, 28)
+        ctx.fillStyle = C.shutterLit
+        for (let sy = 84; sy < 110; sy += 4) ctx.fillRect(184, sy, 32, 2)
+        ctx.fillStyle = '#20242c'
+        ctx.fillRect(198, 82, 4, 28)
+    }
+    // damage cracks as the core weakens — keyed to the ROSTER's core health
+    // (the bastion rides 12, the gate 8; the cracks mean the same fraction)
+    if (boss.core <= boss.coreHp - 3) {
+        ctx.fillStyle = '#20242c'
+        ctx.fillRect(178, 80, 1, 30); ctx.fillRect(222, 76, 1, 26)
+    }
+    if (boss.core <= boss.coreHp / 2) {
+        ctx.fillStyle = '#ff8c1a'
+        for (let i = 0; i < 3; i++) ctx.fillRect(178 + Math.floor(h1(i * 17.3 + (tick >> 4)) * 40), 76 + Math.floor(h1(i * 7.9) * 30), 2, 2)
+    }
+}
+
 // the arena floor before the gate (falls phase draws it as a full-width shelf)

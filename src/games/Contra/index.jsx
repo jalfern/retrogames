@@ -18,7 +18,7 @@ import { askVoiceConsent, acquireListenBadge } from '../../utils/voiceCapture'
 import { startSpeechListen, speechSupported } from '../../utils/speechListen'
 import { W, H, CFG, PLATFORMS, FALLS_LEDGES, makeGame, step, autopilot, stateHash, warpFalls, warpBoss, dropIn, releaseSeat, vineTheta, vineTip, loopK, arcadeLoop, LOOP_FX, loopVoice, bedFor, liftStep, applyCall, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, contPhase, contBeat, hallAdd, hallRead, whoOk, namePhase, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_HOLD, BOARD_HOLD } from './sim.js'
 import { parseCall, intentKey, intentLabel } from './voicecalls.js'
-import { drawBackground, drawFringe, drawGround, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, POP_T, seatTagState, outNotice } from './art.js'
+import { drawBackground, drawFringe, drawGround, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawBastionStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, POP_T, seatTagState, outNotice } from './art.js'
 
 const SIM_MS = 1000 / 60
 
@@ -239,6 +239,12 @@ const sfx = {
     hangar: () => { audioController.playNoise(0.35, 0.02); for (let i = 0; i < 5; i++) audioController.playTone(58 + i * 3, 0.05, 'square', 0.045, i * 0.07); audioController.playSweep(70, 120, 0.4, 'sawtooth', 0.03) },
     lift: () => { audioController.playSweep(120, 320, 0.28, 'sawtooth', 0.05); audioController.playSweep(80, 200, 0.3, 'triangle', 0.04) },
     gsfire: () => { audioController.playSweep(380, 120, 0.13, 'square', 0.055); audioController.playNoise(0.06, 0.035) },
+    // #12994 the bastion speaks: the battery's report is the cannon's heavier
+    // cousin (a wall gun, not a housing gun — pitched below it), and the phase
+    // change is a low rising growl — the wall bleeding faster, heard before
+    // it is seen (ART.md bar 4 — a sound on every action).
+    battery: (v = 1) => { audioController.playSweep(190 * v, 75 * v, 0.13, 'square', 0.075); audioController.playNoise(0.07, 0.055) },
+    phase: () => { audioController.playSweep(70, 210, 0.35, 'sawtooth', 0.06); audioController.playNoise(0.18, 0.05) },
 }
 
 export default function ContraGame () {
@@ -457,6 +463,7 @@ export default function ContraGame () {
                 else if (e.type === 'shot' && e.k === 'machine') sfx.mshot()
                 else if (e.type === 'efire') sfx.efire(v)
                 else if (e.type === 'cannon') sfx.cannon(v)
+                else if (e.type === 'battery') sfx.battery(v)   // #12994 the wall gun rides the loop pitch like the housing gun
                 else if (e.type === 'sniper') sfx.sniper(v)
                 else if (e.type === 'dfire') sfx.dfire(v)
                 else if (e.type === 'duck') sfx.duck(e.post)   // #3038 the profile the body took
@@ -852,7 +859,12 @@ export default function ContraGame () {
                     }
                 }
             } else {
-                if (gs.phase === 'boss' && gs.boss) drawGateStructure(ctx, gs.boss, gs.tick)
+                if (gs.phase === 'boss' && gs.boss) {
+                    // #12994 the roster decides the body: the gate wears the wall
+                    // it shipped with; the bastion (LOOP 2+) wears the battery.
+                    if (gs.boss.id === 'bastion') drawBastionStructure(ctx, gs.boss, gs.tick)
+                    else drawGateStructure(ctx, gs.boss, gs.tick)
+                }
                 for (const pl of FALLS_LEDGES) drawLedge(ctx, pl)
                 // #2885: the gorge's carriers sway over the climb
                 for (const v of gs.vines) {
@@ -1508,7 +1520,13 @@ export default function ContraGame () {
                     demoLoop,   // #2902 attract is teaching the loop right now
                     phase: gs.phase, camY: +gs.camY.toFixed(2),
                     core: gs.boss ? gs.boss.core : null,
-                    coreOpen: gs.boss ? (gs.boss.coreT % CFG.coreCycle) < CFG.coreOpen : null,
+                    coreOpen: gs.boss ? (gs.boss.coreT % gs.boss.cycle) < gs.boss.openWin : null,   // #12994: the shutter law reads the roster (the gate's numbers are the shipped ones)
+                    bossId: gs.boss ? gs.boss.id : null,   // #12994 which family answers the boss moment
+                    bossPhase: gs.boss && gs.boss.phase !== undefined ? gs.boss.phase : null,
+                    battery: gs.boss && gs.boss.id === 'bastion' ? {   // #12994 the wall battery is observable — the glow window IS the telegraph
+                        mounts: gs.boss.guns.map((g) => ({ hp: g.hp, dead: g.dead, t: g.t, glow: !g.dead && g.t < (gs.boss.battTele || 24) })),
+                        tele: gs.boss.battTele || 24,
+                    } : null,
                     soldiersAlive: gs.soldiers.filter((s) => !s.dead).length, turretsAlive: gs.turrets.filter((t) => !t.dead).length,
                     barrelsLeft: gs.barrels.filter((b) => !b.gone).length, pb: gs.pb.length, eb: gs.eb.length,
                     capsule: gs.capsule ? { x: +gs.capsule.x.toFixed(1), y: gs.capsule.y, kind: gs.capsule.kind || 'spread' } : null,
