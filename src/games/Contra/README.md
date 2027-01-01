@@ -319,6 +319,26 @@ Three laws survive it untouched, all pinned in `contracheck`:
   taps (never holds) so the demo line keeps its feet, and when it DOES catch
   a vine on a launch tick the arc drops it on the climb (4 seeds show a vine
   ride in attract — the mechanic advertises itself).
+- **The gorge's air war (#13123)**: the climb is never sky-free. One winged
+  sensor pod at a time (the one-at-a-time law verbatim) crosses the gorge on
+  the honest-band schedule: `DR_BANDS` are world-fixed midpoints between
+  consecutive ledge lines whose whole arc extent clears every vine-tip grab
+  box and ledge surface at EVERY tick — `droneBandOK` is the ONE law spawn and
+  pin both read (fairness by geometry; a height with no honest band keeps its
+  mouth shut and the schedule retries). The pod fires only on a telegraphed
+  lane: a 30-tick glow window (`drTele`) precedes every round, and a closed
+  lane RE-OPENS the glow — a retry round is never born cold. And it presses
+  DOWNWARD ONLY (`dy > 8` on the aim): a seat that climbs above the pod's lane
+  closes the lane — air support from above, never an AA gun, so the sidestep
+  dodge (the shelf gunners' answer) answers every round it births; that law is
+  what keeps the #2894 loop-bank clearability proof intact. The body is a
+  sensor: contact is a brush (spark + flash), never a body-check — the hop and
+  the vine stay the answers; the kill vector is the round, and two rounds from
+  the wheel put the pod up with the burst the cabinet pays (+300, the turret
+  tier). Zero `gs.r` — schedule, band, jitter and oscillation ride the hash,
+  so the tuned autopilot stream byte-stands; the 12-seed sweep clears 12/12
+  under the air war, and the courier law holds verbatim (these are enemy
+  drones, never cargo — carriers and pods stay zero below the falls).
 - **#3035 the somersault (ART bar 2 — falls animate)**: the arcade jump is a
   forward roll, and it now rolls here. `seatStep` carries a presentation clock
   `rollT` on each seat (precedent: `walk`): the jump line arms it at 1, the head
@@ -561,6 +581,14 @@ page errors.
 
 ## Honest gaps
 
+- **CLOSED by #13123**: the shelf sky was empty while the climb ran — the
+  cabinet's stage-2 gorge fields red winged sensor pods over every shelf gap
+  (reference clip `waterfall-gorge-climb`), and our gate law (#2847, cargo)
+  had zeroed the whole air layer at the falls, enemy sky included. Now the pod
+  family fields it: bound arcs on honest bands, telegraphed descending fire,
+  brush contact, a two-round purse — and the clearability proof held (#2894
+  loops 4/9 at the bank: the pod presses from above only, so the sidestep
+  dodge answers every round it births).
 - **CLOSED by #13065**: scout round 2 (slot d, SQUADSCOUT contra) played the
   falls as a player — desktop real keys and phone trusted touch — and the
   section's grab verb had no readable object: `drawVine` painted the strand as
