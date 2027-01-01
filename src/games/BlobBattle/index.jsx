@@ -149,8 +149,8 @@ const BlobBattleGame = () => {
         let mySeat = 0
         let raf = 0, last = 0, acc = 0
         let seedCounter = (Date.now() >>> 0) ^ 0xb0b5
-        const keys1 = { left: false, right: false, down: false, rot: false, drop: false }
-        const keys2 = { left: false, right: false, down: false, rot: false, drop: false }
+        const keys1 = { left: false, right: false, down: false, rot: false, drop: false, ccw: false }
+        const keys2 = { left: false, right: false, down: false, rot: false, drop: false, ccw: false }
         let shake = 0, flash = 0, toast = 0, toastMsg = '', toastCol = PALETTE.gold
         // #4965 — the round-result banner beat ({ winner, t }): a round end has
         // a visual moment now, not just two notes and a pip nudge
@@ -256,6 +256,7 @@ const BlobBattleGame = () => {
                 }
                 if (!audible) continue
                 if (e.t === 'rot') audioController.playTone(560, 0.03, 'square', 0.04)
+                else if (e.t === 'rotccw') audioController.playTone(500, 0.03, 'square', 0.04) // the other way round reads a step lower
                 else if (e.t === 'harddrop') audioController.playNoise(0.05, 0.12)
                 else if (e.t === 'pop') {
                     // the original walks the pitch UP per chain step: one rising
@@ -331,8 +332,8 @@ const BlobBattleGame = () => {
             roundFx = null // #4965 — a fresh match never inherits the last banner
             lockFx[0] = lockFx[1] = null // #12486 — nor the last lock rim
             watchingRef.current = false; setWatching(false) // #1637 a new match starts in your hands
-            keys1.left = keys1.right = keys1.down = keys1.rot = keys1.drop = false
-            keys2.left = keys2.right = keys2.down = keys2.rot = keys2.drop = false
+            keys1.left = keys1.right = keys1.down = keys1.rot = keys1.drop = keys1.ccw = false
+            keys2.left = keys2.right = keys2.down = keys2.rot = keys2.drop = keys2.ccw = false
             setSc('play')
         }
 
@@ -887,8 +888,11 @@ const BlobBattleGame = () => {
 
         // ------------------------------------------------------------- input ----
         const ROT_KEYS = new Set(['ArrowUp', 'KeyX', 'Space'])
+        // #13098 scout r2 — the cabinet turns BOTH ways (Puyo Nexus "Basic
+        // rules": clockwise OR anticlockwise): Z is the anticlockwise face.
+        const CCW_KEYS = new Set(['KeyZ'])
         const DROP_KEYS = new Set(['KeyB', 'KeyC'])
-        const P2 = { KeyA: 'left', KeyD: 'right', KeyS: 'down', KeyW: 'rot', KeyF: 'drop' }
+        const P2 = { KeyA: 'left', KeyD: 'right', KeyS: 'down', KeyW: 'rot', KeyF: 'drop', KeyQ: 'ccw' }
 
         const startKey = (code) => {
             if (net.active) {
@@ -944,6 +948,7 @@ const BlobBattleGame = () => {
             else if (code === 'ArrowRight') keys1.right = true
             else if (code === 'ArrowDown') keys1.down = true
             else if (ROT_KEYS.has(code)) keys1.rot = true
+            else if (CCW_KEYS.has(code)) keys1.ccw = true
             else if (DROP_KEYS.has(code)) keys1.drop = true
         }
         const onUp = (e) => {
@@ -951,6 +956,7 @@ const BlobBattleGame = () => {
             else if (e.code === 'ArrowRight') keys1.right = false
             else if (e.code === 'ArrowDown') keys1.down = false
             else if (ROT_KEYS.has(e.code)) keys1.rot = false
+            else if (CCW_KEYS.has(e.code)) keys1.ccw = false
             else if (DROP_KEYS.has(e.code)) keys1.drop = false
             if (P2[e.code]) keys2[P2[e.code]] = false
         }
@@ -1078,15 +1084,15 @@ const BlobBattleGame = () => {
                 buttons: ['left', 'right', 'down', 'a', 'b'],
                 reset: (seed, players) => {
                     startPlay(players > 1 ? 'local' : 'cpu', seed >>> 0)
-                    if (import.meta.env.DEV) keys1.left = keys1.right = keys1.down = keys1.rot = keys1.drop = false
+                    if (import.meta.env.DEV) keys1.left = keys1.right = keys1.down = keys1.rot = keys1.drop = keys1.ccw = false
                 },
                 tick: (pad, pads) => {
                     if (gs.over) { gs.tick += 1; return }
                     const p1 = pads && pads[0] || pad || {}
                     const p2 = pads && pads[1] || (mode === 'cpu' ? gs._cpu2(gs.wells[1]) : {})
                     step(gs, [
-                        { left: !!p1.left, right: !!p1.right, down: !!p1.down, rot: !!p1.a, drop: !!p1.b },
-                        { left: !!p2.left, right: !!p2.right, down: !!p2.down, rot: !!p2.a, drop: !!p2.b },
+                        { left: !!p1.left, right: !!p1.right, down: !!p1.down, rot: !!p1.a, drop: !!p1.b, ccw: !!p1.c },
+                        { left: !!p2.left, right: !!p2.right, down: !!p2.down, rot: !!p2.a, drop: !!p2.b, ccw: !!p2.c },
                     ])
                     handleEvents(gs, false)
                 },
@@ -1218,7 +1224,7 @@ const BlobBattleGame = () => {
             )}
 
             {paused && <PauseOverlay game={GAMES.find((g) => g.label === 'BLOB BATTLE')} onResume={handleResume} />}
-            <VirtualControls visible={play && !paused && !netUi} secondAction={{ label: 'DROP', code: 'KeyB' }} />
+            <VirtualControls visible={play && !paused && !netUi} secondAction={{ label: 'DROP', code: 'KeyB' }} thirdAction={{ label: 'CCW', code: 'KeyZ' }} />
             {/* #1637 WATCH — the seeded CPU planner stacks your well; any seat-1 key takes over. */}
             {play && watching && (
                 <WatchToast className="z-50" />

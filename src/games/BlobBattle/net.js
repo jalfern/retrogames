@@ -26,11 +26,13 @@ export function randomCode(rand = Math.random) {
 // well 0 is always seat 0 (the host), well 1 always seat 1.
 export function boardFor(seat) { return seat === 0 ? 0 : 1 }
 
-// wirePad squashes a game pad {left,right,down,rot,drop} into the six bits the
-// lockstep wire carries. a = rotate, s = hard drop; both boxes decode identically.
+// wirePad squashes a game pad {left,right,down,rot,drop,ccw} into the six bits
+// the lockstep wire carries. a = rotate, s = hard drop, u = anticlockwise turn
+// (the reserved sixth bit — the 1991 cabinet turns both ways, #13098 scout r2);
+// both boxes decode identically.
 export function toWire(pad) {
     return {
-        l: !!pad.left, r: !!pad.right, u: false, d: !!pad.down,
+        l: !!pad.left, r: !!pad.right, u: !!pad.ccw, d: !!pad.down,
         a: !!pad.rot, s: !!pad.drop,
     }
 }
@@ -38,7 +40,7 @@ export function toWire(pad) {
 export function fromWire(p) {
     return {
         left: !!(p && p.l), right: !!(p && p.r), down: !!(p && p.d),
-        rot: !!(p && p.a), drop: !!(p && p.s),
+        rot: !!(p && p.a), drop: !!(p && p.s), ccw: !!(p && p.u),
     }
 }
 

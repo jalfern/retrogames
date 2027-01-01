@@ -297,6 +297,58 @@ console.log('DAS (#863) — repeat-on-hold tuned for thumbs')
     ok(prev === 0 && moves.length === 4, `a held slide crosses the well (col ${COLS - 2} -> 0) in ${moves.length} moves by frame ${moves[moves.length - 1]}`)
 }
 
+console.log('both ways round (#13098 scout r2) — the cabinet turns anticlockwise too')
+{
+    // Puyo Nexus "Basic rules": "You can also rotate the group clockwise OR
+    // anticlockwise by pressing an action button" — the arcade's own description
+    // says "rotated in either direction". CCW is rot - 1 about the same pivot,
+    // blocked by the same fits() wall (the original's wedge rule falls out too).
+    const s = newGame(77, 1)
+    const w = s.wells[0]
+    w.board.fill(0)
+    // mid-well with room on every side: every turn lands
+    w.cur = { x: 2, y: 5, rot: 0, c1: 1, c2: 2 }
+    step(s, [{ ccw: true }, {}])
+    ok(w.cur.rot === 3, 'a CCW pad edge turns the pair anticlockwise (rot 0 -> 3)')
+    ok(s.events.some((e) => e.t === 'rotccw' && e.seat === 0), "the turn rides a rotccw event (the renderer's lower note)")
+
+    // edge, not level: holding turns once — the rot law
+    const r0 = w.cur.rot
+    step(s, [{ ccw: true }, {}])
+    ok(w.cur.rot === r0, 'a HELD ccw does not repeat — one turn per press')
+
+    // both edges on one frame (two fingers): fixed order, net zero when both fit
+    w.cur.rot = 0; w.prevRot = false; w.prevCcw = false
+    step(s, [{ rot: true, ccw: true }, {}])
+    ok(w.cur.rot === 0, 'both edges on one frame: CW fires first, CCW answers — net zero')
+
+    // the spawn row's ceiling: CCW from rot 0 needs the child ABOVE — row -1
+    w.cur = { x: 2, y: 0, rot: 0, c1: 1, c2: 2 }
+    w.prevRot = false; w.prevCcw = false
+    step(s, [{ ccw: true }, {}])
+    ok(w.cur.rot === 0, 'CCW at the spawn row is blocked by the ceiling (child above row -1)')
+    step(s, [{ rot: true }, {}])
+    ok(w.cur.rot === 1, 'CW at the spawn row still works (child below)')
+
+    // the wall: CCW would push the child out of the board
+    w.cur = { x: 0, y: 5, rot: 3, c1: 1, c2: 2 }
+    w.prevRot = false; w.prevCcw = false
+    step(s, [{ ccw: true }, {}])
+    ok(w.cur.rot === 3, 'CCW at the left wall is blocked — the child would leave the board')
+
+    // the wire's reserved sixth bit carries the turn, both ways
+    const m0 = new Map([[3, toWire({ left: true, ccw: true })]])
+    const [p0] = assemblePads(m0, new Map(), 3)
+    ok(p0.ccw === true && p0.left === true, 'the u bit rides the wire and decodes back into ccw')
+    const [q0] = assemblePads(new Map([[3, { l: true, r: false, u: false, d: false, a: false, s: false }]]), new Map(), 3)
+    ok(q0.ccw === false, 'a legacy six-bit pad (u false) decodes to no turn — old wires keep stepping')
+
+    // the determinism law, extended: a ccw-bearing pad stream replays hash-equal
+    const script = (k) => ({ left: k % 17 === 0, right: k % 23 === 0, rot: k % 31 === 15, ccw: k % 31 === 22, drop: k % 97 === 96 })
+    const run = () => { const g = newGame(0xc0ffee, 1); for (let k = 0; k < 400 && !g.over; k++) step(g, [script(k), {}]); return stateHash(g) }
+    ok(run() === run(), 'a ccw-bearing pad stream replays hash-equal (the determinism law)')
+}
+
 console.log('online — two boxes over an in-memory pipe')
 {
     function box(seat) {
