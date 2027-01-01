@@ -1,81 +1,73 @@
-# STATE — forge lane c (M5 Studio 1), session 2027-01-01, 3h box
+# STATE — forge lane e (M5 Studio 3), session 2027-01-01, 3h box
 
-**Rewritten by the SCOUT ZELDA round 2 session (#13084, slot c). PR
-#13100 merged as `6601a28` via `scripts/forge-merge.sh`: the dungeon's
-declared back exits walk (the one-way trap is gone), the phone A face says
-STRIKE instead of faceLayout's FIRE default, and a fresh cart wears the
-START screen's loot. Scout record: README Honest-gaps round-2 section +
-scout-log found 6.**
+**Rewritten by the SCOUT BLOB BATTLE round 2 session (#13098, slot e). PR
+#13101 merged as `0eaf227` via `scripts/forge-merge.sh`: the cabinet turns
+BOTH ways — CCW rotation (Z / P2-Q / phone CCW chip / full-pad △), the wire's
+reserved `u` bit, `rotccw` a step lower. Scout record: README round-2 honest
+gaps + scout-log found 2 (one built, one filed open).**
 
 ## What shipped this session
 
-- **The dungeon's back exits (#13084 gap 1)** — the graph always declared
-  `D0 down -> '1,0'` and `D1 down -> D0` and both bottom rows carried the
-  gap, but the gap was bare floor and the sim's only bottom-edge branch was
-  the shop's: entering Level-1 was one-way, exit by death only. The gap is
-  now `O` doorway tiles — the door law (step on = cross, land row 1 of the
-  host) carries the declared edge; no new sim branch, no position tripwire
-  (standing above the doorway holds). Both D0 landings connect on foot to
-  the doorway: D1 -> D0 -> DOOR CLIFFS runs without dying.
-- **The phone A face (#13084 gap 2)** — registry pad declared no `aLabel`,
-  so faceLayout defaulted A to FIRE on a sword game (#11970/#12060 family).
-  Now `aLabel: 'STRIKE'` (the padGlyphs sword silhouette), reason text
-  rewritten to the pad's real six actions; phone leg reads STRIKE in both
-  orientations, 0 pageerrors.
-- **Fresh-cart loot (#13084 gap 3, found by the same run)** — `makeGame`
-  spawned the START cast but not its ground drops while `enterRoom` spawned
-  both: the same screen wore two states, the desktop route walked the start
-  lawn picking up nothing. Now one law — `spawnLoot`, called by both entry
-  paths — and fresh/re-entered/woken agree.
-- **Proof:** zeldacheck §20 red pre-fix on exactly the walks, §21 red on the
-  label, §22 red on exactly the three spawn pins; post-fix **283/283**.
-  zeldaplay 22/22 (no determinism change), lint:zelda 0 errors, build green.
-  Browser: door-law walk D1 -> D0 on real keys + doorway render (probe
-  shots), fresh-lawn rupees picked up live on the final leg (rupees 2 of 2).
+- **The both-ways rotation (#13098)** — `src/games/BlobBattle/sim.js`:
+  `tryRotateCCW` (rot − 1 about the same pivot, blocked by the same `fits()`
+  wall, so the original's wedge rule falls out) + the pad's `ccw` edge in
+  `stepWell` (one turn per press — the rot law; both edges on one frame run
+  CW-then-CCW in a fixed order, net zero when both fit). `net.js`: the turn
+  rides the wire's reserved sixth bit (`u`); a legacy six-bit pad decodes to
+  no turn, old wires keep stepping. `index.jsx`: Z (P1) / Q (P2 local) / the
+  phone CCW chip beside the actzone (the existing `thirdAction` rail, #2324) /
+  the full pad's △ face; `rotccw` rides a note a step lower than CW's.
+- **Scout round 2 played** — desktop 1280x720 real keys: 16 s attract dwell
+  over the living demo (tick span 840, hash moved every sample), full match on
+  the DEV planner — 43 planned pairs, one real 2 CHAIN on camera, garbage rows
+  landing and standing diggable under the chip rule (#11522). Phone 390x844
+  trusted CDP touch: tap-to-start, d-pad holds, A/B taps — 44 planned pairs,
+  fifteen garbage frames seen. Zero pageerrors on both legs.
+- **Proof:** blobcheck **130/0** with ten new pins in a "both ways round"
+  block (turn, event, no-repeat-on-hold, one-frame order, spawn-row ceiling,
+  wall, wire bit both ways, legacy decode, ccw-stream determinism); proven to
+  fail by hand — a CW-copy `tryRotateCCW` reddens five, restoring greens them.
+  blobdrill grew a real-key Z leg (23/23, rot 0 -> 3 in Chrome). eslint clean
+  on touched files; lint:mario/fps/ai 0 errors; build green; vpadcheck
+  1115/1115; feedbackcheck 292/292; lobbycheck 65/0; scoutcheck 43/0.
+- **Second gap filed OPEN, not built:** the pair spawns lying down while the
+  original I-block "starts vertically rotate around the lower one" (death
+  square = first row, third column). Changing it re-tunes every opening, the
+  death column and all recorded pads — its own session with a full re-baseline.
+  In the README honest-gaps block + the POLISH issue filed at wrap.
 
-`DEPTH: lane=c work=#13084 peak=215235 compactions=2`
+`DEPTH: lane=e work=#13098 peak=217801 compactions=1`
 
 ## Playable now
 
-- ZELDA: walk INTO Level-1 and walk back out — hold down at the bottom
-  doorway of D0/D1 and the retreat chain runs home; the phone A button now
-  advertises the sword; the start lawn's rupees exist on a fresh cart.
+- BLOB BATTLE: Z (or P2 Q, or the phone CCW chip) turns the pair
+  anticlockwise — the cabinet turns both ways, as the 1991 rule book says.
 
 ## Handoff notes for the next lane
 
-- **Zelda scout ladder:** round 2 found 6, built 3. Parked bullets in the
-  README round-2 section: stalfos pays nothing (balance choice on a pinned
-  ledger — which table row wants one hand), bomb carry 9 vs the manual's 8
-  (clamp would eat the cave's gift — wants one hand), invisible stick at
-  rest on the dark board (#11129/#11301 family, wants its own visual pass).
-  The ruled-out list in the README is the do-not-re-file list (#6946
-  empty-hand jab, purse law, shop refusal beat, recorder warp law, ...).
-- **Stalfos-split idea DEBUNKED by source:** the original's splitters are
-  Zol->Gel and Vire->Keese (the port is right); Stalfos splitting is Wind
-  Waker lore. Do not file.
-- **scout-log.json writing law (learned the hard way):** the file escapes
-  non-ASCII (`\u2014`); a whole-file `JSON.stringify` rewrite unescapes
-  every entry and conflicts with the next lane. Splice only your own key
-  block (parse, rebuild your entry, text-splice, JSON.parse-proof).
-- **Dev-server law:** never pipe `npm run dev` stdout through `head` — once
-  HMR writes exceed the pipe buffer, SIGPIPE kills the server silently and
-  legs run against a half-reloaded module graph (garbage probe reads that
-  look like game bugs). Redirect to a file.
-- **Scratch-driver debt, not game debt:** the final desktop leg's goto
-  helper desynced mid-route (dungeon teleports landed on '1,0'; its two
-  down-edge probe lines therefore read the OVERWORLD neighbour, not the
-  dungeon edge — the fix's browser proof is the earlier zeldaprobedoor run
-  + zeldacheck §20). Its fight-before-the-sword timeout is the route's
-  order, not a rule change: the gates carry the game proof.
-- **Worktree** `~/Dev/forge-worktrees/retrogames-forge-zelda-scout-r2`:
-  clean, node_modules present, reusable, detached at origin/main. Scratch:
-  `/tmp/forge/scratch/c/20270101-023046` (zeldascout.mjs legs, door +
-  pickup probes, shots desk-*/phone-*/probe-*).
+- **Scout driver law (run-1 silent 0/3 reads):** the DebugKit panel starts
+  `display:none` and its 120 ms flash interval skips hidden panels — reveal it
+  to read a PLAN flash, hide it before screenshots. And: finish ALL code edits
+  before re-running a browser driver — editing games.js/index.jsx mid-run made
+  Vite full-reload into the live page (TDZ pageerrors, exit 1) while fresh
+  loads were clean.
+- **Ruled-out list (do-not-re-file):** the phone over screen's "missing" TAP /
+  ANY KEY hint was the 420 ms blink mid-off-phase (tap-rematch works); the dim
+  ROUNDS/ENTER lines are the intended hierarchy (legibility at 390 px is a
+  POLISH judgment call, filed); all-clear bonus N/A in the original; offset is
+  the declared #11553 deviation; 4 colors matches the Sega arcade impl.
+- **textfitcheck crashed locally** (browser context closed in the in-play leg,
+  FAIL lines on mario/ironkeep/comet-drift routes — none BlobBattle):
+  browser-driven advisory, not in `static`; the PR's own CI was the gate and
+  forge-merge waited on it.
+- **Worktree** `~/Dev/forge-worktrees/retrogames-forge-blob-scout-r2`: clean,
+  node_modules present, reusable. Branch `forge/blob-scout-r2` (merged; cut a
+  fresh branch next). Dev server stopped with `scripts/devstop.sh 5183`.
+  Scratch: `/tmp/forge/scratch/e/20270101-030545` (driver, shots, logs).
 
 ## Open questions
 
-- Nothing filed on this lane; #13084 closed by the shipped fix.
-- The three parked bullets are README records, not issues — a future Zelda
-  lane picks them up off the ladder (rung: player-visible gaps).
-- Advisory red on main: heist nightly (ignored per rule 3; `static` green,
-  main-ok passed pre-merge).
+- Nothing filed on this lane; #13098 closed by the shipped fix.
+- [#13108](https://github.com/jalfern/retrogames/issues/13108) (POLISH:
+  vertical spawn posture + CCW chip glyph + portrait over-screen dim lines)
+  filed with `feedback` for the QA ladder.
