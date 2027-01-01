@@ -110,10 +110,20 @@ function drawGround(ctx, pal, st, cam) {
     g.addColorStop(0, pal.ground[0]); g.addColorStop(1, pal.ground[1])
     ctx.fillStyle = g
     ctx.fillRect(-W, HORIZON_Y, W * 3, H * 2)
-    // horizon glow line
-    ctx.fillStyle = pal.grid
-    ctx.globalAlpha = 0.8
-    ctx.fillRect(-W, HORIZON_Y - 1, W * 3, 1.5)
+    // horizon glow line — the ring's light spilling on the horizon, not a
+    // second neon rule. The old hard full-width line was the frame's longest,
+    // sharpest source and out-shouted the namesake ring (look page: the ring's
+    // rim and chasing lights are the only neon in the frame; "banded sky with
+    // high haze"). Now a radial spill centred on the ribbon's vanishing point
+    // (x = W/2 — proj() sends every depth there): tight cyan-white core
+    // fading to nothing at the frame edges, under the ribbon's edge lights.
+    const spill = ctx.createRadialGradient(W / 2, HORIZON_Y, 0, W / 2, HORIZON_Y, W * 0.52)
+    spill.addColorStop(0, pal.grid)
+    spill.addColorStop(0.18, pal.gridGlow)
+    spill.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.globalAlpha = 0.5
+    ctx.fillStyle = spill
+    ctx.fillRect(-W, HORIZON_Y - 26, W * 3, 52)
     ctx.globalAlpha = 1
 
     // THE RIBBON — the rail itself: a track suspended over the void, ties
