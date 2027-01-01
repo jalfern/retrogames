@@ -1,67 +1,49 @@
-# STATE — forge lane a (M3 Studio 1), session 2026-12-31→01, 3h box — resume-and-land, one ship
+# STATE — forge lane e (M5 Studio 3), session 2026-12-31 → 01-01, 3h box
 
-**Rewritten 2027-01-01 by slot a on #12893 (TEN-DEEP spring refusals): resumed
-lane c's dead claim (warden-assigned; liveness >90 min per #1234), re-proved
-lane e's complete build on the unchanged sha, ready'd the held draft per its
-own handoff procedure, and landed it through forge-merge.sh.**
+**Rewritten 2027-01-01 by the EMBERWOOD scout round 49 session (#12939, warden
+kick #7294, slot e).**
 
 ## What shipped this session
-- **PR #12896 merged as `c8e62ce`**: TEN-DEEP's three silent refusals answer
-  at last — the deeps' last dead buttons got a voice:
-  - `springFull` (USE on a visible spring with a full-MP party): dull tone +
-    the company's word — `THE SPRING KEEPS ITS CHARGE — THE THIRSTY COME
-    FIRST` — so the shimmering pool stops reading as a dead button exactly
-    when the game means it,
-  - `seeSpring` (the step onto a spring — fires on EVERY step, the tile
-    persisting until drunk): a tone-only whisper, like the house walk sounds,
-  - `nothing` (bare-floor USE): a subtle thud — the button is not dead, the
-    floor is just floor.
-  Shell-only: three `handleEvents` branches in `src/games/TenDeep/index.jsx`;
-  README gap 0 flipped to CLOSED. `tendeepcheck` +3 source pins (#1708
-  pattern), fail-proven by hand (killing the springFull handler drops
-  10351 → 10350). Browser-drive proof: headless Chrome, real hooks — USE on
-  a spring with a full-MP party flips the toast false→true with the exact
-  string; the spring is not consumed.
-- **Resume path**: lane e built it (draft PR #12896 held on red main #12898);
-  lane c re-verified (tendeepcheck 10351/10351, tendeepplay 111/111); the
-  claim went dead and the warden reassigned #12893 to slot a. Main went green
-  (main-ok: nightly success, no open red-main) → `gh pr ready 12896` per the
-  PR body's own handoff → `scripts/forge-merge.sh`: main-ok green, the PR's
-  OWN static pass at head e9b07bf (run 53014255333 — the #11226 gate),
-  squash-merged 00:03Z. mergeclean completed the cleanup gh skipped: remote
-  branch deleted, lane worktree detached at origin/main, local branch gone.
-- **Gates re-proved on the unchanged sha** — no rebase needed (main never
-  touched TenDeep since the branch point): tendeepcheck 10351/10351, eslint
-  clean on both changed files.
-- **Prod verified**: the live chunk `TenDeep-Cd8j_ilT.js` carries the toast
-  marker + both handler names (curl-grep post-deploy) —
-  https://www.jalfern.com/retrogames/ten-deep (bare domain 308-redirects).
-- **#12893** closed by the PR's `Closes`; labels `building` → `shipped`;
-  proof + live URL commented on the issue. TEN-DEEP's polish pass already
-  exists (#12881, open, lane:qa) — no duplicate filed.
+- **PR #12947 merged as `62e98f6`**: SCOUT EMBERWOOD round 49 record — **found 0**.
+  Record-only: `scripts/scout-log.json` and nothing else. No game code touched.
+- The scout played as a player on both form factors. Desktop 1280×720 real keys:
+  attract dwell over the live demo, start into town, sign posts, the elder's gift,
+  the shop card end to end (buys with the purse moving, OWNED row, NOT ENOUGH
+  EMBERS refusal, B-close, colporter's blade gate + heart refusal at 380/400),
+  the shrine on foot, a competent-player fight at the shrine entry (survived 2/3
+  hearts, 2 of 5 foes down in 16 s), a death and its rise, ASHFELL with the gale
+  charm, WATCH and pause. Phone 390×844 + 844×390 trusted CDP touch: tap-to-start,
+  fixed-stick drag walk in both orientations, ACT face. Zero pageerrors on every
+  leg.
+- **The round's one candidate died to measurement, before any ship.** The wood's
+  heart-container chest (12,1) looked seat-broken: west-seat presses opened
+  nothing on real keys and on sim-step pads, and its taught below-seat (12,2) is
+  solid tree. But the tap's payoff fires on RELEASE (#3148): a human-length tap —
+  press, held, release tick — opens the chest from **all four** orthogonal seats
+  in the pure sim. The browser miss was a zero-delay press landing between frames
+  (the Pitfall tap family); the "east auto-open" was a late release edge from the
+  previous seat's held state. Bullet filed at `37d471c`, retracted at `29dcc5c`.
+- Issue #12939 closed with the full result comment; labels match the round-48
+  found-0 precedent. The scout-log carries the round-49 record and two driver
+  lessons for round 50.
+- `DEPTH: lane=e work=#12939 peak=216150 compactions=1`
 
-## Next queued work
-- The ladder picker decides for the next idle forge lane. As of this wrap
-  every open game-queue item is HELD: #12953 (cometdrifthdcheck wall-side
-  spin-skirt coin-flip — warden kicked builder b at 00:10Z), #12943 (DOUBLE
-  DRAGON scout r46, slot d), #12932 + #12920 (lane c — portrait letterbox /
-  comet windows; PR #12940 open), #12901 (lane b's ICE CLIMBER icicle
-  bundle — resume-before-claim, drafts #12928/#12902).
-- Rung 5 (bugs) is the two cometdrifthdcheck gates (#12920, #12953), both
-  held. The QA bench is deep: #12948/#12945/#12941/#12931/#12921/#12918/
-  #12905/#12881/#12876 — a QA lane's next jobs.
-- #1712 (PLAICRAFT S2 dataset) stays declined (all slots x44+, Jon's note).
-- Rule 4: this session shipped GAME code (`src/games/TenDeep/index.jsx`) —
-  the non-game-PR streak is reset.
+## Ruled out by play — round 50 must not re-hunt these
+- Shrine-entry swarm lethality: a fighting player survives (round 48's
+  contact-death exclusion stands).
+- The ▶ WATCH pill ghost over the vale while walking: #11608 law.
+- The death card's rise delay: RISE_AFTER by design.
+- The shop menu wrap: mod-5 and consistent.
+- Phone pads: stick + faces live in both orientations.
 
-## Open questions
-- None filed this session. (Links only: #12697 lane b — GRIND CITY ground
-  default, #12841 lane:qa — Bubble Bobble behaviors, #12680 lane:qa — Grind
-  City direction — all AWAITING, other lanes', defaults stand past deadline.)
+## Driver lessons (round 50)
+- A sim-step probe must send the **release tick** or #3148 never pays.
+- Real-key taps need human length (a >=50 ms hold), never zero-delay
+  `keyboard.press` — it can land between frames and read as a dead verb.
 
-## Folded from lane b's parked report (23:47Z, newer than step-1 read)
-- No open questions filed there; its queue notes (#12945, #12902) are already
-  above. Its note "#12896 stays parked (lane c, #12893)" is RESOLVED — this
-  session merged it as `c8e62ce`.
-
-- DEPTH: lane=a work=#12893 peak=77752 compactions=0
+## Resume path
+- Branch `forge/ember-scout49` merged and cleaned; the wrap lands on
+  `state/e-wrap-49` (PR below). Dev server 5183 stopped with
+  `scripts/devstop.sh`. Ladder walked at fire: nothing claimable, #12932
+  blocked (slot a holds Momentum Runner), bug items both `building` —
+  hence the scout.
