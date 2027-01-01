@@ -1036,9 +1036,11 @@ export function droneBandPick (gs) {
 // time (the one-at-a-time law verbatim): it enters from a gorge mouth on the
 // honest-band schedule, crosses on a bounded arc (the vine's pendulum grammar),
 // and fires only on a telegraphed lane — the glow window (drTele) precedes
-// every round, the round is aimed like the falls gunners' (the sidestep dodge
-// answers it), gated drGate wide so no round falls straight down; a closed lane
-// RE-OPENS the glow instead of firing cold, so the telegraph law never bends.
+// every round, the round is aimed like the falls gunners': DESCENDING ONLY
+// (a seat above the pod's lane closes the lane — the pod presses from above,
+// it never tops), so the sidestep dodge answers every round it births; gated
+// drGate wide so no round falls straight down; a closed lane RE-OPENS the
+// glow instead of firing cold, so the telegraph law never bends.
 // The body is a sensor, not a weapon: contact is a brush (spark + flash), the
 // kill vector is the round; two rounds from the wheel put it up with the burst
 // the cabinet pays. Zero gs.r — schedule, band, jitter and oscillation are
@@ -1078,14 +1080,21 @@ function updateDrones (gs) {
         if (dr.t <= 0 && dr.tele === 0) {
             const tgt = aimTarget(gs, dr.x)
             const dx = tgt ? tgt.x - dr.x : 0
-            if (tgt && Math.abs(dx) >= CFG.drGate) {
-                const a = Math.atan2((tgt.lane - 14) - dr.y, tgt.x - dr.x)
+            const dy = tgt ? (tgt.lane - 14) - dr.y : 0
+            // DOWNWARD ONLY (dy > 8): the pod is air support from above, never
+            // an AA gun — every round it births is a descending round, and the
+            // sidestep dodge (the same answer the shelf gunners' rounds get)
+            // answers it. A seat that climbs above the pod's lane closes the
+            // lane: the glow RE-OPENS (a real window, dr.tele and the event
+            // both — a retry round is never born cold) and the pod feints.
+            if (tgt && Math.abs(dx) >= CFG.drGate && dy > 8) {
+                const a = Math.atan2(dy, tgt.x - dr.x)
                 gs.eb.push({ x: dr.x + Math.cos(a) * 8, y: dr.y + Math.sin(a) * 8, vx: Math.cos(a) * CFG.eBulletSpeed, vy: Math.sin(a) * CFG.eBulletSpeed, dr: true })
                 gs.ev.push({ type: 'droneFire', n: dr.n })
                 dr.flash = 4
                 dr.t = Math.round(CFG.drRearm / sortieK(gs.lk)) + ((gs.seed ^ (dr.n * 40503)) >>> 21) % 60
             } else {
-                dr.t = CFG.drTele   // lane closed — re-open the glow, never fire cold
+                dr.t = CFG.drTele; dr.tele = CFG.drTele   // lane closed — re-open the glow, never fire cold
                 gs.ev.push({ type: 'drTele', n: dr.n })
             }
         }

@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, hangarBayRead, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS } from '../src/games/Contra/sim.js'
+import { makeGame, step, autopilot, stateHash, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, DR_BANDS, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, hangarBayRead, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS } from '../src/games/Contra/sim.js'
 import { parseCall, intentKey } from '../src/games/Contra/voicecalls.js'
 import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle, outNotice, drawVine } from '../src/games/Contra/art.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -1619,6 +1619,132 @@ const mkBoss = (seed = 7) => {
     r.check('#2847 couriers ride the state hash (a dropped courier diverges)', stateHash(g1) !== stateHash(g2))
 }
 {
+    // ---- #13123 the gorge's air war: telegraph, fairness boxes, the purse ----
+    // The sweep leg: across the honest autopilot's 12-seed climb, every pod that
+    // crosses must (a) announce every round at least drTele ticks ahead, (b)
+    // never sit inside a vine-tip grab box or a ledge landing surface — the hop
+    // and the vine stay the answers — and (c) fly only the honest bands, with
+    // the climb still clearing under the air war.
+    {
+        let pods = 0, fires = 0, teleViol = 0, vineViol = 0, ledgeViol = 0, bandViol = 0, cleared = 0
+        for (let seed = 1; seed <= 12; seed++) {
+            const gs = makeGame(seed)
+            warpFalls(gs)
+            const teleAt = new Map()
+            while (!gs.end && gs.tick < 20000 && gs.phase === 'falls') {
+                step(gs, autopilot(gs))
+                for (const e of gs.ev) {
+                    if (e.type === 'droneIn') pods++
+                    else if (e.type === 'drTele') teleAt.set(e.n, gs.tick)
+                    else if (e.type === 'droneFire') {
+                        fires++
+                        const t0 = teleAt.get(e.n)
+                        if (t0 == null || gs.tick - t0 < CFG.drTele) teleViol++
+                    }
+                }
+                gs.ev.length = 0
+                for (const dr of gs.drones) {
+                    if (!DR_BANDS.includes(dr.m)) bandViol++
+                    const lox = dr.x - CFG.drHW, hix = dr.x + CFG.drHW
+                    const loy = dr.y - CFG.drHH - 3, hiy = dr.y + CFG.drHH + 3
+                    for (let i = 0; i < VINES.length; i++) {
+                        const tp = vineTip(gs, i)
+                        if (lox < tp.x + CFG.vineGrabHW && hix > tp.x - CFG.vineGrabHW && loy < tp.y + CFG.vineGrabVH && hiy > tp.y - CFG.vineGrabVH) vineViol++
+                    }
+                    for (const l of FALLS_LEDGES) {
+                        if (lox < l.x + l.w + 3 && hix > l.x - 3 && loy < l.y + 2 && hiy > l.y - 2) ledgeViol++
+                    }
+                }
+            }
+            if (gs.phase !== 'falls') cleared++
+        }
+        r.check('#13123 the gorge fields its air war: pods cross the 12-seed climb', pods >= 12 && cleared === 12, `pods=${pods} cleared=${cleared}/12`)
+        r.check('#13123 every pod round is telegraphed (the glow precedes it by drTele)', fires > 0 && teleViol === 0, `fires=${fires} teleViol=${teleViol}`)
+        r.check('#13123 a pod never sits in a vine-grab or ledge-landing box (fairness by geometry)', vineViol === 0 && ledgeViol === 0, `vine=${vineViol} ledge=${ledgeViol}`)
+        r.check('#13123 pods fly only the honest bands', bandViol === 0, `bandViol=${bandViol}`)
+    }
+    {
+        // The scripted leg: the torrent stalls (the camera is pinned) so the
+        // mouth keeps cycling — then the brush is feedback, the wheel is the
+        // kill, and the courier law still holds below the falls. The seat is a
+        // dummy for the cycle (invulnerable — the pod's rounds would otherwise
+        // end the run), the shelf gunners stand down (this leg is the pod's
+        // law, not theirs), and p2 is out (the ally bot would shoot pods down).
+        const gs = makeGame(3)
+        gs.p2.out = true
+        warpFalls(gs)
+        gs.soldiers.length = 0
+        gs.p.inv = 100000
+        let fired = 0, brushed = false
+        for (let i = 0; i < 2400; i++) {
+            step(gs, {})
+            gs.camY = CFG.worldH - HVIEW   // the torrent stalls: the mouth keeps cycling
+            for (const e of gs.ev) if (e.type === 'droneFire') fired++
+            gs.ev.length = 0
+            if (i === 70 && gs.drones.length) {
+                // the brush: a VULNERABLE seat's chest inside the pod's body — a
+                // spark and a flash, never a body-check (the answers stay the
+                // answers). One tick of grace removed, then restored.
+                const dr = gs.drones[0]
+                gs.p.inv = 0
+                gs.p.x = dr.x; gs.p.y = dr.y + 14; gs.p.vy = 0; gs.p.onGround = false
+                step(gs, {})
+                gs.camY = CFG.worldH - HVIEW
+                if (dr.flash > 0 && gs.p.dead === 0) brushed = true
+                gs.p.x = 190; gs.p.y = 662; gs.p.vy = 0; gs.p.onGround = true; gs.p.inv = 100000
+            }
+        }
+        r.check('#13123 the pod cycles on schedule while the gorge holds (scripted leg)', fired >= 4, `fires=${fired}`)
+        r.check('#13123 the brush is feedback, never a body-check', brushed, `brushed=${brushed}`)
+        r.check('#13123 the courier law holds below the falls with drones in the sky', gs.carriers.length === 0 && gs.pods.length === 0, `carriers=${gs.carriers.length} pods=${gs.pods.length}`)
+    }
+    {
+        // The kill leg: two rounds from the wheel put the pod up with the
+        // burst the cabinet pays — the purse lands where it was earned.
+        const gs = makeGame(4)
+        warpFalls(gs)
+        let killed = false, dScore = 0
+        for (let i = 0; i < 400 && !killed; i++) {
+            step(gs, {})
+            gs.camY = CFG.worldH - HVIEW
+            gs.ev.length = 0
+            const dr = gs.drones[0]
+            if (dr && i > 100) {
+                const sc = gs.score
+                for (let hit = 0; hit < 2; hit++) {
+                    const d2 = gs.drones[0]
+                    if (!d2) break
+                    gs.pb.push({ x: d2.x, y: d2.y, vx: 0, vy: -1, k: 'r' })
+                    step(gs, {})
+                    gs.camY = CFG.worldH - HVIEW
+                    gs.ev.length = 0
+                }
+                if (!gs.drones.length) { killed = true; dScore = gs.score - sc }
+            }
+        }
+        r.check('#13123 two rounds from the wheel put the pod up with the purse the cabinet pays', killed && dScore === CFG.drScore, `killed=${killed} dScore=${dScore}`)
+    }
+    {
+        // Hash law: the air war is sim truth — twin runs agree with a pod in
+        // flight, and a pod shot down mid-crossing diverges loudly.
+        const drive = (shoot) => {
+            const gs = makeGame(5)
+            warpFalls(gs)
+            for (let i = 0; i < 260; i++) {
+                step(gs, autopilot(gs))
+                if (shoot && i === 60 && gs.drones.length) {
+                    gs.drones[0].dead = true
+                    gs.drones = gs.drones.filter((d) => !d.dead)
+                }
+            }
+            return stateHash(gs)
+        }
+        const a = drive(false), b = drive(false), c = drive(true)
+        r.check('#13123 the air war of the gorge rides the hash (twin runs agree)', a === b, `${a} vs ${b}`)
+        r.check('#13123 a shot-down pod diverges the hash loudly', a !== c, `${a} vs ${c}`)
+    }
+}
+{
     // ---- #2852 pod-carrier polish: the snap, the puff, the rotor disc ----
     // Jettison snap: the pod hangs at release while the cable recoil lasts,
     // THEN falls — nothing just appears-and-drops. Touchdown kicks exactly one
@@ -2453,6 +2579,27 @@ if (MUTANT) {
             harm: async (mod) => mod.loopVoice(3) <= 1
                 ? `HARM NAMED: loop 3's guns crack at loop 1 pitch — the sound never escalates; the heat loses the layer the original sold it with`
                 : null,
+        },
+        {
+            // #13123: the pod is two rounds of armour — take the decrement and
+            // the air threat becomes an unkillable tax. Name it.
+            name: 'drone-impervious',
+            anchor: 'dr.hp -= 1',
+            plant: 'dr.hp -= 0 /* MUTANT(drone-impervious): the pod swallows rounds from the wheel */',
+            harm: async (mod) => {
+                const gs = mod.makeGame(5)
+                gs.p2.out = true; gs.p.inv = 100000
+                mod.warpFalls(gs)
+                gs.drones.push({ x: 200, y: 508, m: 508, vx: 0, hp: mod.CFG.drHp, t: 10 ** 9, tele: 0, n: 1, ph: 0, dead: false, flash: 0 })
+                for (let i = 0; i < 12; i++) {
+                    gs.pb.push({ x: 196, y: 508, vx: 5.5, vy: 0, k: 'r' })
+                    mod.step(gs, {})
+                    if (!gs.drones.length) break
+                }
+                return gs.drones.length === 1
+                    ? 'HARM NAMED: the pod cannot be downed — 12 rounds spark off and the gorge sky belongs to an unkillable tax forever'
+                    : null
+            },
         },
         {
             // #2917: the airframe is three rounds of armour — take the decrement
