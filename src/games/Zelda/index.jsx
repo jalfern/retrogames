@@ -378,10 +378,25 @@ function drawLink(ctx, s) {
     ctx.fillStyle = '#583018'; ctx.fillRect(x, y + 11, 10, 1)      // belt
     ctx.fillStyle = '#00a800'; ctx.fillRect(x - 1, y + 13, 12, 1)  // flared hem
     ctx.fillStyle = '#004010'; ctx.fillRect(x - 1, y + 14, 12, 1)  // hem shade
-    ctx.fillStyle = '#f8b800'; ctx.fillRect(x + 1, y, 8, 6)        // face
-    ctx.fillStyle = '#d89800'
-    ctx.fillRect(x + 1, y, 1, 5); ctx.fillRect(x + 8, y, 1, 5)     // head-side shade
-    ctx.fillRect(x + 1, y + 5, 8, 1)                                // chin shade
+    if (s.dir === 'up') {
+        // #13181: the back of the head. The up view was an eyeless gold band
+        // — drawLink skipped the eyes but kept the skin, and spawn faces up,
+        // so the first sprite a player ever saw was a blank face. The
+        // original's up-facing sprite shows the back of the cap; here hair
+        // (#583018, the boots'/belt's own brown) fills the face rows under
+        // the brim, side + under shades in the darker #502008, no jaw. Eyes
+        // stay on down/left/right only. Palette unchanged; the zeldaplay
+        // face probe moved to a face view in the same PR.
+        ctx.fillStyle = '#583018'; ctx.fillRect(x + 1, y, 8, 6)     // hair
+        ctx.fillStyle = '#502008'
+        ctx.fillRect(x + 1, y, 1, 5); ctx.fillRect(x + 8, y, 1, 5)  // hair-side shade
+        ctx.fillRect(x + 1, y + 5, 8, 1)                            // under-shade
+    } else {
+        ctx.fillStyle = '#f8b800'; ctx.fillRect(x + 1, y, 8, 6)     // face
+        ctx.fillStyle = '#d89800'
+        ctx.fillRect(x + 1, y, 1, 5); ctx.fillRect(x + 8, y, 1, 5)  // head-side shade
+        ctx.fillRect(x + 1, y + 5, 8, 1)                            // chin shade
+    }
     ctx.fillStyle = '#00a800'                                       // one pointed cap
     ctx.fillRect(x + 4, y - 5, 2, 1); ctx.fillRect(x + 3, y - 4, 4, 1)
     ctx.fillRect(x + 2, y - 3, 6, 1); ctx.fillRect(x + 1, y - 2, 8, 1)
