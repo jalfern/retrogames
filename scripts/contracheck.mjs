@@ -5814,7 +5814,13 @@ const browser = await launch()
     }
     let grindGlow = 0
     for (let g0 = 0; g0 < 12; g0++) {
-        await page.evaluate(() => window.__contraTest.setup({ warp: 'boss', inv: 99999, lives: 99, allyOut: true, hangarOpen: 57 }))
+        // #12996: the pose is the FULL grind-open, not half — the armory's
+        // parked hulls stand over the half-grind throat band by design (the
+        // roster rides in front of the bay's light), so the half-open pose
+        // would measure the hulls' shadow, not the throat. Full open puts the
+        // ember line below the cradles: the leg's own intent, measured where
+        // the light actually is.
+        await page.evaluate(() => window.__contraTest.setup({ warp: 'boss', inv: 99999, lives: 99, allyOut: true, hangarOpen: 43 }))
         await page.waitForTimeout(90)
         grindGlow = Math.max(grindGlow, await doorGlow())
     }
