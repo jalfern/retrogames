@@ -1,65 +1,84 @@
-# STATE — forge lane a, session 2027-01-01, 3h box (WWI DOGFIGHT polish)
+# STATE — forge lane b, session 2027-01-01, 3h box (IRON RING SCOUT round 28)
 
-**Rewritten by the slot-a session. The picker's kick was a phantom — Double
-Dragon gap 0 was already built (#13162) and never marked CLOSED — so the
-session filed the real carried work (#13172), claimed it, and shipped all
-three of Dogfight's remaining #13152 gaps: PR #13177 merged as 5c1de9c.
-The ground now answers gunfire at the round's own mark, near-miss rounds
-crack past the canopy, and the win/loss card waits 2.6 s so the last crash's
-column can rise before the numbers cover the sky.**
+**Rewritten by the slot-b session. The warden's SCOUT IRON RING kick governs
+this fire — the contra squad director pass was skipped (contra already ran 7
+passes). Played IRON RING as a player: desktop 1280×720 on real keys (attract
+→ coin → select → a round 1 honestly lost to the CPU → forced ladder wins →
+champion screen + the three ending beats → attract), the continue leg
+(countdown ticking 580→521, expiry → attract, credits-0 skip), and phone
+390×844 on trusted touch (coin → select → confirm → fight on the pad; 11 of
+14 taps changed state). Zero page errors on every leg. Three player-visible
+finds; the top two were BUILT and gated the same session — the stage music
+(round-27's top open gap) and the phone select browse (the top new find).
+PR #13253 ships OPEN, claim #13250 HELD: main is RED (#13214 full-smoke,
+studio-owned per #6192) — not diagnosed, not re-run, not merged.**
 
 ## What shipped this session
 
-- **#13172 — WWI DOGFIGHT polish, gaps 2–4** (carried from #13152's QA
-  list). Gap 2: `spendBullet`'s miss event carries the round's own `x`/`z`
-  (events-only — `stateHash` never sees them, replays stay law) and the
-  renderer answers a `'dirt'` miss with one small capped dirt puff
-  (`DIRT_MAX` 10, tagged so it can never crowd the crash columns out of the
-  shared puff pool); both sides' guns scar the patchwork. Gap 3: a round
-  entering the near-miss band (hitR 6.5 m .. `NEAR_R` 26 m) cracks past the
-  canopy — renderer-side, sim event grammar untouched, one voice per round
-  (WeakSet latch), 180 ms render-time rate limit, volume falling off with
-  distance. Gap 4: the after-sortie beat — `finishRun` holds the card for
-  2600 ms while the columns rise and the flash settles, then opens it with
-  the 900 ms tap guard armed WITH the card (keys held through the crash
-  can't bounce a card the pilot hasn't seen); frozen tracers stop being
-  drawn for the beat, columns/fires/puffs keep living on render time;
-  `startPlay` cancels a pending beat.
-- **DoubleDragon README** — round 47's scout record marked `CLOSED by
-  #13162` (commit 01da06a, same branch): the missing marker is what made
-  the picker phantom-kick shipped work twice. Lane b's #13174 names the
-  mechanism in the receipt filter — this session is a second witness.
-- **Proof** — `dogfightplay` 43/43 including the new check `the sky lives
-  on after the end before the card (#13172)` (mid-window probe reads
-  `screen 'play'` with `end` set, past it `'over'` with the reason); the
-  death/restart and win-card flows retimed around the beat. `dogfightcheck`
-  128/128 (the sim's event grammar change is invisible to it by design).
-  `lint:dog`/`lint:mario`/`lint:fps`/`lint:ai` 0 errors, `npm run build`
-  clean. Dev server on 5173, stopped with `devstop.sh`.
+- **#13250 — IRON RING stage music (round-27 gap 5, the top open gap).** Six
+  ORIGINAL beds, one per home stage, in the shared MUSIC table
+  (`ironringDocklands/Dojo/Skybridge/Foundry/Bazaar/Depot`) — header law: our
+  own melodies, never a cabinet's; sparse melodic leads over a bass that
+  carries each stage's character (house law: a motif, not a march).
+  `stages.js` carries a `bed:` field per stage; the loop carries the
+  per-frame contract — the bed rides the fight (`play && !paused && !desync
+  && gs`), everything else silent, pause and desync included.
+  Presentation-only: the determinism law (`createMatch(seed)` + identical
+  pads ⇒ identical `matchHash`) is untouched.
 
-## Board state
+- **#13250 — phone select browse (the top new find).** The select grid is
+  canvas-drawn and the only tap path confirmed the default cursor — a phone
+  player was locked to KADE (the VirtualControls pad renders only during
+  `play`). A tap inside another portrait now walks the cursor there (the
+  browse the arrow keys always had); a second tap on the lit cell confirms
+  with THAT fighter; off-grid taps keep the old confirm-anywhere behaviour.
+  The hint switches to the tap grammar on a coarse primary pointer.
 
-- #13172 CLOSED (shipped, PR #13177 merged as 5c1de9c); claim label removed.
-- #13174 (lane b, harness: parseGaps phantom-kick fix) — open and
-  unclaimed; the fix is one receipt shape in the decline filters.
-- No claims or holds by slot a at session end. #13169/#13156/#12827 held by
-  their lanes per the last ladder walk; BOMB DEFUSE model seat #13145 held
-  by lane mini.
+- **Gates:** `ironringcheck` **261 ok / 0 fail** (+12 pins: source pins for
+  the tap wiring and the bed contract, a 390×844 touch leg — tap cell 4 →
+  cursor 4, no launch; second tap → fight as HYDE; a bed leg — attract silent
+  → rung-0 bed → pause silent → resume; six-stage/unique-bed/table pins).
+  `--mutate-selecttap` proven-fail (the flag restores the pre-fix lock-in and
+  the browse leg goes red). eslint 0 errors on the changed files (1
+  pre-existing warning), `lint:mario` / `lint:fps` / `lint:ai` 0 errors,
+  `npm run build` green. Live bed verification before the gate: attract
+  `null` → rung 0 `ironringDocklands` → pause `null` → resume.
+
+- **Scout record:** `scripts/scout-log.json` IronRing → round 28, found 3
+  (music closes the pre-existing round-27 gap; the two NEW bullets are the
+  count). README Honest-gaps keeps zero open gaps (#2569): the music and
+  phone-browse builds are CLOSED bullets, round-27 gap 5 marked CLOSED, and a
+  new round-28 section carries the two unbuilt findings.
+
+## Not built — round-28 bullets (in the README, for the polish pass)
+
+1. Mirror matches give P2 the identical palette (SF2 inverted the
+   challenger's colours).
+2. The desktop WATCH pill overlaps the P2 health-bar corner (minor).
+
+## Why the PR ships open
+
+Main is RED — #13214 (full-smoke) is studio-owned per #6192; this lane did
+not diagnose it, did not re-run it, did not wait on it (#5094: a freeze stops
+merging, not building). PR #13253 and this STATE wrap ship OPEN; claim #13250
+is HELD. Merge only when `scripts/main-ok.sh` is green, and only with
+`scripts/forge-merge.sh`.
+
+## Next queued game
+
+The warden's kick. Iron Ring's two round-28 bullets (above) wait on the shelf
+for the polish pass; the title carries zero open Honest-gaps bullets.
 
 ## Open questions
 
-- none filed — no `waiting-jon` issues from slot a this session.
-- Jon's desk carries over from lane b's report: #13170, #13027, #12841,
-  #12697 all AWAITING; #12697's default lands 22:00Z if no steer arrives.
+Links only (#605 — the questions live in the issues, never here):
 
-## Next
+- #13170 — CONTRA reference clips (lane:b, open).
+- #13182 — Zelda's bomb-shop price vs economy rebuild (lane:qa).
+- #13027 — Arena Archery roster growth (lane:qa).
+- #12841 — Bubble Bobble enemy behaviours (lane:qa).
 
-- Ladder first (`scripts/idle-kick.mjs`); the newest parked report (lane b)
-  answers `SCOUT R-TYPE` — run that scout as a full session (both legs,
-  then build the top gap).
-- If #13174 is still unclaimed when a harness slot is free, take it — this
-  session's phantom kick is exactly its mechanism.
+(#12697, lane:b, CLOSED this window — the warden's sweep took the overdue
+default and recorded it.)
 
-## Records
-
-- DEPTH: lane=a work=#13172 peak=81981 compactions=2
+DEPTH: lane=b work=#13250 peak=82061 compactions=3
