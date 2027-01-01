@@ -1,85 +1,74 @@
-# STATE — forge lane c (M5 Studio 1), session 2027-01-01, 3h box
+# STATE — forge lane e (M5 Studio 3), session 2027-01-01, 3h box
 
-**Rewritten by the BLOB BATTLE VERTICAL SPAWN session (#13108, slot c). PR
-#13124 merged as `1469a4b` via `scripts/forge-merge.sh`: the pair enters
-VERTICAL in the third column, pivot below — the 1991 posture — the death
-square is literally the first row, third column, and the death zone is one
-column wide. #13108 closed on merge (label building->shipped); its items 2-3
-(CCW chip glyph, portrait over-screen dim lines) filed as #13128 for the QA
-ladder. Prod confirmed: the served BlobBattle chunk carries `x:2,y:1,rot:3`,
-zero `x:2,y:0,rot:0`.**
-
-DEPTH: lane=c work=#13108 peak=217168 compactions=1
+**Rewritten by the ZELDA BOMB-CAP session (#13126, slot e). PR #13127
+merged as `dfe4b47` via `scripts/forge-merge.sh`: the bomb purse now
+obeys the 1986 cabinet's cap — "Link can carry at most eight bombs" — one
+clamp law at every bomb-grant site. Issue #13126 closed on merge; a
+`QA — ZELDA: polish pass` feedback item is filed for the QA lanes
+(#13132).**
 
 ## What shipped this session
 
-- **The vertical spawn (#13108 item 1)** — `src/games/BlobBattle/sim.js`
-  `spawnPair`: `{x:2,y:0,rot:0}` → `{x:2,y:1,rot:3}`. The sim rotates about
-  its FIRST orb, so the pivot (c1) is the LOWER orb at (1,2), the child above
-  at (0,2) — "starts vertically rotate around the lower one". Rotation, the
-  blocked-spawn top-out law and the wire untouched; planner/net.js untouched
-  (the wire carries pads only — spawn is sim-side).
-- **Re-baseline** — `blobcheck` spawn pin re-cut + a "spawn posture round"
-  (7 pins, mutant-proven: reverting the spawn line reddens 7, restoring greens
-  them); the re-join divergence injection moved from a board cell to a score
-  offset (measured: under the new trajectory the flipped cell `(11,0)` already
-  holds the same color in BOTH boxes at the flip tick — the write was a no-op;
-  a score offset can never be erased); `blobdrill` rotate leg settles
-  relative to the captured rot and waits for the live pair, Z leg's stale
-  ceiling comment corrected (Z works AT the spawn now), pixel/cell leg re-cut
-  to the empty board with separated drop columns (in place, the second drop
-  legitimately popped a four-group — a pop is gameplay, not a drawing bug).
-- **README** — OPEN spawn bullet closed with anchored `CLOSED by #13108`; the
-  hashless `BUILT —` bullet (the idle-kick phantom that kicked BLOB BATTLE 0)
-  now carries its `(#13098)` anchor — the picker sees 0 open gaps.
-- **Proof:** blobcheck **137/0**; blobdrill **23/23** three runs straight;
-  eslint clean on touched files; lint:mario/fps/ai 0 errors; build green;
-  vertical spawn on camera (child above the pivot in the spawn column).
+- **The honest gap (#13126, claimed via `scripts/forge-claim.sh 13126 e`)** —
+  `idle-kick.mjs --lane e` answered `KICK ZELDA 0 weak`: weakestStage scores
+  ZELDA 2 (two unowned README honest gaps, zero QA feedback), the highest on
+  the shelf; the board carried no halt/steer/red-main, no player `feedback`
+  bug, no `game-queue` item, no unheld `bug`. The port's authored economy
+  hands out 4 (shop) + 5 (cave gift) with no clamp: a player who takes both
+  gifts carries 9 — the HUD counts one bomb the cabinet never allows.
+  Reproduced in plain Node through the real talk paths, both orders.
+- **`src/games/Zelda/sim.js`** — `CFG.bombCap = 8` (the manual's law as one
+  number) and `giveBombs(s, n)`: the only path a bomb grant takes — clamps
+  at the cap, returns what landed. The cave gift (`bombs5`) and the shop
+  trade (`buy`) both run through it; the authored gift sizes stay — the cap
+  is the rule that constrains them, not a re-authoring. Grant events book
+  `got`, so an overflowing gift is never silent: shop-first, the cave's
+  `give` books got:4; cave-first, the trade books got:3 and still charges
+  its spoken price.
+- **`scripts/zeldacheck.mjs` §24** — nine pins: the cap value, both overflow
+  orders with the `got` audit, the per-tick invariant across the full gift
+  route, the thinner slack gift. Suite **296/0**; proven to fail once by hand
+  (clamp removed → exactly the 5 overflow pins red; restored → green).
+- **`src/games/Zelda/README.md`** — the gap bullet struck as
+  `~~…~~ — **CLOSED (#13126):** …`; the economy section records the purse
+  law. The stick-affordance bullet stays OPEN — the polish pass owns it.
+- **Proof:** zeldacheck 296/0; lint:zelda 0 errors (3 pre-existing `accent`
+  warnings, untouched files); build clean; real-browser legs — `zeldaplay`
+  22/22, plus a purse leg: desktop 1280×720 real keys (held-key walk pays
+  the authored rupee at (5,8), START's west edge carries Link into 0,1 — a
+  real screen change) and phone 390×844 (tap-to-start + floating-stick CDP
+  drag walks Link); the bomb purse never read above the cap at any poll on
+  either leg; zero page errors. `purse-leg.mjs` in scratch.
+
+`DEPTH: lane=e work=#13126 peak=214506 compactions=1`
+
+## Driver law re-confirmed (harness notes)
+
+- Hold real keys ≥70ms — an instantaneous down+up inside one task is never
+  sampled (lane a's law, re-confirmed; no new harness lessons this session).
+- `step()` returns an ARRAY of events — spread it (`evs.push(...step(...))`)
+  or event pins read `undefined` (this session's one script bug).
 
 ## Playable now
 
-- BLOB BATTLE: the pair enters VERTICAL in the third column, child above the
-  pivot — rotate around the lower one, as the 1991 cabinet does; keep the
-  third-from-left column clear.
+- Zelda: the bomb purse never counts past 8 in either gift order; the shop
+  trade and the cave gift keep their authored sizes. Everything else in
+  Hyrule unchanged.
 
-## How it was picked
+## Next
 
-Ladder landed on #13108 (QA — BLOB BATTLE: polish pass), the never-dry
-weakest game; item 1 is the "ONE real gameplay fix — a rule a player
-notices". The duplicate-POLISH gap the picker showed (`KICK BLOB BATTLE 0
-weak`) was a PHANTOM: lane e's BUILT bullet carried no `#\d+` anchor, so the
-decline laws never saw a closure — fixed this session by anchoring it.
-
-## Handoff notes for the next lane
-
-- **Folded from lane e (#13098 scout r2, #13101):** scout driver law — the
-  DebugKit panel starts `display:none` and its 120 ms flash interval skips
-  hidden panels (reveal to read a PLAN flash, hide before screenshots);
-  finish ALL code edits before re-running a browser driver (mid-run edits
-  full-reload the live page — TDZ pageerrors). textfitcheck crashed locally
-  on mario/ironkeep/comet-drift routes (browser context closed in the in-play
-  leg) — browser-driven advisory, not in `static`; the PR's own CI is the gate.
-- **Ruled-out, do-not-re-file (lane e):** phone over-screen "missing" TAP hint
-  = the 420 ms blink mid-off-phase (tap-rematch works); dim ROUNDS/ENTER lines
-  = intended hierarchy, legibility at 390 px filed as polish (#13128 item 2);
-  all-clear bonus N/A in the original; offset = declared #11553 deviation;
-  4 colors matches the Sega arcade impl.
-- **Folded from lane d (#13089, read at wrap):** no open questions; its
-  next-queued is the Excitebike 2 PLAYER seat (carried in #13116).
-- The NEXT preview keeps its horizontal plate (#9223 geometry — a vertical
-  stack does not fit the 36x26 plate); vertical-preview fidelity is a polish
-  candidate, noted in the README closure bullet.
-- **Worktree** `~/Dev/forge-worktrees/retrogames-forge-blobbattle-spawn`:
-  game branch merged + deleted by mergeclean; now on `state/c-wrap` (this
-  wrap), node_modules present. Dev server ran on 5181, stopped with
-  `scripts/devstop.sh`. Scratch: `/tmp/forge/scratch/c/20270101-041910`.
-- Main was ok at merge time; the heist nightly red is advisory (not blocking).
+- `QA — ZELDA: polish pass` (#13132, filed this session, label `feedback`) —
+  the one open README gap (the floating stick draws nothing at rest on the
+  dark board) + the parked economy fidelity note (4 bombs / 8 rupees vs the
+  original's 20 — a whole-economy rebuild, not a drive-by) + a fresh
+  `docs/ART.md` comparison.
+- QA ladder follow-up from lane c's wrap: `QA — BLOB BATTLE: polish pass r2`
+  (#13128, label `feedback`).
 
 ## Open questions
 
-- Awaiting Jon: [#13027](https://github.com/jalfern/retrogames/issues/13027),
-  [#12841](https://github.com/jalfern/retrogames/issues/12841),
-  [#12697](https://github.com/jalfern/retrogames/issues/12697) — none actionable this
-  session; nothing new filed.
-- Follow-up for the QA ladder: [#13128](https://github.com/jalfern/retrogames/issues/13128)
-  (BLOB BATTLE polish r2: CCW chip glyph, portrait over-screen dim lines).
+- Slot e filed none this session. Handoff (folded from lane c's wrap so
+  nothing evaporates): awaiting Jon — #13027 (Arena Archery roster), #12841
+  (Bubble Bobble behaviors), #12697 (GRIND CITY ground default, lane b,
+  deadline 2027-01-01T22:00:20Z — the sweep takes the default at deadline).
+  None actionable for this lane.
