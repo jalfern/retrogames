@@ -2758,6 +2758,40 @@ export function drawHullBackdrop (ctx, cam, tick) {
         }
         ctx.fillStyle = HC.plate
     }
+    // garrison silhouettes behind glass panels — the machine's populated interior
+    const garrisonX = -((cam * 0.45) % 128)
+    for (let x = garrisonX - 128; x < W + 128; x += 128) {
+        const px = Math.round(x)
+        // glass panel frame
+        ctx.fillStyle = HC.seam
+        ctx.fillRect(px + 8, 128, 48, 42)
+        // glass interior — dark void with faint cyan edge glow
+        ctx.fillStyle = HC.void
+        ctx.fillRect(px + 10, 130, 44, 38)
+        ctx.globalAlpha = 0.15 + 0.1 * pulse
+        ctx.fillStyle = HC.conduit
+        ctx.fillRect(px + 10, 130, 44, 1)
+        ctx.fillRect(px + 10, 167, 44, 1)
+        ctx.globalAlpha = 1
+        // garrison silhouettes — two standing figures, one kneeling
+        ctx.fillStyle = '#0a0408'
+        // left figure (standing)
+        ctx.fillRect(px + 16, 142, 6, 24)
+        ctx.fillRect(px + 17, 138, 4, 6)
+        // center figure (standing)
+        ctx.fillRect(px + 28, 140, 7, 26)
+        ctx.fillRect(px + 29, 135, 5, 7)
+        // right figure (kneeling)
+        ctx.fillRect(px + 40, 154, 8, 12)
+        ctx.fillRect(px + 41, 150, 6, 6)
+        // faint cyan rim light on the silhouettes (top-left per look law)
+        ctx.globalAlpha = 0.2 + 0.15 * pulse
+        ctx.fillStyle = HC.conduit
+        ctx.fillRect(px + 16, 142, 1, 24)
+        ctx.fillRect(px + 28, 140, 1, 26)
+        ctx.fillRect(px + 40, 154, 1, 12)
+        ctx.globalAlpha = 1
+    }
 }
 
 export function drawHullWorld (ctx, gs, tick) {
