@@ -107,28 +107,36 @@ export function decide(gs) {
     // racing the map edge, parallel bores a cell apart with the stone
     // between them never touched, dead-end runs that looked cheap only
     // because the BFS measures through the dug floor behind them. A
-    // foreman's tunnel reads as one intentional path, and three rules make
-    // it: the 0-1-BFS still says how far the front is (the honest stroke
-    // count — the proven runs win on it); once a bore exists it is
-    // EXTENDED, never paralleled — a front that touches no dug cell and no
-    // open dig job is a second bore, and is never posted; and a front must
-    // BEAT the bore's frontier (the closest cell the tunnel has opened or
-    // promised) — a front that does not is a dead-end wander, however
-    // cheap the dug floor makes it look. The seed front (no bore yet)
-    // starts at the honest shortest rock. Among equals the tunnel grazes
-    // the seams first — ore the eye can see and the pick can reach — then
-    // scan order decides, deterministic as everything here is.
+    // foreman's tunnel reads as one intentional path, and two rules make
+    // it: once a bore exists it is EXTENDED, never paralleled — a front
+    // that touches no dug cell and no open dig job is a second bore, and
+    // is never posted; and the 0-1-BFS stroke count IS the score — the
+    // tunnel always extends from the point nearest the beacon, which is
+    // what keeps it from wandering: a dead-end front is always strokes
+    // deeper than the advancing one, so it loses the score every time.
+    // The seed front (no bore yet) starts at the honest shortest rock.
+    // Among equals the tunnel grazes the seams first — ore the eye can see
+    // and the pick can reach — then scan order decides, deterministic as
+    // everything here is.
+    //
+    // A third rule used to guard the frontier too ("a front must BEAT the
+    // bore's frontier", #12907) — it was an anti-wander measure that was
+    // also a trap: the rock around ANY bore sits exactly one stroke deeper
+    // than the bore itself (the only way in is through the bore), so no
+    // cell could ever beat the frontier of a bore that was not already on
+    // the optimal wall, and a single hand-dug pocket froze the tunnel for
+    // the rest of the round (#13187: the colony foraged in place while the
+    // beacon stayed sealed). The stroke-count score above is the real
+    // anti-wander; the frontier rule only ever re-asserted it, badly.
     if (!gs.rally) {
         const digJobs = gs.jobs.filter((j) => j.kind === 'dig')
         if (digJobs.length < gs.dwarfCap - 1) {
             const dist = rockDist(gs, gs.cave.stairs)
-            // the bore's frontier: the closest cell it has opened (rock that
-            // is no longer rock) or promised (an open job). Infinity = no
-            // bore yet — the seed front is free to start anywhere.
-            let head = Infinity
             const isBore = (i) => gs.t0[i] === ROCK && gs.cave.t[i] !== ROCK
-            for (let i = 0; i < W * H; i++) if (isBore(i) && dist[i] < head) head = dist[i]
-            for (const j of digJobs) { const dj = dist[idx(j.x, j.y)]; if (dj < head) head = dj }
+            // a bore exists = some rock is no longer rock, or a dig job is
+            // open. No bore yet: the seed front is free to start anywhere.
+            let hasBore = digJobs.length > 0
+            for (let i = 0; i < W * H && !hasBore; i++) if (isBore(i)) hasBore = true
             const touchesBore = (x, y) => N4.some(([dx, dy]) => {
                 const nx = x + dx, ny = y + dy
                 if (nx < 0 || ny < 0 || nx >= W || ny >= H) return false
@@ -142,10 +150,7 @@ export function decide(gs) {
                 const x = i % W, y = (i - x) / W
                 if (!N4.some(([dx, dy]) => reach.has(idx(x + dx, y + dy)))) continue
                 if (digJobs.some((j) => j.x === x && j.y === y)) continue
-                if (head !== Infinity) {
-                    if (!touchesBore(x, y)) continue                 // extend the bore, never start a second
-                    if (dist[i] > head) continue                     // beat the frontier, never wander
-                }
+                if (hasBore && !touchesBore(x, y)) continue           // extend the bore, never start a second
                 const grazes = N4.some(([dx, dy]) => {               // a front beside ore is grazed first
                     const nx = x + dx, ny = y + dy
                     return nx >= 0 && ny >= 0 && nx < W && ny < H && gs.cave.ore[idx(nx, ny)] > 0
