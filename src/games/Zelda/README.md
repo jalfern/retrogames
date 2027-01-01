@@ -59,7 +59,8 @@ files, each doing one job:
 - `CAVE_BOMBS` gift: 5 bombs (4 in slack).
 - Pots drop `rupee5` / `heart` / `rupee1` per `POT_LOOT`; enemy drops follow
   the fixed ledger tables — the D1 moblin carries the key to its west door
-  (#11282). The key is purse (`s.keys`), not a HUD row: the 1986 cabinet
+  (#11282), the stalfos pays the cabinet table's modal row, 5 rupees (#13113).
+  The key is purse (`s.keys`), not a HUD row: the 1986 cabinet
   shows no key counter either; the drop, the pickup chime and the keyhole
   door carry the loop.
 - The planner's proven route earns exactly the 8 rupees it needs before the
@@ -397,7 +398,7 @@ Five player-visible gaps; three were built the same session.
   one law — `spawnLoot`, called by both entry paths, so fresh and re-entered
   agree — and zeldacheck §22 pins the fresh lawn, both rupees, the pickup
   booking and the wake-parity.
-- **A slain Stalfos pays nothing.** The 1986 cabinet's Stalfos drops from a
+- ~~**A slain Stalfos pays nothing.** The 1986 cabinet's Stalfos drops from a
   fixed ten-slot table — 5 rupees most often, then a rupee, a heart, a clock
   (59% of kills); the port's idiom is one fixed drop per enemy ("every kill
   drops exactly what the NES ledger says it drops"). `killEnemy` has no
@@ -405,7 +406,12 @@ Five player-visible gaps; three were built the same session.
   rupees". D1's two stalfos are the only stalfos in the port, and slaying
   them yields nothing. Parked: the drop is a balance choice on a ledger the
   harness pins, not a missing rule — which row of the chart the fixed table
-  wears (5 rupees matches the C group) wants one hand.
+  wears (5 rupees matches the C group) wants one hand.~~ — **CLOSED (#13113):**
+  the C group is now a row — `killEnemy` gives the stalfos `{ kind: 'rupee',
+  worth: 5 }` where it fell, the cabinet table's modal drop and the row the
+  #11282 comment always claimed. zeldacheck §23 scripts the slay (one magical
+  -blade arc kills the 2-hp stalfos) and pins the 5-rupee drop at the death
+  tile, the kill ledger, and the +5 pickup event.
 - **Bomb carry tops out at 9 where the cabinet caps at 8.** The manual:
   "Link can carry at most eight bombs." The port's authored economy hands
   out 4 (shop) + 5 (CAVE_BOMBS) with no clamp, so a player who takes both
