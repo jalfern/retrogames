@@ -28,6 +28,11 @@ Nothing is borrowed from another title's art.
    same DAS to the same held pad stream), soft drop every 2f, hard drop slams +
    locks (this battler has it; the 1991 original did not — the issue asked for a
    Tetris-battle hybrid too).
+   Rotation runs BOTH ways (#13098 scout r2): `tryRotateCCW` is rot − 1 about
+   the same pivot, blocked by the same `fits()` wall; the pad's `ccw` edge fires
+   once per press (the rot law) and both edges on one frame run CW-then-CCW in a
+   fixed order; the wire's reserved `u` bit carries it and a legacy six-bit pad
+   decodes to no turn, so old wires keep stepping.
   Attack rows = `chain - 1 + Σ(floor(size/4) - 1)` per cascade, delivered at
   cascade end; holes are rolled from the shared seeded RNG at delivery time so
   both online boxes generate identical garbage. Offset (#11553): garbage
@@ -98,8 +103,13 @@ Nothing is borrowed from another title's art.
 
 ## Controls
 
-P1/arrows: ← → slide · ↓ soft drop · ↑/X/SPACE/A rotate · B/C hard drop.
-P2 (local 2P): A/D slide · S soft · W rotate · F hard drop.
+P1/arrows: ← → slide · ↓ soft drop · ↑/X/SPACE/A rotate clockwise · **Z rotate
+anticlockwise** · B/C hard drop.
+P2 (local 2P): A/D slide · S soft · W rotate clockwise · **Q rotate
+anticlockwise** · F hard drop.
+Phone: the pad carries the turn both ways — A ROTATE (clockwise), the CCW chip
+beside it (anticlockwise, #13098 scout r2), B DROP; the full pad's △ face rides
+CCW.
 CPU tier (solo, from the title): on the attract screen `←` / `→` cycle the
 rung (EASY → NORMAL → HARD, wrapping) and tapping the on-screen CPU chip
 cycles it too — thumb-reachable (#4971). Any other key or tap starts at the
@@ -120,7 +130,7 @@ route; `scripts/lib/watchbudget.mjs`, pinned by `npm run watchbudgetcheck`).
 ## Verify
 
 ```
-npm run blobcheck    # Node gate (static tier): 105 assertions — boot, group/chain
+npm run blobcheck    # Node gate (static tier): 130 assertions — boot, group/chain
                       # rules, counters, garbage landing, rounds, determinism
                       # (seed+pads replay hash-equal), the #863 theater block
                       # (next-pair preview legality, draw-at-lock swap, per-seed
@@ -153,10 +163,12 @@ npm run blobcheck    # Node gate (static tier): 105 assertions — boot, group/c
                       # assertions (verified); mutant stepping `dir < 0` by a full
                       # lap in cycleTier reddens the ←-wrap gate (verified);
                       # mutant skipping the chip scan reddens five chip
-                      # assertions (verified by hand).
+                      # assertions (verified by hand); mutant making
+                      # `tryRotateCCW` a copy of CW reddens five of the
+                      # both-ways-round assertions (verified by hand, #13098).
 npm run blobdrill    # advisory Chrome drill: real keys/taps, attract, rotate,
-                      # slide, hard drop, drawn-pixels==board, defeat, rematch,
-                      # pause, phone tap, zero page errors.
+                      # Z anticlockwise turn, slide, hard drop, drawn-pixels==
+                      # board, defeat, rematch, pause, phone tap, zero page errors.
 npm run blobnet      # advisory two-Chrome online drill over the local relay
                       # twin (netdrill pattern): the 3-2-1 countdown runs on
                       # BOTH boxes before the board moves (and again after a
@@ -214,6 +226,47 @@ red, restoring turned them green. Found: 3. Measured: 105/105.
   stacked on one column and the title/NEXT/VS/score bands up top, clear of the
   page chrome; the landscape 368x240 posture is byte-identical. QA verified
   390x844 touch and the landscape regression; production confirmed.
+
+Scout round 2 (SCOUT BLOB BATTLE round 2, #13098, slot e, 2027-01-01): played
+as a player on two live legs again and held the frame against the 1991
+cabinet's rule book — Puyo Nexus "Basic rules" and "Puyo Puyo (rule)" (read
+this session) plus MobyGames' arcade entry ("rotated in either direction").
+Desktop (1280x720, real keys): 16 s attract dwell over the living demo (tick
+span 840, hash moved at every sample), then a full match driven by the DEV
+planner — 43 planned pairs, one real 2 CHAIN landed on camera, garbage rows
+seen landing and standing diggable under the chip rule (#11522), zero
+pageerrors. Phone (390x844, trusted CDP touch): tap-to-start, d-pad holds and
+A/B taps, 44 planned pairs, fifteen garbage frames seen, zero pageerrors. What
+a player feels this round:
+
+- **BUILT — the cabinet turns BOTH ways.** The rule book is explicit: "You can
+  also rotate the group clockwise OR anticlockwise by pressing an action
+  button"; the arcade's own description says "rotated in either direction".
+  The sim had only CW (`tryRotate`), so every anticlockwise turn cost three
+  taps — a Puyo-literate player feels it in the first five seconds. Shipped:
+  `tryRotateCCW` (rot − 1 about the same pivot, blocked by the same `fits()`
+  wall, so the original's wedge rule falls out), the pad's `ccw` edge (one
+  turn per press — the rot law; both edges on one frame run CW-then-CCW in a
+  fixed order, net zero when both fit), Z (P1) / Q (P2 local) / the phone CCW
+  chip beside the actzone / the full pad's △ face, the wire's reserved `u` bit
+  (a legacy six-bit pad decodes to no turn — old wires keep stepping), and a
+  `rotccw` note a step lower than CW's. Ten new blobcheck pins in a
+  "both ways round" block, 130/0; a CW-copy mutant reddens five, restoring
+  greens them; blobdrill grew a real-key Z leg (passes in Chrome: rot 0 -> 3).
+- **OPEN — the pair spawns lying down.** The original's I-block "starts
+  vertically rotate around the lower one" and the death square is "the first
+  row, third column" (the series' strategy note: keep the third-from-left
+  column clear). Our pair spawns horizontal across columns 2-3, so the death
+  zone is two columns wide and every opening reads sideways to a veteran. One
+  source (code198x) says the pair is "joined at the side" — Puyo Nexus is the
+  canonical rule book, but changing the spawn posture re-tunes every opening,
+  the death column and all recorded pads: it deserves its own session with a
+  full re-baseline, not a scout-session patch. Filed, not built here.
+
+Ruled out by code inspection, not filed: the phone over screen's "missing"
+bright TAP / ANY KEY rematch hint was the 420 ms blink caught mid-off-phase
+(tap-rematch works), and the dim ROUNDS / ENTER lines are the intended
+hierarchy — bright headline, bright blinking action, dim secondary.
 
 ## Known gaps (filed for QA polish)
 
