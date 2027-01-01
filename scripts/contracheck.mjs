@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
 import { makeGame, step, autopilot, stateHash, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, hangarBayRead, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS } from '../src/games/Contra/sim.js'
 import { parseCall, intentKey } from '../src/games/Contra/voicecalls.js'
-import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle, outNotice } from '../src/games/Contra/art.js'
+import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle, outNotice, drawVine } from '../src/games/Contra/art.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 import { startRelaySim } from './lib/relaysim.mjs'
 
@@ -5112,6 +5112,25 @@ r.check('#2894 the heat holds — capped loops 4 and 9 still clear 12/12 — the
     }
 }
 
+{
+    // #13065 scout r2: the braid is continuous and the glint paints. The old
+    // strand was 2px dots on a ~3px pitch (weave rects ~len/3); one weave
+    // pixel per 1px step over an 80px vine is ≥70 — the pin goes red on the
+    // dotted trace and green on the braid. The glint leg fails if the tip
+    // affordance is ever dropped from the draw call.
+    const rects = []
+    const ctx = { fillStyle: '', fillRect: (x, y, w, h) => rects.push({ x, y, w, h, f: ctx.fillStyle }) }
+    drawVine(ctx, { x: 100, y: 40, len: 80, ph: 0 }, 0.5, null, false)
+    const plain = rects.length
+    const weave = rects.filter((q) => q.f === '#4a7a36' || q.f === '#66a349').length
+    r.check('#13065 the vine braid is continuous — one weave pixel per step, the dotted trace is gone',
+        weave >= 70, `weave=${weave} of ${plain} rects`)
+    rects.length = 0
+    drawVine(ctx, { x: 100, y: 40, len: 80, ph: 0 }, 0.5, null, true)
+    r.check('#13065 the tip glint paints — the grab-box affordance adds pixels at the knot',
+        rects.length > plain, `glint=${rects.length} plain=${plain}`)
+}
+
 await requireDevServer(`${BASE}/contra`)
 const browser = await launch()
 {
@@ -5503,6 +5522,9 @@ const browser = await launch()
     }
     r.check('#2885 live reach: hold jump at the swinging tip and the hero hangs (probe rider truth)',
         grabProbe && grabProbe.vine.p >= 0, JSON.stringify(grabProbe && grabProbe.vine))
+    // #13065: the rider IS inside the sim's grab box (x on the tip, chest line
+    // within vineGrabVH) and airborne — the glint law must read it.
+    const glintRide = (await page.evaluate(() => window.__contraTest.probe())).vine.glint
     await page.keyboard.up('Space')
     await page.waitForTimeout(80)
     const preRide = (await page.evaluate(() => window.__contraTest.probe())).vine.p
@@ -5528,6 +5550,11 @@ const browser = await launch()
     }
     r.check('#2885 live canyon paints vines — green strand pixels over the bare-canyon baseline',
         withVines - bare >= 12, `with=${withVines} bare=${bare}`)
+    // #13065: the glint mirrors the grab law both ways — the rider on the rope
+    // reads it; a canyon with no vines reads none (some() over an empty list).
+    const glintBare = (await page.evaluate(() => window.__contraTest.probe())).vine.glint
+    r.check('#13065 the tip glint mirrors the grab law — rider on the rope reads it, vines gone reads none',
+        glintRide === true && glintBare === false, `ride=${glintRide} bare=${glintBare}`)
     // the scripted finale through the real loop: run to the firing band, put
     // rounds into the open core, and watch the script-length countdown clear.
     await ensurePlay()

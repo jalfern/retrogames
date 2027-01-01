@@ -561,6 +561,36 @@ page errors.
 
 ## Honest gaps
 
+- **CLOSED by #13065**: scout round 2 (slot d, SQUADSCOUT contra) played the
+  falls as a player — desktop real keys and phone trusted touch — and the
+  section's grab verb had no readable object: `drawVine` painted the strand as
+  2px dots on a ~3px pitch in dark greens, so on the slate gorge wall the one
+  thing the falls' core law ("VINES SWING OVER THE FALLS — HOLD JUMP TO GRAB
+  ONE") depends on read as a faint dotted trace — the least legible pixel run
+  in the game, caught in three independent frames (attract, a death burst, a
+  FIREBAR leg). Now the braid is continuous — one weave pixel per 1px step,
+  the two-tone checker IS the weave, a lit rim on the top-left face per the
+  look law's light — with leaf pairs at three stations, and the leaf-knot tip
+  carries a **glint**: a bright cross + halo pixels while an airborne seat is
+  inside the sim's own `vineGrabHW`/`vineGrabVH` box. The affordance rides the
+  object itself and mirrors the grab law verbatim — a draw-only read of the
+  same box; the sim, the grab and the hash never see a pixel. Pinned by
+  contracheck's node leg (braid continuity: ≥70 weave pixels, red on the
+  dotted trace) and the browser legs (the glint on the rider, none with the
+  vines gone). Shots before/after in `docs/shots/issue-13065/`.
+
+- **OPEN — scout r2 (#13065): the jungle's fight line is one flat deck.** The
+  cabinet's stage-1 jungle stacks the fight: rock shelves at two or three
+  heights carry soldiers, prone gunners and turret nests above and below the
+  run line (reference clip `jungle-run-8way-fire`), so the 8-way aim and the
+  hop have upper ground to use from the first minute. Stage 1 here runs
+  everything on a single ground deck with sparse floating walkways — the
+  verticality exists (`PLATFORMS`) but nothing stands on it and no enemy ever
+  occupies the high ground. Scoped for the next squad pass: shelf geometry +
+  soldier/turret posts on it, re-proven against the 12-seed autopilot sweep.
+  Not the top gap this round — one ship per session, and the vine was the
+  gap a player's eye hit first.
+
 - **CLOSED by #12015**: the eliminated seat finally speaks. Scout round 1
   (slot e) played desktop and phone and caught it live: when the shared pool
   ran dry the hero just stopped answering — no banner, no HUD mark, no sound —
