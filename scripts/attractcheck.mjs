@@ -356,14 +356,15 @@ const REACT_TITLES = [
         // #4808: veil lifted 55 → 40 so the sunlit meadow reads through the
         // attract (bomb-defuse #4518 pattern); pin the pin so the file-first
         // anchor is the veil, not the HUD timer track (bg-black/45).
-        // #10468 (#10427 item 5): the veil is a tinted vertical gradient now —
-        // the flat black/40 turned the declared pastel sky into murky
-        // grey-brown on the first paint. The pin re-grounds onto the new veil
-        // (the block still carries the bg-black/45 HUD track, so the pin keeps
-        // its file-first-anchor job) and the pinned-gradient audit accepts a
-        // tinted stop — the unpinned path stays pure-black ≥ 0.40.
-        dimFrom: 'linear-gradient(180deg, rgba(8,12,22,0.34) 0%, rgba(8,12,22,0.10) 30%, rgba(8,12,22,0.16) 55%, rgba(8,12,22,0.32) 100%)',
-        dimZero: 'linear-gradient(180deg, rgba(8,12,22,0) 0%, rgba(8,12,22,0) 30%, rgba(8,12,22,0) 55%, rgba(8,12,22,0) 100%)',
+        // #10468 (#10427 item 5): the flat black/40 veil turned the declared
+        // pastel sky into murky grey-brown, so the tint moved to a vertical
+        // gradient. #13121 pulled that whole-frame band entirely — the tint is
+        // now only a soft radial pool behind the copy stack, and the layer
+        // that still dims behind the text is the #10478 masked bg-black/40
+        // band (opaque across the 26-74% band where the copy sits). The pin
+        // re-grounds there: the 40 floor holds where the text is, and the sky
+        // above and below stays declared.
+        dimFrom: 'absolute inset-0 bg-black/40',
         wrap: `    'WIND DRIFTS YOUR HOVER',\n`,
         leak: `    'BANK AT THE HIVE BEFORE SUNSET',\n`,
     },
