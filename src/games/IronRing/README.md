@@ -118,6 +118,10 @@ trick), camera tracks the midpoint and zooms with the spacing.
 - `npm run ironringcheck -- --mutate-crush` — proven-fail for #1761 item 5:
   killing the gauge drain (`def.guard - raw` → no-op) must stop the crush from
   ever landing (the empty-gauge gate goes red).
+- `node scripts/ironringcheck.mjs --mutate-selecttap` — proven-fail for
+  #13250: the flag restores the pre-fix lock-in (any tap confirms the default
+  cursor), so the phone select-browse leg must go red (the first tap on cell 4
+  launches as KADE).
 - `CONTRACT_ONLY=iron-ring npm run contractcheck` — the #377 driving contract.
 - `npm run ironringnet` — live netplay race proof (#2478): two headless Chromes
   over the local relay twin (needs `npm run dev`, DEV_PORT; IRONRING_URL to point
@@ -130,6 +134,26 @@ trick), camera tracks the midpoint and zooms with the spacing.
 
 ## Honest gaps (polish-pass candidates)
 
+- **CLOSED by #13250 (scout round 28, slot b)** the phone could not browse the
+  roster — the select grid is canvas-drawn and the only tap path confirmed the
+  default cursor, so a phone player was locked to KADE (the VirtualControls pad
+  only renders during `play`). A tap inside another portrait now walks the
+  cursor there (the browse the arrow keys always had), a second tap on the lit
+  cell confirms with THAT fighter, and an off-grid tap keeps the old
+  confirm-anywhere behaviour; the hint switches to the tap grammar on a coarse
+  primary pointer. Gates: `ironringcheck` source pins + a 390×844 touch leg
+  (tap cell 4 → cursor 4, no launch; second tap → fight as HYDE), with
+  `--mutate-selecttap` proving the pre-fix lock-in bites.
+- **CLOSED by #13250 (scout round 28, slot b)** stage music (round-27 gap 5) —
+  six ORIGINAL beds, one per home stage, in the shared MUSIC table (header law:
+  our own melodies, never a cabinet's; the fighting-game law holds — a motif,
+  not a march, resting more than it plays, over a bass that carries the
+  stage's character). The loop carries a per-frame contract: the bed rides the
+  fight (`startMusic` is idempotent per track), and every other screen — pause
+  and desync included — is silent. Determinism untouched: audio is
+  presentation-only, scheduled outside the sim. Gates: `ironringcheck`
+  six-stage/unique-bed/table pins + a leg (attract silent → rung-0 bed → pause
+  silent → resume).
 - **CLOSED by #11721 (scout round 27, slot e)** phone LANDSCAPE hid the two
   load-bearing labels: the pad's mode pill ("PAD · D-PAD") sat exactly on the
   round-timer plate at top centre and the collapsed ARCADE/PAUSE chip band sat
@@ -256,7 +280,9 @@ gaps 1 (PERFECT callout) and 3 (motion window) in the same pass.
    and wall palettes, distinct midground signatures, and the rung→stage
    mapping line in the cabinet src.
 5. **No stage music.** Synthesized SFX only (hits, bells, jingles) — the
-   original's stage themes carry half the identity.
+   original's stage themes carry half the identity. CLOSED by #13250 (scout
+   round 28, slot b): six original stage beds + the per-frame loop contract
+   (see the Honest-gaps bullet above).
 6. **The ladder ends on a single champion card** (title + one matchup
    quote); no per-fighter ending sequence. CLOSED by #11731 (polish pass,
    gpu3090): every fighter carries an `ending` — three original beats in its
@@ -267,3 +293,32 @@ gaps 1 (PERFECT callout) and 3 (motion window) in the same pass.
    Gates: `ironringcheck` pure pins (three non-empty unique beats per roster
    slot, unknown-id safety) + a browser leg that wins the ladder, watches the
    beat advance on its clock, skips with a key and exits to attract.
+
+## Scout findings — round 28 (#13250, open)
+
+Found playing IRON RING as a player — desktop 1280×720 on real keys (attract →
+coin → select → a real-key round 1 lost to the CPU, the tiers organic → forced
+ladder wins → champion screen + the three ending beats → attract; the continue
+leg: CONTINUE? with the countdown ticking 580→521, expiry → attract, and
+credits at 0 skipping straight to attract), plus phone 390×844 on trusted
+touch (tap coin → select → tap confirm → fight on the VirtualControls pad —
+11 of 14 taps changed state); slot b, 2027-01-01. Two gaps were built and
+gated in the same session (see the Honest-gaps bullets above): the stage
+music (round-27 gap 5, the top open gap) and the phone select browse (the top
+new find). The rest live here, deliberately NOT as "Honest gaps" bullets —
+this README's ladder contract is zero open gaps in that section (#2569) — so
+they wait for the polish pass:
+
+1. **Mirror matches give P2 the identical palette.** VEXA vs VEXA renders both
+   fighters in the same teal; SF2 inverted the challenger's colours so a mirror
+   reads as two fighters. Touches local 2P and any net mirror pick.
+2. **The desktop WATCH pill overlaps the P2 health-bar corner.** Readability,
+   minor: the pill's rect sits over the bar's end cap — the fill still reads,
+   but the corner ink collides.
+
+Ruled out by play, not filed: the CPU tiers (the real-key round-1 loss is
+organic play, not a bug), the continue countdown + expiry + credits-0 skip
+(faithful arcade behaviour, pinned by ironringcheck's mutate-continue gate),
+the phone fight pad (every control works at finger speed), the champion +
+ending flow, and the attract demo. An empty `watchSfx` is watch-mode-only
+evidence, not a gap. First slot-b round for this title.

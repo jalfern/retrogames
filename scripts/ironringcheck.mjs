@@ -1053,6 +1053,36 @@ console.log('part A2: online select gate (netselect.js)')
         ok(bad.ok === false && bad.err === 'type', 'relay still refuses unknown wire types (allowlist stays an allowlist)')
     }
 
+    // ---- #13250 scout round 28: the phone select is browsable by tap -------
+    // The grid is canvas-drawn; before this the only pointer path was "confirm
+    // the default cursor", so a phone player was locked to KADE. The cabinet
+    // source must carry the hit-test browse branch AND the coarse-pointer hint
+    // (the browser leg below proves the behaviour; these pin the wiring).
+    {
+        const g = await import('node:fs').then((fs) => fs.readFileSync(path.join(HERE, '../src/games/IronRing/index.jsx'), 'utf8'))
+        ok(g.includes('if (hit >= 0 && hit !== cursor && !window.__IRONRING_NOSELECTTAP__) { cursor = hit;'),
+            'a tap on another portrait walks the cursor there — the phone select browse (#13250)')
+        ok(g.includes("(pointer: coarse)"),
+            'the select hint switches to the tap grammar on a coarse primary pointer (#13250)')
+        ok(g.includes('TAP A PORTRAIT · TAP IT AGAIN TO FIGHT'),
+            'the coarse-pointer hint names the browse-then-confirm grammar (#13250)')
+    }
+
+    // ---- #13250 scout round 28 (round-27 gap 5): every rung carries a bed --
+    // Six home stages, six ORIGINAL beds in the shared MUSIC table, and the
+    // loop's per-frame contract: the bed rides the fight, everything else —
+    // pause and desync included — is silent.
+    {
+        const st = await import('node:fs').then((fs) => fs.readFileSync(path.join(HERE, '../src/games/IronRing/stages.js'), 'utf8'))
+        const ac = await import('node:fs').then((fs) => fs.readFileSync(path.join(HERE, '../src/utils/AudioController.js'), 'utf8'))
+        const beds = [...st.matchAll(/bed: '(\w+)'/g)].map((m) => m[1])
+        ok(beds.length === 6 && new Set(beds).size === 6, `six stages, six unique beds (${beds.join(', ')})`)
+        ok(beds.every((b) => ac.includes(`${b}: {`)), 'every stage bed exists in the shared MUSIC table')
+        const g2 = await import('node:fs').then((fs) => fs.readFileSync(path.join(HERE, '../src/games/IronRing/index.jsx'), 'utf8'))
+        ok(g2.includes("const bed = scr === 'play' && !pausedRef.current && !desyncRef.current && gs ? stage.bed : null"),
+            'the loop carries the per-frame bed contract — play only, pause/desync silent (#13250)')
+    }
+
     if (MUT) {
         // Mutant: restore the pre-#1761 behavior — commit launches immediately,
         // so a guest pick still in flight is dropped for a seeded placeholder.
@@ -1180,6 +1210,40 @@ if (MUTCONT) {
         `mutant: loss never reaches the continue screen (screen ${ms.screen}) — the gate would catch its removal`)
     await mb.close()
     console.log(`ironringcheck (mutate-continue): ${pass} ok, ${fail} fail`)
+    process.exit(fail ? 1 : 0)
+}
+
+// ---- mutate-selecttap: prove the phone select-browse gate can fail ---------------
+// (the flag restores the pre-#13250 behaviour — ANY tap confirms the DEFAULT
+// cursor — so the Part B "a tap on another portrait BROWSES" assertion must go
+// RED on this: the first tap on cell 4 launches the match as kade.)
+if (process.argv.includes('--mutate-selecttap')) {
+    console.log('mutate-selecttap: proving the select-browse gate bites')
+    await requireDevServer(URL)
+    const mb = await launch()
+    const mp = await mb.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true })
+    await mp.addInitScript(() => { window.__IRONRING_NOSELECTTAP__ = true })
+    await mp.goto(URL, { waitUntil: 'networkidle' })
+    await mp.waitForFunction(() => window.__ironRingTest, null, { timeout: 15000 })
+    await mp.touchscreen.tap(195, 700)
+    await mp.waitForFunction(() => window.__ironRingTest.state && window.__ironRingTest.state.screen === 'select', null, { timeout: 15000 })
+    const mc = await mp.evaluate(() => {
+        const hud = document.querySelector('canvas[data-ironring-hud]')
+        const r = hud.getBoundingClientRect()
+        const W = hud.width, H = hud.height
+        const cw = Math.min(W * 0.26, H * 0.42), ch = cw * 0.74
+        const col = 4 % 3, row = Math.floor(4 / 3)
+        const x = W / 2 - cw * 1.55 + col * (cw * 1.05) + cw * 0.5
+        const y = H * 0.235 + row * (ch * 1.08) + ch * 0.5
+        return { x: r.x + x * (r.width / W), y: r.y + y * (r.height / H) }
+    })
+    await mp.touchscreen.tap(mc.x, mc.y)
+    await mp.waitForTimeout(400)
+    const ms = await mp.evaluate(() => window.__ironRingTest.state)
+    ok(ms.screen === 'play' && ms.p1 === 'kade' && ms.cursor !== 4,
+        `mutant: the first tap launches with the DEFAULT fighter — browse is gone (screen ${ms.screen}, p1 ${ms.p1}, cursor ${ms.cursor}) — the gate would catch its removal`)
+    await mb.close()
+    console.log(`ironringcheck (mutate-selecttap): ${pass} ok, ${fail} fail`)
     process.exit(fail ? 1 : 0)
 }
 
@@ -1541,6 +1605,72 @@ if (!MUT) {
         ok(px.newGuard > 40, `the guard steel draws at the lifted seat (${px.newGuard} white px)`)
         ok(px.oldGuard === 0, `the old under-the-pad seat draws nothing now (${px.oldGuard} white px)`)
         await ppage.close()
+    }
+
+    // ---- #13250 scout round 28: the phone select browses by tap -------------
+    // Pre-fix the only tap path on select was "confirm the default cursor", so
+    // a phone player was locked to KADE. A tap inside another portrait must
+    // BROWSE (cursor moves, no fight); a second tap on the lit cell confirms
+    // with THAT fighter; the can-fail proof is the --mutate-selecttap run
+    // (flag on: the first tap launches with the default, exactly the bug).
+    {
+        const spage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true })
+        spage.on('pageerror', (err) => { if (!deviceNoise(err)) errors.push(String(err)) })
+        spage.on('console', (msg) => { if (msg.type() === 'error' && !relayNoise(msg.text(), msg.location()) && !deviceNoise(msg.text())) errors.push(msg.text()) })
+        await spage.goto(URL, { waitUntil: 'networkidle' })
+        await spage.waitForFunction(() => window.__ironRingTest, null, { timeout: 15000 })
+        await spage.touchscreen.tap(195, 700) // coin anywhere -> select
+        await spage.waitForFunction(() => window.__ironRingTest.state && window.__ironRingTest.state.screen === 'select', null, { timeout: 15000 })
+        // the cell centre in page coords, from the SAME geometry drawHud draws
+        const cell = (i) => spage.evaluate((i) => {
+            const hud = document.querySelector('canvas[data-ironring-hud]')
+            const r = hud.getBoundingClientRect()
+            const W = hud.width, H = hud.height
+            const cw = Math.min(W * 0.26, H * 0.42), ch = cw * 0.74
+            const col = i % 3, row = Math.floor(i / 3)
+            const x = W / 2 - cw * 1.55 + col * (cw * 1.05) + cw * 0.5
+            const y = H * 0.235 + row * (ch * 1.08) + ch * 0.5
+            return { x: r.x + x * (r.width / W), y: r.y + y * (r.height / H) }
+        }, i)
+        let sst = await spage.evaluate(() => window.__ironRingTest.state)
+        ok(sst.screen === 'select' && sst.cursor === 0, `select opens on the default cursor (screen ${sst.screen}, cursor ${sst.cursor})`)
+        const c4 = await cell(4)
+        await spage.touchscreen.tap(c4.x, c4.y)
+        await spage.waitForTimeout(200)
+        sst = await spage.evaluate(() => window.__ironRingTest.state)
+        ok(sst.screen === 'select' && sst.cursor === 4,
+            `a tap on another portrait BROWSES, it does not launch (screen ${sst.screen}, cursor ${sst.cursor} — want select/4)`)
+        await spage.touchscreen.tap(c4.x, c4.y)
+        await spage.waitForFunction(() => window.__ironRingTest.state && window.__ironRingTest.state.screen === 'play', null, { timeout: 15000 })
+        sst = await spage.evaluate(() => window.__ironRingTest.state)
+        ok(sst.p1 === 'hyde', `the second tap confirms the BROWSED fighter, not the default (p1 ${sst.p1} — want hyde)`)
+        await spage.close()
+    }
+
+    // ---- #13250 scout round 28 (round-27 gap 5): the stage bed lives --------
+    // Attract silent; the fight carries its rung's own bed; pause silences it
+    // and resume brings it back. The contract is per-frame in the loop, so
+    // this is the same surface every screen change rides.
+    {
+        const mpage = await browser.newPage({ viewport: { width: 1024, height: 640 } })
+        mpage.on('pageerror', (err) => { if (!deviceNoise(err)) errors.push(String(err)) })
+        mpage.on('console', (msg) => { if (msg.type() === 'error' && !relayNoise(msg.text(), msg.location()) && !deviceNoise(msg.text())) errors.push(msg.text()) })
+        await mpage.goto(URL, { waitUntil: 'networkidle' })
+        await mpage.waitForFunction(() => window.__ironRingTest, null, { timeout: 15000 })
+        let mst = await mpage.evaluate(() => window.__ironRingTest.state)
+        ok(mst && mst.bed === null, `attract is silent (bed ${mst && mst.bed})`)
+        await mpage.evaluate(() => window.__ironRingTest.start())
+        await mpage.waitForFunction(() => window.__ironRingTest.state && window.__ironRingTest.state.phase === 'fight', null, { timeout: 15000 })
+        await mpage.waitForTimeout(400)
+        mst = await mpage.evaluate(() => window.__ironRingTest.state)
+        ok(mst.bed === 'ironringDocklands', `the first rung carries its own bed (${mst.bed})`)
+        await mpage.keyboard.press('Escape')
+        await mpage.waitForTimeout(250)
+        mst = await mpage.evaluate(() => window.__ironRingTest.state)
+        ok(mst.bed === null, `pause silences the bed (${mst.bed})`)
+        await mpage.keyboard.press('Escape')
+        await mpage.waitForFunction(() => window.__ironRingTest.state && window.__ironRingTest.state.bed === 'ironringDocklands', null, { timeout: 15000 })
+        await mpage.close()
     }
 
     ok(errors.length === 0, `zero page errors (${errors.slice(0, 2).join(' | ') || 'clean'})`)
