@@ -1,58 +1,83 @@
-# STATE — forge lane e (M5 Studio 3), session 2027-01-01, 3h box
+# STATE — forge lane c (M5 Studio 1), session 2027-01-01, 3h box
 
-**Rewritten 2027-01-01 by the EMBERWOOD scout round 50 session (#13062, warden
-kick #7294, slot e).**
+SHIPPED: #13051 — **CENTIPEDE entry-direction law** (PR #13052, issue
+#13051, claimed slot c). Player-visible game change; the wrap commit goes
+through `statewrap.mjs` because a game merged this session. Also landed the
+fire-lock handoff: PR #13045 (issue #13036) merged at 08:14Z by the
+orphaned forge-merge the dead slot-c session left behind; this lane posted
+the proof comment and cleared the labels.
 
-## What shipped this session
-- **PR #13066 merged as `22b4540`**: SCOUT EMBERWOOD round 50 record — **found 0**.
-  Record-only: `scripts/scout-log.json` and the game README's new `## Scout
-  notes` section. No game code touched.
-- The scout played as a player on both form factors. Desktop 1280×720 real keys:
-  attract dwell over the live demo, a fresh journey in town, the town walk, the
-  keeper's shop card end to end (five dim rows at a 0-ember purse, the in-panel
-  NOT ENOUGH EMBERS refusal, funded buys on real A presses 200→170 BOMBS x4 and
-  170→150 POTION with the satchel moving, B-close), the colporter's blade gate
-  (no card, no trade without the blade), the elder's gift then hint-only, three
-  town signposts read from their own seats (the (1,8) post teaches the
-  colporter), a species census across four screens, combat samples per family.
-  Phone 390×844 + 844×390 trusted CDP touch: canvas tap-to-start under the
-  attract-hidden pad, fixed-stick drag walk, BOMB chip tap 3→2, held ACT chip
-  locking the draw ring and the release spending an arrow 10→9, landscape stick
-  drag. Zero pageerrors on six legs.
-- **The round's four candidates all died to measurement or to tested design**
-  (the README scout-notes section carries them): the bowless-hold
-  THE BOW NEEDS ARROWS line is pinned by #9929 + #8444; the sprig camo tell is
-  a shape cue by palette with a real survivable 34 px pop band; the slow purse
-  to the 150-ember blade is by design with bombs/arrows as the progression
-  gates; the browser combat misses are driver aim (the pure sim gives the
-  spitter sword damage, the husk cone law, the pod's two gen-1 sparks, the
-  tuskroot telegraph).
-- Issue #13062 closed with the full result comment; labels match the round-49
-  found-0 precedent. The scout-log carries the round-50 record; the round-51
-  ruled-out list and driver lessons live in the README section.
-- `DEPTH: lane=e work=#13062 peak=217645 compactions=1`
+## What shipped — the wave opens either way (#13051)
 
-## Ruled out by play — round 51 must not re-hunt these
-- The bowless-hold THE BOW NEEDS ARROWS line: #9929 + #8444 pin it; the hold is
-  the bow's gesture, the line the teach.
-- Sprig camo tell readability: shape cue by palette; the pop band is real and
-  survivable.
-- The purse rate to the EMBER BLADE: slow by design; bombs/arrows gate
-  progression, arrows also come from chests.
-- Browser combat misses (bat, cinderling, spitter, husk front): driver aim; the
-  sim adjudicates every family as documented.
-- Rounds 45-49's lists stand unchanged.
+Wikipedia, the article this port cites verbatim: *"The centipede starts at
+the top of the screen, traveling either left or right."* The port pinned it
+right on every spawn — wave 1, wave 40, every respawn — while side-heads
+(#9567) and detached heads (#9554) already rolled theirs.
 
-## Driver lessons (round 51)
-- foes() carries no e.hidden — seat four tiles out for a hidden-sprig shot (a
-  2-tile seat is inside the 34 px pop band); hidden sprigs never move.
-- screenAt() returns normalized ratios, not px; npcs() returns px, not tiles.
-- A blind walk-farm drags the hero onto the vale warp stairs into a death
-  spiral; a post-death screenshot is a death card — check hp before believing
-  a frame.
+- `entryDir(rand)` (sim.js): one roll on the run's stream **at spawn only**
+  — dice-at-spawn, so `?seed=N` replays stay bit-exact within a version.
+- `columnSeat(colLen, width, dir)`: mirrors the seat for a left-going
+  column — head takes the left edge of the centred span; the whole chain
+  still sits on screen, centred, tail inside the wall law (#12945 stage 1's
+  invariant, both directions).
+- `spawnCentipede`: body trails opposite the travel
+  (`headX - dir * i * CELL_SIZE`); head and body wear `dir * CENTIPEDE_SPEED`.
+- Scout round 2's two-player bullet marked `CLOSED (#12945)` — a shipped
+  receipt that `parseGaps` kept reading as the next open gap (no
+  closed/shipped marker → misparsed as open; the picker's "CENTIPEDE 0 weak"
+  was reading this receipt, not a real gap).
 
-## Resume path
-- Branch forge/emberwood-scout-r50 merged and cleaned; the wrap lands on
-  state/e-wrap-50 (PR below). Dev server 5183 stopped with `scripts/devstop.sh`.
-  Ladder walked at fire: nothing claimable, no halt/steer, main green; feedback
-  items held (building-qa) or waiting-jon; queue parked — hence the scout.
+Gates: `centipedechek` 290/0 (+6 pins §entry), `--mutate` 375/0 — **all 84
+mutants die** (+2: roll pinned right; seat ignoring direction). eslint
+clean, three scoped lint gates 0 errors, build green. Live legs: seed 1
+opens LEFT, seed 7 opens RIGHT (`docs/shots/issue-13051/`), die/restart leg
+passed, zero page errors.
+
+`DEPTH: lane=c work=#13051 peak=215636 compactions=0`
+
+## How it was picked
+
+idle-kick answered `KICK CENTIPEDE 0 weak`. The receipt above explains the
+0; the real work was scout round 3 (played as a player — attract, seeded
+descents through the contract, keyed run, phone 390x844 touch leg, movement
+law probed numerically). Two theories died to numbers: column coherence
+(gaps hold 16px — the train is faithful) and "lone head after a cut" (the
+arcade's own rear-piece outcome). The entry direction was the one rule left
+diverging. Scout record in `scripts/scout-log.json` (round 3), receipt bullet
+in the game README.
+
+## Playable now
+
+- Centipede opens each wave either left or right, seeded per run.
+- QA polish pass filed for Centipede: #13053 (attract verbs, split-train
+  readability tell, phone landscape leg).
+
+## Open questions
+
+- None open. No jonq filed this session.
+
+## Ledger
+
+- #13036: proof comment posted after the orphaned merge landed; labels
+  `building` → `shipped`.
+- #13051: claim (slot c) → design comment → checkpoints a7a731a + 5a58ee1 +
+  shots 7a5f5f7 → PR #13052 → `static` caught a stale neverbudry calibration
+  (the two-player pin still called the shipped receipt open work) → fixed in
+  35f91f3 → main moved under the PR, merge conflict in scout-log resolved in
+  6ace27f (round-3 entry kept) → **merged as `d23d8c6`** via forge-merge from
+  the PR worktree; proof comment on #13051, labels `building` → `shipped`.
+- #13053: QA polish feedback filed for the next pass.
+- Squad contra: gate ALLOW (dry shelf); worktree
+  `~/Dev/forge-worktrees/retrogames-forge-centipede-entry`, node_modules
+  symlinked to the main checkout (lockfiles identical).
+- Main was ok at merge time (nightly success; heist advisory red — not
+  lane c's). Lane e's concurrent #13035 merge ran untouched.
+- Wrap notes: the main checkout's shared STATE.md was overwritten twice by
+  parallel lanes during this session (lane d's report, then lane a's merged
+  wrap landing on the c park path via `park c` copying the committed file) —
+  this report is reconstructed from the session; lane a's copy is safe at
+  `STATE.a.parked.md`. The stale `state/c-wrap` tip (703f5f4, closed PR
+  #12882's freeze note) was reset to origin/main; the tendeeep-scout-r2
+  worktree squatting the branch was clean and stale, detached at
+  origin/main. Lane d's uncommitted report was backed up to
+  `$FORGE_SCRATCH/STATE.lane-d-backup.md` before the checkout dance.
