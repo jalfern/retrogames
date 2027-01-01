@@ -792,6 +792,50 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #46, #12975, slot a, 2026-12-31): played
+as a player on both form factors and held every surface against the cabinet
+and ART.md. Desktop (1280x720, real keys): attract dwell, a 150 s organic
+run (56 samples, final 32,250) — the #7982 teach-curve deaths in the opening
+pocket again (lives already 1 at s=4, ->0 by s=9), a 1UP at s=71 crossing
+20,000, two continues at s=84 and s=134 (#7717's window, taken by the
+driver's weave keypress), leg 1->2 at s=42 with portal/route reading 0
+throughout (#8493's fork opened at the gate and expired between the sparse
+samples — the main road, cabinet-faithful), and the wing carrying the dead
+seat to 32,250; zero pageerrors on every leg. The fixture tour spawned all
+eight capsules (weapon/force/bit/double/speed/options/half/missile) and
+glanced each legible, plus the missile lane (msls 6, wave at spd 2) and the
+bomb spend. Phone (390x844 + 844x390, trusted CDP touch): tap-to-start into
+play on both fits, all ten chips boxed in play and hidden at attract by
+design, scores climbing through the walk; zero pageerrors. Touch controls
+proven live: a dpad-right hold moved the hull +100 px screen-relative on both
+legs, and a FIRE touch dispatched the synthetic Space press/hold/release the
+game answers — the +1 volley per hold is #9087's law (the press fires one
+stream volley, the sustained hold drinks in silence charging, the release
+fires the charged round), confirmed by a trusted 1.2 s keyboard hold
+producing no stream either. Music: silent at attract (#3018's law), playing
+in play (track rtype, context running).
+
+Five anomalies were chased to ground and all five closed as design or harness
+— recorded so no later round re-hunts them. (1) The chip walk's bullets: 0 on
+every phone chip: a driver field bug, not a game gap — probe bullets is
+gs.bullets.length, ENEMY fire, zeroed by the walk's own
+setup({clearEnemies: true}); player fire lives in gs.shots/msls, and the
+portrait screenshot shows the shot stream in flight. (2) Lives 0->3 twice:
+#7717's arcade continue window taken by the driver's weave keypress; the 0->1
+at s=71 is the 1UP threshold, not a respawn law. (3) Leg 1->2 reached with
+portal/route 0 throughout: #8493's fork expired between sparse samples — the
+main road was taken, cabinet-faithful. (4) Attract silence: the audio-unlock
+artifact over #3018's attract-silence law; play sings (verified by probe).
+(5) FIRE hold yielding only +1 shot: #9087's press/volley/charge/release
+law, not a dead button — the synthetic keys were seen dispatched by the pad,
+and the trusted-keyboard control proved holds never stream by design. Also
+noted: round 45's phone legs were dead data — that driver report was a
+407-byte crash dump (window.__rTest.state is not a function) — so round 46
+is this title's first valid phone verification.
+
+**found: 0** — every surface walked answered on both form factors; nothing
+player-visible missing against the cabinet.
+
 Scout notes (SCOUT R-TYPE rotation #45, #12730, slot a, 2026-12-31): played
 as a player on both form factors and held every surface against the cabinet
 and ART.md. Desktop (1280x720, real keys): attract dwell, a ~100 s organic
