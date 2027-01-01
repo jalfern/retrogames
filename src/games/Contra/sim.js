@@ -128,6 +128,38 @@ export const CFG = {
     rapGate: 24,             // never fire straight down: |dx| at least this wide
     rapPatience: 120,        // a hanger with nobody in his band for 2 s slides off — the wire is never squatting
     rapDrop: 300,            // the cut purse — the turret tier
+    // --- #13123: the gorge's drones (falls only) ---
+    // Reference clip `waterfall-gorge-climb`: the cabinet's gorge is NOT empty
+    // above the shelf line — winged sensor pods cross it in bound patterns and
+    // hunt the climber. Our gate law (#2847, cargo) zeroed the whole air layer
+    // at the falls and left the ENEMY sky empty too. This family fields enemy
+    // drones: one at a time (the courier/sortie/rappel one-at-a-time law
+    // verbatim), entering from a gorge mouth on a bounded arc. Fairness is by
+    // geometry: the band is picked from the climb's honest midpoints (see
+    // DR_BANDS / droneBandPick) — clear of every vine-tip grab box and ledge
+    // surface over the arc, so the hop and the vine stay the answers — and the
+    // pod's body is a sensor, not a weapon: contact is a brush (spark + flash),
+    // the kill vector is the telegraphed round. Schedule, band, jitter and
+    // oscillation are seed/tick arithmetic — ZERO gs.r draws.
+    drHp: 2,                 // rounds before the pod goes up (the gunship's 3 is the hull; a pod is lighter)
+    drHW: 8, drHH: 5,        // the pod's hit box (the collision box the fairness pin reads too)
+    drVx: 3.0,               // crossing speed — pinned (tempo rides the cadence, never the speed)
+    drAmp: 8,                // the bounded arc's swing (px) — the oscillation half-extent
+    drOsc: 96,               // oscillation period (ticks) — the vine's pendulum grammar
+    drTele: 30,              // the glow window before the round — telegraph (rapTele class)
+    drFirstShot: 46,         // ticks in the mouth before the first round
+    drRearm: 70,             // between rounds — a strafe, not a torrent (/ sortieK half-ramp)
+    drGate: 24,              // never fire straight down: |dx| at least this wide (rapGate law)
+    drFirst: 50,             // ticks into the falls before the first pod enters (the climb is
+                             //   fast: a late first pod would find every honest band behind it)
+    drEvery: 260,            // gap between pods (+ seed jitter), / sortieK half-ramp
+    drJit: 90,               // jitter window — (seed ^ n·K) >>> M % drJit
+    drRetry: 10,             // a closed mouth re-checks this often (the honest windows are
+                             //   20-40 px tall and the climbing camera crosses one in ~30)
+    drScore: 300,            // the pod's purse — the turret tier (the cabinet pays a burst)
+    drBandLo: 24, drBandHi: 64,  // the screen-y window a band may sit in at entry (the pod
+                                 //   sinks on screen as the torrent rises; the window keeps
+                                 //   the whole crossing inside the view)
     // --- #3067: the cabinet's leaping infantry (jungle only) ---
     // The arcade's frogmen never walk the trail at you — they crouch, launch
     // and turn through the air in short bounds. Own zero-rng lane (#2847/
@@ -968,6 +1000,117 @@ export function vineTip (gs, i) {
     return { x: v.x + Math.sin(th) * v.len, y: v.y + Math.cos(th) * v.len, vy: -Math.sin(th) * w * v.len }
 }
 
+// #13123 THE HONEST BANDS — the climb's furniture leaves midpoints between
+// consecutive ledge lines that clear every vine-tip grab box: a drone's arc
+// swings ±drAmp around its band with a ±(drHH+3) hit box, so the band's extent
+// must clear every ledge surface (l.y ± 2 over the ledge's x span — the box the
+// hop answers with) and every vine tip's grab range (tip ± vineGrabVH — the box
+// the vine answers with) at EVERY tick of the crossing. DR_BANDS is that set,
+// computed once against the shipped furniture; droneBandOK is the ONE law the
+// spawn and the pin both read, so the fairness geometry can never drift between
+// sim and check. A height with no honest band keeps its mouth shut (the
+// schedule retries) — the air war never buys fairness with an unfair box.
+export const DR_BANDS = [508, 464, 332, 204]
+export function droneBandOK (m, camY) {
+    const lo = m - CFG.drAmp - CFG.drHH - 3, hi = m + CFG.drAmp + CFG.drHH + 3
+    // on screen at entry, and the whole crossing stays inside the view (the
+    // camera only rises, so the pod's screen y only grows)
+    if (m - camY < CFG.drBandLo || m - camY > CFG.drBandHi) return false
+    for (const v of VINES) {
+        const tLo = v.y + Math.cos(CFG.vineAmp) * v.len - CFG.vineGrabVH
+        const tHi = v.y + v.len + CFG.vineGrabVH
+        if (lo < tHi && hi > tLo) return false
+    }
+    for (const l of FALLS_LEDGES) {
+        if (lo < l.y + 2 && hi > l.y - 2) return false
+    }
+    return true
+}
+export function droneBandPick (gs) {
+    for (const m of DR_BANDS) if (droneBandOK(m, gs.camY)) return m
+    return -1
+}
+
+// #13123 THE GORGE DRONES — the cabinet's air war over the climb (clip
+// `waterfall-gorge-climb`: red winged pods over every shelf gap). One pod at a
+// time (the one-at-a-time law verbatim): it enters from a gorge mouth on the
+// honest-band schedule, crosses on a bounded arc (the vine's pendulum grammar),
+// and fires only on a telegraphed lane — the glow window (drTele) precedes
+// every round, the round is aimed like the falls gunners': DESCENDING ONLY
+// (a seat above the pod's lane closes the lane — the pod presses from above,
+// it never tops), so the sidestep dodge answers every round it births; gated
+// drGate wide so no round falls straight down; a closed lane RE-OPENS the
+// glow instead of firing cold, so the telegraph law never bends.
+// The body is a sensor, not a weapon: contact is a brush (spark + flash), the
+// kill vector is the round; two rounds from the wheel put it up with the burst
+// the cabinet pays. Zero gs.r — schedule, band, jitter and oscillation are
+// seed/tick arithmetic, so the tuned autopilot stream byte-stands.
+function updateDrones (gs) {
+    if (gs.drones.length === 0) {
+        if (gs.droneT < 0) {
+            // the sky emptied: re-arm on the sortie cadence (+ seed jitter)
+            gs.droneT = gs.tick + Math.round(CFG.drEvery / sortieK(gs.lk)) + (((gs.seed ^ (gs.droneN * 2654435761)) >>> 21) % CFG.drJit)
+        }
+        if (gs.tick >= gs.droneT) {
+            const m = droneBandPick(gs)
+            if (m >= 0) {
+                gs.droneN += 1
+                const dir = gs.droneN % 2 === 0 ? 1 : -1
+                gs.drones.push({
+                    x: dir > 0 ? -14 : W + 14, y: m, m,
+                    vx: dir * CFG.drVx,
+                    hp: CFG.drHp, t: CFG.drFirstShot, tele: 0,
+                    n: gs.droneN, ph: ((gs.seed ^ (gs.droneN * 61)) >>> 17) % CFG.drOsc,
+                    dead: false, flash: 0,
+                })
+                gs.ev.push({ type: 'droneIn' })
+                gs.droneT = -1   // armed again once this pod is gone
+            } else {
+                gs.droneT = gs.tick + CFG.drRetry   // no honest band at this height — the mouth stays shut
+            }
+        }
+    }
+    for (const dr of gs.drones) {
+        if (dr.flash > 0) dr.flash -= 1
+        dr.x += dr.vx
+        dr.y = dr.m + CFG.drAmp * Math.sin((gs.tick * Math.PI * 2) / CFG.drOsc + dr.ph)
+        dr.t -= 1
+        if (dr.t === CFG.drTele) { dr.tele = CFG.drTele; gs.ev.push({ type: 'drTele', n: dr.n }) }
+        if (dr.tele > 0) dr.tele -= 1
+        if (dr.t <= 0 && dr.tele === 0) {
+            const tgt = aimTarget(gs, dr.x)
+            const dx = tgt ? tgt.x - dr.x : 0
+            const dy = tgt ? (tgt.lane - 14) - dr.y : 0
+            // DOWNWARD ONLY (dy > 8): the pod is air support from above, never
+            // an AA gun — every round it births is a descending round, and the
+            // sidestep dodge (the same answer the shelf gunners' rounds get)
+            // answers it. A seat that climbs above the pod's lane closes the
+            // lane: the glow RE-OPENS (a real window, dr.tele and the event
+            // both — a retry round is never born cold) and the pod feints.
+            if (tgt && Math.abs(dx) >= CFG.drGate && dy > 8) {
+                const a = Math.atan2(dy, tgt.x - dr.x)
+                gs.eb.push({ x: dr.x + Math.cos(a) * 8, y: dr.y + Math.sin(a) * 8, vx: Math.cos(a) * CFG.eBulletSpeed, vy: Math.sin(a) * CFG.eBulletSpeed, dr: true })
+                gs.ev.push({ type: 'droneFire', n: dr.n })
+                dr.flash = 4
+                dr.t = Math.round(CFG.drRearm / sortieK(gs.lk)) + ((gs.seed ^ (dr.n * 40503)) >>> 21) % 60
+            } else {
+                dr.t = CFG.drTele; dr.tele = CFG.drTele   // lane closed — re-open the glow, never fire cold
+                gs.ev.push({ type: 'drTele', n: dr.n })
+            }
+        }
+        // the pod is a sensor: a brush is feedback, never a body-check (the
+        // hop and the vine stay the answers; the sweep stays honest)
+        for (const h of [gs.p, gs.p2]) {
+            if (h.inv <= 0 && h.dead === 0 && !h.out && Math.abs(h.x - dr.x) < CFG.drHW + 4 && Math.abs(h.y - (CFG.duckCenter[h.posture | 0] || 14) - dr.y) < CFG.drHH + 8) {
+                dr.flash = 6
+                gs.ev.push({ type: 'spark', x: dr.x, y: dr.y })
+            }
+        }
+        if (dr.x < gs.cam - 24 || dr.x > gs.cam + W + 24) dr.dead = true
+    }
+    gs.drones = gs.drones.filter((dr) => !dr.dead)
+}
+
 // --- #12993 THE HULL: the interior's geometry and garrison. Pre-placed tables
 // (stage 1's SOLDIERS/TURRET_AT law verbatim — no schedule, no gs.r draws): the
 // shipped band holds the machine's interior — rib gunners on the struts,
@@ -1615,6 +1758,12 @@ export function makeGame (seed, loop = 1, lives = 3, score = 0) {
         gunships: [],           // {x,y,ty,vx,hp,t,n,dead,flash} — one sortie at a time
         sortieT: 0,             // tick the next sortie is due (0 = arena not armed)
         sortieN: 0,             // sortie index for this run (altitude/jitter seed)
+        // #13123 the gorge's drones: enemy winged pods, falls only, one at a
+        // time on the honest-band schedule (DR_BANDS / droneBandPick). The
+        // fields exist from the drop so art/hash never meet an undefined sky.
+        drones: [],             // {x,y,m,vx,hp,t,tele,n,ph,dead,flash}
+        droneT: 0,              // tick the next pod is due (-1 = armed, sky must empty)
+        droneN: 0,              // pod index for this run (band/dir/jitter/phase seed)
         // #3000 spoken wingman orders (applyCall) — two channels, defaults are
         // today's standing behaviour (level barrel, shoulder hug), so an
         // un-spoken run is the pre-#3000 game byte-for-byte. Rebuilt stages
@@ -1943,6 +2092,8 @@ function enterFalls (gs) {
     if (gs.boss) { gs.boss.hangar.open = 0; gs.boss.hangar.launchAt = 0 }   // the door's grind dies at the falls too
     gs.pb.length = 0; gs.eb.length = 0; gs.capsule = null
     gs.rapT = gs.tick + CFG.rapFirst   // #3064 fresh gorge, fresh first drop (the station wheel keeps turning across passes)
+    gs.drones.length = 0         // #13123 fresh gorge, fresh sky — the mouth re-arms with the climb
+    gs.droneT = gs.tick + CFG.drFirst
     gs.bcap = null   // #3060 the drift letter flies in the jungle too (a held shield survives the turn — the falls' gunners still throw rounds at it)
     // #2885: the vines live here — the gorge's carriers, both seats unhooked.
     gs.vines = VINES.map((v, i) => ({ ...v, i }))
@@ -1985,6 +2136,7 @@ function makeBoss (gs, id = bossForLoop(gs.loop)) {
     gs.soldiers = []
     gs.pb.length = 0; gs.eb.length = 0
     gs.vines.length = 0          // #2885: the arena has no canopy — the fight is on the deck
+    gs.drones.length = 0         // #13123: the arena has no gorge mouth — the sky empties with the climb
     p.vine = -1; p.grabI = -1; p.rideT = 0; p.vx = 0
     q.vine = -1; q.grabI = -1; q.rideT = 0; q.vx = 0
     gs.boss = {
@@ -2230,6 +2382,7 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
             killPlayer(gs)
             return
         }
+        updateDrones(gs)   // #13123 the air war runs while the climb runs
         if (carrier && carrier.onGround && carrier.y <= CFG.bossFloor + 2) { makeBoss(gs); return }
     } else if (gs.phase === 'hull') {
         // #12993: the corridor push — the jungle's camera law at the interior's
@@ -2381,6 +2534,26 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
                     pop(gs, sh.x, sh.y - 10, CFG.gsScore)
                 }
                 if (pierce) { hs.push('s' + si); continue }
+                return false
+            }
+        }
+        // #13123 the gorge pod: two rounds from the wheel put it up — spark per
+        // hit, then the named fireball and the purse the cabinet pays. The
+        // pierce law applies verbatim (one take per pod per beam — the
+        // carriers/guns law). Mutant anchor line (`drone-impervious`).
+        for (const [di, dr] of gs.drones.entries()) {
+            if (!dr.dead && Math.abs(b.x - dr.x) <= CFG.drHW && Math.abs(b.y - dr.y) <= CFG.drHH + 3) {
+                if (pierce && hs.includes('d' + di)) continue
+                dr.hp -= 1
+                dr.flash = 4
+                gs.ev.push({ type: 'spark', x: b.x, y: b.y })
+                if (dr.hp <= 0) {
+                    dr.dead = true
+                    gs.score += CFG.drScore
+                    gs.ev.push({ type: 'boom', x: dr.x, y: dr.y, kind: 'kill' })
+                    pop(gs, dr.x, dr.y - 10, CFG.drScore)
+                }
+                if (pierce) { hs.push('d' + di); continue }
                 return false
             }
         }
@@ -3425,6 +3598,8 @@ export function stateHash (gs) {
     // hash (a replay that let a gunship overfly the arena must diverge loudly).
     put(gs.sortieT); put(gs.sortieN)
     put(gs.rapT); put(gs.rapN)   // #3064 the rappel schedule is sim truth too — a replay that skipped a drop diverges loudly
+    put(gs.droneT); put(gs.droneN)   // #13123 the gorge's air war is sim truth — a replay that let a pod cross un-counted diverges loudly
+    for (const dr of gs.drones) { put(dr.x); put(dr.y); put(dr.m); put(dr.hp); put(dr.t); put(dr.tele); put(dr.ph); put(dr.n) }
     put(gs.jlT); put(gs.jlN)     // #3067 the frogman schedule is sim truth — a replay that let a bound off the trail un-counted diverges loudly
     for (const sh of gs.gunships) { put(sh.x); put(sh.y); put(sh.hp); put(sh.t); put(sh.flash) }
     put(gs.depot ? gs.depot.hp : -1); put(gs.depot ? (gs.depot.dead ? 1 : 0) : -1); put(gs.depot ? gs.depot.t : -1); put(gs.depot ? gs.depot.spawnT : -1)

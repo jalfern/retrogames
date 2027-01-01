@@ -175,6 +175,33 @@ export const GEARS = { high: { a: CFG.accelHigh, m: CFG.maxHigh }, low: { a: CFG
 
 let uid = 0
 
+// #13139 THE 2P SEAT — the rival body that is a human. It carries the rival
+// fields contact()/pack()/rivalWipe read (name/d/lane/down/tk/…) AND the
+// player's own engine ledger (heat/hot/stall/pumpT/jumpT/prevJ/airT/onGround/
+// inBand), because humanRivalTick rides the PLAYER's laws on it — the duel's
+// second rider is bound by the same machines as the first, not by a pace
+// line. skill/base stay present so a generic rival read never meets a hole.
+// The duel starts honest: both bikes on the line at d = 0 (the league's
+// −idx*14 grid is a pack's start, not a duel's) — but on TWO lines. P2 seats
+// on the far lane (0.5 = 8px of NES depth): side by side at the gate, yet a
+// clean draft pass, so the green light never mints a free RUB — the player
+// would pay the scrape and the toast for a contact the game itself set up.
+// From tick one the lane axis is the duel's tool: steer INTO the other line
+// to jostle (#2457 grammar), steer OFF it for a clean pass.
+function humanRival(tr) {
+    return {
+        name: 'P2', human: true, skill: 1, base: 0,
+        // fixed 'high' — the settled 5-key spec (W/S/A/D/F) has no gear key;
+        // the player's KeyG toggle stays P1-only.
+        gear: 'high',
+        d: 0, v: 0, alt: groundY(tr.ground, 0), vy: 0,
+        air: false, airT: 0, onGround: true, pitch: 0,
+        down: 0, cool: 0, crashes: 0, tk: 0, flown: false,
+        held: 0, floatT: 0, lane: 0.5, rk: 0, bg: 0, latch: false,
+        heat: 0, hot: false, stall: 0, pumpT: 0, jumpT: 0, prevJ: false, inBand: null,
+    }
+}
+
 export function makeGame(trackIdx = 0, opts = {}) {
     const tr = track(trackIdx)
     const clockSec = opts.clock !== undefined ? opts.clock : CFG.clock
@@ -182,7 +209,7 @@ export function makeGame(trackIdx = 0, opts = {}) {
     // the pack (PACK_TIER). MOTOCROSS pace=0 and customs/drafts carry no pace
     // field → every rival keeps the baseline base, byte-identical to before.
     const pk = tr.pace || 0
-    return {
+    const g = {
         id: ++uid,
         tick: 0,
         track: trackIdx,
@@ -241,6 +268,19 @@ export function makeGame(trackIdx = 0, opts = {}) {
         bonusTax: opts.bonusTax || 0,      // fewer seconds at the line
         _clockFrac: 0,
     }
+    // #13139 THE 2P SEAT — a duel, not a league: the pack is replaced by
+    // ONE human rival riding the same machines as the player, on the same
+    // start line. post-processing (never the `opts.solo` ternary excitecheck
+    // pins), so A/B keeps the byte-identical path.
+    if (opts.two) {
+        g.two = true
+        g.rivals = [humanRival(tr)]
+        g.pk = [0]                        // 1×1: pack() reads N = rivals.length
+        g.rank = 1
+        g.duelWinner = null               // 'red' | 'blue' | 'tie' — set at the line
+        g.inp2 = null                     // P2's input frame — index.jsx sets it
+    }
+    return g
 }
 
 // #11348: the wall-like face inside the rival's launch band — same geometry
@@ -264,10 +304,206 @@ function rivalWipe(g, r, why, on) {
                                     // −8 the player pays (#2391), so the frozen
                                     // distances read honestly on the leaderboard.
     const x = ((r.d % LAP) + LAP) % LAP
-    r.down = CFG.rivalDown
+    // #13139: a human rival wipes for the player's crashTicks (112), not the
+    // league's rivalDown (110) — the seat rides the player's laws verbatim.
+    r.down = r.human ? CFG.crashTicks : CFG.rivalDown
     r.crashes++
     r.air = false; r.vy = 0; r.v = 0; r.floatT = 0; r.alt = groundY(track(g.track).ground, r.d)
     emit(g, { type: 'rcrash', name: r.name, why, x, ...(on ? { on } : {}) })
+}
+
+// #13139 THE 2P SEAT — the human rival rides the PLAYER's laws, verbatim:
+// the same gears, bands, heat ledger, jump/pump edge, float hold, lean, wall
+// clip and landing tolerance. The duel's second rider is bound by the same
+// machines as the first — not by a pace line. The league's machinery (pace
+// ease, hazard hop, wall commit, bargaining) never touches this body; the
+// guard in rivalTick routes it here, and contact()/rivalWipe() still read it
+// as any rival. `held` is never set on it: pack()'s inner loop skips i===j,
+// so a one-body duel has no pairs. Input frame {g,b,j,l,r} from index.jsx —
+// lean folds into gas/brake exactly the way doSim folds it for P1 (u = gas,
+// d = brake). No player-facing events fire for P2 (the OVERHEAT!/STALLED!
+// toasts are the red bike's); the duel sees P2's engine in P2's speed.
+function humanRivalTick(g, r, inp) {
+    if (!inp || g.end) return
+    const tr = track(g.track)
+    const jEdge = !!inp.j && !r.prevJ
+    r.prevJ = !!inp.j
+
+    // ---- P2 wiped out: mash F to walk it back — the player's crash law,
+    //      VERBATIM. The league's frozen-d wipe is a leaderboard device, not
+    //      a law: the player's bike SLIDES while it walks back (v *= 0.9,
+    //      x += v), the nose settles (pitch *= 0.8), and the remount is the
+    //      player's 1.6 — not the league's 1.8. A seat that freezes while the
+    //      red one slides is an unfair sheet: identical input would crash it
+    //      more often (the parity probe caught exactly that). ----
+    if (r.down > 0) {
+        r.down--
+        if (jEdge) r.down = Math.max(0, r.down - CFG.crashMash)
+        r.v *= 0.9
+        r.alt = groundY(tr.ground, r.d)
+        r.pitch *= 0.8
+        r.d += r.v
+        r.heat = Math.max(0, r.heat - CFG.heatCool * 0.5)
+        if (r.down === 0) {
+            r.v = 1.6                                       // the player's remount
+            r.pitch = Math.atan(slopeAt(tr.ground, r.d))
+            emit(g, { type: 'rup', name: r.name, x: ((r.d % LAP) + LAP) % LAP })
+        }
+        return
+    }
+    // ---- P2 stalled in the water hole (the player's stall law) ----
+    if (r.stall > 0) {
+        r.stall--
+        if (jEdge) r.stall = Math.max(0, r.stall - 4)
+        r.v = Math.max(0, r.v - 0.2)
+        r.alt = groundY(tr.ground, r.d)
+        r.onGround = true
+        if (r.stall === 0) r.v = 2.4
+        return
+    }
+
+    const gear = GEARS[r.gear]
+    const maxV = gear.m * (r.hot ? CFG.hotDerate : 1)
+
+    // ---- horizontal (the player's ground law, verbatim) ----
+    if (!r.air) {
+        const band = featureAt(tr, r.d)
+        r.inBand = band ? band.kind : null
+        if (inp.g && r.v < maxV) r.v += gear.a
+        if (inp.b) r.v = Math.max(0, r.v - CFG.brake * (r.inBand === 'slick' ? CFG.slickBrake : 1))
+        if (!inp.g) r.v = Math.max(0, r.v - 0.004)
+        const sl = slopeAt(tr.ground, r.d)
+        r.v = Math.max(0, r.v - sl * CFG.grade)
+        // the unclimbable-face knockback (#11316): a slow P2 creeps OFF a
+        // WALL face instead of freezing on it — the player's own law.
+        if (!r.air && sl > 1.86 && r.v < 0.55) {
+            r.d = Math.max(2, r.d - 60)
+            r.alt = groundY(tr.ground, r.d)
+            r.pitch = Math.atan(slopeAt(tr.ground, r.d))
+            r.v = 0
+            rivalWipe(g, r, 'wall')
+        }
+        if (band && band.kind === 'mud') {
+            r.v = Math.max(0, r.v - CFG.mudDrag)
+            if (r.pumpT > 0 && r.v > CFG.pumpBack) r.v += CFG.mudKick
+        } else if (band && band.kind === 'water') {
+            r.v = Math.max(0, r.v - CFG.waterDrag)
+            if (r.pumpT > 0 && r.v > CFG.pumpBack) r.v += CFG.mudKick
+            if (r.v < CFG.waterStall && r.v > 0.4) { r.stall = CFG.stallFix; r.v = 0 }
+        } else if (band && band.kind === 'boost') {
+            // no score, no toast — the arrows are the blue bike's prize too
+            if (r.v < CFG.boostV) {
+                r.v = Math.max(r.v, CFG.boostV)
+                r.heat = Math.max(0, r.heat - CFG.boostCool)
+            }
+        } else if (band && band.kind === 'fire') {
+            r.heat += CFG.fireHeat
+            r.v = Math.max(0, r.v - CFG.fireDrag)
+        }
+        // the limiter bleed — everything above the gear's ceiling comes back
+        // off once the bike is on honest ground (the player's law)
+        if ((!band || band.kind !== 'boost') && r.v > maxV) r.v = Math.max(maxV, r.v - 0.03)
+    } else if (inp.b) {
+        r.v = Math.max(0, r.v - CFG.brake * 0.3)
+    }
+    r.v = Math.min(r.v, CFG.boostV + 0.1)
+    if (r.pumpT > 0) r.pumpT--
+    // ---- jump / pump edge (the player's law) ----
+    if (jEdge && r.onGround && !r.air) {
+        const band = featureAt(tr, r.d)
+        if (band && (band.kind === 'mud' || band.kind === 'water') && r.v <= CFG.maxLow + 1.5) {
+            r.pumpT = 6
+        } else if (r.v > 0.4) {
+            r.air = true
+            r.vy = CFG.jump + CFG.jumpPerV * r.v
+            r.jumpT = CFG.jumpHold
+            r.onGround = false
+        }
+    } else if (jEdge && r.air && r.jumpT > 0) {
+        r.jumpT = CFG.jumpHold              // holding jump in early air hangs longer
+    }
+
+    // ---- lane steer (#2457 law, the player's axes) ----
+    if (CFG.laneK) {
+        let lr = r.air ? CFG.laneRateAir : CFG.laneRate
+        if (!r.air && r.inBand === 'slick') lr *= CFG.slickGrip
+        if (inp.l) r.lane = Math.min(1, r.lane + lr)
+        if (inp.r) r.lane = Math.max(0, r.lane - lr)
+    }
+
+    // ---- heat ledger (no tax, no toast — P2's engine is P2's business) ----
+    if (!r.air) {
+        const rr = Math.min(1, r.v / maxV)
+        if (inp.g && !r.hot && rr > 0.55) r.heat += CFG.heatGain * Math.pow(rr, 4)
+        else r.heat = Math.max(0, r.heat - CFG.heatCool * (inp.g ? 0.4 : 1))
+        if (r.heat >= CFG.heatBoil) r.hot = true
+        if (r.hot && r.heat <= CFG.heatCoolOff) r.hot = false
+    } else {
+        r.heat = Math.max(0, r.heat - CFG.heatCool * 0.5)
+    }
+
+    // ---- always-ballistic integrate (the player's law) ----
+    const prevD = r.d
+    r.d += r.v
+    const hang = r.air && r.jumpT > 0 && r.vy > 0 && inp.j
+    r.vy -= hang ? CFG.g * 0.55 : CFG.g
+    if (r.air) {
+        if (inp.g) r.pitch += CFG.leanRate        // lean folds into gas/brake
+        if (inp.b) r.pitch -= CFG.leanRate
+        if (r.jumpT > 0) r.jumpT--
+    }
+    if (r.air && !inp.g && !inp.b) {
+        // no lean: the pitch eases toward the slope it is about to meet
+        const want = Math.atan(slopeAt(tr.ground, r.d + Math.max(8, r.v * 6)))
+        r.pitch += (want - r.pitch) * 0.16
+    }
+    const ny = r.alt + r.vy
+    const gy = groundY(tr.ground, r.d)
+    if (ny >= gy) {
+        // still (or newly) airborne
+        if (!r.air) { r.air = true; r.airT = 0 }
+        r.alt = ny
+        r.airT++
+    } else {
+        if (ny < gy - CFG.wallClip && r.v > 0) {
+            // wall clip: speed decides survive vs wipeout; either way the
+            // bike is knocked BACK (the player's law — no slam toast for P2)
+            const knock = Math.min(230, 14 + r.v * 38)
+            r.d = Math.max(2, prevD - knock)
+            r.alt = groundY(tr.ground, r.d)
+            if (r.v < 2.6) rivalWipe(g, r, 'wall')
+            else r.v *= 0.28
+        } else {
+            const sl = slopeAt(tr.ground, r.d)
+            const slopeA = Math.atan(sl)
+            const err = r.pitch - slopeA
+            if (err < -CFG.landFwd || err > CFG.landBack) {
+                rivalWipe(g, r, err < 0 ? 'forward' : 'backward')
+                r.alt = gy
+            } else {
+                if (r.air) {
+                    if (err > CFG.landNoseHigh) r.v *= 0.88
+                    r.pitch = slopeA
+                }
+                r.alt = gy
+                r.air = false
+                r.airT = 0
+                r.vy = 0
+                r.onGround = true
+            }
+        }
+    }
+    // pitch tracks the ground while rolling
+    if (!r.air) {
+        const want = Math.atan(slopeAt(tr.ground, r.d))
+        r.pitch += (want - r.pitch) * 0.25
+    }
+
+    // ---- the duel's finish line: BLUE over the line first ----
+    if (r.d >= g.laps * LAP && !g.end) {
+        g.end = 'duel'
+        g.duelWinner = 'blue'
+    }
 }
 
 // The CRASH LEAGUE (#2384): rivals are riding bodies, not ghosts. The pace
@@ -286,6 +522,9 @@ function rivalTick(g) {
         if (r.cool > 0) r.cool--
         if (r.rk > 0) r.rk--
         if (r.bg > 0) r.bg--
+        // #13139 THE 2P SEAT: a human rival rides the PLAYER's laws — the
+        // league's pace/hazard/bargain machinery below never touches it.
+        if (r.human) { humanRivalTick(g, r, g.inp2); continue }
         // PACK BARGAINING (#2460): the gap you took, the pack answers. A
         // grounded rival BEHIND you at matched speed (the rub band — a latch
         // can therefore only ever end in a rub or a clean line break, never a
@@ -644,7 +883,12 @@ export function step(g, inp) {
     if (g._clockFrac >= 60) {
         g._clockFrac -= 60
         g.clock--
-        if (g.clock <= 0) { g.clock = 0; g.end = 'time'; emit(g, { type: 'gameover', why: 'time' }); return }
+        if (g.clock <= 0) {
+            g.clock = 0; g.end = 'time'
+            // #13139 DUEL: the clock ran out — the distance ridden decides.
+            if (g.two) { const r0 = g.rivals[0]; g.duelWinner = g.total > r0.d + 0.01 ? 'red' : r0.d > g.total + 0.01 ? 'blue' : 'tie' }
+            emit(g, { type: 'gameover', why: 'time' }); return
+        }
     }
 
     // ---- wrecked: mash A to walk it back --------------------------------
@@ -881,7 +1125,10 @@ export function step(g, inp) {
             // #11216 SELECTION A: the run is judged against the course's
             // targets at the line — the league's finish law above is shared.
             if (g.solo) g.soloVerdict = soloJudge(g.rt, SOLO_TARGETS[g.track])
-            g.end = 'win'
+            // #13139 DUEL: crossing the line first in a 2P race ends the duel
+            // for RED — the over screen reads the duel, not the placing.
+            g.end = g.two ? 'duel' : 'win'
+            if (g.two) g.duelWinner = 'red'
             emit(g, { type: 'finish', rank, pts: 1000 + Math.max(0, (6 - rank) * 1000) + 2500, verdict: g.soloVerdict })
         } else {
             g.lap++

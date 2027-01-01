@@ -356,15 +356,19 @@ const REACT_TITLES = [
         // #4808: veil lifted 55 → 40 so the sunlit meadow reads through the
         // attract (bomb-defuse #4518 pattern); pin the pin so the file-first
         // anchor is the veil, not the HUD timer track (bg-black/45).
-        // #10468 (#10427 item 5): the flat black/40 veil turned the declared
-        // pastel sky into murky grey-brown, so the tint moved to a vertical
-        // gradient. #13121 pulled that whole-frame band entirely — the tint is
-        // now only a soft radial pool behind the copy stack, and the layer
-        // that still dims behind the text is the #10478 masked bg-black/40
-        // band (opaque across the 26-74% band where the copy sits). The pin
-        // re-grounds there: the 40 floor holds where the text is, and the sky
-        // above and below stays declared.
-        dimFrom: 'absolute inset-0 bg-black/40',
+        // #10468 (#10427 item 5): the veil is a tinted vertical gradient now —
+        // the flat black/40 turned the declared pastel sky into murky
+        // grey-brown on the first paint.
+        // #13123 (forge slot c): the pin re-grounds onto the veil #13125
+        // shipped — the radial vignette (centre 0.32 → edge 0) that opens on
+        // the meadow the attract advertises. The linear pin went stale with
+        // that rework and turned attractcheck red on every branch cut since
+        // (verified on a clean origin/main: 729/1, this check the only fail);
+        // the pinned-gradient audit now accepts a radial pin under the same
+        // tinted-stop grammar — a declared stop carrying real alpha (≥ 0.10;
+        // the vignette's centre carries it), the unpinned path untouched.
+        dimFrom: 'radial-gradient(ellipse 58% 42% at 50% 48%, rgba(8,12,22,0.32) 0%, rgba(8,12,22,0.18) 50%, rgba(8,12,22,0) 75%)',
+        dimZero: 'radial-gradient(ellipse 58% 42% at 50% 48%, rgba(8,12,22,0) 0%, rgba(8,12,22,0) 50%, rgba(8,12,22,0) 75%)',
         wrap: `    'WIND DRIFTS YOUR HOVER',\n`,
         leak: `    'BANK AT THE HIVE BEFORE SUNSET',\n`,
     },
@@ -507,7 +511,7 @@ async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, l
     // rgba (Beezee #10468: rgba(8,12,22,…) over the pastel sky) counts;
     // the unpinned scan above stays pure-black >= 0.40.
     const dimOk = dimFrom
-        ? block.includes(dimFrom) && (dimFrom.includes('linear-gradient') ? /rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0\.(?:[1-9]\d|[4-9])/.test(dimFrom) : +dimFrom.split('/').pop() >= dimMin)
+        ? block.includes(dimFrom) && (/(?:linear|radial)-gradient/.test(dimFrom) ? /rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0\.(?:[1-9]\d|[4-9])/.test(dimFrom) : +dimFrom.split('/').pop() >= dimMin)
         : !!(scrimHit ? +scrimHit[1] >= 40 : gradHit && +gradHit[1] >= 0.4)
     ok(dimOk, `${label}: the demo dims behind the attract text`,
         dimFrom || (scrimHit || gradHit || ['no scrim'])[0].slice(0, 72))

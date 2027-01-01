@@ -38,6 +38,13 @@ toward the deep galleries.
   rides the seam, the unlit mass drops to the cave's dark grey family, and
   the low rim is two stepped rows so the stone has a bottom and sits ON
   something instead of floating pale over the field.
+- **The gem's side (#13033 gap 4):** a gem is cut stone with weight, not a
+  flat cyan diamond — the same mass language on the harvest row: only the
+  shaft-lit crown plane stays near-white, a mid plane rides the girdle seam,
+  the unlit pavilion drops to the cave's dark slate family, and a two-row
+  stepped rim seats the stone IN the earth instead of floating pale over it.
+  One hash per cell wears the seam step and an occasional worn gap, so no two
+  gems wear the same cut, and the shimmer rides the lit plane alone.
 - **What it must not look like:** DIG DUG (a flat speckled brown field — here
   every block wears its own bed and lip, so the field reads as masonry, not
   wallpaper) and CENTIPEDE (neon-on-black glow — here the only glow is the

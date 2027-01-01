@@ -44,6 +44,13 @@ const g2s = (h) => (H - 46) - (h - 40) * 0.95
 // in plain type; the clock still owns red.
 const ORD = ['st', 'nd', 'rd']
 const overPlace = (end) => {
+    // #13139 THE 2P SEAT — the duel speaks its own verdict: which bike crossed
+    // first, or the clock's distance call. The placing law never speaks here.
+    if (end.duel) {
+        if (end.duel === 'red') return { text: 'RED WINS!', cls: 'text-red-400' }
+        if (end.duel === 'blue') return { text: 'BLUE WINS!', cls: 'text-sky-400' }
+        return { text: 'DEAD HEAT', cls: 'text-yellow-300' }
+    }
     if (!end.win) return { text: 'GAME OVER', cls: 'text-red-400' }
     if (end.solo) return { text: 'RUN COMPLETE!', cls: 'text-green-300' }
     if (end.rank === 1) return { text: 'FIRST PLACE!', cls: 'text-green-300' }
@@ -72,6 +79,10 @@ let youSpin = 0
 let artClock = 0
 const RIDE = {
     you: { body: '#e40000', trim: '#f8f8f8', hel: '#f8f8f8' },
+    // #13139 THE 2P SEAT — the duel's blue bike. NES blue body, white trim:
+    // red vs blue is the whole grammar of the duel, on the road and on the
+    // over screen.
+    p2: { body: '#0058f8', trim: '#f8f8f8', hel: '#f8f8f8' },
     rivals: [
         { body: '#101010', trim: '#e40000', hel: '#f0d000' },
         { body: '#202020', trim: '#f0d000', hel: '#ff8800' },
@@ -190,6 +201,10 @@ const ExcitebikeGame = () => {
         let bayPaint = { cx: -1, gy: -1, on: false, labels: [] }
         const lastContact = []
         const keys = { g: false, b: false, j: false, l: false, r: false }
+        // #13139 THE 2P SEAT — P2's five keys (W gas, S brake, F jump, A/D
+        // lane). Desktop keyboard only: Jon's settled shape is two humans on
+        // one keyboard, never a second on-screen touchpad.
+        const keys2 = { g: false, b: false, j: false, l: false, r: false }
         let bikeMem = { pump: 0 } // #1637 decide()'s per-seat memory (pump taps)
         const parts = []
         // #2434: the toast is ONE line. A headline (a rival PILES IN, your own
@@ -341,8 +356,11 @@ const ExcitebikeGame = () => {
             // runs said their distance; a custom off the house book says
             // `CUSTOM 1 · 5 LAPS`. A default-book run stays the plain line.
             const book = ownRef.current ? overBookLabel(gs.track - TRACK_COUNT + 1, gs.laps) : ''
-            setEnd({ win, score: sc, rank: gs.rank, book, solo: gs.solo ? { verdict: gs.soloVerdict, rt: gs.rt, targets: SOLO_TARGETS[gs.track] || null } : null })
-            if (win) localStorage.setItem('excitebike.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
+            // #13139 THE 2P SEAT — the duel rides its own verdict: who crossed
+            // first (red/blue) or the clock's distance verdict (tie). The
+            // league's placing line never speaks for the duel.
+            setEnd({ win, score: sc, rank: gs.rank, book, duel: gs.two ? (gs.duelWinner || 'tie') : null, solo: gs.solo ? { verdict: gs.soloVerdict, rt: gs.rt, targets: SOLO_TARGETS[gs.track] || null } : null })
+            if (win && !gs.two) localStorage.setItem('excitebike.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
             overAtRef.current = performance.now()
             setMode('over')
         }
@@ -397,7 +415,10 @@ const ExcitebikeGame = () => {
                 // #2587 a test lap finishing walks you back to the bay — the
                 // over screen and the leaderboard are the league's, not a draft's.
                 else if (testRide.active) endTestRide(gs.end === 'win' ? 'LAP DOWN — BACK TO THE BAY' : 'TIME OUT — BACK TO THE BAY')
-                else finish(gs.end === 'win')
+                // #13139 'duel' is a race that FINISHED at the line (either
+                // seat crossed first) — win stays true for it; the over screen
+                // reads end.duel, not the placing.
+                else finish(gs.end === 'win' || gs.end === 'duel')
             }
         }
         // #2647 ATTRACT SEATS — MOTOCROSS keeps the memoized proven run; each
@@ -451,6 +472,11 @@ const ExcitebikeGame = () => {
             // attract demo's script came from and excitecheck grades; it
             // re-decides from the live bike every tick.
             if (watchingRef.current) { doSim(decide(gs, bikeMem)); return }
+            // #13139 THE 2P SEAT — the duel's second rider: P2's frame is set
+            // on the game itself (step() reads g.inp2 inside rivalTick, at
+            // every call site — including the crashed/stalled ones), folded
+            // exactly the way P1's is: lean rides gas/brake.
+            if (gs.two) gs.inp2 = { g: keys2.g, b: keys2.b, j: keys2.j, l: keys2.l, r: keys2.r }
             doSim({ g: keys.g, b: keys.b, j: keys.j, u: keys.g, d: keys.b, l: keys.l, r: keys.r })
         }
 
@@ -1185,7 +1211,10 @@ const ExcitebikeGame = () => {
                 const ddx = rx - camX
                 if (ddx > -20 && ddx < W + 20) {
                     renderables.push({ lane: r.lane || 0, fn: () => {
-                        const col = RIDE.rivals[gs.rivals.indexOf(r) % 5]
+                        // #13139 the duel's second rider paints BLUE — the
+                        // league palette is for the league; a human rival is
+                        // red's mirror, not another rival in the pack.
+                        const col = r.human ? RIDE.p2 : RIDE.rivals[gs.rivals.indexOf(r) % 5]
                         if (r.down > 0) {
                             // wiped out (#2384). #2387 gave the flicker a story:
                             // the rider comes OFF and tumbles a few frames, the
@@ -1306,7 +1335,7 @@ const ExcitebikeGame = () => {
             lastHud = now
             const h = hudRef.current
             const rank = gs.rank + (['st', 'nd', 'rd'][gs.rank - 1] || 'th')
-            if (h.pos) h.pos.textContent = gs.solo ? 'SOLO' : rank
+            if (h.pos) h.pos.textContent = gs.solo ? 'SOLO' : gs.two ? 'DUEL' : rank
             // #11216 the solo pod: the course's targets + the ridden clock.
             const stg = SOLO_TARGETS[gs.track]
             if (h.solopod) h.solopod.style.display = gs.solo ? 'block' : 'none'
@@ -1350,7 +1379,9 @@ const ExcitebikeGame = () => {
             // laps proved the pipe). The league (tracks 0-5) has no `laps` key,
             // gets no option, and rides the two-lap book byte-identically.
             const t0 = track(trackIdx)
-            gs = makeGame(trackIdx, { gear: gearRef.current, solo: selModeRef.current === 'A', ...(ownTerrain(trackIdx) && t0 && t0.laps ? { laps: lapsOf(t0.laps) } : {}) })
+            // #13139 THE 2P SEAT — SELECTION 2P seats the duel: one human
+            // rival on the player's own machines, no league pack.
+            gs = makeGame(trackIdx, { gear: gearRef.current, solo: selModeRef.current === 'A', two: selModeRef.current === '2P', ...(ownTerrain(trackIdx) && t0 && t0.laps ? { laps: lapsOf(t0.laps) } : {}) })
             watchingRef.current = false; setWatching(false) // #1637 a new race starts in your hands
             bikeMem = { pump: 0 }
             noteAt = gs.tick
@@ -1361,6 +1392,8 @@ const ExcitebikeGame = () => {
             setMode('play')
             // #11216 the seat says which selection it rode, out loud.
             if (gs.solo) say('SELECTION A — SOLO RUN · THIRD OR BETTER')
+            // #13139 the duel says its own grammar: who rides what.
+            if (gs.two) say('SELECTION 2P — RED VS BLUE · P2 RIDES W/S/A/D/F')
             // #2603 your own design gives you an exit: the pad grows EXIT and Esc
             // walks out mid-race. Tracks 1-6 (the league) keep the full commitment.
             seatOwn(ownTerrain(trackIdx))
@@ -1594,7 +1627,17 @@ const ExcitebikeGame = () => {
                 else if (/^Digit[1-6]$/.test(e.code)) { const d = +e.code.slice(5) - 1; if (d < TRACK_COUNT) { selRef.current = d; setSel(d); startPlay(d) } }
                 else if (e.code === 'KeyG') { gearRef.current = gearRef.current === 'high' ? 'low' : 'high'; setGear(gearRef.current); say('GEAR: ' + gearRef.current.toUpperCase()) }
                 // #11216 SELECTION A/B — the original's menu fork, one key.
-                else if (e.code === 'KeyM') { selModeRef.current = selModeRef.current === 'A' ? 'B' : 'A'; setSelMode(selModeRef.current); say(selModeRef.current === 'A' ? 'SELECTION A — SOLO RUN' : 'SELECTION B — RACE'); audioController.playTone(selModeRef.current === 'A' ? 660 : 440, 0.07, 'square', 0.06) }
+                // #13139 the cycle grows its third seat: 2P is a DESKTOP
+                // keyboard option (Jon's settled shape — two humans on one
+                // board, never a second touchpad), so touch devices keep the
+                // two-seat cycle they were promised.
+                else if (e.code === 'KeyM') {
+                    const seats = IS_TOUCH ? ['A', 'B'] : ['A', 'B', '2P']
+                    selModeRef.current = seats[(seats.indexOf(selModeRef.current) + 1) % seats.length]
+                    setSelMode(selModeRef.current)
+                    say(selModeRef.current === 'A' ? 'SELECTION A — SOLO RUN' : selModeRef.current === 'B' ? 'SELECTION B — RACE' : 'SELECTION 2P — RED VS BLUE DUEL')
+                    audioController.playTone(selModeRef.current === 'A' ? 660 : selModeRef.current === 'B' ? 440 : 550, 0.07, 'square', 0.06)
+                }
                 else if (e.code === 'Escape') setMode('attract')
                 return
             }
@@ -1639,6 +1682,14 @@ const ExcitebikeGame = () => {
             if (e.code === 'Space') keys.j = true
             if (e.code === 'ArrowLeft') keys.l = true    // #2457 steer OUT to the far line
             if (e.code === 'ArrowRight') keys.r = true    // #2457 back to the near line
+            // #13139 THE 2P SEAT — P2's five keys, the same axes as P1's:
+            // W gas / S brake / F jump / A-D lane (A steers OUT to the far
+            // line, D back to the near — the #2457 law mirrored on W/A/S/D).
+            if (e.code === 'KeyW') keys2.g = true
+            if (e.code === 'KeyS') keys2.b = true
+            if (e.code === 'KeyF') keys2.j = true
+            if (e.code === 'KeyA') keys2.l = true
+            if (e.code === 'KeyD') keys2.r = true
             if (e.code === 'KeyG') { gearRef.current = gearRef.current === 'high' ? 'low' : 'high'; setGear(gearRef.current); gs.gear = gearRef.current; say('GEAR: ' + gearRef.current.toUpperCase()) }
         }
         const onUp = (e) => {
@@ -1647,8 +1698,13 @@ const ExcitebikeGame = () => {
             if (e.code === 'Space') keys.j = false
             if (e.code === 'ArrowLeft') keys.l = false
             if (e.code === 'ArrowRight') keys.r = false
+            if (e.code === 'KeyW') keys2.g = false
+            if (e.code === 'KeyS') keys2.b = false
+            if (e.code === 'KeyF') keys2.j = false
+            if (e.code === 'KeyA') keys2.l = false
+            if (e.code === 'KeyD') keys2.r = false
         }
-        const onBlur = () => { keys.g = keys.b = keys.j = keys.l = keys.r = false }
+        const onBlur = () => { keys.g = keys.b = keys.j = keys.l = keys.r = false; keys2.g = keys2.b = keys2.j = keys2.l = keys2.r = false }
         const onPointer = (e) => {
             const sc = screenRef.current
             // #2563: the pad zone is a STEERING surface on the splash — a push
@@ -1713,7 +1769,7 @@ const ExcitebikeGame = () => {
                     heat: gs.heat, hot: gs.hot, gear: gs.gear, rank: gs.rank, score: gs.score,
                     lap: gs.lap, laps: gs.laps, clock: gs.clock, count: gs.count, inBand: gs.inBand,
                     lane: +gs.lane.toFixed(3),   // #2457 lateral line
-                    rivals: gs.rivals.map((r) => ({ name: r.name, d: Math.round(r.d), air: r.air, down: r.down, crashes: r.crashes, tk: r.tk, held: r.held, lane: +r.lane.toFixed(2) })),
+                    rivals: gs.rivals.map((r) => ({ name: r.name, d: Math.round(r.d), v: +r.v.toFixed(2), air: r.air, down: r.down, crashes: r.crashes, tk: r.tk, held: r.held, lane: +r.lane.toFixed(2) })),
                     contact: lastContact.slice(-14),
                     toast: { msg: toastMsg, left: toast, prio: toastPrio }, // #2434 headline-vs-minor probe
                     fxRBump, // #2434 renderer-side on-screen scuffle count (vacuity)
@@ -1950,13 +2006,14 @@ const ExcitebikeGame = () => {
                             390 and clipped at 375; below sm it wears the #2632
                             two-form compact so the header fits the phone. Desktop
                             keeps the full line byte-identical. */}
-                        <div data-sel-mode className={`mt-1 font-mono text-[10px] tracking-[0.25em] ${selMode === 'A' ? 'text-yellow-300' : 'text-white/55'}`}>
-                            <span className="hidden sm:inline">{selMode === 'A' ? 'SELECTION A — SOLO RUN · TARGETS ON THE HUD' : 'SELECTION B — RACE · FIVE RIVALS'} · M SWITCHES</span>
+                        <div data-sel-mode className={`mt-1 font-mono text-[10px] tracking-[0.25em] ${selMode === 'A' ? 'text-yellow-300' : selMode === '2P' ? 'text-sky-400' : 'text-white/55'}`}>
+                            <span className="hidden sm:inline">{selMode === 'A' ? 'SELECTION A — SOLO RUN · TARGETS ON THE HUD' : selMode === '2P' ? 'SELECTION 2P — RED VS BLUE · P2 RIDES W/S/A/D/F' : 'SELECTION B — RACE · FIVE RIVALS'} · M SWITCHES</span>
                             {/* #11425: the compact kept the M verb but dropped what M does,
                                 so a first-time phone rider never learned it. "MODE" is the
                                 accurate short verb (the pad's M button is labelled MODE);
-                                it still rides one row at 360. */}
-                            <span className="sm:hidden">{selMode === 'A' ? 'A — SOLO · TARGETS' : 'B — RACE · 5 RIVALS'} · M MODE</span>
+                                it still rides one row at 360. #13139: 2P only rides the
+                                desktop cycle, but a narrow desktop window still sees it. */}
+                            <span className="sm:hidden">{selMode === 'A' ? 'A — SOLO · TARGETS' : selMode === '2P' ? '2P — RED VS BLUE' : 'B — RACE · 5 RIVALS'} · M MODE</span>
                         </div>
                     </div>
                     {/* #11416: text-center so a help line whose box clamps to the
@@ -2040,7 +2097,11 @@ const ExcitebikeGame = () => {
             {screen === 'over' && end && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-yellow-50 font-mono px-6">
                     <h2 data-over-place className={`text-4xl font-black mb-1 ${overPlace(end).cls}`}>{overPlace(end).text}</h2>
-                    <p className="text-lg mb-3">{end.score} pts {end.win ? `· finished ${end.rank}${['st', 'nd', 'rd'][end.rank - 1] || 'th'}` : '· the clock ran out'}</p>
+                    {/* #13139 the duel's sub-line: whose bike, and how the race
+                        ended — never the league's placing grammar. */}
+                    <p className="text-lg mb-3">{end.duel
+                        ? `${end.score} pts · ${end.duel === 'red' ? 'RED TOOK THE LINE FIRST' : end.duel === 'blue' ? 'BLUE TOOK THE LINE FIRST' : 'NEITHER BIKE LEAD AT THE LINE'}`
+                        : `${end.score} pts ${end.win ? `· finished ${end.rank}${['st', 'nd', 'rd'][end.rank - 1] || 'th'}` : '· the clock ran out'}`}</p>
                     {/* #11216 SELECTION A — the verdict against the targets. */}
                     {end.solo && (
                         <p data-solo-verdict className="text-sm mb-2 text-yellow-200 font-mono">
