@@ -3778,6 +3778,13 @@ export default function CometDriftHD() {
             courseIds: () => COURSES.map((c) => c.id),
             press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 150) },
             setPlan: (v) => { st.plan = !!v },
+            // #13191: the certified brain's per-tick decision, exposed so the
+            // check can drive through the game's OWN key path — the brain's
+            // output leaves the page as dispatched keydowns (the
+            // VirtualControls law) with st.plan false: a hand-driven race is
+            // what the best-lap ledger must bank, and the seat no longer
+            // drives it for the check.
+            decide: () => decide(g),
             // #8535: the chain-readout surface — the census (who paid), the
             // readout state AS DRAWN (the one-geometry law: drawHud seats the
             // pops and this answers from the same skyBase), and a test seat

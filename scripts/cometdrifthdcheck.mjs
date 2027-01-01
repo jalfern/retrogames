@@ -4759,9 +4759,14 @@ if (!SKIP_BROWSER) {
     }
 
     // #7894: the player's race feedback actually fires. The best-lap ledger
-    // must bank a lap from a real autopilot race — its gate listened for
-    // 'PLAYER' while the sim names the player 'COMET', so BEST sat at "--"
-    // through every real race (the attract board was dead code).
+    // must bank a lap from a real race — its gate listened for 'PLAYER' while
+    // the sim names the player 'COMET', so BEST sat at "--" through every
+    // real race (the attract board was dead code). #13191: the seat no longer
+    // banks a lap, so this leg cannot ride setPlan any more — it drives the
+    // certified brain through the game's OWN key path instead (dispatched
+    // keydowns on the kd listener: the VirtualControls law), with st.plan
+    // false throughout — a hand-driven race, which is what the ledger must
+    // bank. The pre-#7894 'PLAYER' gate still never fires on it.
     await new Promise((r) => setTimeout(r, 1500))
     const b7 = await launch()
     try {
@@ -4770,10 +4775,30 @@ if (!SKIP_BROWSER) {
         await page7.keyboard.press('KeyX')
         await page7.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
         await page7.evaluate(() => { window.__cometHDTest.game().count = 1 })
-        await page7.evaluate(() => window.__cometHDTest.setPlan(true)) // the drive flag — the same brain the Node ladder wins with
+        await page7.evaluate(() => {
+            const CODES = { u: 'ArrowUp', d: 'ArrowDown', l: 'ArrowLeft', r: 'ArrowRight', drift: 'Space' }
+            const held = {}
+            window.__drivePump = true
+            const tick = () => {
+                if (!window.__drivePump) return
+                const inp = window.__cometHDTest.decide()
+                for (const k of Object.keys(CODES)) {
+                    const on = !!inp[k]
+                    if (on === held[k]) continue
+                    held[k] = on
+                    window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: CODES[k] }))
+                }
+                requestAnimationFrame(tick)
+            }
+            requestAnimationFrame(tick)
+        })
         const bested = await page7.waitForFunction(() => window.__cometHDTest.best() > 0, null, { timeout: 150000 }).then(() => true, () => false)
         const best = await page7.evaluate(() => window.__cometHDTest.best())
-        ok(bested, `the autopilot's first lap banks into the best-lap ledger (best=${best} ticks; pre-#7894 this stayed 0 — the gate listened for 'PLAYER')`)
+        await page7.evaluate(() => {
+            window.__drivePump = false
+            for (const code of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']) window.dispatchEvent(new KeyboardEvent('keyup', { code }))
+        })
+        ok(bested, `the hand-driven first lap banks into the best-lap ledger (best=${best} ticks; the brain leaves the page as real keydowns — pre-#7894 this stayed 0, the gate listened for 'PLAYER')`)
     } finally {
         await b7.close()
     }
