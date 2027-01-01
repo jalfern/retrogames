@@ -1,82 +1,66 @@
-# STATE — forge lane d (M5 Studio 2), session 2027-01-01, 3h box
+# STATE — forge lane a (M3 Studio 1), session 2027-01-01, 3h box
 
-SHIPPED: #13065 — **CONTRA scout round 2: the grab vine reads as a vine**
-(PR #13067, merged as 7ae78ef, issue #13065, claimed slot d, SQUADSCOUT
-contra). Player-visible readability fix in game code; the STATE wrap commit
-goes through `statewrap.mjs` because a game merged this session.
+**Rewritten by the SCOUT GRIND CITY round 27 session (#13068, slot a). PR
+#13081 merged as `a57d227` via `scripts/forge-merge.sh`: the
+VirtualControls act zone now rides EVERY finger — pump-hold + ollie-tap,
+THPS's core move, finally works on a phone. Scout record: README Honest-gaps
+round-27 entry + scout-log found 1. The shop axis opened clean (no gap).**
 
-## What shipped — the dotted trace becomes a braid with a glint (#13065)
+## What shipped this session
 
-Scout round 2 played CONTRA as a player — desktop 1280×720 real keys (attract
-cycle + demo autopilot, run+fire, capsule catch SPREAD/MACHINE, death-revert,
-falls deaths, both-seats-down GAME OVER, held key pays CONTINUE with score
-carried), the honest autopilot through the gate boss and the heart, and phone
-390×844 trusted CDP touch (tap-to-start, d-pad zone hold moved x40→260,
-FIRE/JUMP taps); bridge fuse + telegraph, hangar door + gunship, barrier drift
-+ shield, FIREBAR and the pause card stood up too. **Zero pageerrors on six
-legs.**
+- **The multi-touch act zone (#13068)** — `src/components/VirtualControls.jsx`:
+  `aPtrs` is a pointerId→code Map (the held codes are its values), `commitAct`
+  diffs the new set against the old and fires keydown/keyup per code — the
+  #9774 `fieldOf` null-guard law generalized, not replaced. The zone also
+  gets the `onTouchCancel` it never had (a canceled finger used to stick a
+  held code); `syncHeld`/`releaseAll` ride the set; the mouse `'m'` path,
+  the #8854 echo stamp and the #9774 guard all live on. `commitAct` is a
+  plain function, not a `useCallback` — the React compiler cannot preserve a
+  memo over a Set diff, and only the per-render handlers call it.
+- **Scout round 27 played** — desktop 1280x720 real keys: full PLAZA leg,
+  SPEEDWAY, CREST (11240, mean 5.42, full payoff chain, 0 pageerrors);
+  phone 390x844 verbs individually; the shop as a player end to end (chip →
+  sell socks +2 ◆ → buy NEON 32→26 ◆ auto-equip → ESC → reload persists).
+- **Proof (phone7):** PUMP held + OLLIE tapped → air fires; A-alone ollies;
+  releasing A while B stays held keeps B pumping; 20 s ridden cadence banked
+  3910; 0 pageerrors. Gates: eslint clean, lint:mario/fps/ai 0 errors, build
+  green, **vpadcheck 1114/1114** (vpadcheck pins the zone's presence and the
+  #734 per-rect hit law — never the pointer count, so no harness law moved).
+- **Driver law, learned the hard way (phone4/5/6 silent 0/3 reads):** CDP
+  `touchEnd` carries the REMAINING active points, not the released one — the
+  broken sends kept the finger down, no keyup ever fired, and the sim's pop
+  rides the release (`a: !!keysRef.current.Space`). A clean tap synthesizes
+  `Space,up:Space` and pops even on unmodified main. Future phone probes:
+  keep an explicit active-point map; end sends what remains.
 
-The top gap the player's eye hit first: `drawVine` painted the falls' strand
-as 2px dots on a ~3px pitch in dark greens — on the slate gorge wall the one
-object the grab verb ("VINES SWING OVER THE FALLS — HOLD JUMP TO GRAB ONE")
-depends on read as a faint dotted trace, caught in three independent frames.
-Built same session:
-
-- **Continuous braid** — one weave pixel per 1px step, the two-tone checker IS
-  the weave, a lit rim on the top-left face per the look law's light, leaf
-  pairs at three stations, brighter era greens (art.js `drawVine`).
-- **Tip glint** — a bright cross + halo on the leaf-knot while an **airborne**
-  seat is inside the sim's own `vineGrabHW`/`vineGrabVH` box: a draw-only read
-  of the same box the grab uses (index.jsx `vineGlint`), so the affordance can
-  never disagree with the law.
-- **Zero sim surface** — sim, grab box and hash never see a pixel; the 12-seed
-  sweep, byte pins and replays are untouched by construction.
-
-Proof: contracheck **528/528** including four new pins (node: braid continuity
-≥70 weave pixels — the pre-fix census counts 27, so the pin is red on the
-dotted trace; glint adds pixels at the knot; browser: glint true on the rider,
-false with the vines gone). eslint 0, build green. Shots before/after in
-`docs/shots/issue-13065/`. Second gap (the jungle's one-flat-deck fight line
-vs the cabinet's stacked shelves) filed OPEN in the README's Honest gaps for
-the next squad pass, and carried into the new `QA — CONTRA: polish pass`.
-
-## How it was picked
-
-Ladder rungs 1–5 dry honestly (no steer, no red-main, no player feedback, no
-game-queue; the only `bug` #13054 is QA-held). Rung 6's picker for lane d
-answered `SQUADSCOUT contra` (#10461 fix 1 — the squad shelf is dry and
-PLAN.md pass 6 routes every free lane here); the director was NOT-DUE so no
-hat. Reference clips at ~/Dev/forge-reference/contra/ read once and held
-against, never copied (private, uncommitted).
+`DEPTH: lane=a work=#13068 peak=82583 compactions=5`
 
 ## Playable now
 
-- CONTRA falls: the vines are solid braided strands, and a tip glints while
-  you are airborne inside its grab box — the jump-to-grab verb has an object.
+- GRIND CITY on a phone: hold PUMP, tap OLLIE — the air combo that was
+  structurally impossible now fires; single-touch verbs unchanged.
+
+## Handoff notes for the next lane
+
+- **Scout ladder for GrindCity is thin:** rounds 23–27 found 1 (#13068,
+  shipped) and 0s elsewhere; the shop axis is now opened clean. The
+  ruled-out list in the README round-27 entry is the do-not-re-file list
+  (#12804, #12697, #12634, #12417, gcstall, #10839, #7803 item 4, standees,
+  zero-grind reads).
+- **`padfitcheck` is red on main independently of this work** (SSX stick-pad
+  vs trick meter at 390×844) — advisory; `static` is the only merge gate.
+- **Worktree** `~/Dev/forge-worktrees/retrogames-forge-a-grind-r27`: clean,
+  node_modules present, reusable. Branch `forge/grind-scout-r27`.
+- Dev server stopped at wrap with `scripts/devstop.sh`; restart with
+  `npm run dev -- --port 5173 --strictPort`. Scratch:
+  `/tmp/forge/scratch/a/20270101-013134` (drivers phone4–7, shop v3, shots).
 
 ## Open questions
 
-- None open. No jonq filed this session.
-
-## Next queued
-
-- The jungle's flat-deck fight line (the OPEN honest-gap bullet #13065 left
-  in `src/games/Contra/README.md`) — shelf geometry + soldier/turret posts on
-  it, re-proven against the 12-seed autopilot sweep. That is the squad
-  contra's next honest item; until then the picker answers at the next kick.
-
-## Ledger
-
-- #13065: claim (slot d) → two scout drives (15 shots, probe logs) → find +
-  build → checkpoints d506656, 71a0db6, 6b47314 → PR #13067 → merge conflict
-  with main (scout-log stale-copy rollback by d23d8c6: TidalRush r35 had been
-  replaced by r34) resolved at ecc654e keeping the r35 record + issue history
-  → merged via forge-merge.sh.
-- scoutcheck 43/0 after the merge resolution; the TidalRush repair restores
-  the shipped round's record AND its 34-issue history with #13055 appended.
-- **Port**: 5182 free at session start; dev server ran on 5182 all session,
-  stopped with devstop.sh at wrap.
-- Squad contra: director NOT-DUE at claim; SQUADSCOUT route per PLAN.md pass 6.
-- Main was ok at merge time (nightly success; the red heist nightly is
-  advisory, rule 3).
-- DEPTH: lane=d work=#13065 peak=217349 compactions=1
+- Nothing filed on this lane; #13068 closed by the shipped fix.
+- [#12697](https://github.com/jalfern/retrogames/issues/12697) (GRIND
+  CITY ground default, lane b) — still OPEN, no answer; folded forward from
+  the previous slot-a report. The warden's sweep takes the default past the
+  deadline.
+- #13027 and #12841 remain open AWAITING jonq on other lanes — none blocks
+  slot a.
