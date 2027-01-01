@@ -197,6 +197,12 @@ const PrinceOfPersiaExGame = () => {
                 if (ev.type === 'jump') audioController.playSweep(220, 520, 0.14, 'square', 0.09)
                 else if (ev.type === 'land') audioController.playNoise(0.05 + Math.min(0.08, ev.fall * 0.02), 0.05)
                 else if (ev.type === 'splash') { audioController.playNoise(0.16, 0.15); audioController.playSweep(620, 110, 0.24, 'sine', 0.09) }
+                // #13211: the pool's second law — the soft plop as the stroke
+                // takes the body (skipped when the same tick already splashed:
+                // the catch has spoken), and the wet pull as the rim's
+                // climb-out hooks in
+                else if (ev.type === 'swim' && !events.some((e) => e.type === 'splash')) { audioController.playNoise(0.07, 0.09); audioController.playSweep(380, 190, 0.14, 'sine', 0.055) }
+                else if (ev.type === 'climbout') { audioController.playNoise(0.05, 0.08); audioController.playSweep(280, 430, 0.12, 'triangle', 0.05) }
                 else if (ev.type === 'grab') audioController.playTone(340, 0.06, 'square', 0.08)
                 else if (ev.type === 'climb') audioController.playSweep(300, 460, 0.12, 'triangle', 0.07)
                 else if (ev.type === 'drop') audioController.playSweep(400, 220, 0.1, 'triangle', 0.06)

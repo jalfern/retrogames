@@ -1866,10 +1866,11 @@ function drawSlam(ctx, slam, lite) {
 
 // ---- #8396 — the pool's look ---------------------------------------------------------
 // Water is never stone: a translucent body over the water cells (drawn OVER
-// the actors, so a wading prince reads through it), a living surface line —
-// the ripple is tick arithmetic, deterministic like the banners' wind — the
-// prince's reflection riding the surface while he is airborne over the pool
-// (the surface answering the leap), and the splash's droplets on the catch.
+// the actors, so a swimmer reads through it), a living surface line — the
+// ripple is tick arithmetic, deterministic like the banners' wind — the
+// swimmer's waterline ring and wake on the stroke (#13211), the prince's
+// reflection riding the surface while he is airborne over the pool (the
+// surface answering the leap), and the splash's droplets on the catch.
 function waterSurface(g, c) {
     // the topmost water row of column c, or -1
     for (let r = 0; r < g.H; r++) {
@@ -1934,6 +1935,32 @@ function drawWater(ctx, g, camX, a, opts) {
         ctx.scale(1, -1)
         drawPrinceAt(ctx, g, a)
         ctx.restore()
+    }
+    // the swimmer's own waterline (#13211): a pulsing ring around the body
+    // at the surface and two wake dashes trailing the stroke — tick
+    // arithmetic only (the banners' wind law), deterministic like the rest
+    // of the pool. The float carries the head above the line; the tinted
+    // body over the actors does the rest of the reading.
+    const swimmer = g.p
+    if (swimmer.state === 'swim') {
+        const swc = Math.max(0, Math.min(g.W - 1, Math.floor(swimmer.x / T)))
+        const swr = waterSurface(g, swc)
+        if (swr >= 0) {
+            const swY = swr * T
+            const pulse = 11 + Math.sin(tick * 0.18) * 2.5
+            ctx.strokeStyle = 'rgba(200,235,255,0.5)'
+            ctx.lineWidth = 1.6
+            ctx.beginPath()
+            ctx.ellipse(swimmer.x, swY + 2, pulse, 3.2, 0, 0, Math.PI * 2)
+            ctx.stroke()
+            const back = -swimmer.facing
+            for (let i = 0; i < 2; i++) {
+                const wx = swimmer.x + back * (17 + i * 12) + Math.sin(tick * 0.11 + i * 2.1) * 2
+                const wy = swY + 3 + Math.sin(tick * 0.14 + i) * 1.2
+                ctx.fillStyle = 'rgba(220,245,255,0.4)'
+                ctx.fillRect(wx - 4, wy, 8, 1.6)
+            }
+        }
     }
     // the splash: a widening ring on the surface and eight deterministic
     // droplet arcs, fading over 24 ticks (the slam timer's shape)

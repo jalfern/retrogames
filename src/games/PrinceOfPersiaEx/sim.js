@@ -149,6 +149,22 @@ export const CFG = {
     // whole pacing: a run crosses a two-cell field in ~27 ticks, so the walk
     // resets every warn — 36 is the width of a hesitating prince's chance.
     TRAP_WARN: 36,
+    // ---- #13211: the pool's second law — water is a space the prince moves
+    // THROUGH. The 1989 swim (Broderbund, 1989): the pools are swum, not
+    // stood in — the prince floats at the surface line, strokes at a pace
+    // under the walk, and the blade stays sheathed in the water. The stroke's
+    // numbers are EX's own (the original keeps no constants): a crawl's top
+    // pace, a build under the run's, a drag that bleeds a fast entry to the
+    // stroke's pace, and the float line — feet this far below the surface's
+    // top row, head and shoulders above it. The climb-out is the pool's rim
+    // beat: one arm's pull (a course and a hair), the ledge climb's own
+    // rise-beside-then-swing-over grammar (#8221) shortened to the water's
+    // edge.
+    SWIM_MAX: 1.5,
+    SWIM_ACCEL: 0.12,
+    SWIM_DRAG: 0.25,
+    SWIM_SINK: 18,
+    CLIMBOUT_TICKS: 22,
 }
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
@@ -173,9 +189,13 @@ export function makeGame(levelIndex = 0, opts = {}) {
             vx: 0, vy: 0,
             facing: 1,
             onGround: true,
-            state: 'idle',            // idle|run|jump|fall|hang|climb|dying
+            state: 'idle',            // idle|run|jump|fall|hang|climb|climbout|swim|dying
             hangCol: -1, hangRow: -1, hangX: 0, hangY: 0,
             climbT: 0,
+            // #13211: the climb-out's own beats (the pool's rim — one arm's
+            // pull, the climb grammar's rise-beside-then-swing-over)
+            climboutT: 0, climboutFromX: 0, climboutFromY: 0,
+            climboutTopY: 0, climboutLandX: 0,
             fallFrom: 0,
             grabCD: 0,
             hurtT: 0,
@@ -406,6 +426,18 @@ export function waterAt(g) {
         }
     }
     return false
+}
+
+// #13211 — the surface's row: the topmost water row of column c, or -1. The
+// float line reads it (feet SWIM_SINK under the top, head above); the pool
+// bottom law keeps bedrock under every drop, so the top row is the surface
+// the swimmer treads at.
+export function waterTopRow(g, c) {
+    if (c < 0 || c >= g.W) return -1
+    for (let r = 0; r < g.H; r++) {
+        if (g.level.solid[r * g.W + c] === 4) return r
+    }
+    return -1
 }
 
 // ---- stage 4 slice 3: the chomper and the mouse --------------------------------
@@ -749,6 +781,144 @@ function stepClimb(g) {
         p.vx = 0
         p.vy = 0
         g.events.push({ type: 'climbed' })
+    }
+}
+
+// ---- #13211: the swim (the pool's second law) ---------------------------------
+// Water in the 1989 original is a space the prince moves THROUGH — the pools
+// are swum, not stood in (#8396 pinned the catch; this is the motion). The
+// swim state owns the grounded-in-water body: the float line (feet SWIM_SINK
+// under the surface's top row, head and shoulders above), the stroke's pace
+// and build, the drag that bleeds a fast entry, and no jump and no blade —
+// the swimmer's grammar is the stroke alone. The two ways out are the pool's
+// own: an open rim steps out (the body leaves the water, gravity closes the
+// gap and the floor math reads it soft), and a face with a reachable rim
+// answers the climb-out — one arm's pull, the ledge climb's rise-beside-then-
+// swing-over grammar (#8221), shortened to the water's edge. The wade is
+// dead: waterAt grounds him here, and step()'s arbitration is the one door
+// in.
+
+// can the prince stand here? The climb-out's drop-zone ask (#8262's shape):
+// the box the body will settle into on the rim must be clear of stone — a
+// climb-out onto a spike run is a death the beat would hand him, and a catch
+// the world cannot receive is no catch.
+function standClear(g, x, topY) {
+    const l = x - CFG.BODY_W / 2 + 3
+    const r = x + CFG.BODY_W / 2 - 3
+    const r0 = Math.floor((topY - CFG.BODY_H) / CFG.TILE)
+    const r1 = Math.floor((topY - 0.01) / CFG.TILE)
+    for (let c = Math.floor(l / CFG.TILE); c <= Math.floor(r / CFG.TILE); c++) {
+        for (let row = r0; row <= r1; row++) {
+            if (isSolid(g, c, row)) return false
+        }
+    }
+    return true
+}
+
+function stepSwim(g, inp) {
+    const p = g.p
+    const T = CFG.TILE
+    // the stroke steers (the blade is sheathed — no swing roots a swimmer)
+    const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0)
+    if (dir !== 0) p.facing = dir
+
+    // horizontal: the stroke's build and top pace; a fast entry bleeds to the
+    // stroke's pace under the water's drag — no instant clamp, the plunk reads
+    if (dir !== 0) {
+        p.vx += dir * CFG.SWIM_ACCEL
+        if (sign(p.vx) === dir && Math.abs(p.vx) > CFG.SWIM_MAX) {
+            p.vx -= dir * Math.min(CFG.SWIM_DRAG, Math.abs(p.vx) - CFG.SWIM_MAX)
+        }
+    } else if (Math.abs(p.vx) <= CFG.FRICTION) p.vx = 0
+    else p.vx -= sign(p.vx) * CFG.FRICTION
+
+    // the climb-out ask: pressing a face whose rim stands one arm's pull
+    // above the feet — the ledge top's own window (solid, open above), the
+    // drop zone clear. No reachable rim: press the face and reverse — the
+    // pool's open edge is never far, and a press is not a soft-lock.
+    if (dir !== 0) {
+        const side = dir
+        const col = Math.floor((p.x + side * (CFG.BODY_W / 2 + 4)) / T)
+        if (col >= 0 && col < g.W) {
+            const r0 = Math.floor((p.y - CFG.BODY_H) / T)
+            const r1 = Math.floor(p.y / T)
+            for (let row = r0; row <= r1; row++) {
+                if (!isSolid(g, col, row)) continue
+                if (isSolid(g, col, row - 1)) continue          // not a ledge top
+                const topY = row * T
+                if (topY < p.y - T - 6 || topY > p.y - 6) continue   // one arm's pull
+                const landX = clamp(p.x, col * T + CFG.BODY_W / 2 + 2, (col + 1) * T - CFG.BODY_W / 2 - 2)
+                if (!standClear(g, landX, topY)) continue
+                p.state = 'climbout'
+                p.climboutT = 0
+                p.climboutFromX = p.x
+                p.climboutFromY = p.y
+                p.climboutTopY = topY
+                p.climboutLandX = landX
+                p.vx = 0
+                p.vy = 0
+                g.events.push({ type: 'climbout' })
+                return
+            }
+        }
+    }
+
+    moveX(g, p.vx)
+
+    // the float line: the topmost water row over the body's columns; the feet
+    // ease to SWIM_SINK under it and the water holds him (vy never builds —
+    // the surface is his floor)
+    const c0 = Math.floor((p.x - CFG.BODY_W / 2) / T)
+    const c1 = Math.floor((p.x + CFG.BODY_W / 2) / T)
+    let surf = -1
+    for (let c = c0; c <= c1; c++) {
+        const r = waterTopRow(g, c)
+        if (r >= 0 && (surf < 0 || r < surf)) surf = r
+    }
+    if (surf >= 0) {
+        const floatY = surf * T + CFG.SWIM_SINK
+        p.y += (floatY - p.y) * 0.2
+        p.vy = 0
+    }
+    p.onGround = true
+
+    // the step-out: the body is out of the water — the float ends, gravity
+    // closes the last gap to the floor (a short fall the floor math reads
+    // soft — the pool's catch never left him)
+    if (!waterAt(g)) {
+        p.state = 'fall'
+        p.onGround = false
+        p.fallFrom = p.y
+        p.vy = 0
+    }
+}
+
+// the climb-out beat (#13211): the pool's rim, worn as the ledge climb's own
+// grammar — rise beside the column over the first 55% (the feet climb in the
+// water course, never crossing the stone), then swing over the rim above it.
+// CLIMBOUT_TICKS is one short beat: the pull is an arm's, not a wall's.
+function stepClimbout(g) {
+    const p = g.p
+    p.climboutT++
+    const k = clamp(p.climboutT / CFG.CLIMBOUT_TICKS, 0, 1)
+    const topY = p.climboutTopY
+    const rk = clamp(k / 0.55, 0, 1)
+    const re = rk * rk * (3 - 2 * rk)
+    p.y = p.climboutFromY + (topY - 3 - p.climboutFromY) * re
+    p.x = p.climboutFromX
+    if (k > 0.55) {
+        const sk = (k - 0.55) / 0.45
+        const se = sk * sk * (3 - 2 * sk)
+        p.x = p.climboutFromX + (p.climboutLandX - p.climboutFromX) * se
+        p.y = topY - 3 + 3 * se
+    }
+    if (p.climboutT >= CFG.CLIMBOUT_TICKS) {
+        p.y = topY - 0.01
+        p.x = p.climboutLandX
+        p.state = 'idle'
+        p.onGround = true
+        p.vx = 0
+        p.vy = 0
     }
 }
 
@@ -1242,9 +1412,14 @@ export function step(g, inp = {}) {
     // the state branch so every grounded state obeys them.
     const strikeEdge = !!inp.strike && !p.strikeHeld
     p.strikeHeld = !!inp.strike
-    const groundedIdle = p.state !== 'hang' && p.state !== 'climb' && p.state !== 'dying'
-    p.block = !!inp.up && p.onGround && p.strikeT === 0 && groundedIdle
-    if (strikeEdge && p.onGround && p.strikeT === 0 && groundedIdle) {
+    const groundedIdle = p.state !== 'hang' && p.state !== 'climb' && p.state !== 'climbout' && p.state !== 'dying'
+    // #13211 — the swimmer's blade stays sheathed: no strike and no block
+    // stance in the water (the 1989 swim grammar — the stroke is the only
+    // verb there). The ask reads the body's own box, so the pool's columns
+    // gate exactly as the water reads them.
+    const inWater = waterAt(g)
+    p.block = !!inp.up && p.onGround && p.strikeT === 0 && groundedIdle && !inWater
+    if (strikeEdge && p.onGround && p.strikeT === 0 && groundedIdle && !inWater) {
         p.strikeT = 1
         p.strikeHitDone = false
         p.block = false
@@ -1253,8 +1428,22 @@ export function step(g, inp = {}) {
 
     if (p.state === 'hang') stepHang(g, inp, jumpEdge)
     else if (p.state === 'climb') stepClimb(g)
+    else if (p.state === 'climbout') stepClimbout(g)
+    else if (p.state === 'swim') stepSwim(g, inp)
     else if (p.state === 'dying') { /* handled by status */ }
     else stepAirOrGround(g, inp, jumpEdge)
+
+    // #13211 — the pool's second law's one door in: grounded in water with a
+    // sheathed blade, the wade dies and the stroke takes the body. The
+    // arbitration sits after the dispatch so the landing branch's own settle
+    // (and the fall's catch) feed it the same tick; a swing in the air keeps
+    // its commitment (the no-jump-out-of-a-swing law, extended to the water).
+    if (g.status === 'play' && p.state !== 'dying' && p.state !== 'swim' &&
+        p.state !== 'climbout' && p.onGround && p.strikeT === 0 && waterAt(g)) {
+        p.state = 'swim'
+        p.vy = 0
+        g.events.push({ type: 'swim' })
+    }
 
     // stage 2a's two teeth: below the grid is the void (a hole in the floor
     // row is a bottomless shaft), and a spike is solid but lethal on touch.
