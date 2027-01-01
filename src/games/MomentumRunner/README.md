@@ -300,3 +300,13 @@ legs. Held against Sonic the Hedgehog (Sonic Team, 1991) and `docs/ART.md`.
   canvas, a real-key start and the hero painted where the physics reports.
 
 
+- **The springs never breathed before they fired.** A pad rendered identical at
+  rest and with a hero closing on it: the only reaction was the white flash
+  AFTER the launch tick, so the launchers had no anticipation — the coil never
+  compressed under an approaching body, the squash-and-stretch the original's
+  springs give before they throw you. BUILT (#12941): a grounded hero within
+  70px of the pad now squashes the coil — plate sinks and spreads, chevron
+  flattens by the same 2.5px ramp — renderer-side only, the sim still launches
+  on contact and the post-flash is byte-identical. Photo leg parked: the
+  approach slide launched the test hero off the pad before settle on this
+  cycle; next cycle re-shoots the pad compressed under a held-approach body.
