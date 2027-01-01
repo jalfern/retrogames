@@ -792,6 +792,42 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #47, #13188, slot c, 2027-01-01): played
+as a player on both form factors and held every surface against the cabinet
+and ART.md. Desktop (1280x720, real keys): attract dwell, a ~150 s organic
+run (final 48,200) — the #7982 teach-curve opening-pocket deaths again
+(lives 3->0 by s=8), LEG 1->2 at s=42, LEG 2->3 at s=79, STAGE CLEAR at
+s=108 with the loop restart at s=110, four #7717 continues taken by the
+driver's keypress, DOBK on the field at s=98, and the wing carrying the
+dead seat at the run's end; zero pageerrors. Phone (390x844 + 844x390,
+trusted CDP touch): a 75 s touch-only run on each leg — tap-to-start
+through the #8732 rotate card (portrait: the card stands over the attract
+face, the tap-through answers it and the card leaves), d-pad quarter-taps
+weaving, actzone FIRE taps flying the stream, leg 2 reached on both legs
+with ~20,000 on each; zero pageerrors on every leg.
+
+Four anomalies were chased to ground and all four closed as design,
+documented behavior, or harness — recorded so no later round re-hunts
+them. (1) The run-end frame reads as stuck (PILOT OUT, frozen camera at
+camX 900, score still climbing, screen still play): that is the documented
+wing-carry state, not a hang — the HUD only wears PILOT OUT while the wing
+lives (art.js #8757's pairing) and seatsGone rings gameover only when both
+tickets burn; a fresh instrumented re-run dumping the full sim snapshot
+never reached the state, and the same play path exited to the cabinet's
+continue card at t=127 s. (2) The black slabs floating mid-frame: #12073's
+MIDRIDGE horizon chain — field y 112-132, the lane's own horizon, dark
+marrow by law so nothing can be mistaken for collision geometry (#2938);
+the stubs riding some of them are the chain's spires. (3) The riveted
+green-cross crates beside them: the loop's Dops Rush cubes (#11105) —
+plate, cross seam, corner hazards, all authored; the hanging threads are
+#8404's vein-ribs and the grey columns the @300 floor slab (#8024).
+(4) "? does not pause": a driver artifact — a synthetic '?' carries no
+shiftKey, so code stays 'Slash' and the game's Question mapping never
+fires; on the real keyboard path Shift+Slash wears the ops card, freezes
+the sim, and the second press resumes, and a bare '/' does not pause.
+
+Found 0: every surface answered on both form factors vs the cabinet.
+
 Scout notes (SCOUT R-TYPE rotation #46, #12975, slot a, 2026-12-31): played
 as a player on both form factors and held every surface against the cabinet
 and ART.md. Desktop (1280x720, real keys): attract dwell, a 150 s organic
