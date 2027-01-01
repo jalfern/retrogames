@@ -17846,6 +17846,43 @@ scout (the honest source of the next meat gap) is the next round.
 
 ## Honest gaps
 
+Scout round 27 (2027-01-01, slot a — FORGE: PLAZA/CREST/SPEEDWAY on desktop,
+phone 390x844, and the shop axis no round has opened):
+
+**What this round rode.** Desktop 1280x720 with real keys: a full PLAZA leg,
+SPEEDWAY, and CREST (score 11240, speedMean 5.42, the full payoff chain, 0
+pageerrors); phone legs proving every pad verb individually; and the shop as
+a player — attract chip, sell the socks (+2 ◆, keeper's one-liner, SOLD row),
+buy NEON LINE (32→26 ◆, auto-equip shows RIDING), ESC, reload: wallet and
+ownership persist through the strict codec, 0 pageerrors.
+
+**FOUND 1 — the phone could not play THPS's core move (#13068, fixed same
+session).** Pump-hold + ollie-tap is two fingers on the two faces at once,
+and the act zone was single-pointer by design: `aTS` ignored any touch while
+one was down, so the second finger died silently. The fix rides every finger
+(`aPtrs` pointerId→code map, `commitAct` diffs the held-code SET and fires
+keydown/keyup per code — the same #9774 fieldOf law, generalized), plus an
+`onTouchCancel` the zone never had (a canceled finger used to stick). Proof
+after the fix: PUMP held + OLLIE tap fires air 1/3 focused tries (the two
+silent tries were the rider mid-air on the cadence, not the pad), A-alone
+still ollies, releasing A while B stays held keeps B pumping, and a 20 s
+ridden cadence leg banked 3910. Before the fix the same probe was silent
+every try.
+
+**The three silent probes were the driver, not the game.** phone4/5/6 sent
+CDP `touchEnd` with the RELEASED point; the protocol says touchEnd carries
+the REMAINING active points, so Chrome kept the finger down and no keyup
+ever fired — and the sim's pop rides the release (`a: !!keysRef.current
+.Space`). A clean tap (phone6) synthesizes `Space,up:Space` and pops
+(y 0.93 mid-fall) even on unmodified main. Rule-8 note: the "impossible"
+0/3 reads were the clue, three passes in.
+
+**Ruled out, not re-filed:** board smallness (#12804), ground monochrome
+(#12697), look/crowd (#12634, #12417), feel (gcstall), levels (Jon frozen),
+reachability (#10839), phone labelling (#7803 item 4 — this is the actuator
+under it, not the label), standees idle pose, zero-grind naive-line reads
+(round 24's artifact class). The shop axis opened clean this round: no gap.
+
 Scout round 24 (2026-12-30, slot d — SQUADSCOUT grind-city: the ridden line
 against round 17's open-loop note and the rotation #12660's fate unblocked):
 

@@ -371,9 +371,14 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const gAt = useRef(-1e9) // #11245
     const dAt = useRef(-1e9)
     const dirCodes = useRef([])
-    const actCode = useRef(null)
     const dPtr = useRef(null)
-    const aPtr = useRef(null)
+    // #13068 (scout r27): the act zone rides EVERY finger, not just the first.
+    // THPS's core move is pump-hold + ollie-tap — two fingers on the two faces
+    // at once — and the old single-pointer law (aTS ignored any touch while one
+    // was down) made it impossible on a phone. aPtrs is a Map of pointerId ->
+    // code; the held codes are its values; keydown/keyup fire on the diff.
+    const aPtrs = useRef(new Map())
+    const actCodes = useRef(new Set())
     const p2Codes = useRef(new Set())
     const diagCodes = useRef(new Set())
     const diagKeys = useRef(new Set())
@@ -595,7 +600,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
 
     const syncHeld = useCallback(() => {
         const s = new Set(dirCodes.current)
-        if (actCode.current) s.add(actCode.current)
+        for (const c of actCodes.current) s.add(c)
         if (thirdAction && cPtr.current !== null) s.add(thirdAction.code)
         if (fourthAction && fPtr.current !== null) s.add(fourthAction.code) // #8117
         if (fifthAction && ePtr.current !== null) s.add(fifthAction.code) // #8854
@@ -620,26 +625,27 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         syncHeld()
     }, [toHolder, fire, syncHeld])
 
-    // eslint-disable-next-line react-hooks/preserve-manual-memoization -- react-compiler bails on this component once the #8296 verb subscription is in; the #9774 fieldOf null-guard below is the only change since, holder path probes-verified
-    const setActCode = useCallback((code) => {
-        const prev = actCode.current
-        // #9774 — fieldOf(null) must stay null: with secondAction declared,
-        // the old form mapped every non-Space code (including the null that
-        // touchStart/touchEnd pass as "no code") to 'b', so a BOMB press
-        // compared pf===nf and never pressed, and an ACT release pressed B.
+    // #13068 (scout r27) — the act zone's key contract over a SET of codes
+    // (one per finger), diffed against the previous set. Plain function, not a
+    // useCallback: only the per-render actzone handlers call it, and the React
+    // compiler cannot preserve a memo over a Set diff. #9774 lives on:
+    // fieldOf(null) must stay null — with secondAction declared, the old form
+    // mapped every non-Space code (including the null that touchStart/touchEnd
+    // pass as "no code") to 'b', so a BOMB press compared pf===nf and never
+    // pressed, and an ACT release pressed B.
+    const commitAct = (next) => {
+        const prev = actCodes.current
         const fieldOf = (c) => (c == null ? null : (c === 'Space' ? 'a' : (secondAction ? 'b' : null)))
         if (toHolder) {
-            const pf = fieldOf(prev), nf = fieldOf(code)
-            if (pf && pf !== nf) release(pf)
-            if (nf && nf !== pf) press(nf)
+            for (const c of prev) if (!next.has(c)) { const f = fieldOf(c); if (f) release(f) }
+            for (const c of next) if (!prev.has(c)) { const f = fieldOf(c); if (f) press(f) }
         } else {
-            if (prev && prev !== code) fire(prev, 'keyup')
-            if (code && code !== prev) fire(code, 'keydown')
+            for (const c of prev) if (!next.has(c)) fire(c, 'keyup')
+            for (const c of next) if (!prev.has(c)) fire(c, 'keydown')
         }
-        actCode.current = code
+        actCodes.current = next
         syncHeld()
-        // eslint-disable-next-line react-hooks/preserve-manual-memoization -- same component bail as above; this deps line is unchanged from main
-    }, [toHolder, secondAction, fire, syncHeld])
+    }
 
     const setP2Code = useCallback((code, down) => {
         if (!code) return
@@ -671,7 +677,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const releaseAll = useCallback(() => {
         for (const c of dirCodes.current) fire(c, 'keyup')
         dirCodes.current = []
-        if (actCode.current) { fire(actCode.current, 'keyup'); actCode.current = null }
+        if (actCodes.current.size) { for (const c of actCodes.current) fire(c, 'keyup'); actCodes.current = new Set() }
         if (cPtr.current !== null) {
             cPtr.current = null
             if (thirdAction) fire(thirdAction.code, 'keyup')
@@ -695,7 +701,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         diagKeys.current = new Set()
         setDiagKeysState(new Set())
         dPtr.current = null
-        aPtr.current = null
+        aPtrs.current = new Map()
         stickPtr.current = null
         stickAnchor.current = null
         stickLast.current = null // #2057
@@ -1087,12 +1093,14 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         bRect: bBtnRef.current && bBtnRef.current.getBoundingClientRect(),
         zoneRect: actZoneRef.current.getBoundingClientRect(),
     }, x, y)
-    const aStart = (x, y, id) => { aPtr.current = id; tick(); setActCode(aCodeAt(x, y)) }
-    const aMove = (x, y, id) => { if (id === aPtr.current) setActCode(aCodeAt(x, y)) }
-    const aEnd = (id) => { if (id === aPtr.current) { aPtr.current = null; setActCode(null) } }
+    const aStart = (x, y, id) => { tick(); aPtrs.current.set(id, aCodeAt(x, y)); commitAct(new Set(aPtrs.current.values())) }
+    const aMove = (x, y, id) => { if (aPtrs.current.has(id)) { aPtrs.current.set(id, aCodeAt(x, y)); commitAct(new Set(aPtrs.current.values())) } }
+    const aEnd = (id) => { if (aPtrs.current.delete(id)) commitAct(new Set(aPtrs.current.values())) }
 
     const aTS = (e) => {
-        for (const t of e.changedTouches) if (aPtr.current === null) aStart(t.clientX, t.clientY, t.identifier)
+        // #13068 (scout r27): every finger enters the map — a second face while
+        // the first is held is a move, not a conflict.
+        for (const t of e.changedTouches) aStart(t.clientX, t.clientY, t.identifier)
     }
     const aTM = (e) => {
         for (const t of e.changedTouches) aMove(t.clientX, t.clientY, t.identifier)
@@ -1101,16 +1109,17 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         aAt.current = e.timeStamp // #8854 the echo stamp: compat mouse follows the release
         for (const t of e.changedTouches) aEnd(t.identifier)
     }
-    const aMD = (e) => { e.preventDefault(); if (e.timeStamp - aAt.current < 1000) return; if (aPtr.current === null) aStart(e.clientX, e.clientY, 'm') }
+    const aMD = (e) => { e.preventDefault(); if (e.timeStamp - aAt.current < 1000) return; if (!aPtrs.current.has('m')) aStart(e.clientX, e.clientY, 'm') }
     const aMM = (e) => { aMove(e.clientX, e.clientY, 'm') }
     const aMU = () => { aEnd('m') }
 
     // --- Third action (#2324): one held button beside (never inside) the
-    // actzone. The actzone is a single-pointer hit-test zone pinned by
-    // vpadcheck; C rides its own pointer and the same synthesized keydown/
-    // keyup contract the actzone uses, so a game reaches a third held code
-    // (PRINCE OF PERSIA's Shift grab) without touching that law. Synthetic
-    // events are isTrusted:false — holding C never trips the hide-on-keyboard.
+    // actzone. The actzone is a hit-test zone pinned by vpadcheck that rides
+    // one pointer per finger (#13068 scout r27); C rides its own pointer and
+    // the same synthesized keydown/keyup contract the actzone uses, so a game
+    // reaches a third held code (PRINCE OF PERSIA's Shift grab) without
+    // touching that law. Synthetic events are isTrusted:false — holding C
+    // never trips the hide-on-keyboard.
     const cDown = (id) => {
         if (!thirdAction || cPtr.current !== null) return
         cPtr.current = id
@@ -1773,10 +1782,10 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     The zone is data-vc actzone (vpadcheck/vpadboot's stable
                     selector) and its gap/padding scale with the pad (sz).
                     #2324: thirdAction renders a held button BESIDE the actzone
-                    (never inside — the zone's single-pointer hit-test is
-                    vpadcheck-pinned). #8117: fourthAction rides the same law one
-                    verb further out (WEAR). A game that passes neither prop
-                    renders this subtree byte-for-byte as before. */}
+                    (never inside — the zone maps each touch to an A/B code by
+                    its drawn rect, vpadcheck-pinned). #8117: fourthAction rides
+                    the same law one verb further out (WEAR). A game that passes
+                    neither prop renders this subtree byte-for-byte as before. */}
                 {/* #3108 FULL PAD right cluster: R shoulders above the face
                     diamond (△ top, □ left, ○ right, ✕ bottom — the DualShock
                     order the game's pad: indexes declare), every button its own
@@ -1868,6 +1877,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                                 onTouchStart={aTS}
                                 onTouchMove={aTM}
                                 onTouchEnd={aTE}
+                                onTouchCancel={aTE}
                                 onMouseDown={aMD}
                                 onMouseMove={aMM}
                                 onMouseUp={aMU}
@@ -1897,6 +1907,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                         onTouchStart={aTS}
                         onTouchMove={aTM}
                         onTouchEnd={aTE}
+                        onTouchCancel={aTE}
                         onMouseDown={aMD}
                         onMouseMove={aMM}
                         onMouseUp={aMU}
