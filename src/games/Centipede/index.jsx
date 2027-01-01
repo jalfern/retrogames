@@ -14,6 +14,21 @@ import { CELL_SIZE, LOGICAL_W, LOGICAL_H, fieldTop, fieldBottom, START_LIVES, IN
 // lives — death respawns the zapper at the bottom and restarts the centipede
 // from the top while the field persists; GAME OVER at zero lives restarts
 // from any key, click or tap; the field is seeded and honors ?seed=N.
+// #13053 — PER-TRAIN HUE STEP. Late waves hold two-plus trains at different
+// paces (the compounded rear boost, #3631) and the field read as one green
+// scatter instead of distinct centipedes. Every train wears one skin from
+// this ladder — all inside the green family, so red keeps meaning venom
+// (#3633) and the menagerie keeps its purple/orange/blue — and a chain still
+// reads as ONE creature while separate trains read apart. Train 0 (every
+// wave's opening column) wears the machine's green; the step is what a split
+// wears afterwards. Render only: cells, pace and laws untouched.
+const TRAIN_SKINS = [
+    { seg: '#35d435', dark: '#0e7d1e', lite: '#b6ffb0' }, // the machine's green
+    { seg: '#a9d435', dark: '#5d7d0e', lite: '#eeffb0' }, // chartreuse — the yellow step
+    { seg: '#35d48a', dark: '#0e7d50', lite: '#b0ffd9' }, // spring green — the cool step
+    { seg: '#8ce896', dark: '#2f9e48', lite: '#e4ffe8' }, // pale mint — the lightness step
+]
+
 const CentipedeGame = () => {
     const canvasRef = useRef(null)
     const containerRef = useRef(null)
@@ -120,6 +135,7 @@ const CentipedeGame = () => {
         let sideHeadsArmed = false      // #9567 — the column bottomed out; heads are coming
         let sideHeadAt = 0              // #9567 — tick of the next emergence
         let sideHeadsBorn = 0           // #9567 — heads emerged this run (witness)
+        let trainSeq = 0                // #13053 — train ids handed out at spawn/cut; TRAIN_SKINS indexes them
 
         // #12945 — HIGH SCORE: the cabinet keeps the machine's best across
         // runs; the marquee carried no HI column and a run's best evaporated
@@ -262,6 +278,9 @@ const CentipedeGame = () => {
 
         const spawnCentipede = () => {
             state.centipedes = []
+            // #13053 — every rebuilt field opens on the machine's green:
+            // train numbering restarts with the wave.
+            trainSeq = 0
             // #9567 — a rebuilt column re-arms nothing: side heads belong to
             // the wave that bottomed out and die with it (they ride this same
             // array), so the emergence latch resets with every rebuild —
@@ -288,10 +307,11 @@ const CentipedeGame = () => {
             const dir = entryDir(rand)
             const headX = columnSeat(colLen, state.width, dir)
             // Head
-            state.centipedes.push({ x: headX, y: MARQUEE_H, vx: dir * CENTIPEDE_SPEED, vy: 0, head: true, spd })
+            const colTrain = trainSeq++ // #13053 — the whole column is ONE train
+            state.centipedes.push({ x: headX, y: MARQUEE_H, vx: dir * CENTIPEDE_SPEED, vy: 0, head: true, spd, train: colTrain })
             // Body
             for (let i = 1; i < colLen; i++) {
-                state.centipedes.push({ x: headX - dir * i * CELL_SIZE, y: MARQUEE_H, vx: dir * CENTIPEDE_SPEED, vy: 0, head: false, spd })
+                state.centipedes.push({ x: headX - dir * i * CELL_SIZE, y: MARQUEE_H, vx: dir * CENTIPEDE_SPEED, vy: 0, head: false, spd, train: colTrain })
             }
             // #9554 — the detached heads: lone single-segment heads racing over
             // the column's pace, scattered across the top band on the run's
@@ -310,6 +330,7 @@ const CentipedeGame = () => {
                     head: true,
                     detached: true,
                     spd: dSpd,
+                    train: trainSeq++, // #13053 — each lone head is its own train
                 })
             }
         }
@@ -669,10 +690,15 @@ const CentipedeGame = () => {
                     state.centipedes.splice(hitSeg, 1)
                     if (state.centipedes[hitSeg]) {
                         state.centipedes[hitSeg].head = true
+                        // #13053 — the rear sub-chain is a NEW train: it wears
+                        // the next skin on the ladder, so the cut reads as two
+                        // centipedes instead of one scatter.
+                        const rearTrain = trainSeq++
                         // #3631 — the arcade's escape rule: the rear sub-chain
                         // behind every cut races at a compounded faster pace.
                         for (let j = hitSeg; j < state.centipedes.length; j++) {
                             state.centipedes[j].spd = splitSpd(state.centipedes[j].spd)
+                            state.centipedes[j].train = rearTrain
                         }
                     }
 
@@ -847,6 +873,7 @@ const CentipedeGame = () => {
                 const heads = state.centipedes.filter((c) => c.side).length
                 if (heads < SIDE_HEAD_CAP && tickN >= sideHeadAt) {
                     const seg = sideHeadSpec(rand, wave, state.width, state.height)
+                    seg.train = trainSeq++ // #13053 — each emergence is its own train
                     state.centipedes.push(seg)
                     sideHeadsBorn++
                     sideHeadAt = tickN + sideHeadEvery(wave) + Math.floor(rand() * SIDE_HEAD_JITTER)
@@ -938,8 +965,10 @@ const CentipedeGame = () => {
                     const seg = state.centipedes.splice(i, 1)[0]
                     if (state.centipedes[i]) {
                         state.centipedes[i].head = true
+                        const rearTrain = trainSeq++ // #13053 — the chewed chain splits into a new train
                         for (let j = i; j < state.centipedes.length; j++) {
                             state.centipedes[j].spd = splitSpd(state.centipedes[j].spd)
+                            state.centipedes[j].train = rearTrain
                         }
                     }
                     bitesTotal++
@@ -1612,14 +1641,18 @@ const CentipedeGame = () => {
             // inside the 16px cell the collision code tests.
             const legStep = Math.floor(state.frame / 6) % 2
             state.centipedes.forEach((c, ci) => {
-                // The chain wears the original machine's green; only the venom
-                // wave stays red (#3633), so red keeps meaning "poisoned".
-                const segColor = c.fast ? (segShimmer ? '#ff2d2d' : '#ff6b5e') : '#35d435'
+                // #13053 — each train wears its own skin from the ladder: the
+                // machine's green for a wave's opening column, a stepped hue
+                // for every train a split (dart or spider) sets loose. The
+                // venom wave stays red whatever its train (#3633), so red
+                // keeps meaning "poisoned".
+                const skin = TRAIN_SKINS[(c.train ?? 0) % TRAIN_SKINS.length]
+                const segColor = c.fast ? (segShimmer ? '#ff2d2d' : '#ff6b5e') : skin.seg
                 // Shading ladder: a darker underside, the cap fill, a stepped
                 // top, a single lit corner — chunky pixel language, same as
                 // the mushroom caps, so the chain reads as one readable mass.
-                const dark = c.fast ? '#c21807' : '#0e7d1e'
-                const lite = c.fast ? '#ffd0c2' : '#b6ffb0'
+                const dark = c.fast ? '#c21807' : skin.dark
+                const lite = c.fast ? '#ffd0c2' : skin.lite
                 const capX = c.x
                 const capY = c.y + 2
                 // #11138 — the legs read as a gait, not stubs: each segment's
@@ -2053,6 +2086,33 @@ const CentipedeGame = () => {
                     sideHeadsArmed = true
                     sideHeadAt = tickN
                     return state.centipedes.length
+                },
+                // #13053 — stage the wave ladder on demand: clear the field and
+                // rebuild it one rung up, so the harness can prove late-wave
+                // readability without playing the ladder out (the next ticks'
+                // laws do the rest — no sim bypass).
+                wave: (n) => {
+                    wave = n
+                    spawnCentipede()
+                    return state.centipedes.length
+                },
+                // #13053 — stage a dart cut on demand: walk the shooter under a
+                // body segment mid-field and fire with the shipped gun law (one
+                // dart in flight, straight up), so the harness can watch the
+                // train step at a cut without playing the ladder out. The next
+                // ticks' laws do the rest — no sim bypass.
+                dart: () => {
+                    // lowest segment in the band: the shortest flight, so the
+                    // column drifts least while the dart is in the air
+                    let seg = null
+                    for (const c of state.centipedes) {
+                        if (c.y >= 60 && c.y <= state.height - 96 && (!seg || c.y > seg.y)) seg = c
+                    }
+                    if (!seg) return false
+                    if (respawnAt >= 0 || over || !playerAlive()) return false
+                    state.player.x = seg.x - 8 // the gun sits 8 px right of the shooter
+                    fireBullet()
+                    return true
                 },
             }
         }

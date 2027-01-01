@@ -149,9 +149,9 @@ console.log('#3631 wave speed ladder: waves race, cuts accelerate')
     ok(waveSpeed(7) === waveSpeed(7), 'the ladder is dice-free — pure function of the wave')
     const src = readFileSync('src/games/Centipede/index.jsx', 'utf8')
     ok(/const spd = waveSpeed\(wave\)/.test(src), 'spawns seat the current wave pace')
-    const rearLoop = src.match(/for \(let j = hitSeg; j < state\.centipedes\.length; j\+\+\) \{\s*state\.centipedes\[j\]\.spd = splitSpd\(state\.centipedes\[j\]\.spd\);?\s*\}/)
+    const rearLoop = src.match(/for \(let j = hitSeg; j < state\.centipedes\.length; j\+\+\) \{\s*state\.centipedes\[j\]\.spd = splitSpd\(state\.centipedes\[j\]\.spd\);?\s*state\.centipedes\[j\]\.train = rearTrain\s*\}/)
     ok(!!rearLoop,
-        'the rear sub-chain behind every cut takes the boost')
+        'the rear sub-chain behind every cut takes the boost and a new train skin (#13053)')
     ok(/c\.x \+= \(c\.spd \|\| 1\) \* c\.vx/.test(src),
         'movement carries the chain speed — the venom double is gone (#9554)')
     ok(/wave \+= 1/.test(src), 'a cleared field rebuilds one rung faster')
