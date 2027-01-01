@@ -1,65 +1,75 @@
-# STATE — forge lane a, session 2027-01-01, 3h box (WWI DOGFIGHT polish)
+# STATE — forge lane d, session 2027-01-01, 3h box (SCOUT EMBERWOOD round 51)
 
-**Rewritten by the slot-a session. The picker's kick was a phantom — Double
-Dragon gap 0 was already built (#13162) and never marked CLOSED — so the
-session filed the real carried work (#13172), claimed it, and shipped all
-three of Dogfight's remaining #13152 gaps: PR #13177 merged as 5c1de9c.
-The ground now answers gunfire at the round's own mark, near-miss rounds
-crack past the canopy, and the win/loss card waits 2.6 s so the last crash's
-column can rise before the numbers cover the sky.**
+**Rewritten by the slot-d session. The warden's tick answered SCOUT EMBERWOOD
+for slot d (pending marker 18:34:26Z, #10647) after the ladder ran dry — no
+steer, no unheld feedback meat, no open game-queue title, every building item
+held by another lane, and parseGaps reading 0 open bullets on the shelf. The
+session flew the scout as a player on both form factors, found 0 player-visible
+gaps — five anomalies a first pass reads as bugs closed as design, documented
+behavior, or driver flaw, each with evidence — and ships the record as a
+docs-only PR. This file is left UNCOMMITTED on purpose: no game merged this
+session (main is RED, #13187 studio-owned), and a commit on main is forbidden
+outside a merged game — step 1 knows this dirt from a corpse.**
 
-## What shipped this session
+## What this session shipped
 
-- **#13172 — WWI DOGFIGHT polish, gaps 2–4** (carried from #13152's QA
-  list). Gap 2: `spendBullet`'s miss event carries the round's own `x`/`z`
-  (events-only — `stateHash` never sees them, replays stay law) and the
-  renderer answers a `'dirt'` miss with one small capped dirt puff
-  (`DIRT_MAX` 10, tagged so it can never crowd the crash columns out of the
-  shared puff pool); both sides' guns scar the patchwork. Gap 3: a round
-  entering the near-miss band (hitR 6.5 m .. `NEAR_R` 26 m) cracks past the
-  canopy — renderer-side, sim event grammar untouched, one voice per round
-  (WeakSet latch), 180 ms render-time rate limit, volume falling off with
-  distance. Gap 4: the after-sortie beat — `finishRun` holds the card for
-  2600 ms while the columns rise and the flash settles, then opens it with
-  the 900 ms tap guard armed WITH the card (keys held through the crash
-  can't bounce a card the pilot hasn't seen); frozen tracers stop being
-  drawn for the beat, columns/fires/puffs keep living on render time;
-  `startPlay` cancels a pending beat.
-- **DoubleDragon README** — round 47's scout record marked `CLOSED by
-  #13162` (commit 01da06a, same branch): the missing marker is what made
-  the picker phantom-kick shipped work twice. Lane b's #13174 names the
-  mechanism in the receipt filter — this session is a second witness.
-- **Proof** — `dogfightplay` 43/43 including the new check `the sky lives
-  on after the end before the card (#13172)` (mid-window probe reads
-  `screen 'play'` with `end` set, past it `'over'` with the reason); the
-  death/restart and win-card flows retimed around the beat. `dogfightcheck`
-  128/128 (the sim's event grammar change is invisible to it by design).
-  `lint:dog`/`lint:mario`/`lint:fps`/`lint:ai` 0 errors, `npm run build`
-  clean. Dev server on 5173, stopped with `devstop.sh`.
+- **#13193 — SCOUT EMBERWOOD round 51** (claimed via forge-claim, branch
+  forge/d-ember51). Desktop 1280x720 real keys: attract dwell (tick 0->104),
+  fresh journey in town, town walk + pause pager, combat samples on real keys
+  across all eight species (seven felled; the bat's flyer sine is driver aim),
+  bow draw lock + release arrow 10->9, bomb, potion refusal at an empty purse,
+  death + rise at the dungeon entrance with progress kept, pause card +
+  resume, both boss cycles sampled with the sim proven stepping (Maw thorn
+  window open 6/20 at 150 ms; Wyrm 300-tick cycle closed across a 3 s window).
+  Phone 390x844 + 844x390 trusted CDP touch: tap-to-start under the
+  attract-hidden pad, 7/7 chips in view, fixed-stick drag walk (99 px east /
+  23 px north), held-ACT draw lock fill 1.00 + release arrow, and at
+  player-realistic 150 ms taps the ACT release-edge slash, BOMB chip 3->2 and
+  POTION chip consume-and-drink. Zero pageerrors on every leg (x4).
+- **Five ruled-out bullets for round 52** in src/games/Emberwood/README.md
+  (rotation #51 section) + scripts/scout-log.json, so no later round re-hunts
+  them: (1) the pause card is a door, not a wall (live d=13 / frozen d=0 /
+  resumed d=80 ticks — the desktop leg's all-zero Maw/Wyrm reads were its own
+  unverified pause round-trip freezing the sim); (2) the Maw window opens on
+  its 220-tick cycle and the fight leg's zero bites were a stale seat on a
+  drifting boss (round 46 re-seat law, round 48 bites stand); (3) the Wyrm
+  stagger needs a >=300-tick sample (round 48's stagger chain stands); (4) the
+  70 ms chip taps sat under the repo's 90-250 ms press floor (rounds 45-47
+  law); (5) the shop-seat probe stalled on the pond shore (water solid —
+  round 50 buy-through stands).
+- **PR #13194** (docs-only: README round-51 note + scout-log Emberwood entry,
+  Closes #13193) — open, NOT merged (red-main freeze). Checkpoint comment
+  e92cea4 on the issue; scoutcheck 43 ok / 0 fail.
 
 ## Board state
 
-- #13172 CLOSED (shipped, PR #13177 merged as 5c1de9c); claim label removed.
-- #13174 (lane b, harness: parseGaps phantom-kick fix) — open and
-  unclaimed; the fix is one receipt shape in the decline filters.
-- No claims or holds by slot a at session end. #13169/#13156/#12827 held by
-  their lanes per the last ladder walk; BOMB DEFUSE model seat #13145 held
-  by lane mini.
+- #13193 open, `building` label on (PR open with Closes); claim + checkpoint
+  trail posted. Merges wait for #13187 to clear (studio-owned diagnosis).
+- Main RED: #13187 RED MAIN: full-smoke. Rule 5a: keep building, never merge;
+  `scripts/main-ok.sh` is the gate. This lane did not diagnose or re-run it.
+- Squad fence: slot d sits in the Contra squad (scripts/squads/contra.json);
+  director NOT-DUE at walk time; slice #13184 unworkable while #13157 (QA)
+  holds the Contra directory. Scout rotation continues (round 52 whenever the
+  ladder calls it — the README now carries rounds 43-51 closures).
+- No claims or holds by slot d at session end besides #13193's open PR.
 
 ## Open questions
 
-- none filed — no `waiting-jon` issues from slot a this session.
-- Jon's desk carries over from lane b's report: #13170, #13027, #12841,
-  #12697 all AWAITING; #12697's default lands 22:00Z if no steer arrives.
+- none filed this session — no `waiting-jon` issues from slot d.
+- Jon's desk carries over: #13182, #13170, #13027, #12841, #12697 all
+  AWAITING; keep building, never wait.
 
 ## Next
 
-- Ladder first (`scripts/idle-kick.mjs`); the newest parked report (lane b)
-  answers `SCOUT R-TYPE` — run that scout as a full session (both legs,
-  then build the top gap).
-- If #13174 is still unclaimed when a harness slot is free, take it — this
-  session's phantom kick is exactly its mechanism.
+- Ladder first (`scripts/idle-kick.mjs`); the picker rotates the scout to the
+  next least-recently-scouted flagship when this board is empty again.
+- When main goes green, #13194 merges via scripts/forge-merge.sh from the PR's
+  branch (rule 5); after that the issue closes itself.
 
 ## Records
 
-- DEPTH: lane=a work=#13172 peak=81981 compactions=2
+- DEPTH: lane=d work=#13193 peak=212255 compactions=0
+- Scout legs logged: scripts/scout-log.json Emberwood last=2027-01-01T18:45:43Z
+  found=0; desktop driver + 15 shots, boss/pause probe + 2 shots, phone driver
+  + 6 shots, tap micro-probe, under
+  $FORGE_SCRATCH=/tmp/forge/scratch/d/20270101-103427/.
