@@ -283,12 +283,23 @@ async function main() {
     r.check('PROGNOSIS names a verdict', /WINNABLE|NOT WINNABLE/.test(prog), prog.slice(0, 70))
 
     // ---- die and restart -----------------------------------------------------
+    let causedDeath = false
     if (!cold.end) {
         for (let i = 0; i < 6; i++) await page.evaluate(() => window.__dbg.act('HIT ME'))
+        causedDeath = true
     }
-    await sleep(1400)
+    if (causedDeath) {
+        // #13172 gap 4: the after-sortie beat — the end has happened, but the
+        // card is held back while the last crash reads on the open sky
+        await sleep(1200)
+        const beat = await probe()
+        r.check('the sky lives on after the end before the card (#13172)',
+            beat.screen === 'play' && !!beat.end, `screen=${beat.screen} end=${beat.end}`)
+        await sleep(1800) // past the 2600 ms beat
+    }
     const dead = await probe()
     r.check('death ends the patrol with a reason', dead.screen === 'over' && /deck|down|shot/.test(dead.why || ''), `why="${dead.why}"`)
+    await sleep(1000) // the 900 ms accidental-tap guard, armed with the card (#13172)
     await page.keyboard.press('KeyR')
     await sleep(700)
     const restarted = await probe()
@@ -324,7 +335,7 @@ async function main() {
         await page.evaluate(() => window.__dogTest.start(0))
         await sleep(300)
         for (let k = 0; k < 60 && !(await page.evaluate(() => window.__dogTest.drive(60))); k++) { /* fly it */ }
-        await sleep(1000) // the 900 ms accidental-tap guard
+        await sleep(3000) // the #13172 after-sortie beat (2600 ms) runs, then the card opens
         // the cleared sky reads as a cleared tally (#11230 gap 6): no ✈ left
         const stW = await probe()
         const skyWin = await page.evaluate(() => document.getElementById('dog-sky')?.textContent)
@@ -337,17 +348,19 @@ async function main() {
         const btn = await page.evaluate(() =>
             !![...document.querySelectorAll('button')].find((b) => (b.textContent || '').includes('NEXT PATROL')))
         r.check('the win card carries a touch button for the phone players (#11205)', btn)
+        await sleep(1000) // the 900 ms accidental-tap guard, armed with the card (#13172)
         await page.keyboard.press('KeyN')
         await sleep(500)
         const nxt = await probe()
         r.check('N from the win card takes the next patrol (#11205)',
             nxt.screen === 'play' && nxt.mission === 1, `screen=${nxt.screen} mission=${nxt.mission}`)
         for (let k = 0; k < 90 && !(await page.evaluate(() => window.__dogTest.drive(60))); k++) { /* fly it */ }
-        await sleep(1000)
+        await sleep(3000) // the #13172 after-sortie beat (2600 ms), then the card
         const wc2 = await page.evaluate(() => document.body.textContent || '')
         r.check('the last patrol promises no next (#11205)',
             /PATROL CLEARED/.test(wc2) && !wc2.includes('NEXT PATROL') && /sky is yours/i.test(wc2),
             wc2.replace(/\s+/g, ' ').slice(0, 90))
+        await sleep(1000) // the 900 ms accidental-tap guard, armed with the card (#13172)
         await page.keyboard.press('KeyN')
         await sleep(500)
         const endN = await probe()

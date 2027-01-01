@@ -185,19 +185,38 @@ untouched: a tell, never a rule.
   when the rule was cut. Staged with the `wreck()` / `place()` cheats in the
   `tail()` family (DEV-only); captured at 1280×720 and 390×844. One honest
   edge: a win/'time' end freezes the sim mid-fall, so the last bandit's
-  impact never fires — the after-sortie beat below owns that hole.
+  impact never fires — the after-sortie beat below (#13172) gives the
+  visible part of that fall its full read before the card; the freeze
+  itself stays #13152's law.
 
-- **OPEN (#13152 gaps 2–4, carried from Jon's 2027-01-01 QA list): the
-  world only answers the fall, not the fight.** (2) The ground never answers
-  gunfire — `stepBullets` spends rounds reaching y≤0 as `'dirt'` and the
-  renderer ignores them, so every short burst leaves the field unmarked.
-  (3) Rounds pass silently — no distance-gated, rate-limited near-miss
-  crack; the golden-angle discipline and the no-`Math.random`-in-sim-facing-
-  behaviour rule carry over from gap 1. (4) No after-sortie beat —
-  `finishRun` goes straight to the numbers panel, so the last crash's column
-  is cut off by the win/loss card and the sky forgets in an instant (the
-  freeze-edge above lives here too). Gap 1's `impact` event and the column
-  record are the hooks these three need.
+- **CLOSED (#13172 lane a forge, 2027-01-01): the world only answered the
+  fall, not the fight — and the card cut the last crash off.** Gap 1's
+  `impact` event and the column record were the hooks. (2) The ground now
+  answers gunfire: `spendBullet`'s miss event carries the round's own mark
+  (`x`/`z` — events-only, `stateHash` never sees it, replays stay law), and
+  the renderer answers a `'dirt'` miss with one small dirt puff at that mark,
+  capped on its own count (`DIRT_MAX` 10, tagged so it can never crowd the
+  crash columns out of the shared puff pool). Both sides' guns: a bandit's
+  short burst scars the patchwork too. `'flight'` misses stay silent —
+  nothing below to answer. (3) Rounds no longer pass silently: a round that
+  enters the near-miss band (outside `CFG.hitR` 6.5 m, inside 26 m) cracks
+  past the canopy — renderer-side on purpose, the sim's event grammar
+  untouched — one voice per round (WeakSet latch), at most one every 180 ms
+  of render time, volume falling off with distance: a round at the hit
+  radius screams, one at 26 m is a whisper. (4) The after-sortie beat: the
+  end no longer slams the numbers panel over the sky the instant the last
+  round lands. The card is held for 2600 ms — the last crash's column rises,
+  the flash settles, the ground finishes answering — then opens, and the
+  tap guard arms WITH the card, so keys held through the crash cannot bounce
+  a card the pilot has not seen. Frozen tracers in flight at the end stop
+  being drawn for the beat (a hang reads as a freeze-frame bug); the
+  columns, fires and puffs keep living on render time. `dogfightplay`
+  proves the beat itself: mid-window the probe reads `screen 'play'` with
+  `end` set, past it `'over'` with the reason. The freeze-edge above stays
+  honest: a win/'time' end still freezes the sim mid-fall, so an airframe
+  frozen ABOVE the deck never announces its impact — the beat gives the
+  visible part of the last fall its full read; the freeze itself is
+  #13152's law.
 
 - **CLOSED (#13106 scout b 2027-01-01): the gunsight had no lead cue — a
   human flying straight at a crossing bandit could not hit anything.**
