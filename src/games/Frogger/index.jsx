@@ -844,6 +844,17 @@ const FroggerGame = () => {
             for (let i = 0; i < HOUSE_COUNT; i++) {
                 const hx = [1, 4, 6, 8, 11][i] * CELL
                 drawHome(hx + 1, rowMid(HOME_ROW) - CELL / 2 + 1)
+                // #13263 art pass — the lit doorway the look page promises: a
+                // pale lintel glint over the rim and a warm dithered spill
+                // pooling on the grass under each home, so the five destinations
+                // read as lit from the night board. Rect-only, draw-only.
+                const hy0 = rowMid(HOME_ROW) - CELL / 2
+                ctx.fillStyle = 'rgba(255,240,200,0.22)'
+                ctx.fillRect(hx + 3, hy0 + 1, CELL - 8, 1)
+                ctx.fillStyle = 'rgba(255,200,110,0.10)'
+                ctx.fillRect(hx + 2, hy0 + CELL - 2, 6, 2)
+                ctx.fillRect(hx + 11, hy0 + CELL - 2, 5, 2)
+                ctx.fillRect(hx + 6, hy0 + CELL, 7, 1)
                 if (gs.houses[i].filled) {
                     drawFrog(hx + CELL / 2, rowMid(HOME_ROW) - 1, 0.8)
                 } else if (gs.houses[i].fly && !gs.attract) {
@@ -879,6 +890,15 @@ const FroggerGame = () => {
                 const riverY = y - CELL / 2
                 band(riverY, CELL, r % 2 ? '#12406e' : '#103758', 1.22, 0.78)
                 grain(riverY, CELL, 23 + r * 7)
+                // #13263 art pass — depth, not paint: the lane's middle is the
+                // deep water, so it carries a dark body band and both lane
+                // edges catch a surface-light line. Rect-only, fixed constants,
+                // draw-only; the drifting crest dashes below still read over it.
+                ctx.fillStyle = 'rgba(5,18,38,0.26)'
+                ctx.fillRect(0, riverY + 4, W, CELL - 8)
+                ctx.fillStyle = 'rgba(160,215,255,0.10)'
+                ctx.fillRect(0, riverY + 1, W, 1)
+                ctx.fillRect(0, riverY + CELL - 2, W, 1)
                 // #8163 art pass — the river reads as water, not blue paint:
                 // two ripple lines per lane, each a broken dash pattern from
                 // hash2, drifting with the row's current (#6142) — read-only
@@ -910,6 +930,19 @@ const FroggerGame = () => {
                     // window the attract seat treats as "diving soon").
                     else drawTurtles(s.x, s.w, y + CELL / 2, surfaced(lane), lane.dir, gs.tickN,
                         lane.dive && surfaced(lane) && DIVE_UP - (lane.t % DIVE_CYCLE) < 45)
+                    // #13263 art pass — the span pushes its own water: a bow
+                    // ripple at the leading edge and one faint wake dash behind
+                    // the trailing edge, so a drifting log/turtle/gator reads as
+                    // moving even between crest passes. dir-aware, span-derived,
+                    // no new dice; frames stay repeatable off tickN.
+                    const yb = y + CELL / 2
+                    const lead = lane.dir > 0 ? s.x + s.w : s.x
+                    const back = lane.dir > 0 ? s.x : s.x + s.w
+                    ctx.fillStyle = 'rgba(160,215,255,0.16)'
+                    ctx.fillRect(lane.dir > 0 ? lead + 1 : lead - 4, yb - 3, 3, 1)
+                    ctx.fillRect(lane.dir > 0 ? lead + 3 : lead - 5, yb - 1, 4, 1)
+                    ctx.fillStyle = 'rgba(160,215,255,0.08)'
+                    ctx.fillRect(lane.dir > 0 ? back - 5 : back + 2, yb - 2, 3, 1)
                 })
                 // #12443 — the hazards ride their host lanes: the snake's
                 // sweep across the bottom river row, the otter's spot on the
@@ -957,6 +990,28 @@ const FroggerGame = () => {
                 spansOf(lane).forEach(s => {
                     if (s.x > W || s.x + s.w < 0) return
                     drawCar(s.x, s.w, y + CELL / 2, carColors[r] || '#cccccc', lane.dir)
+                    // #13263 art pass — night light: the headlight pixel casts a
+                    // dithered warm pool ahead of the car and the taillights a
+                    // faint red smear behind, so the road reads as night lit by
+                    // its own traffic instead of flat grey. dir-aware,
+                    // span-derived; draw-only, the sim never reads it.
+                    const yb = y + CELL / 2
+                    ctx.fillStyle = 'rgba(255,225,77,0.10)'
+                    if (lane.dir > 0) {
+                        ctx.fillRect(s.x + s.w + 3, yb - 8, 4, 1)
+                        ctx.fillRect(s.x + s.w + 7, yb - 5, 5, 1)
+                        ctx.fillRect(s.x + s.w + 11, yb - 2, 6, 1)
+                        ctx.fillStyle = 'rgba(255,80,70,0.14)'
+                        ctx.fillRect(s.x - 4, yb - 7, 3, 1)
+                        ctx.fillRect(s.x - 7, yb - 4, 2, 1)
+                    } else {
+                        ctx.fillRect(s.x - 7, yb - 8, 4, 1)
+                        ctx.fillRect(s.x - 12, yb - 5, 5, 1)
+                        ctx.fillRect(s.x - 17, yb - 2, 6, 1)
+                        ctx.fillStyle = 'rgba(255,80,70,0.14)'
+                        ctx.fillRect(s.x + s.w + 1, yb - 7, 3, 1)
+                        ctx.fillRect(s.x + s.w + 4, yb - 4, 2, 1)
+                    }
                 })
             })
 
