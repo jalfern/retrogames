@@ -1067,7 +1067,8 @@ settle into the stone); restoring greens the suite.
   face, the floor-level step, a second court; the eight-court scan measures
   zero embeds).- **SCOUT round 2 (#13211, slot d, 2027-01-01) — played as a player: desktop
   1280×720 real keys (attract dwell, tap-walk, held run to vx 3.6, held
-  jump, the pool fall and the wade out, the doorway walk, all twelve courts
+  jump, the pool fall and the wade out, the doorway flip seen under the
+  attract brain's own route (room 0 → 1 on court 0), all twelve courts
   toured, the Guard Post duel staged and fenced — block, parry, strike), a
   staged fatal fall under the running hour, '?' and the chrome PAUSE button;
   the phone leg at 390×844 on trusted CDP touch (the rotate card's way out,
@@ -1111,6 +1112,7 @@ settle into the stone); restoring greens the suite.
   absent at idle (the original's poses carry the blade only in the strike /
   block / wind-up grammar — anim.js's own law, not a gap); sunrise ending the
   run terminal and R restarting the whole court chain (the original's rule,
-  sim.js's own comment); the doorway both ways (popexcheck's crossing pins);
-  the chrome PADS button versus the in-flow PAD·STICK chip (chrome, not the
-  game's verbs).
+  sim.js's own comment); the doorway's both ways — the 0 → 1 flip seen in
+  play under the attract brain, the return pinned by popexcheck's crossing
+  laws; the chrome PADS button versus the in-flow PAD·STICK chip (chrome,
+  not the game's verbs).
