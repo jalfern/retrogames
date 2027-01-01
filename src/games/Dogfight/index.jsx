@@ -30,7 +30,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
-import { CFG, FIXED_DT, newGame, step, pilotInput, recordMission, replay, stateHash, cloneGame, tailThreat } from './sim.js'
+import { CFG, FIXED_DT, newGame, step, pilotInput, recordMission, replay, stateHash, cloneGame, tailThreat, leadPoint } from './sim.js'
 import { MISSION_COUNT, buildMission } from './levels.js'
 
 const GOLD = 2.399963229728653 // golden angle — deterministic puff offsets
@@ -1506,6 +1506,17 @@ const DogfightGame = () => {
                 h.ret.style.transform = `translate(-50%,-50%) scale(${(1 + Math.min(1, p.heat) * 0.9).toFixed(3)})`
                 h.ret.style.color = p.heat >= 0.75 ? '#f87171' : 'rgba(253,224,71,0.8)'
             }
+            // #13106 scout: the lead pip — where a round fired NOW arrives,
+            // solved by the sim's receipt-honest leadPoint (the pip's own
+            // solve; the autopilot's policy aim over-leads on purpose —
+            // see sim.js). The reticle sits on the foe; the pip sits on the
+            // answer. Fly the reticle onto the pip and the guns do the rest.
+            if (h.lead) {
+                const lp = tgt ? leadPoint(p, tgt) : null
+                const np = lp ? v2px(lp) : null
+                h.lead.style.opacity = np ? '0.85' : '0'
+                if (np) { h.lead.style.left = `${np.x}%`; h.lead.style.top = `${np.y}%` }
+            }
         }
         const v2px = (q) => {
             const v = new THREE.Vector3(q.x, q.y, q.z).project(camera)
@@ -1788,7 +1799,9 @@ const DogfightGame = () => {
                         <div ref={setHud('tailNum')} className="text-lg font-bold leading-6">—</div>
                     </div>
                 </div>
-                <div ref={setHud('ret')} className="absolute text-yellow-300/80 font-mono text-xl transition-opacity duration-100" style={{ opacity: 0, transform: 'translate(-50%,-50%)' }}>◎</div>
+                <div id="dog-ret" ref={setHud('ret')} className="absolute text-yellow-300/80 font-mono text-xl transition-opacity duration-100" style={{ opacity: 0, transform: 'translate(-50%,-50%)' }}>◎</div>
+                {/* #13106: the lead pip — a hollow diamond on where the round arrives */}
+                <div id="dog-lead" ref={setHud('lead')} className="absolute w-1.5 h-1.5 border border-yellow-200/70 pointer-events-none transition-opacity duration-100" style={{ opacity: 0, transform: 'translate(-50%,-50%) rotate(45deg)' }} />
                 <div ref={setHud('stall')} className="absolute inset-x-0 top-1/3 text-center text-red-500 font-mono font-black text-4xl tracking-widest transition-opacity duration-100" style={{ opacity: 0, textShadow: '0 0 18px #f00' }}>STALL</div>
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-[42%] text-center text-amber-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #000' }} />
                 <div ref={setHud('flash')} className="absolute inset-0 transition-opacity duration-150" style={{ boxShadow: 'inset 0 0 120px 40px rgba(200,20,20,0.5)', opacity: 0 }} />
@@ -1810,7 +1823,7 @@ const DogfightGame = () => {
                     </h2>
                     <p className="text-lg mb-1">{end.why}</p>
                     <p className="text-sm text-amber-200/80 mb-4">
-                        {(end.ticks / 30).toFixed(0)} s over {end.belt[1]} rounds in the belt &middot; {(end.belt[1] - end.belt[0])} fired &middot; {end.hp} wounds carried home
+                        {(end.ticks / 30).toFixed(0)} s over {end.belt[1]} rounds in the belt &middot; {(end.belt[1] - end.belt[0])} fired &middot; {4 - end.hp} wounds carried home
                     </p>
                     <p className="text-sm text-amber-100/80 mb-4">
                         {end.end === 'win' && end.mission + 1 < MISSION_COUNT ? (

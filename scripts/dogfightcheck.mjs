@@ -20,7 +20,7 @@
 //   npm run dogfightcheck -- --mutate  + ten mutants that MUST die
 import { MISSION_COUNT, buildMission } from '../src/games/Dogfight/levels.js'
 import {
-    CFG, FIXED_DT, G, newGame, step, pilotInput, replay, stateHash, predictHit, tailThreat,
+    CFG, FIXED_DT, G, newGame, step, pilotInput, replay, stateHash, predictHit, tailThreat, leadPoint,
 } from '../src/games/Dogfight/sim.js'
 
 const args = process.argv.slice(2)
@@ -151,6 +151,31 @@ section('BALLISTICS — the sim integrator held to an independent integration, d
     ok(t1 >= 0, `predictHit: a dead-level shot at a foe ON the bore line was refused (t=${t1})`)
     foe.y = 450
     ok(predictHit(gp, gp.p, foe) < 0, 'predictHit: a level shot approved a foe 150 m overhead — the receipt approves anything')
+}
+
+// ---------------------------------------------------------------------- the lead ----
+// #13106 scout: the gunsight pip draws sim.leadPoint — the receipt-honest
+// intercept (round speed = muzzle + shooter's 0.4v, drop included). A pip
+// the receipt refuses is worse than no pip: it is a lie the pilot learns to
+// trust. Nose on the pip, the integrator must agree. (The pilot's POLICY aim
+// deliberately over-leads — pilotInput's note — so this grades the pip, not
+// the autopilot's nose.)
+section('LEAD — the gunsight pip is the sim\'s own solve: nose on the pip, the round arrives')
+{
+    const g = newGame(0)
+    const me = g.p
+    const foe = g.foes[0]
+    // a crossing shot: the foe 320 m out, crossing right at speed, level
+    me.x = 0; me.y = 220; me.z = 0; me.yaw = 0; me.pitch = 0; me.v = 78; me.jamT = 0
+    foe.x = 0; foe.y = 220; foe.z = 320; foe.yaw = Math.PI / 2; foe.pitch = 0; foe.v = 60
+    const lp = leadPoint(me, foe)
+    ok(lp.x > foe.x + 10, `lead: the pip did not lead a crossing foe (dx ${(lp.x - foe.x).toFixed(1)} m) — a pip glued to the foe is a postcard, not a sight`)
+    ok(lp.y > foe.y + 1, `lead: the pip did not climb for bullet drop (dy ${(lp.y - foe.y).toFixed(1)} m)`)
+    // the honesty check: nose on the pip, the integrator's own receipt agrees
+    me.yaw = Math.atan2(lp.x - me.x, lp.z - me.z)
+    me.pitch = Math.atan2(lp.y - me.y, Math.hypot(lp.x - me.x, lp.z - me.z))
+    const t = predictHit(g, me, foe)
+    ok(t >= 0, `lead: aimed at the pip, the receipt refused the shot (t=${t}) — the pip lies`)
 }
 
 // ------------------------------------------------------------------ the ledger ----

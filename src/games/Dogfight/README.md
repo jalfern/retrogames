@@ -156,6 +156,40 @@ untouched: a tell, never a rule.
 
 ## Honest gaps
 
+- **CLOSED (#13106 scout b 2027-01-01): the gunsight had no lead cue — a
+  human flying straight at a crossing bandit could not hit anything.**
+  Player-measured on desktop and phone: ~0.6 s of bullet flight at 200 m
+  puts a 60 m/s crossing target ~70 m sideways of where the pip sits, and
+  the reticle (`◎`) tracked the target's CURRENT position — so the pip
+  showed the past, and every shot at it missed. The fix is a hollow diamond
+  pip beside the reticle that draws `sim.leadPoint` — the receipt-honest
+  intercept: the target's velocity walked over the round's OWN speed
+  (muzzle + the shooter's 0.4v share — the same add `predictHit`
+  simulates and the spawned bullet carries), iterated twice, gravity drop
+  included. A LEAD pin in `dogfightcheck` grades it on synthetic crossing
+  geometry: pip ≥10 m ahead of the target, ≥1 m of drop climb, and nose on
+  the pip must make `predictHit` agree — a pip the receipt refuses is
+  worse than no pip. The autopilot's POLICY aim deliberately keeps its
+  older over-leading solve (the patrols' winnable-by-human balance is tuned
+  around it; see the open gap below for the measurements).
+
+- **OPEN (#13106 scout b 2027-01-01): the trailing phase is silent — a
+  competent pilot who misses the merge gets no second fight.** Player-
+  measured: straight-and-level into the DAWN PATROL, the bandits fire one
+  round in a 170 s mission and then hold 200–500 m off; the mission ends
+  on fuel, not on a fight. A two-knob sweep (fire-gate bearings/pitch and
+  the fence, ~8 variants, audit-contract scored) found no setting that
+  livens the trailing phase AND keeps the contract: widening the gate
+  changes nothing (the bandits never get the <2 s head-on window to fire
+  in), and every fence/gun-range widening that lets them shoot kills the
+  Circus autopilot or the slack win — the fight is a geometry standoff,
+  not a trigger problem. The honest-lead measurement also pinned WHY the
+  slack win exists: the Circus autopilot fires 2 rounds, hits 2, then
+  circles for 79 s on the same standoff while wingmen pick it apart — the
+  win rides the over-lead quirk, knife-edge. A real fix is a balance
+  session (bandit energy management + a lead-bandit re-attack behaviour),
+  not a knob.
+
 - **CLOSED (#12948 gap 1, QA lane studio 2026-12-31 — art & fidelity pass):
   the prop wash survives at chase distance.** After #12936 killed the coin
   edge the radial wash peaked at 0.6 × 0.18 = 0.11 alpha and nothing moved
