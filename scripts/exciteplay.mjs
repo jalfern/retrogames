@@ -1405,5 +1405,60 @@ r.check('the start-gate lifts (countdown reaches GO)', ready, `count=${(await pr
     }
 }
 
+// ---- scout r2 (#13257): the HUD tells the truth at the seat ----
+// Two lies a player saw on the marquee-to-countdown path: the attract demo's
+// toast ("BIG AIR +100") riding into the player's countdown above a 000000
+// score, and ENGINE HOT pulsing on screen with a COLD engine — animate-pulse is
+// a CSS animation and an animation out-shouts the inline opacity:0 the HUD loop
+// writes (measured: inline 0, computed 0.40). Fresh page: the demo talks, we
+// seat inside its lit window, then boil the engine for the other half.
+{
+    const scout = await openGame(browser, { url: URL, hook: '__bikeTest', wait: 600 })
+    const sp = () => scout.evaluate(() => window.__bikeTest.probe())
+    const toastRead = () => scout.evaluate(() => {
+        const t = [...document.querySelectorAll('div')].find((e) => e.style && e.style.textShadow.includes('10px'))
+        return t ? { op: t.style.opacity, txt: t.textContent } : null
+    })
+    // wait for the demo to light an award toast (the proven route scores often)
+    let lit = null
+    for (let i = 0; i < 400 && !lit; i++) {
+        const t = await toastRead()
+        if (t && t.op === '1' && /BIG AIR|BOOST|FLYBY|BUMP|RUB|\+\d+/.test(t.txt)) lit = t.txt
+        else await wait(60)
+    }
+    r.check('scout r2: the attract demo lights an award toast to steal from', !!lit, lit || 'no demo toast in 24s')
+    if (lit) {
+        // seat inside the lit window: Space opens the splash, Enter rides
+        await scout.keyboard.press('Space'); await wait(200)
+        await scout.keyboard.press('Enter'); await wait(150)
+        const t = await toastRead()
+        const p = await sp()
+        r.check('scout r2: the seat clears the demo toast — no phantom award over a 000000 score',
+            p.screen === 'play' && p.score === 0 && (!t || !/BIG AIR|BOOST|FLYBY|BUMP|RUB|\+\d+/.test(t.txt)),
+            `score=${p.score} toast=${t ? JSON.stringify(t) : 'none'}`)
+    }
+    // ENGINE HOT: a cold engine hides the warning even though pulse keeps animating
+    const hw = () => scout.evaluate(() => {
+        const el = [...document.querySelectorAll('span')].find((s) => s.textContent === 'ENGINE HOT')
+        if (!el) return null
+        const cs = getComputedStyle(el)
+        return { vis: cs.visibility, anim: cs.animationName, op: cs.opacity }
+    })
+    let h = await hw()
+    r.check('scout r2: ENGINE HOT is hidden on a cold engine (visibility beats the pulse)',
+        !!h && h.vis === 'hidden' && h.anim === 'pulse', JSON.stringify(h))
+    // and it returns when the engine really boils (gate up first: the heat
+    // ledger rides the rider update; heat seeded ABOVE boil because the cool
+    // line runs before the boil check and exactly 100 cools under it in one tick)
+    for (let i = 0; i < 80; i++) { if ((await sp()).count === 0) break; await wait(80) }
+    await scout.evaluate(() => window.__bikeTest.setup({ heat: 120 }))
+    await wait(200)
+    h = await hw()
+    const hp = await sp()
+    r.check('scout r2: ENGINE HOT shows when the engine is hot', hp.hot === true && !!h && h.vis === 'visible',
+        JSON.stringify({ hot: hp.hot, ...h }))
+    await scout.close()
+}
+
 r.check('zero page errors across the whole ride', errors.length === 0, errors.slice(0, 4).join(' | '))
 r.exit(browser)

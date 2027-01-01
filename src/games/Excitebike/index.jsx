@@ -1347,7 +1347,15 @@ const ExcitebikeGame = () => {
             if (h.score) h.score.textContent = String(gs.score).padStart(6, '0')
             if (h.vbar) h.vbar.style.width = `${Math.min(100, (gs.v / CFG.boostV) * 100)}%`
             if (h.hbar) { h.hbar.style.width = `${Math.min(100, gs.heat)}%`; h.hbar.style.background = gs.hot ? '#ff2a1a' : (gs.heat > 65 ? '#ffb347' : '#39d3ff') }
-            if (h.heatwarn) h.heatwarn.style.opacity = gs.hot ? '1' : '0'
+            if (h.heatwarn) {
+                // scout r2 (#13257): animate-pulse is a CSS animation, and an
+                // animation out-shouts the inline opacity:0 this loop writes —
+                // the warning pulsed on screen with a COLD engine (measured:
+                // inline 0, computed 0.40). visibility is not animated, so it
+                // wins the hide while the pulse keeps its juice when hot.
+                h.heatwarn.style.opacity = gs.hot ? '1' : '0'
+                h.heatwarn.style.visibility = gs.hot ? 'visible' : 'hidden'
+            }
             if (h.progress) h.progress.style.left = `${(gs.x / LAP) * 100}%`
             // speedometer needle via an inline svg rotation
             if (h.needle) { const frac = Math.max(0, Math.min(1, gs.v / CFG.boostV)); h.needle.setAttribute('transform', `rotate(${-120 + frac * 240} 30 30)`) }
@@ -1388,6 +1396,12 @@ const ExcitebikeGame = () => {
             parts.length = 0
             lastContact.length = 0
             clearJuice()
+            // scout r2 (#13257): the toast is renderer-side state and the attract
+            // demo talks through it. A seat inside the demo's 90-tick window used
+            // to carry its "BIG AIR +100" into the player's countdown above a
+            // 000000 score — a phantom award. The seat clears the line first; the
+            // seat-law messages below then speak over a clean HUD.
+            toast = 0; toastMsg = ''; toastPrio = 0
             keys.g = keys.b = keys.j = keys.l = keys.r = false
             setMode('play')
             // #11216 the seat says which selection it rode, out loud.
@@ -1918,7 +1932,7 @@ const ExcitebikeGame = () => {
                     <div className="text-[8px] font-mono text-white" style={{ textShadow: '1px 1px #000' }}>
                         HEAT<span className="inline-block w-14 h-1.5 ml-1 border border-white/50 align-middle"><span ref={setHud('hbar')} className="block h-full bg-cyan-400" style={{ width: '0%' }} /></span>
                     </div>
-                    <span ref={setHud('heatwarn')} className="text-red-400 text-[8px] font-bold transition-opacity animate-pulse" style={{ opacity: 0 }}>ENGINE HOT</span>
+                    <span ref={setHud('heatwarn')} className="text-red-400 text-[8px] font-bold transition-opacity animate-pulse" style={{ opacity: 0, visibility: 'hidden' }}>ENGINE HOT</span>
                 </div>
                 {/* course progress bar — #4822 its ends sat under the rails too */}
                 <div className="absolute bottom-24 h-1.5 bg-black/50 border border-white/30" style={{ left: `calc(2rem + var(--sal, 0px) + ${rail}px)`, right: `calc(2rem + var(--sar, 0px) + ${rail}px)` }}>
