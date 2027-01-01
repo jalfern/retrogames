@@ -187,6 +187,17 @@ export const CFG = {
                              //   = −1 for ANY lead) — so the landing itself must
                              //   never kill. He staggers jlLand ticks (dust + up
                              //   pose), then the plain runner contact law answers.
+    // --- #13157 the runner's stream — the cabinet's jungle fields tracer streams
+    // (clip jungle-run-8way-fire): a rifle runner commits a short telegraphed burst
+    // instead of one silent round per rearm. The stream size rides the j draw the
+    // rearm has always consumed — ONE draw per round, ZERO new gs.r: the rnd stream
+    // stays byte-identical, so the tuned autopilot never feels the burst except as
+    // the volume of fire the player weaves through.
+    burstMin: 2,             // the stream's floor — rounds per trigger pull
+    burstMax: 4,             // the stream's ceiling
+    burstGap: 33,            // ticks between the volley's rounds — the HOP CYCLE: every round keeps the hop answer (#12993's grammar — a dense stream crosses the falling arc, a hop cannot be re-spent mid-air)
+    burstRearm: 45,          // the post-stream rearm base — the old runner's 45+j, the stream's own cadence anchor
+    streamMin: 60,           // #13157 the stream's floor range — no point-blank: inside the hop's reaction band a stream is a wall
     // --- #12995 the runner's leap — the cabinet's closing commitment ---
     leapCd: 260,            // base cooldown between commitments (/ k, + x-keyed jitter)
     leapJit: 120,           // jitter window — ((s.x*37)>>>3) % leapJit (the lob idiom)
@@ -2775,7 +2786,7 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
             if (s.lc === 1) {
                 s.lcT -= 1
                 if (s.lcT <= 0) {
-                    s.lc = 2; s.lgy = s.y; s.lvy = CFG.leapVy
+                    s.lc = 2; s.lgy = s.y; s.lvy = CFG.leapVy; s.burst = 0   // #13157 the leap spends the stream — the rifle stays silent through coil and arc, the landing starts a fresh one
                     s.lvxa = Math.sign(dx || -1) * CFG.leapVx
                 }
             } else if (s.lc === 2) {
@@ -2832,7 +2843,16 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
             // fall met the lane crossing. A seat on the deck always keeps the
             // hop answer; runners stay exempt (ground-to-ground flat fire is
             // the clean hop already).
-            (!s.hold || gs.phase !== 'hull' || (Math.abs(dx) >= CFG.hullGunGate && tgt.onGround))) {
+            (!s.hold || gs.phase !== 'hull' || (Math.abs(dx) >= CFG.hullGunGate && tgt.onGround)) &&
+            // #13157 the stream's own grammar (the strut law's lesson, verbatim): a
+            // stream fired at an AIRBORNE seat crosses its falling arc — and a hop
+            // cannot be re-spent mid-air. The runner's rifle holds while the seat
+            // is in the air: the stream fires at the deck, and the hop stays the
+            // answer — the landing never meets the lane. And NO POINT-BLANK: the
+            // runner closes to |dx|≈26 to body-slam, and a stream inside the hop's
+            // reaction band is a wall no hop can ride — the stream holds within
+            // streamMin, so every round keeps a travel time the hop can answer.
+            (s.hold || (tgt.onGround && Math.abs(dx) >= CFG.streamMin))) {
             const a = Math.atan2(dy, dx)
             const sp = s.hold ? (gs.phase === 'falls' ? 1.8 : CFG.eBulletSpeed) : CFG.eBulletSpeed
             gs.eb.push({ x: s.x + Math.cos(a) * 8, y: s.y - 12 + Math.sin(a) * 8, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp })
@@ -2844,8 +2864,27 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
                 s.shots += 1
                 s.hangT = 0
                 if (s.shots >= CFG.rapShots) s.rap = 4   // ride spent — slide off to reinforce
+            } else if (!s.hold) {
+                // #13157 THE RUNNER'S STREAM — the cabinet's jungle infantry does not
+                // fire one silent round per rearm: a runner commits a short telegraphed
+                // stream (2-4 rounds, burstGap apart — every round the SAME lane-aimed
+                // report: flash, efire, the lane law, the range gates untouched) and
+                // only then rearms. The stream size rides the j draw the rearm has
+                // always consumed — one draw per round, ZERO new gs.r: the rnd stream
+                // is byte-identical, so the tuned autopilot never feels the burst
+                // except as the volume of fire the player weaves through. Hold gunners
+                // keep the single-round law — their steep fire carries the #12993
+                // fairness grammar, and a stream at an airborne seat is the grave.
+                const j = Math.floor(rnd(gs) * 60)
+                if (s.burst > 0) {
+                    s.burst -= 1
+                    s.t = s.burst > 0 ? Math.round(CFG.burstGap / gs.lk) : Math.round((CFG.burstRearm + j) / gs.lk)   // #2894 loop n: rearm faster
+                } else {
+                    s.burst = CFG.burstMin + (j % (CFG.burstMax - CFG.burstMin + 1)) - 1   // the round in the chamber already flew
+                    s.t = Math.round(CFG.burstGap / gs.lk)
+                }
             } else {
-                s.t = Math.round(((s.hold ? (gs.phase === 'falls' ? 100 : 40) : 45) + Math.floor(rnd(gs) * 60)) / gs.lk)   // #2894 loop n: rearm faster
+                s.t = Math.round(((gs.phase === 'falls' ? 100 : 40) + Math.floor(rnd(gs) * 60)) / gs.lk)   // #2894 loop n: rearm faster
             }
         }
         // touching a live runner is a hit, as on the cabinet — and it takes

@@ -231,7 +231,10 @@ r.check('boots: makeGame/step/stateHash are wired', typeof makeGame === 'functio
 // soldier muzzle-flash timer rides the sim tick (deterministic, undecorated truth)
 {
     const gs = makeGame(7)
-    gs.p.x = 250; gs.p.inv = 99999   // stand and be shot at; soldier 1 at x300 engages
+    // stand and be shot at — a volley's length away: the runner at x≈263
+    // engages from dx≈73. (#13157: the rifle holds within streamMin, so the
+    // seat cannot stand inside the point-blank band and still be shot at.)
+    gs.p.x = 190; gs.p.inv = 99999
     let flashed = false
     for (let i = 0; i < 120 && !flashed; i++) { step(gs, {}); flashed = gs.soldiers.some((s) => s.flash > 0); gs.ev.length = 0 }
     r.check('firing soldiers carry a muzzle-flash timer', flashed)
@@ -5002,7 +5005,14 @@ r.check('#2894 the heat holds — capped loops 4 and 9 still clear 12/12 — the
 
     // Deck-stagger law: geometry parks the landing a tick in FRONT of the
     // advancing seat (t_hit − t_land = −1 for any lead), so touchdown must
-    // never kill — and after the stagger the plain runner contact law answers.
+    // never kill. #13157 completes the silence at the deck: the landed frogman
+    // parks outside the contact band (the walk law stops him at |dx| 26), his
+    // rifle HOLDS within streamMin (no point-blank wall), and the seat is
+    // blocked a step short by the deck's own geometry — the two stare each
+    // other down, and nothing answers at the deck. The seat must survive the
+    // whole window: a touchdown kill or a reintroduced point-blank volley fails
+    // here. (The laws that DO answer — contact, fire at range — are pinned by
+    // their own blocks.)
     {
         const gs = makeGame(7)
         gs.p.inv = CFG.jlLand + 40
@@ -5016,8 +5026,8 @@ r.check('#2894 the heat holds — capped loops 4 and 9 still clear 12/12 — the
             if (gs.ev.some((e) => e.type === 'pdown')) deathT = gs.tick
             gs.ev.length = 0
         }
-        r.check('#3067 the drop cannot kill at touchdown — the stagger holds, then the runner law answers',
-            landT !== null && deathT !== null && deathT - landT >= CFG.jlLand, `land=${landT} death=${deathT} stagger=${CFG.jlLand}`)
+        r.check('#3067 the drop cannot kill at touchdown — the stagger holds, the deck stays silent (#13157: the rifle holds the point-blank band)',
+            landT !== null && deathT === null, `land=${landT} death=${deathT} stagger=${CFG.jlLand}`)
     }
 
     // Purse identity through the single chokepoint: a round on him mid-fall
@@ -7534,6 +7544,171 @@ const browser = await launch()
         const src = readFileSync(join(ROOT, 'src/games/Contra/art.js'), 'utf8')
         r.check('#13156 the wall paints the eye through the pinned law — battEyeState in art.js',
             src.includes('battEyeState(g, boss.battTele || 24)'))
+    }
+}
+
+// ---------------------------------------------------------------- #13157 ---
+// The runner's stream: the cabinet's jungle window fields sustained tracer
+// streams (clip jungle-run-8way-fire — run-and-gun feel), so a rifle runner
+// commits a short telegraphed volley — 2-4 rounds — instead of one silent
+// round per rearm. The volley rides the HOP CYCLE (#12993's grammar: a round
+// fired at an airborne seat crosses its falling arc, and a hop cannot be
+// re-spent mid-air) — burstGap = 33 ticks, inside one SOMERSAULT flight, so
+// every round of the pull is individually hop-answerable. The runner's rifle
+// HOLDS its chambered rounds while the seat is airborne (the whole pull waits
+// for the deck) and within streamMin (no point-blank: inside the hop's
+// reaction band a stream is a wall no hop can ride). The fairness contract,
+// pinned here: every round is the SAME lane-aimed report (the lane law's own
+// aim, recomputed at the firing tick — no new angles — and the muzzle
+// telegraph), the stream size rides the j draw the rearm has always consumed
+// — ONE draw per round fired, ZERO new gs.r — and the hold gunner keeps his
+// single-round law. The cadence's green window is narrow and patchy (resonance
+// luck — the tuned autopilot re-rolls into old-law crossings), so the slack
+// rule is the sweep above: the 12-seed climb and the loop bank re-prove
+// winnability under the new cadence, and the pin below names the exact value
+// the sweep certified (33: both neighbours green).
+{
+    r.check('#13157 the volley is 2-4 rounds on the hop cycle — CFG names the burst law',
+        CFG.burstMin === 2 && CFG.burstMax === 4 && CFG.burstGap === 33 &&
+        CFG.streamMin === 60 && CFG.burstRearm === 45 && CFG.burstGap <= SOMERSAULT_TICKS,
+        `min=${CFG.burstMin} max=${CFG.burstMax} gap=${CFG.burstGap}/${SOMERSAULT_TICKS} min=${CFG.streamMin} rearm=${CFG.burstRearm}`)
+
+    // --- the stream shape on a live runner: one isolated rifle runner, one
+    // invulnerable stationary seat, the wingman out of the cast — the stream
+    // is the only fire on the deck. The runner is PINNED at |dx| = 120 for the
+    // whole window (scenario control, the turret fixture's own trick): inside
+    // streamMin the rifle holds, and a walking runner would spend the window
+    // walking into the hold — the pin measures the volley law, not the walk.
+    // Reinforcements are killed each tick too — the cast stays the one runner
+    // (a reinforcement gunner at the runner's post fired one rogue round into
+    // the window's tail and the pins read it as the stream's). ---
+    {
+        const gs = makeGame(5)
+        let runner = null
+        for (const s of gs.soldiers) {
+            if (!runner && !s.hold && !s.nade && !s.leap && !s.rap && !s.dead) runner = s
+            else s.dead = true
+        }
+        for (const t of gs.turrets) t.dead = true
+        for (const sn of gs.snipers) sn.dead = true
+        for (const sk of gs.sockets || []) sk.dead = true
+        gs.p2.out = true
+        gs.p.inv = 999999
+        gs.nextCapsule = 1e9   // the capsule drops are the window's only other gs.r drawer — out of it, the fire law is the whole draw budget
+        runner.awake = true
+        runner.lcd = 10 ** 6   // the leap is #12995's own pinned law — suppressed here so the stream is tested pure ground-to-ground
+        runner.x = gs.p.x + 120
+        runner.y = CFG.ground
+        runner.t = 3
+        const STEP = 0x6d2b79f5   // mulberry32's one draw, as its gs.r delta
+        const MOD = 4294967296
+        const r0 = gs.r
+        const onsets = []
+        let flashMiss = 0, aimMiss = 0
+        for (let i = 0; i < 1500 && onsets.length < 14; i++) {
+            runner.x = gs.p.x + 120   // the pin: |dx| stays 120 >= streamMin — the walk never eats the window
+            for (const s of gs.soldiers) if (s !== runner && !s.dead) s.dead = true   // reinforcements are cast, not law
+            const preX = runner.x, preY = runner.y   // the sim computes dx/dy at the TOP of the soldier loop — before the walk line moves him
+            step(gs, {})
+            if (gs.ev.some((e) => e.type === 'efire')) {
+                onsets.push(gs.tick)
+                if (runner.flash !== 4) flashMiss++   // every round rides the muzzle telegraph
+                const b = gs.eb[gs.eb.length - 1]
+                if (b) {
+                    // the lane-aim law, recomputed from the runner's top-of-tick position: no new angles
+                    const dy = (gs.p.lane - 14) - (preY - 12)
+                    const dx = gs.p.x - preX
+                    const a = Math.atan2(dy, dx)
+                    if (Math.abs(b.vy - Math.sin(a) * CFG.eBulletSpeed) > 1e-6 ||
+                        Math.abs(b.vx - Math.cos(a) * CFG.eBulletSpeed) > 1e-6) aimMiss++
+                }
+            }
+            gs.ev.length = 0
+        }
+        const gap = Math.round(CFG.burstGap / gs.lk)
+        const gaps = []
+        for (let k = 1; k < onsets.length; k++) gaps.push(onsets[k] - onsets[k - 1])
+        const sizes = []
+        let cur = 1
+        for (const g of gaps) {
+            if (g <= gap + 1) cur++
+            else { sizes.push(cur); cur = 1 }
+        }
+        sizes.push(cur)
+        const full = sizes.slice(0, -1)   // the trailing stream may be cut by the window
+        const streamGaps = gaps.filter((g) => g <= gap + 1)
+        const rearmGaps = gaps.filter((g) => g > gap + 1)
+        r.check('#13157 the runner fields a stream, not a silence — 2-4 rounds per trigger pull',
+            onsets.length >= 6 && full.length >= 2 && full.every((n) => n >= CFG.burstMin && n <= CFG.burstMax),
+            `onsets=${onsets.length} sizes=[${sizes.join(',')}]`)
+        r.check('#13157 the rounds of the volley ride burstGap — the hop cycle, every gap exact',
+            streamGaps.length >= 4 && streamGaps.every((g) => g === gap),
+            `streamGaps=[${streamGaps.join(',')}] want=${gap}`)
+        r.check('#13157 the volley ends in the rearm — the next pull waits its full cadence',
+            rearmGaps.length >= 1 && rearmGaps.every((g) => g >= Math.round(CFG.burstRearm / gs.lk)),
+            `rearmGaps=[${rearmGaps.join(',')}]`)
+        r.check('#13157 every round is the lane-aimed report — no new angles, the hop stays the answer',
+            aimMiss === 0 && onsets.length >= 6, `aimMiss=${aimMiss}/${onsets.length}`)
+        r.check('#13157 every round rides the muzzle telegraph — the flash on the firing tick',
+            flashMiss === 0 && onsets.length >= 6, `flashMiss=${flashMiss}/${onsets.length}`)
+        r.check('#13157 the stream costs one draw per round — ZERO new gs.r, the rnd stream byte-identical',
+            (((gs.r - r0) % MOD) + MOD) % MOD === ((onsets.length * STEP) % MOD),
+            `dr=${(((gs.r - r0) % MOD) + MOD) % MOD} rounds=${onsets.length} want=${(onsets.length * STEP) % MOD}`)
+    }
+
+    // --- the hold gunner keeps the single-round law: his post never streams ---
+    {
+        const gs = makeGame(5)
+        let gunner = null
+        for (const s of gs.soldiers) {
+            if (!gunner && s.hold && !s.dead) gunner = s
+            else s.dead = true
+        }
+        for (const t of gs.turrets) t.dead = true
+        for (const sn of gs.snipers) sn.dead = true
+        for (const sk of gs.sockets || []) sk.dead = true
+        gs.p2.out = true
+        gs.p.inv = 999999
+        gunner.awake = true
+        gunner.x = gs.p.x + 150
+        gunner.t = 3
+        const onsets = []
+        for (let i = 0; i < 600 && onsets.length < 6; i++) {
+            step(gs, {})
+            if (gs.ev.some((e) => e.type === 'efire')) onsets.push(gs.tick)
+            gs.ev.length = 0
+        }
+        const gaps = []
+        for (let k = 1; k < onsets.length; k++) gaps.push(onsets[k] - onsets[k - 1])
+        r.check('#13157 the hold gunner keeps the single-round law — no stream gap, his post never bursts',
+            onsets.length >= 4 && gaps.length >= 3 && gaps.every((g) => g >= Math.round(40 / gs.lk)),
+            `onsets=${onsets.length} gaps=[${gaps.join(',')}]`)
+    }
+
+    // --- the namesake: the run line is no longer fire-quiet. The round-4 probe
+    // read mean 0.2 rounds in flight standing still under the old law and eb 1
+    // on an advancing run; the stream must carry a visible volume the player
+    // weaves through (the clip's sky of tracer streams). Advancing organic
+    // probe — the camera reveals the roster, the fight line forms.
+    {
+        let sum = 0, bestMax = 0
+        const seeds = [1, 3, 5, 7, 9]
+        for (const seed of seeds) {
+            const gs = makeGame(seed)
+            gs.p.inv = 999999
+            if (gs.p2) gs.p2.inv = 999999
+            let n = 0, samples = 0, maxEb = 0
+            for (let i = 0; i < 720 && !gs.end; i++) {
+                step(gs, { right: true })
+                if (i >= 240) { n += gs.eb.length; samples++; maxEb = Math.max(maxEb, gs.eb.length) }
+                gs.ev.length = 0
+            }
+            sum += samples ? n / samples : 0
+            bestMax = Math.max(bestMax, maxEb)
+        }
+        const mean = sum / seeds.length
+        r.check('#13157 the run line carries streams — the organic probe reads a sustained volume of fire (old law: standing mean 0.2, advancing eb 1)',
+            mean >= 0.6 && bestMax >= 3, `mean eb = ${mean.toFixed(2)}, best max in flight = ${bestMax}`)
     }
 }
 
