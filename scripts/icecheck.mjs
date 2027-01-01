@@ -545,6 +545,182 @@ section('THE CEILING ANSWERS (#12901: falling icicles — deep-gap bundle item 1
     t.icicles[0].state = 'shake'
     ok(g.icicles[0].state === 'hang', 'cloneGame aliased the icicles — a dry run would shake the live ceiling')
 }
+section('THE MOVING ICE (#12901 item 4: the floor has variety)')
+{
+    // Placement doctrine: FIRST FROST is the teach mountain — no new
+    // furniture. CONDOR PASS gets a horizontal slider over the corridor's
+    // east end; THE STACK a vertical lift on col 13, the one column open on
+    // all three mountains. Each mountain's floor plan is pairwise distinct —
+    // the audit pins the identity so no future edit flattens the three back
+    // into one ice-column plan.
+    const g0 = sim.makeGame(buildLevel(0)), g1 = sim.makeGame(buildLevel(1)), g2 = sim.makeGame(buildLevel(2))
+    ok(g0.slabs.length === 0, 'FIRST FROST carries slabs — the teach mountain introduces no new furniture')
+    ok(g1.slabs.length === 1 && g1.slabs[0].kind === 'slide', 'CONDOR PASS has no horizontal slider over the corridor')
+    ok(g2.slabs.length === 1 && g2.slabs[0].kind === 'lift', 'THE STACK has no vertical lift on col 13')
+    const plan = (g) => JSON.stringify(g.slabs.map(s => [s.kind, s.x, s.y, s.hw, s.min, s.max]))
+    ok(plan(g0) !== plan(g1) && plan(g1) !== plan(g2) && plan(g0) !== plan(g2),
+        'the three floor plans are no longer pairwise distinct — the variety regressed to one plan')
+
+    // Fence law: a slab is stage fabric, never a bore bypass. The west reach
+    // stays east of col 9 (the taught bore is col 8) and the topmost reach
+    // stays far below the shelf row (y=6): no slab can ever stand a body up
+    // toward the shelf or the bore.
+    for (const g of [g1, g2]) for (const s of g.slabs) {
+        const west = s.kind === 'lift' ? s.x - s.hw : s.min - s.hw
+        ok(west > 9.5, `the slab fence reaches west to ${west.toFixed(1)} — the bore-bypass doctrine is broken`)
+        const top = s.kind === 'lift' ? s.min : s.y
+        ok(top > 7, `the slab rises to y=${top} — the shelf row is no longer above every slab's reach`)
+    }
+
+    // Geometry law: the swept band never enters a solid cell. The carry snaps
+    // a body along the sweep and solidColsBlock is NOT consulted, so a band
+    // that touched a wall would shove the body into it. Sample the whole
+    // fence-to-fence sweep; every cell the band covers must be EMPTY.
+    // (Strict epsilons: THE STACK's band ends exactly at the wall face x=14.0
+    // — touching a face is not entering a cell.)
+    const sweepBlocked = (g, s) => {
+        const eps = 1e-6
+        const lift = s.kind === 'lift'
+        for (let t = s.min; t <= s.max + eps; t += 0.05) {
+            const x0 = lift ? s.x - s.hw : t - s.hw, x1 = lift ? s.x + s.hw : t + s.hw
+            const y0 = lift ? t : s.y, y1 = y0 + sim.SLAB_H
+            for (let r = Math.floor(y0 + eps); r <= Math.floor(y1 - eps); r++)
+                for (let c = Math.floor(x0 + eps); c <= Math.floor(x1 - eps); c++)
+                    if (g.grid[r * sim.W + c] !== sim.EMPTY) return `cell(${c},${r})=${g.grid[r * sim.W + c]}`
+        }
+        return null
+    }
+    for (const [g, name] of [[g1, 'CONDOR PASS'], [g2, 'THE STACK']]) for (const s of g.slabs) {
+        const bad = sweepBlocked(g, s)
+        ok(!bad, `${name}: the slab sweep enters ${bad} — the carry would shove a body into solid`)
+    }
+
+    // Carry law: a grounded body rides the slab — the position tracks the
+    // sweep every tick (the carry snaps the displacement, the landing law
+    // re-catches). First the dwell: the held slab is a clock that has not
+    // started. Then the ride: the rider moves with the band, feet on it.
+    {
+        const g = g1
+        for (const e of g.beasts) e.stun = 1e9
+        const c = g.climbers[0], s = g.slabs[0]
+        c.x = 11.5; c.y = s.y; c.grounded = true; c.onSlab = s.id
+        for (let t = 0; t < 50; t++) sim.step(g, { a: {}, b: {} })
+        ok(s.x === 11.0, 'the slider left its west fence before the hold expired — the dwell is not a clock to read')
+        ok(c.grounded && Math.abs(c.y - 31.5) < 0.01 && c.onSlab === s.id,
+            'a rider standing on the held slider fell or drifted — the carry lost the body')
+        s.hold = 0
+        const sx = s.x
+        for (let t = 0; t < 30; t++) sim.step(g, { a: {}, b: {} })
+        ok(Math.abs((c.x - 11.5) - (s.x - sx)) < 0.05 && c.grounded && Math.abs(c.y - 31.5) < 0.01,
+            `the rider did not ride the moving slab (ride=${(c.x - 11.5).toFixed(3)} vs sweep=${(s.x - sx).toFixed(3)}) — the carry is not load-bearing`)
+    }
+
+    // Jump-off law: the slab is not a trap. THE STACK mid-shaft: col 13 is
+    // open rows 1-31, the full rise clears. CONDOR PASS at x=10.5: col 10
+    // carries no spur above (the spur is cols 11-12), so the full rise
+    // clears there too. (Under the spur the head clamp is honest — apex is
+    // the slab itself — and the body can still walk off or drop through.)
+    {
+        const g = g2
+        for (const e of g.beasts) e.stun = 1e9
+        const c = g.climbers[0], s = g.slabs[0]
+        c.x = s.x; c.y = 24; s.y = 24; s.hold = 0; c.grounded = true; c.onSlab = s.id
+        let minY = 24
+        for (let t = 0; t < 30; t++) { sim.step(g, { a: { j: 1 }, b: {} }); minY = Math.min(minY, c.y) }
+        ok(24 - minY >= 1.0, `the lift mid-shaft gave only ${(24 - minY).toFixed(2)} of rise — the slab is a trap`)
+    }
+    {
+        const g = sim.makeGame(buildLevel(1))
+        for (const e of g.beasts) e.stun = 1e9
+        const c = g.climbers[0]
+        c.x = 10.5; c.y = g.slabs[0].y; c.grounded = true; c.onSlab = g.slabs[0].id
+        const y0 = c.y
+        let minY = c.y
+        for (let t = 0; t < 30; t++) { sim.step(g, { a: { j: 1 }, b: {} }); minY = Math.min(minY, c.y) }
+        ok(y0 - minY >= 1.0, `the slider at x=10.5 gave only ${(y0 - minY).toFixed(2)} of rise — the jump-off is blocked`)
+    }
+
+    // Up-through law: the band is never a ceiling — a body jumping from the
+    // corridor floor passes up THROUGH it (apex 29.9 clears the slab top
+    // 31.5) and lands on it from above. PLAT's own law, in the landing
+    // law's voice. And the classic drop-through (#3151) reaches the moving
+    // ice: DOWN answers like the shelf does.
+    {
+        const g = sim.makeGame(buildLevel(1))
+        for (const e of g.beasts) e.stun = 1e9
+        const c = g.climbers[0], s = g.slabs[0]
+        c.x = 10.5; c.y = 32; c.grounded = true; c.onSlab = -1
+        let apex = 32
+        for (let t = 0; t < 30; t++) { sim.step(g, { a: { j: 1 }, b: {} }); apex = Math.min(apex, c.y) }
+        ok(apex < s.y - 0.05, `the jump from the floor stopped at ${apex.toFixed(2)} — the slab band acted as a ceiling`)
+        for (let t = 0; t < 60; t++) sim.step(g, { a: {}, b: {} })
+        ok(c.grounded && c.onSlab === s.id && Math.abs(c.y - 31.5) < 0.01,
+            'the body never landed on the slab from above — the landable-from-above law regressed')
+    }
+    {
+        const g = sim.makeGame(buildLevel(1))
+        for (const e of g.beasts) e.stun = 1e9
+        const c = g.climbers[0], s = g.slabs[0]
+        c.x = 11.5; c.y = s.y; c.grounded = true; c.onSlab = s.id
+        sim.step(g, { a: { d: 1 }, b: {} })
+        ok(g.events.some(e => e.type === 'drop' && e.way === 'slab'), 'the slab did not answer DOWN — the drop-through never reached the moving ice')
+        for (let t = 0; t < 40; t++) sim.step(g, { a: {}, b: {} })
+        ok(c.grounded && c.y === 32 && c.onSlab === -1, 'the dropped body never reached the corridor floor — the band wedged it')
+    }
+
+    // Boarding law: THE STACK's bottom fence waits at y=30 — the full jump
+    // from the corridor floor (apex 29.9) clears the slab top and the catch
+    // takes it. The dwell makes the window a clock to read, not a coin flip.
+    {
+        const g = sim.makeGame(buildLevel(2))
+        for (const e of g.beasts) e.stun = 1e9
+        const c = g.climbers[0], s = g.slabs[0]
+        c.x = s.x; c.y = 32; c.grounded = true; c.onSlab = -1
+        let apex = 32
+        for (let t = 0; t < 30; t++) { sim.step(g, { a: { j: 1 }, b: {} }); apex = Math.min(apex, c.y) }
+        ok(apex < 30, `the jump from the floor never cleared the lift's bottom fence (apex=${apex.toFixed(3)}) — boarding is a coin flip`)
+        for (let t = 0; t < 45; t++) sim.step(g, { a: {}, b: {} })
+        ok(c.grounded && c.onSlab === s.id && Math.abs(c.y - 30) < 0.01,
+            'the body never landed on the waiting lift — the bottom fence is not boardable')
+    }
+
+    // Dismount law: THE STACK's lift waits at the top long enough to step
+    // off WEST onto the serac top (cols 11-12, surface y=18) — the grid
+    // law's own shoulder takes the body at the slab's tolerance edge.
+    {
+        const g = g2
+        for (const e of g.beasts) e.stun = 1e9
+        const c = g.climbers[0], s = g.slabs[0]
+        c.x = 13.5; c.y = 18; s.y = 18; s.hold = 90; c.grounded = true; c.onSlab = s.id
+        for (let t = 0; t < 30; t++) sim.step(g, { a: { l: 1 }, b: {} })
+        ok(c.grounded && Math.abs(c.y - 18) < 0.01 && c.x <= 12.9 && c.onSlab === -1,
+            `the lift top never handed the body to the serac (x=${c.x.toFixed(2)} y=${c.y.toFixed(2)} onSlab=${c.onSlab}) — the dismount is broken`)
+    }
+
+    // Motion law: the slab is a clock — held at the fence, then it moves.
+    // 50 ticks in it is still held; 110 ticks in it has left the fence.
+    {
+        const ga = sim.makeGame(buildLevel(1)), gb = sim.makeGame(buildLevel(2))
+        const sa = ga.slabs[0], sb = gb.slabs[0]
+        for (let t = 0; t < 50; t++) sim.step(ga, { a: {}, b: {} })
+        ok(sa.x === 11.0, 'the slider moved before its hold expired — the dwell is gone')
+        for (let t = 0; t < 60; t++) sim.step(ga, { a: {}, b: {} })
+        ok(sa.x > 11.0 && sa.x <= 12.6, `the slider never left its fence after 110 ticks (x=${sa.x}) — the motion regressed`)
+        for (let t = 0; t < 50; t++) sim.step(gb, { a: {}, b: {} })
+        ok(sb.y === 30, 'the lift left its bottom fence before the hold expired — the dwell is gone')
+        for (let t = 0; t < 60; t++) sim.step(gb, { a: {}, b: {} })
+        ok(sb.y < 30 && sb.y >= 18, `the lift never rose after 110 ticks (y=${sb.y}) — the motion regressed`)
+    }
+
+    // The clone must copy the slabs — the planner's dry runs step clones,
+    // and an aliased band would move the live mountain's fence.
+    {
+        const g = sim.makeGame(buildLevel(2))
+        const t = sim.cloneGame(g)
+        t.slabs[0].y = 25
+        ok(g.slabs[0].y === 30, 'cloneGame aliased the slab — a dry run would move the live lift')
+    }
+}
 // --------------------------------------------------------------- the hammer ----
 section('THE HAMMER (#9556: the floor has counterplay)')
 {
@@ -1290,6 +1466,17 @@ if (MUT) {
         }
         return answered
     })
+    // #12901 item 4: the moving ice must be load-bearing for its own pins —
+    // silence the switch and the carry/landing checks lose their accident:
+    // the body falls through the band it was standing on
+    tryMut('slabs=false (the moving ice is stage dressing)', { slabs: false }, () => {
+        const g = sim.makeGame(buildLevel(1))
+        const c = g.climbers[0], s = g.slabs[0]
+        c.x = 11.5; c.y = s.y; c.grounded = true; c.onSlab = s.id
+        s.hold = 0
+        for (let t = 0; t < 10; t++) sim.step(g, { a: {}, b: {} })
+        return c.grounded && Math.abs(c.y - s.y) < 0.01
+    })
     // #9556: the hammer must be load-bearing for its own pin — silence the post
     // and the pickup flow loses its accident (the post is just a wall)
     tryMut('hammer=false (the post is just a wall)', { hammer: false }, () => {
@@ -1535,6 +1722,32 @@ if (MUT) {
         try {
             const child = spawnSync(process.execPath, [process.argv[1]], { encoding: 'utf8' })
             ok(child.status !== 0, `corn mutant SURVIVED: ${name}`)
+        } finally {
+            pull(path)
+        }
+    }
+}
+
+if (MUT) {
+    // #12901 item 4: the placements themselves must answer — freeze the
+    // slider, breach its fence west, or drag the lift column into the
+    // serac, and the audit above must lose the accident with each.
+    const levelsPath = new URL('../src/games/IceClimber/levels.js', import.meta.url).pathname
+    const levelsOrig = readFileSync(levelsPath, 'utf8')
+    const slabMutants = [
+        ['the slider stops moving (the floor is static again)', levelsPath, levelsOrig,
+            'spd: 0.03', 'spd: 0'],
+        ['the slider fence breaches west (the bore bypass returns)', levelsPath, levelsOrig,
+            'min: 11.0', 'min: 8.0'],
+        ['the lift column breaches into the serac (the carry would shove)', levelsPath, levelsOrig,
+            'x: 13.5', 'x: 12.5'],
+    ]
+    for (const [name, path, orig, from, to] of slabMutants) {
+        if (!orig.includes(from)) { ok(false, `slab mutant anchor: ${name}`); continue }
+        plant(path, orig.replace(from, to))
+        try {
+            const child = spawnSync(process.execPath, [process.argv[1]], { encoding: 'utf8' })
+            ok(child.status !== 0, `slab mutant SURVIVED: ${name}`)
         } finally {
             pull(path)
         }
