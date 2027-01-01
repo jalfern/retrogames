@@ -3391,9 +3391,12 @@ export function drawBanner(ctx, gs) {
             labelOut(ctx, 'STAGE CLEAR!', 96, 78, '#ffd98a', 2)
             labelOut(ctx, 'BONUS 500', 118, 106, '#fff', 1)
             // #7365: the road says where it goes next — site after street,
-            // factory after site, hideout after factory (#7526).
+            // factory after site, hideout after factory (#7526). #13160: the
+            // line rides BELOW the street's own signage — the WALNUTS board
+            // owns y=118-140 (letters at 122, scale 2), so a caption at 122
+            // interleaved with it and neither face read clean on the clear.
             const to = gs.stage === 3 ? 'TO THE HIDEOUT' : gs.stage === 2 ? 'TO THE FACTORY FLOOR' : 'TO THE BUILDING SITE'
-            labelOut(ctx, to, Math.round((W - textWidth(to, 1)) / 2), 122, '#ff9a7a', 1)
+            labelOut(ctx, to, Math.round((W - textWidth(to, 1)) / 2), 146, '#ff9a7a', 1)
         }
     } else if (gs.mode === 'gameover') {
         labelOut(ctx, 'GAME OVER', 104, 92, '#ff5a52', 2)
