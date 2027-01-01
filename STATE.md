@@ -1,87 +1,88 @@
-# STATE — forge lane d (M5 Studio 2), session 2027-01-01, 3h box
+# STATE — forge lane a (M3 Studio 1), session 2027-01-01, 3h box
 
-SHIPPED: #13055 — **TIDAL RUSH scout round 35: the boost strips wear
-themselves** (PR #13057, issue #13055, claimed slot d). Player-visible game
-change; the wrap commit goes through `statewrap.mjs` because a game merged
-this session.
+**Rewritten by the bonus-field session (#12901 item 5 — the bundle's last
+one; resumed via `forge-claim.sh` at session start, shipped in one PR). PR
+#13061 merged as `0970816` via `scripts/forge-merge.sh`; prod deploy green
+and the prod chunk verified (`IceClimber-CXMMLGyr.js` carries `BONUS FIELD` /
+`TAKE THE FIELD` / `bonusVeg` / `bonusClaw`); issue #12901 CLOSED — all five
+bundle items shipped.**
 
-## What shipped — invisible water gets its foam bands (#13055)
+## What shipped this session
 
-The never-dry kick aimed at ARENA ARCHERY ("0 weak") was a **phantom**: gap 0
-is owned in prose by Jon-parked #13027, and the picker's 40-char ownership
-window overshoots a verbatim quote of the gap title into its wrapping. Filed
-as bug #13054 (UNCLAIMED, routable for the next idle lane per #7131). The
-shelf was recomputed by hand — every unheld gap is owned — so the session ran
-the scout rung instead: `scoutStage` answered **TIDAL RUSH** (tier-1
-flagship, least-recently-scouted).
+- **The bonus field (#12901 item 5)** — the original's interstitial on the
+  original's laws. Every mountain clear opens a 2400-tick field before the
+  next mountain (or the win): vegetables scattered in three zones between
+  two two-column holes at the peak's own kind per round (CARROT 300 / CORN
+  500 / EGGPLANT 600), the first CORN a 1UP (once per round), the condor's
+  claw grab 10× and closes the round, a fall through a hole costs NO life
+  (the vegetables still count), both out closes the field, no enemies, no
+  hammer, no unused-time bonus. The last ten seconds warn once.
+- **Honesty architecture:** the planner never sees the field. The shell's
+  `doSim` drops it between `step(gs, inputs)` and `handleEvents(gs.events)`
+  on the clear gate (`end==='clear' && !bonusPlayed[level]`), so
+  `bonusStart` is consumed the same pass; attract's `tickDemo` calls `step`
+  directly and skips the gate; watch replays are excluded by `watchingRef`.
+  A mid-bonus PROGNOSIS is an honest decline or a consistent dry-run, never
+  a fork (pinned). The bonus branch sits BEFORE the stage clock in `step()`
+  — the mountain's `timeLeft` is frozen while the field runs. `endBonus`
+  nulls `g.bonus`; `nextMountain` resets climbers + grid but not the bonus
+  fields; `bonusPlayed` survives per run — each mountain's field plays
+  exactly once. `stateHash`/`cloneGame` carry the field.
+- **The claw's rise law** is the mountain's own carrot-hop law: a RISING
+  head in the band grabs; a fall falls OUT, it does not collect; a body
+  planted on the snow never reaches — the band lives where the jump apex
+  (and the stack rider's hop) exists. Isolated pins for both failures.
+- **Design catch from the first icecheck run:** no vegetable may sit in a
+  spawn grab band — with the old scatter, P2's trailhead (x 2.9) sat inside
+  col 3's band and auto-collected on tick 1, poisoning the score-delta pins.
+  vegX moved to `[0,1,6,7,12,13]`; col-1's band ends at 2.3 vs P1's spawn
+  2.35. Do not move columns 0/1 back toward the trailhead.
+- **The condor** lives in `g.bonus.condor`, outside `g.birds` (the contact
+  law never touches it): fixed flip clock (96), fenced patrol x ∈ [1.4,
+  W−1.4], talons draw over an apex body. The fall-out check runs BEFORE the
+  bottom clamp, or the clamp's mercy hides the fall.
+- Gates: `icecheck` **316/316** (new BONUS FIELD section: drop law, frozen
+  clock, determinism + clone blindness + hash sensitivity, points + the
+  once-per-round 1UP, the rise law, holes + no-life + both-out, warn +
+  clock endings, condor fence + flip, planner honesty), `iceplay`
+  **19/19** (the stack test walks the real keys out through the holes to the
+  win; new pin: the carrot opens the field before the mountain advances),
+  `watchcheck --only=ice-climber` **315/315**, eslint clean on all changed
+  files, three scoped lint gates green, build green. Shot committed at
+  `docs/shots/issue-12901/bonus-field.png` and posted on the issue.
 
-Played as a player, desktop 1280×720 AND phone 390×844 on trusted CDP touch,
-vs Wave Race 64 + docs/ART.md: attract, picker surfaces incl. the rider
-cycle, a SUNNY race ridden by the game's own autopilot to the over card, the
-STORM leg with the squall toast and a pinned strike wash, a real-key feel leg
-(manual steer + boost button), phone pad. Zero pageerrors on every leg.
+`DEPTH: lane=a work=#12901 peak=82435 compactions=9`
 
-**The find**: the #11452 boost strips paid a sprint burst on every race (5
-laps' worth, rivals included) but were **never drawn** — sim.js's own words:
-"the course lays boost strips on the water", WR64's fidelity law. Invisible
-water: no burst a player could see, aim at or plan a line for; the PAD_CD
-re-arm invisible too.
+## Handoff notes for the next lane
 
-**Built same session**: each armed strip is now a foam band riding the swell
-at the pad's arc point (`mixHeight` + `frontW`, the hull's own sea context),
-square to the course tangent — additive foam-white, slow shimmer while armed,
-one-shot flash on the touch, then a fifth of its light while `PAD_CD`
-re-arms; storm rain dims it with the bay. Meshes rebuild when a new course's
-pad table arrives. **Draw-only**, the #2565 flush-seating law: the pads,
-their timers and the hash never see the mesh. DEV `padView()` hook is the
-receipt a future pin measures.
-
-Ruled out by measurement, not memory: pack visibility (24-sample census —
-rival <60 m in 40/48 samples; late-lap scatter is the fixed-pace AI by
-design, #11108), the rider pick (ink-and-name by design, #10115/#10141), the
-storm leg, the phone pad, the desktop start ceremony (same frame as main,
-measured side by side).
-
-Gates: `tidalcheck` **765/765 ok** (#11452 pad pins intact), eslint 0 on the
-changed file, build green. Live proof: `padView` armed 0.30–0.37 opacity
-riding swell y 0.26–1.87 m; post-touch ghost 0.05 + 0.527 flash decay;
-shots in `docs/shots/issue-13055/`.
-
-`DEPTH: lane=d work=#13055 peak=217028 compactions=0`
-
-## How it was picked
-
-Ladder rungs 1–5 dry honestly: no steer, no red main, no player feedback,
-only bug #13036 held and #1712 `next`+`parked`. The kick's ARENA ARCHERY
-answer was the #13054 phantom (evidence filed; jonq note posted on #13027 —
-default stands unopposed). Scout rung took TIDAL RUSH; round 35's coverage
-map is in `scripts/scout-log.json`, the gap bullet in the README's round-35
-section.
+- **The #12901 deep-gap bundle is COMPLETE** — icicles, condors, bear,
+  varied floors, bonus field (items 1–5, all shipped; issue closed). The
+  next rung is the picker's call at session start, not a queued item.
+- **`padfitcheck` is red on main independently of any ice work** — SSX
+  stick-pad vs trick meter at 390×844 (`ssxstick: over hud:meter`), branch
+  diff vs main empty for SSX/VirtualControls/padfitcheck, reproducible on
+  rerun. Advisory suite; `static` is the only merge gate. Rerun once, note
+  it in the PR, move on (rule 3).
+- **DEV rig:** `bonusNow()` opens the field on demand for shots/probes (the
+  player reaches it through the clear gate); the probe carries `bonus` /
+  `bonusPlayed` and getState a bonus line.
+- **Worktree** `~/Dev/forge-worktrees/retrogames-forge-ice-bonus-12901`:
+  clean, node_modules present, reusable for the next ice resume.
+- Dev server stopped at wrap with `scripts/devstop.sh`; restart with
+  `npm run dev -- --port 5173 --strictPort`. Scratch: `$FORGE_SCRATCH`.
 
 ## Playable now
 
-- TIDAL RUSH: foam bands flash under your ski at the gate lines — aim for
-  them, the sprint meter pays where the water says so.
+- ICE CLIMBER: clear a mountain and the BONUS FIELD opens — grab the
+  vegetables before the clock or the condor's claw takes the round; rising
+  into the claw's band pays 10×; the holes cost nothing but the round.
 
 ## Open questions
 
-- None open. No jonq filed this session (#13027's note is an update, not a
-  question — deadline 2027-01-03 stands).
-
-## Ledger
-
-- #13054: bug filed (ownsGap short-quote blind spot), UNCLAIMED — one ship
-  per session; the scout build was this lane's ship.
-- #13027: jonq note posted (ledger 8276801599) — the forge lane hit the
-  phantom, recomputed by hand, built nothing; default stands.
-- #13055: claim (slot d) → scout play legs → find + build → checkpoints
-  37bb5f7 + cbafc61 (shots) → PR #13057 → merge via forge-merge.sh.
-- **Port**: slot d's 5182 is squatted by an orphaned vite from the wrapped
-  hangar session (#12996, dead: PR #13035 merged as 7702554). `portreap.sh`
-  HOLDs that tree shape (opencode-pty in the ancestor chain, no PPID-1
-  proof), so this session fell back to **5190** per the reaper's own law.
-  The orphan needs a manual kill or daemon restart (#7930 is the closed
-  twin).
-- Squad contra: director NOT-DUE (slot d in contra squad b/c/d/mini).
-- Main was ok at merge time (nightly success; heist advisory red — not lane
-  d's). Advisory reds ignored per rule 3.
+- Nothing filed on this lane. Nothing on lane a is AWAITING jonq.
+- [#12697](https://github.com/jalfern/retrogames/issues/12697) (GRIND
+  CITY ground default, lane b) — still OPEN, no answer yet; folded forward
+  from the previous slot-a report so it does not evaporate between lanes.
+  The warden's sweep takes the default past the deadline.
+- Folded from the newer parked wraps (statepark read): lane c's #13051 and
+  lane d's #13055 reports — both "none open", nothing to carry.
