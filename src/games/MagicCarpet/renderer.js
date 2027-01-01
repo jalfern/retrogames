@@ -1623,7 +1623,11 @@ void main(){
         const bank = view.bank || 0
         const cpP = (view.pitch ?? 0.06) + (view.sink || 0)
         const boost = view.boost ? 1 : 0
-        const cp = tUniforms.uCamPos.value.set(gs.x, gs.alt + Math.sin(gs.tick * 0.09) * 0.18, gs.y)
+        // #13083: the attract may lift the eye above the carpet (a drone shot of
+        // the flight) so the world-select plate never sits over a near hillside.
+        // Render-only: gs is untouched, the sim/autopilot never read this.
+        const lift = view.lift || 0
+        const cp = tUniforms.uCamPos.value.set(gs.x, gs.alt + lift + Math.sin(gs.tick * 0.09) * 0.18, gs.y)
         const fwd = new THREE.Vector3(Math.cos(gs.yaw) * Math.cos(cpP), -Math.sin(cpP), Math.sin(gs.yaw) * Math.cos(cpP)).normalize()
         const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize()
         let up = new THREE.Vector3().crossVectors(right, fwd).normalize()

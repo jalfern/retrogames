@@ -1315,6 +1315,9 @@ const MagicCarpetGame = () => {
                     pitch: 0.06 + (eff.d ? 0.05 : 0) - (eff.u ? 0.04 : 0),
                     sink: sinkS * 0.08,
                     shakeX: sx, shakeY: sy,
+                    // #13083: lift the attract eye so world-select opens on open
+                    // country, not a near hillside. Play keeps the cockpit eye.
+                    lift: screenRef.current === 'attract' ? 16 : 0,
                 })
             }
             ctx.clearRect(0, 0, W, H)
