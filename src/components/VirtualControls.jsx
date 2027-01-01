@@ -61,7 +61,7 @@ const SWIPE_MIN = 24
 // swallows its taps (SSX #10021 moved the chip row into the actzone's lane and
 // buried GRAB/FLIP/INV under it). A game whose pad owns the verbs passes
 // hideActions; every other game keeps the actzone exactly as before.
-const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, sixthAction = null, hideActions = false, visible = true, diag = false, skin = null, latchedHeld = null, stickWell = false, chipTop = false, idleGhost = false }) => {
+const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, sixthAction = null, hideActions = false, visible = true, diag = false, skin = null, latchedHeld = null, stickWell = false, chipTop = false, idleGhost = false, tone = 'arcade' }) => {
     const [held, setHeld] = useState(() => new Set())
     const [diagKeysState, setDiagKeysState] = useState(() => new Set())
 
@@ -1818,12 +1818,23 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                             </div>
                         )}
                         {thirdAction && (
+                            // #13105-art — the #10348 law, extended to the pad
+                            // bar: a game whose declared bar forbids hues
+                            // outside its own palette (PONG's single phosphor
+                            // on black) opts in with tone="phosphor" and the
+                            // chip wears cabinet chrome — black glass at rest,
+                            // the amber #ffd23f accent while held — instead of
+                            // sky. Same size, same contrast, same contract
+                            // text; the default keeps every other game's chip
+                            // byte-for-byte.
                             <div
                                 ref={cBtnRef}
                                 data-vc="c"
                                 data-key={thirdAction.code}
                                 style={btnStyle}
-                                className={`${actBase} touch-none ${isHeld(thirdAction.code) ? 'bg-sky-400/40 ring-white/90 scale-95 brightness-150' : 'bg-sky-500/25 ring-white/60'}`}
+                                className={`${actBase} touch-none ${tone === 'phosphor'
+                                    ? (isHeld(thirdAction.code) ? 'bg-[#ffd23f] ring-white scale-95' : 'bg-black/80 ring-white/70')
+                                    : (isHeld(thirdAction.code) ? 'bg-sky-400/40 ring-white/90 scale-95 brightness-150' : 'bg-sky-500/25 ring-white/60')}`}
                                 onTouchStart={cTS}
                                 onTouchEnd={cTE}
                                 onTouchCancel={cTE}
@@ -1831,7 +1842,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                                 onMouseUp={cMU}
                                 onMouseLeave={cMU}
                             >
-                                <span className="text-white font-bold leading-none" style={{ fontSize: sz.font((thirdAction.label || 'C').length) }}>{thirdAction.label || 'C'}</span>
+                                <span className={`font-bold leading-none ${tone === 'phosphor' && isHeld(thirdAction.code) ? 'text-black' : 'text-white'}`} style={{ fontSize: sz.font((thirdAction.label || 'C').length) }}>{thirdAction.label || 'C'}</span>
                             </div>
                         )}
                         {fifthAction && (
