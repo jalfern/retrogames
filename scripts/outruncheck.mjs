@@ -277,6 +277,27 @@ const bandDelta = (a, b) => {
     })())
 }
 
+// ---------------------------------- phone-legibility pins (#13222 scout r2) -----
+// Three fixes the browser legs proved on-device (probe: landscape board 636x358
+// at y=4 with no clip vs 844x475 at y=-55 before; tap the A chip on RADIO ->
+// count -> play; the checkpoint tick's three toasts draining in order in the sky
+// band). Node pins the SHAPE so a regression goes red here first: drop the
+// --shell-h term, the queue, or the aLabel and the matching pin fails.
+{
+    const jsx = readFileSync(new URL('../src/games/OutRun/index.jsx', import.meta.url), 'utf8')
+    const reg = readFileSync(new URL('../src/config/games.js', import.meta.url), 'utf8')
+    ok('the stage answers the shell height, not only the width (#13222)',
+        /width: 'min\(100%, 900px, calc\(\(var\(--shell-h\) - 32px\) \* 16 \/ 9\)\)'/.test(jsx))
+    ok('toasts queue instead of overwrite (#13222)',
+        /toasts\.push\(\{ msg: m, t: 120 \}\)/.test(jsx) && /if \(--top\.t <= 0\) toasts\.shift\(\)/.test(jsx) && !/toastMsg/.test(jsx))
+    ok('the queue head draws in the sky band, not on the car roof (#13222)',
+        /text\(top\.msg, W \/ 2, 64,/.test(jsx))
+    ok('goPlay clears the queue — a stale WRECKED! cannot bleed into the next run (#13222)',
+        /toasts\.length = 0/.test(jsx))
+    ok('the phone A-chip is the throttle, not the FIRE default (#13222)',
+        /path: '\/out-run'[\s\S]{0,1200}?pad: \{ layout: 'stick', aLabel: 'GAS'/.test(reg))
+}
+
 // --------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     section('MUTANTS (each must be CAUGHT — the check must go red)')

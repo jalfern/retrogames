@@ -739,9 +739,9 @@
     ]
   },
   "OutRun": {
-    "last": "2026-12-26T20:45:00Z",
-    "found": 2,
-    "note": "scout (SCOUT OUT RUN round 1, #11605, slot b): played as a player - desktop 1280x720 real keys (attract dwell over the live demo, radio pick, 3-2-1-GO, ~100 s manual run with a naive line-holder: checkpoints banked d1-d3, forks both ways, 7 traffic crashes, TIME UP end card at stage 4/5) and phone 390x844 trusted CDP touch (tap attract -> RADIO then five taps across the screen: the station pick never moved; hint offers keys only); zero pageerrors. Found 2: the touch path ends at the RADIO screen (pad mounts only in play, canvas taps ignored there, the attract WATCH pill stalls in radio) and the checkpoint/fork/stage toasts overwrite each other on one tick (only the stage name shows) drawn over the car roof. Built the touch path this round."
+    "last": "2027-01-01T21:10:00Z",
+    "found": 3,
+    "note": "scout (SCOUT OUT RUN round 2, #13222, slot d): played as a player - desktop 1280x720 real keys (attract dwell over the living demo, radio, 3-2-1-GO, manual run rolls on the first curve: four flips, TIME UP at stage 1) + WATCH leg (autopilot won all 5 stages deathless, 27806, board written) and phone 390x844 trusted CDP touch (tap -> RADIO -> A chip -> count -> play, stick steers) + landscape 844x390 fit; zero pageerrors. Found 3: the engine is silent (the cabinet's signature rev is absent - AudioController has only one-shot voices), the landscape board ignores --shell-h (844x475 stage inside a 390px shell: TIME row clipped wholly off-screen), and the phone A-chip read FIRE with a flame glyph for the throttle. Plus a picker-visibility finding: the README's gap section was headed 'Fidelity vs the original - and honest gaps', which parseGaps does not read, so all seven bullets were invisible to the scout rotation (renamed to 'Honest gaps'). Built this round: the toast queue + sky-band placement (#11605's open bullet), the --shell-h cap, the GAS aLabel."
   },
   "CivilizationV": {
     "last": "2026-12-26T23:28:55Z",

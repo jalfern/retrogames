@@ -1420,7 +1420,7 @@ export const GAMES = [
     {
         path: '/out-run',
         showcase: 'flagship',
-        pad: { layout: 'stick', buttons: [{ label: 'GEAR', code: 'KeyB' }], analog: true , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        pad: { layout: 'stick', aLabel: 'GAS', buttons: [{ label: 'GEAR', code: 'KeyB' }], analog: true , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes. #13222: the A face dispatches Space — the throttle — but faceLayout defaults its label to FIRE and fire lives nowhere in this game, so the phone chip the touch player presses to drive read FIRE with a flame glyph (the #11970/#11974 aLabel family)'},
         builtBy: 'forge',
         genre: 'racing',
         added: '2026-10-14',

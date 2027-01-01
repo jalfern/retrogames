@@ -87,13 +87,24 @@ const OutRunGame = () => {
         let gs = makeGame(0)
         let backdrop = makeBackdrop(gs.stage.theme)
         let raf = 0, last = 0, acc = 0
-        let demoAt = 0, countT = 0, toast = 0, toastMsg = '', shake = 0, flash = 0, bgScroll = 0, lean = 0
+        let demoAt = 0, countT = 0, toasts = [], shake = 0, flash = 0, bgScroll = 0, lean = 0
         let smokePhase = 0
         const held = new Set()
         const evLog = []
         let gearEdge = false
 
-        const say = (m) => { toastMsg = m; toast = 150 }
+        /* #13222: toasts QUEUE instead of overwrite. The checkpoint tick fires
+           three say()s at once (stage name, CHECKPOINT +Ns, LEFT/RIGHT route
+           call) and the single slot showed only the last — the bonus just
+           banked and the route call were never legible (#11605 round-1 bullet,
+           measured: same-tick events 1:stage 1:checkpoint 1:fork). The queue
+           shows them in order, 2 s each, capped at 3 with consecutive
+           duplicates dropped so crash spam cannot bury the road. */
+        const say = (m) => {
+            if (toasts.length && toasts[toasts.length - 1].msg === m) return
+            toasts.push({ msg: m, t: 120 })
+            if (toasts.length > 3) toasts.shift()
+        }
 
         const handleEvents = (evts) => {
             for (const e of evts) evLog.push({ ...e, tick: gs.tick })
@@ -495,7 +506,13 @@ const OutRunGame = () => {
             ctx.fillStyle = '#05070d'; ctx.fillRect(0, 0, W, H)
             drawScene()
             drawHud()
-            if (toast > 0) { text(toastMsg, W / 2, H - 40, 12, '#ffd23f', 6); toast-- }
+            /* #13222: the queue head draws in the empty sky band — baseline 64,
+               below the SCORE row (~42) and above the horizon (~140) — instead of
+               H-40, which printed it across the car's roof where even the survivor
+               was hard to read at 300 km/h (#11605 round-1 bullet, second half).
+               Dark outline per the #7347 HUD law: bright yellow vanishes on the
+               desert's bright sky. */
+            if (toasts.length) { const top = toasts[0]; text(top.msg, W / 2, 64, 12, '#ffd23f', 6, 'center', 4); if (--top.t <= 0) toasts.shift() }
 
             const sc = screenRef.current
             if (sc === 'attract') {
@@ -552,7 +569,7 @@ const OutRunGame = () => {
             watchingRef.current = w; setWatching(w); watchLaneRef.current = 1
             if (w) playWatchStart()
             backdrop = makeBackdrop(gs.stage.theme)
-            lean = 0; shake = 0; flash = 0
+            lean = 0; shake = 0; flash = 0; toasts.length = 0
             audioController.startMusic(RADIOS[radioRef.current].track)
             countT = 200
             setMode('count')
@@ -656,7 +673,13 @@ const OutRunGame = () => {
 
     return (
         <div className="relative w-full h-full flex flex-col items-center justify-center bg-[#05070d] select-none">
-            <div ref={stageRef} className="relative w-full max-w-[900px] aspect-[512/288] shadow-[0_0_44px_rgba(216,31,38,0.28)]" />
+            {/* The house --shell-h cap (TidyBot / PickRush #12007 family): the board
+                answers the shell's HEIGHT, not only its width. Width-driven it drew
+                844x475 inside a 390px landscape shell — 55px clipped off the top, so
+                the TIME row (the only killer in this game) sat wholly off-screen, and
+                30px under the pad at the bottom (#13222 scout r2, measured). The 900px
+                desktop cap stays; the cap term only binds when the shell is short. */}
+            <div ref={stageRef} className="relative w-full aspect-[512/288] shadow-[0_0_44px_rgba(216,31,38,0.28)]" style={{ width: 'min(100%, 900px, calc((var(--shell-h) - 32px) * 16 / 9))' }} />
             <div className="flex gap-6 mt-2 text-[11px] font-mono tracking-widest text-[#8fa3d8]">
                 <span>TIME <span ref={setHud('time')} className="text-[#e9f7ff]">24</span></span>
                 <span>SPEED <span ref={setHud('speed')} className="text-[#8fff9f]">0</span> km/h</span>

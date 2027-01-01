@@ -54,29 +54,50 @@ The whole game is proven in Node (no browser needed). The attract demo drives
 the exact script `outruncheck` grades, so what you watch winning is what is
 proven winning.
 
-## Fidelity vs the original — and honest gaps
+## Fidelity vs the original
+
 Faithful: segment pseudo-3D (not Mode 7) with real hiding hills; checkpoint
 clock that only loses; LOW/HIGH gears; centrifugal push; slower traffic; a
 roadside object that flips the car; the fork at the end of every stage over a
 15-stage / 5-goal merge-back lattice; per-stage scenery; a three-station radio.
 
-Honest gaps (the QA polish pass should chase these):
-- The couple is baked, not a separate animated body; no hair-flap frames.
+## Honest gaps (scout round 2 — #13222, 2027-01-01)
+
+- **No engine sound at all.** The 1986 cabinet's signature is the revving
+  engine — a sustained howl that climbs with speed and drops on the overrun.
+  This build is silent at 300 km/h: radio music and one-shot SFX only. The
+  top gap for the next round — it needs a sustained voice in AudioController
+  (today: one-shot playTone/playSweep/playNoise) driven by speed and gear.
 - Traffic is a fixed pace per stage, not drafting or rubber-banding.
 - No rev-limiter / engine-brake feel beyond the two gears; no tyre-squeal or
   crash SFX variety (one flip + one bog sound).
 - The fork is a wide median, not the cabinet's literal signpost gantry.
 - No bonus-time-per-rev; the arcade pays a bit more nuance to the score.
-- The touch road ends at the RADIO screen: on a phone, tapping the title lands
-  on the station pick and nothing else moves it — the pad only mounts during
-  play, canvas taps are ignored there, and the title's ▶ WATCH pill (Space then
-  Y) drops into the same screen and stalls. A touch player never reaches the
-  driving seat.
-- The run's toasts overwrite each other on one tick: checkpoint, fork call and
-  stage name all fire at the checkpoint and only the stage name survives — the
-  CHECKPOINT +Ns just banked and the LEFT/RIGHT route call are never seen. And
-  the toast draws across the car's roof, so even the survivor is hard to read
-  at 300 km/h.
+- **CLOSED (#5968): "no hair-flap frames" was stale.** art.js ships the
+  suspension/hair-flap cycle — the body rides a pixel of bounce against the
+  planted wheels and the passenger's hair streams harder per frame. The couple
+  stays one sprite body, as in the cabinet.
+- **CLOSED (#11610): the touch road ends at the RADIO screen.** Built in
+  round 1 (#11605): the pad mounts on the RADIO and count screens too, the A
+  chip drives, and the watch key is honoured on both boot screens. Re-verified
+  on-device this round: tap attract -> RADIO, tap the A chip -> count -> play.
+- **CLOSED (#13222): the run's toasts overwrite each other on one tick.**
+  Built: say() now queues (2 s each, cap 3, consecutive duplicates dropped)
+  and the checkpoint tick's stage name, CHECKPOINT +Ns and LEFT/RIGHT route
+  call drain in order instead of collapsing into the stage name alone; the
+  head draws in the empty sky band below the SCORE row, not across the car's
+  roof (the bullet's second half); goPlay clears the queue so a stale
+  WRECKED! cannot bleed into the next run.
+- **CLOSED (#13222): in landscape the board ignores the shell's height.**
+  Width-driven, the stage drew 844x475 inside a 390px landscape shell — 55 px
+  clipped off the top, so the TIME row (the only killer in this game) sat
+  wholly off-screen, and 30 px under the pad at the bottom. Built: the house
+  --shell-h cap (TidyBot / GravelYard #12007 family); measured after: 636x358
+  at y=4, no clip, portrait and desktop unchanged.
+- **CLOSED (#13222): the phone A-chip read FIRE with a flame glyph.** The chip
+  dispatches Space — the throttle — but fire lives nowhere in this game
+  (faceLayout defaults the A label to FIRE; the #11970/#11974 aLabel family).
+  Built: the registry pad declares `aLabel: 'GAS'`.
 
 Scout notes (SCOUT OUT RUN round 1, #11605, slot b, 2026-12-26): played as a
 player on two live legs. Desktop (1280x720, real keys): attract dwell over the
