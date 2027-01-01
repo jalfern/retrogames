@@ -763,7 +763,14 @@ const MarbleMadnessGame = () => {
                 if (z == null || z < 0) continue
                 const bx = isoX(h.c + 0.5, h.r + 0.5), by = isoY(h.c + 0.5, h.r + 0.5, z)
                 contact(bx, by, 4.5, 2)
-                const head = h.low ? '#e84a5a' : '#8a8aa0'
+                // #13173 art pass — the rest head was achromatic gray on the
+                // silver checker: the quietest thing in the frame on the race
+                // the player starts on, against the look page's "hazards own
+                // the corridors". It joins the steelies' dark-chrome read (the
+                // silhouette proves dark owns every checker pair) while the
+                // block shape + bevel keep it the hammer, not a second steelie;
+                // the strike red stays the escalation. Painter-only.
+                const head = h.low ? '#e84a5a' : '#3f3f54'
                 if (h.hx != null) {
                     const hx = isoX(h.hx, h.hy), hy = isoY(h.hx, h.hy, z + (h.low ? 1.1 : 1.7))
                     contact(hx, isoY(h.hx, h.hy, z), 5, 2.2)
