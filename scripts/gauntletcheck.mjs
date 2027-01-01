@@ -222,6 +222,16 @@ console.log('select')
     ok(sel.heroAt(sel.cardCenter(1), sel.CARD_Y - 10) === null, 'select: above the card row taps nothing')
     ok(sel.heroAt(sel.cardCenter(1), sel.CARD_Y + sel.CARD_H + 10) === null, 'select: below the card row taps nothing')
     ok(sel.heroAt(-5, sel.CARD_Y + sel.CARD_H / 2) === null && sel.heroAt(330, sel.CARD_Y + sel.CARD_H / 2) === null, 'select: past the card edges taps nothing')
+    // scout round 2 (#13235): the card sells four fighting styles, so it must
+    // carry all four stats — the fourth bar row (power: sword damage power+1,
+    // generator smash power+2) exists and fits inside the card body, and the
+    // render + legend name it too (the card used to hide the stat the fight
+    // actually runs on).
+    ok(sel.CARD_LAYOUT.barYs.length === 4, 'select: the card carries four bar rows (hp/speed/range/power)', `barYs=${sel.CARD_LAYOUT.barYs.length}`)
+    ok(sel.CARD_LAYOUT.barYs[3] + sel.CARD_LAYOUT.barH <= sel.CARD_Y + sel.CARD_H, 'select: the power row fits inside the card', `row4=${sel.CARD_LAYOUT.barYs[3]} + ${sel.CARD_LAYOUT.barH} vs bottom=${sel.CARD_Y + sel.CARD_H}`)
+    const idxSrc = await import('node:fs').then((fs) => fs.readFileSync(new URL('../src/games/Gauntlet/index.jsx', import.meta.url), 'utf8'))
+    ok(/frac: hd\.power \/ 4/.test(idxSrc), 'select: the render draws the power bar', 'no hd.power bar row in index.jsx')
+    ok(/HP SPEED RANGE POWER/.test(idxSrc), 'select: the legend names the power bar', 'legend still reads HP SPEED RANGE')
 }
 
 // ----------------------------------------------------------------- juice ----
