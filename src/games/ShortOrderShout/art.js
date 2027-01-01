@@ -130,6 +130,11 @@ function build() {
         g.fillStyle = '#58646c'; g.fillRect(16, 9, 5, 11) // keypad strip
         g.fillStyle = PAL.steelHi; g.fillRect(17, 10, 1, 1); g.fillRect(19, 10, 1, 1); g.fillRect(17, 12, 1, 1)
         g.fillStyle = PAL.steelLo; g.fillRect(17, 15, 3, 2) // dial
+        // #12978: the dark glass read as a hole in the steel run at play scale.
+        // A warm interior pool at the door's foot plus a lit dial dot say
+        // "microwave, on" instead of void.
+        g.fillStyle = 'rgba(240,234,216,0.30)'; g.fillRect(4, 18, 10, 1) // interior light pool
+        g.fillStyle = PAL.fire2; g.fillRect(18, 15, 1, 2) // lit dial dot
         g.fillStyle = PAL.chrome; g.fillRect(2, 7, TILE - 4, 1) // top trim under the worktop edge
     }
 
@@ -195,6 +200,9 @@ function build() {
         g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(3, 5, 2, TILE - 10) // handle slot
         g.fillStyle = PAL.chrome; g.fillRect(3, 4, 3, TILE - 8)
         g.fillStyle = PAL.steelLo; g.fillRect(4, 6, 1, TILE - 12)
+        // #12978: frost bloom on the doors — the cooler says "cold" at a glance
+        g.fillStyle = 'rgba(232,240,244,0.14)'
+        g.fillRect(7, 6, 3, 1); g.fillRect(13, 9, 2, 1); g.fillRect(9, 14, 3, 1); g.fillRect(16, 6, 2, 1); g.fillRect(11, 18, 2, 1)
     }
 
     // --- burners: ring-cooktop inset + flame states -------------------------
@@ -267,6 +275,12 @@ function build() {
         g.fillStyle = PAL.steelLo; g.fillRect(5, 16, 14, 2)
         g.fillStyle = PAL.steelLo; g.fillRect(3, 8, 2, 3); g.fillRect(19, 8, 2, 3)
         g.fillStyle = '#181416'; g.fillRect(7, 8, 10, 8) // mouth
+        // #12978: at play scale the dark mouth read as a void in the steel run.
+        // Ink lines above and below the body seat it as a distinct vessel, and
+        // a ladle parked over the right rim says soup pot before anything boils.
+        g.fillStyle = PAL.ink; g.fillRect(4, 5, 16, 1); g.fillRect(4, 18, 16, 1)
+        g.fillStyle = PAL.chromeLo; g.fillRect(17, 3, 1, 6) // ladle handle over the rim
+        g.fillStyle = PAL.chrome; g.fillRect(16, 2, 3, 2) // scoop head
     }
     S.pot = {}
     {
