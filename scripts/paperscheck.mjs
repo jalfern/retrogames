@@ -56,6 +56,12 @@ function naiveDecide(v) {
     if (has('WANTED') && v.wanted.some((w) => w.name === pp.name)) return 'deny'
     if (has('IDMATCH') && p.idcard && (p.idcard.name !== pp.name || p.idcard.height !== pp.height || dnum(p.idcard.dob) !== dnum(pp.dob))) return 'deny'
     if (has('IDREQ') && !p.papers.includes('idcard')) return 'deny'
+    // #13260 THE PERMIT — the rookie never misses real guilt on the third
+    // paper: a VESKOLE head with no permit, a permit naming another country,
+    // or a void permit all deny here exactly as the wall's clause denies.
+    // The over-caution lives on the legal twins (no species stages a permit
+    // twin), so the trap contract's flip === planted law still holds.
+    if (has('PERMIT') && pp.country === 'VESKOLE' && (!p.permit || p.permit.country !== pp.country || dnum(p.permit.expiry) < v.dateNum)) return 'deny'
     if (has('CURFEW') && dnum(pp.expiry) - v.dateNum <= 7) return 'deny'   // counts today among the grace days
     // #1938 PORTRAIT temptation: the rookie compares the photos LIKE THE
     // PORTRAIT RULE — except the rookie lets color convict too. Grey hair
@@ -164,7 +170,7 @@ section('TRAP CONTRACT — a naive eye misjudges EXACTLY the planted traps')
 // ---------------------------------------------------------------- rulebook ----
 section('THE RULEBOOK WAKES IN ORDER AND EXERCISES ITSELF')
 for (let d = 1; d <= 7; d++) {
-    ok(d === 1 || DAY_RULES[d - 1].length === DAY_RULES[d - 2].length + 1, `day ${d} did not add exactly one rule`)
+    ok(d === 1 || DAY_RULES[d - 1].length === DAY_RULES[d - 2].length + (d === 7 ? 2 : 1), `day ${d} did not add its rule(s) — the finale morning wakes the paperwork and the curfew together (#13260)`)
     ok(DAY_RULES[d - 2] === undefined || DAY_RULES[d - 2].every((r) => DAY_RULES[d - 1].includes(r)), 'a rule went to sleep — the law does not unmake itself')
 }
 {
@@ -380,7 +386,8 @@ section('THE STRIP SPEAKS THE PAPER\'S DATES (#2130) — no serials in evidence,
                     // the wall header. The booth may not cite a date it never shows.
                     if (pp) {
                         for (const tok of x.evidence.match(/[A-Z]{3} \d{2} \d{4}/g) || []) {
-                            ok(tok === dshow(pp.expiry) || tok === dshow(pp.dob) || tok === dshow(day.date),
+                            ok(tok === dshow(pp.expiry) || tok === dshow(pp.dob) || tok === dshow(day.date)
+                                || (a.person.permit && tok === dshow(a.person.permit.expiry)),
                                 `seed ${seed} d${day.n}: evidence cites ${tok}, printed nowhere at the booth: "${x.evidence}"`)
                         }
                     }
@@ -1559,7 +1566,7 @@ section('DETAIN — the guard button: bounty on the sheet, never the badge')
     {
         const scripts = SEEDS.map((s) => autopilot(newRun(s)).script.map((x) => x.action))
         ok(scripts.every((a) => a.every((x) => x === 'approve' || x === 'deny')), 'the autopilot pressed the guard button — the attract changed')
-        const PINNED = { 0: 636634653, 1: 3898382232, 2: 310774455, 3: 969602362, 4: 1954167849, 5: 3257767860, 6: 3246645571, 7: 47864774 }
+        const PINNED = { 0: 125561507, 1: 833080510, 2: 3143427257, 3: 4083429676, 4: 874062175, 5: 4128823322, 6: 1854912501, 7: 2061683224 }
         for (const seed of SEEDS.slice(0, 8)) {
             const a = autopilot(newRun(seed))
             const r = newRun(seed)

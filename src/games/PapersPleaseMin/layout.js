@@ -27,7 +27,7 @@ export const WALL = {
     // (size 9 -> 10, line 10 -> 11). Worst buildable day now lands y=352,
     // 6px of slack instead of 2 — the sheet reads bigger, not just brighter.
     x: 12, top: 38, labelLine: 14,
-    ruleWrap: 34, ruleSize: 11, ruleLine: 12, ruleGap: 3,
+    ruleWrap: 34, ruleSize: 11, ruleLine: 11, ruleGap: 2,
     listSize: 10, listLine: 12,
     wantedSize: 10, wantedLine: 11,
     size: 11,
@@ -83,6 +83,14 @@ export const RECOGNITION = { notes: [523, 784], dur: [0.07, 0.10], gain: 0.05, w
 // the wash's warmth (r > g > b) and papersplay counts its pixels in the frame.
 export const PHOTO_TINT = 'rgba(146,102,28,0.30)'
 export const ID = { x: 356, y: 200, w: 190, h: 64 }
+// SCOUT ROUND 3 (#13260) THE ENTRY PERMIT — the desk's third paper. The free
+// pocket is under the guard plate: clear of the bubble (y 302-336, x 258-448),
+// the bribe chip's rest (~277,318), the pocket's reach (468,352), the pinned
+// night slip's top edge (y 302 — it stays pinned all day, so the slip ends
+// exactly where the slip begins) and the evidence strip (y 414). Three printed
+// lines: what the paper is, the country, the day it dies — the two fields the
+// law reads and the name a player scans for.
+export const PERMIT = { x: 498, y: 266, w: 152, h: 36 }
 // #1983 THE ARC — the returning entrant's speech bubble. It rides the lane
 // under the face column: below the stamp's witness line (baseline y=296,
 // centered x=506 — the texts are vertically and horizontally disjoint),

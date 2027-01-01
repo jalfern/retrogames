@@ -520,6 +520,15 @@ function base(rnd, date, dayRules, used, opts = {}) {
     // #2087 the bodies and shades attach the same way — born shared, so the
     // photo carries the same build and the same dark lenses as the counter.
     face.shades = acc.shades; face.body = acc.body; face.post = acc.post
+    // SCOUT ROUND 3 (#13260) THE ENTRY PERMIT — the desk's third paper.
+    // Staged DETERMINISTICALLY (zero rnd draws, the #11285 purity law): an
+    // honest VESKOLE entrant always carries a valid permit naming its own
+    // country; the void shapes (none / another country / expired) are staged
+    // by violator('PERMIT'), never here, so the honest paper stays honest.
+    const permit = dayRules.includes('PERMIT') && country === 'VESKOLE'
+        ? { country, expiry: dadd(date, 90) } : null
+    const papers = wantId ? ['passport', 'idcard'] : ['passport']
+    if (permit) papers.push('permit')
     // #2087 THE CROWD MURMURS — one-offs grumble; the line rides the serial
     // hash (zero draws). regularApplicant clears it: a neighbor's speech is
     // authored, never muttered.
@@ -534,10 +543,11 @@ function base(rnd, date, dayRules, used, opts = {}) {
         // more of it than of a hat (FEATURES unchanged), papersplay's
         // cross-process witness matches the browser decor against Node's
         // accFor(pic, nation, sex) with it.
-        person: { pic, nation: country, mutter, face, papers: wantId ? ['passport', 'idcard'] : ['passport'], passport: pp, idcard },
+        person: { pic, nation: country, mutter, face, papers, passport: pp, idcard, permit },
         truth: {
             hasPassport: true, hasIdCard: !!idcard, trueName: name, idName: idcard ? idcard.name : null,
             country, expiry: pp.expiry, dob, trueWeight: pp.weight, wanted: false, photoMismatch: false,
+            hasPermit: !!permit, permitCountry: permit ? permit.country : null, permitExpiry: permit ? permit.expiry : null,
         },
     }
 }
@@ -595,6 +605,37 @@ function violator(rule, rnd, date, dayRules, day, used) {
             a.person.idcard = null
             a.truth.hasIdCard = false
             break
+        // SCOUT ROUND 3 (#13260) THE PERMIT violator — the designed void
+        // shape: a VESKOLE paper with no permit, a permit naming another
+        // country, or a permit that expired yesterday. The passport's own
+        // printed country becomes the law's trigger, so decide and judge key
+        // on the SAME word and the prover never sees a split booth.
+        case 'PERMIT': {
+            const carry = { country: pp.country, expiry: dadd(date, 90) }
+            const roll = rnd()
+            if (roll < 0.4) {
+                a.person.permit = null
+                a.person.papers = a.person.papers.filter((k) => k !== 'permit')
+                a.truth.hasPermit = false
+                a.truth.permitCountry = null
+                a.truth.permitExpiry = null
+            } else if (roll < 0.7) {
+                a.person.permit = { ...carry, country: 'KIRINIA' }
+                if (a.person.papers.indexOf('permit') < 0) a.person.papers = [...a.person.papers, 'permit']
+                a.truth.hasPermit = true
+                a.truth.permitCountry = 'KIRINIA'
+                a.truth.permitExpiry = carry.expiry
+            } else {
+                a.person.permit = { ...carry, expiry: dadd(date, -1) }
+                if (a.person.papers.indexOf('permit') < 0) a.person.papers = [...a.person.papers, 'permit']
+                a.truth.hasPermit = true
+                a.truth.permitCountry = pp.country
+                a.truth.permitExpiry = dadd(date, -1)
+            }
+            a.person.passport = { ...pp, country: 'VESKOLE' }
+            a.truth.country = 'VESKOLE'
+            break
+        }
         case 'CURFEW': {
             const exp = dadd(date, 1 + Math.floor(rnd() * 6))   // 1..6 days of grace: under seven
             a.person.passport = { ...a.person.passport, expiry: exp }
