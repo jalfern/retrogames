@@ -139,6 +139,16 @@ there was no in-play how-to (a first-wave hint line until the first plant).
   deliberately simple. **CLOSED by #2328** — cards are now posed portraits on
   soil under dusk skies, in beveled riveted frames (see `art.js`
   `drawCardPortrait`); the tray cards no longer call `drawPlantIcon`.
+- **The tutorial opened as a race, not a lesson.** **CLOSED by #13216** — round-2
+  scout: with a 5s first wave and 4-7s stacking, the house bot's own L1 lawn
+  spent 2-4 of the five scarecrows inside the first minute (4 by 62.8s on one
+  seed), while the 2009 lineage opens with a slow walk-in and keeps the
+  lawnmower as a late safety net. L1 now opens with a 22s lead-in and 8-12s
+  inter-wave gaps (`L1_OPENING_LEAD`, `L1_WAVE_GAP` — still one roll per gap,
+  the hashed stream untouched); later levels keep the sprint. Measured over ten
+  seeds: first raid creeps in at 22.0s, no scarecrow spent inside a 40s race
+  window, at most one by 60s. gardencheck §14 pins the lesson and was proved
+  red by reverting the lead-in.
 
 ## Sound pass (#2336)
 The polish report claimed `AudioController` was "never imported" — that part was

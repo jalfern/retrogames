@@ -76,6 +76,14 @@ export const SHOWER = { n: 7, val: 25 }
 // #4052: how far ahead of a big wave's first spawn the "approaching" warning
 // lands — the lineage's dread beat: hear it, then hold three seconds of prep.
 export const WARN_LEAD = 3
+// #13216: the opening lesson. The lineage's first raid creeps in after a slow
+// walk-in so a newcomer can bank and place a first defender; the scarecrow is
+// a late safety net, not opening rhythm. L1 therefore opens with a lead-in and
+// widens its inter-wave gaps (still ONE roll per gap — the hashed stream is
+// untouched). Later levels keep the 5s sprint and 4-7s stacking.
+export const L1_OPENING_LEAD = 22
+export const L1_WAVE_GAP = { base: 8, roll: 4 }
+export const WAVE_GAP = { base: 4, roll: 3 }
 
 // ------------------------------------------------------------ rng ----
 export const roll = (g) => { g.rs = (Math.imul(g.rs, 1664525) + 1013904223) >>> 0; return g.rs / 4294967296 }
@@ -168,7 +176,7 @@ export function startLevel(g, level) {
     g.waveIdx = 0
     g.spawned = 0
     g.totalSpawns = g.waves.reduce((a, w) => a + w.entries.length, 0)
-    g.nextWaveAt = 5.0
+    g.nextWaveAt = level === 1 ? L1_OPENING_LEAD : 5.0
     g.skyT = 1.2
     g.sec = 0
     g.botFill = 0
@@ -340,7 +348,12 @@ function waveMachine(g, dt) {
             next.i++
             next.spawnAt += next.entries[next.i - 1].gap
         }
-        if (next.i >= next.entries.length) { g.waveIdx++; g.nextWaveAt = g.sec + 4 + roll(g) * 3 }
+        if (next.i >= next.entries.length) {
+            g.waveIdx++
+            // #13216: L1 breathes between raids (8-12s); later levels stack (4-7s).
+            const gap = g.level === 1 ? L1_WAVE_GAP : WAVE_GAP
+            g.nextWaveAt = g.sec + gap.base + roll(g) * gap.roll
+        }
     }
 }
 

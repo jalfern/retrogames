@@ -42,6 +42,9 @@
 //                  retry is deterministic from (seed, level, score, levelRs),
 //                  and the shell wires R + a touch button without breaking the
 //                  marquee fallthrough.
+//   14. #13216   — the opening lesson: L1's first raid creeps in after a
+//                  lead-in (no 5s sprint), no scarecrow is spent inside the
+//                  race window, and the first minute is not a mowing race.
 //
 // It also proves IT can fail — by hand, one load-bearing line at a time (the
 // playbook's single broken line; commit nothing while the break is live):
@@ -53,7 +56,9 @@
 //     warning barks every frame); `WARN_LEAD` -> `0.2` reddens the lead gate.
 //   • dropping the `levelRs` restore in `replantRun` reddens "the raid
 //     re-deals EXACTLY" (§13); the stream is re-dealt from the wrong position.
-//     (All proved red, restored, 154/154.)
+//   • `L1_OPENING_LEAD` -> 5 reddens the creep-in pin, the race window and the
+//     first-minute gates (§14) — and on the old sprint even the winnable seeds
+//     (§3). (Proved red, restored.)
 //
 // Run:  node scripts/gardencheck.mjs
 
@@ -68,6 +73,7 @@ import {
     actAt, toggleTrowel, bankTap,
     seedSpectacle, SPECTACLE_EVERY,
     WARN_LEAD, bigWaveWarn,
+    L1_OPENING_LEAD,
 } from '../src/games/GardenGuard/sim.js'
 import { drawHud, drawTray, drawMower, drawCursor, drawClearCeremony, drawEnemy, drawPlant, drawPlantIcon, shade } from '../src/games/GardenGuard/art.js'
 import { BED, endSteps, endCue } from '../src/games/GardenGuard/sound.js'
@@ -981,6 +987,44 @@ section('RE-PLANT (#11539)')
         src.includes('data-over-action') && src.includes('retryRef.current') && src.includes('RE-PLANT LEVEL'))
     check("a tap on the button is spared the marquee fallthrough",
         src.includes("closest('[data-over-action]')"))
+}
+
+// ---- §14 opening lesson (#13216): the tutorial's first raid creeps in --------
+// Scout evidence: with a 5s first wave and 4-7s stacking, the house bot's OWN
+// L1 lawn spent 2-4 of the five scarecrows inside the first minute (4 by 62.8s
+// on one seed) — the safety net became the opening rhythm and the tutorial
+// played as a race. The lineage opens slow: the first raid walk-ins after a
+// lead-in a newcomer can bank and plant through. These gates pin that lesson:
+// the lead-in exists, nothing reaches the gate inside the race window, and the
+// first minute is not a mowing race (at most a single scarecrow spent by 60s —
+// late leaks during the warned big wave are the net doing its job).
+section('OPENING LESSON (#13216)')
+{
+    const RACE_WINDOW = 40 // world-seconds: the pre-fix breach window
+    const FIRST_MINUTE = 60
+    let worstFirstSpawn = Infinity
+    let worstFirstMow = Infinity
+    let worstSpent60 = 0
+    for (const seed of [1, 7, 42, 1234, 99999, 20261023, 8, 777, 31337, 555]) {
+        const g = newRun(seed)
+        let firstSpawn = null, firstMow = null, spent60 = null
+        for (let t = 0; t < 300 * 60 && g.level === 1 && !g.done; t++) {
+            autoStep(g, DT)
+            if (firstSpawn === null && g.spawned > 0) firstSpawn = g.sec
+            if (firstMow === null && g.mowers.some((m) => m === false)) firstMow = g.sec
+            if (spent60 === null && g.sec >= FIRST_MINUTE) spent60 = 5 - g.mowers.filter(Boolean).length
+        }
+        if (spent60 === null) spent60 = 5 - g.mowers.filter(Boolean).length // cleared before the minute
+        worstFirstSpawn = Math.min(worstFirstSpawn, firstSpawn ?? Infinity)
+        worstFirstMow = Math.min(worstFirstMow, firstMow ?? Infinity)
+        worstSpent60 = Math.max(worstSpent60, spent60)
+    }
+    check('the first raid creeps in (no seed sprints a first wave)',
+        worstFirstSpawn >= 15, `firstSpawn=${worstFirstSpawn?.toFixed(1)}s (L1_OPENING_LEAD=${L1_OPENING_LEAD})`)
+    check(`no scarecrow is spent inside the ${RACE_WINDOW}s race window`,
+        worstFirstMow >= RACE_WINDOW || worstFirstMow === Infinity, `firstMow=${worstFirstMow.toFixed(1)}s`)
+    check(`the first minute is not a mowing race: <=1 scarecrow spent by ${FIRST_MINUTE}s`,
+        worstSpent60 <= 1, `worstSpent60=${worstSpent60}`)
 }
 
 console.log(`\n=== gardencheck: ${pass} pass, ${fail} fail ===`)
