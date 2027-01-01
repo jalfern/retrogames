@@ -669,19 +669,48 @@ function buildTextures() {
         // #9401 art pass: body and bed lifted one more step (peak luma ~206, the
         // brightest plane in the stack) so the wall reads warm-bright against the
         // cool floor and vault instead of joining their murk.
+        // #13023 rung-7 pass: the per-brick tone was i.i.d. across 0.62–1.17 — a
+        // 1.9x luma swing that read as patchwork camo at every distance, not as
+        // masonry under one light. The swing narrows to 0.82–1.12 and the base
+        // lifts a step so #9401's peak survives (186 * 1.12 ≈ 208); the
+        // weathering that remains is directional — soot at the head, damp at the
+        // foot — plus two fire-scarred brick clusters, so the wall reads as stone
+        // that has seen things rather than as static.
         g.fillStyle = '#201814'; g.fillRect(0, 0, TEX, TEX)
         const r = rng(7)
         for (let row = 0; row < 8; row++) {
             const off = (row % 2) * 8
             for (let col = -1; col < 5; col++) {
                 const x = col * 16 + off, y = row * 8
-                const t = 0.62 + r() * 0.55
-                g.fillStyle = `rgb(${Math.round(176 * t)},${Math.round(98 * t)},${Math.round(70 * t)})`
+                const t = 0.82 + r() * 0.30
+                g.fillStyle = `rgb(${Math.round(186 * t)},${Math.round(102 * t)},${Math.round(72 * t)})`
                 g.fillRect(x + 1, y + 1, 14, 6)
                 g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(x + 1, y + 5, 14, 2)
                 g.fillStyle = 'rgba(255,220,190,0.16)'; g.fillRect(x + 1, y + 1, 14, 1)
             }
         }
+        // Fire scars: two anchors, the char spreading to neighbouring bricks with
+        // falling odds — weathering as events on the course, not as noise.
+        const sc = rng(71)
+        for (let a = 0; a < 2; a++) {
+            const ar = 1 + Math.floor(sc() * 6), ac = Math.floor(sc() * 4)
+            for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+                const dist = Math.max(Math.abs(dr), Math.abs(dc))
+                if (dist && sc() < 0.45) continue
+                const x = (ac + dc) * 16 + ((ar + dr) % 2) * 8, y = (ar + dr) * 8
+                g.fillStyle = `rgba(22,14,10,${dist ? 0.34 : 0.52})`
+                g.fillRect(x + 1, y + 1, 14, 6)
+            }
+        }
+        // Directional weathering: soot settles at the head of the wall, damp
+        // creeps at the foot. Texel row 0 is the wall top (index.jsx maps
+        // wallTop → texel 0), so the gradient lands the same way on every face.
+        const grd = g.createLinearGradient(0, 0, 0, TEX)
+        grd.addColorStop(0, 'rgba(14,11,12,0.30)')
+        grd.addColorStop(0.38, 'rgba(14,11,12,0)')
+        grd.addColorStop(0.72, 'rgba(18,24,17,0)')
+        grd.addColorStop(1, 'rgba(18,24,17,0.24)')
+        g.fillStyle = grd; g.fillRect(0, 0, TEX, TEX)
         noise(g, 3, 500, ['rgba(0,0,0,0.35)', 'rgba(255,200,160,0.10)', 'rgba(30,20,16,0.5)'])
     }, 1)
 
