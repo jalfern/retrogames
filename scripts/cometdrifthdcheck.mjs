@@ -4119,52 +4119,104 @@ if (!SKIP_BROWSER) {
         // wall the sim holds the kart inside. (Without the clamp the camera
         // swings ~104px out and the ring's back panel fills the frame.)
         await page.evaluate(() => { window.__cometHDTest.setCourse('sandbank'); window.__cometHDTest.game().count = 1 })
+        // #12953: clear the LEAKED AUTOPILOT before seating. The census
+        // section above turns the drive flag on (setPlan(true)) and never
+        // turns it off, and st.plan lives in st — which setCourse's
+        // Object.assign(g, makeGame(0)) does NOT rebuild — so the flag leaks
+        // straight into this gate. With it on the seated COMET is not
+        // input-free: the spin's 90 silent ticks end, the else-branch resumes,
+        // decide() takes the wheel and drives the kart off the seat (measured
+        // lat 298 -> -212), paying drift chains (link -> shake 2+2n) and wall
+        // scrapes (bump -> shake 7). Shake is the ONLY writer between the wall
+        // clamp and the peak hold, and its jitter is (jit-0.5)*shake*0.55 in
+        // CAMERA units while the hold divides by S = 1/60 — up to 16.5*shake
+        // world units on top of the clamp's own 20. The contamination is
+        // PACE-dependent: a fresh fast page's ~20-tick tail is too short for
+        // any event to fire (reads exactly 20.0 at every throttle rate), but a
+        // loaded slow page's 110 rAF span hundreds of sim ticks — seconds of
+        // autopilot driving, measured 82.8-108.4 held worst with shakePeak
+        // 6-8 on EVERY window. A re-seat/retry ALONE cannot fix it: cullSeat
+        // does not clear st.plan, so every retried window re-contaminates
+        // (measured 0/6 convergence). Clearing the flag makes the seat truly
+        // input-free — stationary, v=0, no events — and the held peak reads
+        // exactly 20.0 even at 4x throttle.
+        await page.evaluate(() => { window.__cometHDTest.setPlan(false) })
         await page.waitForTimeout(600)
-        const seat2 = await page.evaluate(() => window.__cometHDTest.cullSeat())
+        // The quiet-window retry below is the SAFETY NET for the one
+        // contamination source an input-free seat can still meet: rival
+        // traffic. setCourse builds the full grid (makeGame(0) — player +
+        // 6 rivals) and count=1 launches it; kartBump (sim.js, every tick,
+        // spin state included) pushes any kart within kartR*2 = 68u, so a
+        // rival running wide past the seat can shove the seated kart (2u of
+        // margin: seat lat = wallLatAt - 2) past the wall while the spin's
+        // else-branch skip hides the clamp — and when the spin ends the clamp
+        // fires {e:'bump', who:'COMET'} -> shake 7 -> the same jitter over the
+        // 20. shakePeak is the witness (held from cullSeat, set on every tick
+        // that applies jitter — catch-up ticks included — and never decayed),
+        // so grade the FIRST window that ran quiet and re-seat/retry a shaken
+        // one (up to 6; rivals drive off after launch, so retries converge).
+        // The shake law has its own gate (shakePeak); this one grades the wall
+        // law alone. --mutate-cwall (clamp dead) reads the raw ~104px orbit on
+        // ANY window — jitter cannot pull it under 26 — so the mutant stays RED.
+        let seat2 = null
+        let spinCam = null
+        for (let tries = 0; tries < 6; tries++) {
+            seat2 = await page.evaluate(() => window.__cometHDTest.cullSeat())
+            if (!seat2 || seat2.ok === false) break
+            spinCam = await page.evaluate(async () => {
+                const T = window.__cometHDTest
+                T.forceSpin()
+                const cams = []
+                const peaks = []
+                for (let n = 0; n < 110; n++) {
+                    await new Promise((r) => requestAnimationFrame(r))
+                    cams.push(T.kartWorld().cam)
+                    peaks.push(T.fx().wallPeak)
+                }
+                return { cams, peaks, shaken: T.fx().shakePeak }
+            })
+            if (spinCam.shaken === 0) break
+        }
         ok(!!seat2 && seat2.ok !== false, `the wall-band gate re-seats the kart on the sand side of the band (${JSON.stringify(seat2).slice(0, 160)})`)
-        const spinCam = await page.evaluate(async () => {
-            const T = window.__cometHDTest
-            T.forceSpin()
-            const cams = []
-            for (let n = 0; n < 110; n++) {
-                await new Promise((r) => requestAnimationFrame(r))
-                cams.push({ cam: T.kartWorld().cam, hint: T.game().karts[0].hint })
-            }
-            return cams
-        })
+        ok(!!spinCam && spinCam.shaken === 0, `the graded wall-band window ran quiet — no rival event shook the seated kart (shakePeak ${spinCam ? spinCam.shaken : 'n/a'}; a shaken window is re-seated and retried, up to 6)`)
         // the spin must actually SWING the camera: without the swing the skirt
         // reading below passes vacuously (a camera that never leaves the band
         // satisfies "never rides past the skirt" without the law ever being
         // tested). kartWorld().cam is world units — the travel is px (×60).
         // Measured: the seated spin orbits the stationary kart at ~93px/frame;
         // a frozen page or a non-spinning kart reads ~0.
+        const cams = spinCam ? spinCam.cams : []
         let moved = 0
-        for (let n = 1; n < spinCam.length; n++) {
-            moved = Math.max(moved, Math.hypot((spinCam[n].cam[0] - spinCam[n - 1].cam[0]) * 60, (spinCam[n].cam[2] - spinCam[n - 1].cam[2]) * 60))
+        for (let n = 1; n < cams.length; n++) {
+            moved = Math.max(moved, Math.hypot((cams[n][0] - cams[n - 1][0]) * 60, (cams[n][2] - cams[n - 1][2]) * 60))
         }
-        ok(moved > 5, `the wall-band spin actually swings the camera (${moved.toFixed(0)}px of travel in the worst frame across ${spinCam.length} samples — a still camera would read 0)`)
-        // Reading against the band the game itself associates with the camera
-        // (its hint point): the clamp's own law, verified live through the
-        // rebuild and the rAF cadence. The node-side TRACK MUST be on the
-        // course the page runs — re-projecting a sandbank camera against
-        // another course's bands reads noise (the gate's first draft measured
-        // 1.3px against gulch while the true sandbank reading was 20.3px).
-        // Measured: the clamp fires on 26/110 frames and pins the eye at the
-        // skirt (readings 19.8-20.3); a GLOBAL re-projection over-reads to
-        // ~34px where neighbouring points' bands narrow (wallLat 300 -> 256)
-        // — that is the map, not the law. Unclamped the spin reads ~104px.
-        selectCourse('sandbank')
-        let worstOut = -Infinity
-        for (const f of spinCam) {
-            const n = TRACK.nearest(f.cam[0] * 60, f.cam[2] * 60, f.hint)
-            worstOut = Math.max(worstOut, Math.abs(n.lat) - wallLatAt(n.i, n.lat >= 0 ? 1 : -1))
-        }
-        selectCourse('gulch')
-        // tolerance 6 over the 20px skirt (26): the hint reading pins at the
-        // skirt to within ±0.3px in-run; the margin covers hint drift between
-        // runs. The seat gate above is the other half: it passes only if the
+        ok(moved > 5, `the wall-band spin actually swings the camera (${moved.toFixed(0)}px of travel in the worst frame across ${cams.length} samples — a still camera would read 0)`)
+        // #12953: the skirt reading is the game's OWN held peak (wallPeak) —
+        // the eye's excursion past the skirt measured against the SAME track
+        // vertex the clamp associated with it this tick (nCam.i), held from
+        // forceSpin. The old node-side re-projection flaked: re-projecting the
+        // post-clamp camera through the kart hint lands the fresh nearest one
+        // vertex into a narrowing band on this stretch (wallLat 300 -> 294 ->
+        // 274 -> 256) and reads 26.3px where the clamp's own law pins at 20.3
+        // — the read depended on the sampling phase (M5 Studio 1 hit the
+        // narrow vertex and failed; M3 Studio 2 always read 20.3, same tree).
+        // The held peak removes the second re-projection entirely: the eye is
+        // graded against the association the clamp rebuilt it from, every
+        // frame, in-run. Clamped frames read exactly 20 (the rebuild lands the
+        // eye at camCap on the vertex's normal); --mutate-cwall (clamp dead)
+        // reads the raw ~104px orbit -> RED.
+        const worstOut = spinCam ? Math.max(...spinCam.peaks) : 999
+        // tolerance 6 over the 20px skirt (26): on a QUIET window the held peak
+        // IS the clamp's own quantity — exactly 20 on clamped frames, <= 20 on
+        // unclamped ones — and the only post-clamp writer (shake) is excluded
+        // by the quiet-window retry above, so 26 is pure headroom, not a fudge
+        // factor. The seat gate above is the other half: it passes only if the
         // clamp leaves the 12.7px-out seat pose untouched.
-        ok(worstOut <= 26, `through the wall-side spin the eye never leaves the terrain ring by more than the skirt (worst ${worstOut.toFixed(1)}px outside wallLatAt over ${spinCam.length} frames)`)
+        ok(worstOut <= 26, `through the wall-side spin the eye never leaves the terrain ring by more than the skirt (held worst ${worstOut.toFixed(1)}px outside wallLatAt over ${cams.length} frames — the quiet window's held peak; the clamp's own law pins 20)`)
+        // node-side TRACK restore idiom — the gate reads no node-side geometry
+        // any more (the held peak is the game's own), but the post-gate state
+        // stays what it was for whatever runs next.
+        selectCourse('gulch')
     } finally {
         await browser.close()
     }
