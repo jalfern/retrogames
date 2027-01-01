@@ -581,6 +581,35 @@ page errors.
 
 ## Honest gaps
 
+- **CLOSED by #13156**: scout round 4 (slot d, squad contra) held the loop-2
+  boss answer against the reference set and the bastion wall read inert at
+  rest — three dark slabs on grey block, state only in a 24-tick fire-window
+  glow — while clip `boss-gate-core` keeps a LIT state eye on every module at
+  rest (idle blue, active red), so the player reads the wall's pattern between
+  volleys and picks a target by eye. Now each mount wears a state eye through
+  `battEyeState` (sim.js, pure read over its own countdown — zero `gs.r`, no
+  hash surface): dim cool pupil at rest, a warming amber one band in, the hot
+  blink inside the pinned fire window (the #2880/#12994 glow law, untouched),
+  and no eye at all on a caved mount — the charred stub stays the dead read.
+  The warm band only warns EARLIER than the glow, never later: fairness moves
+  not at all. Pinned by contracheck's node leg (ruin / hot-band / warm-band /
+  idle / monotone ladder / the art source pin). See the #13156 note below.
+
+- **OPEN — slice #13157 (squad shelf)**: the jungle run line is fire-quiet —
+  a 12-second invulnerable stand with 11 soldiers, 3 turrets and 5 snipers
+  alive measured enemy rounds in flight (`probe().eb`) at mean 0.2, while
+  clip `jungle-run-8way-fire` fields sustained tracer streams (six-to-ten
+  rounds in the air at once). The ask: a telegraphed burst cadence per runner
+  that keeps the hop answer (lane-aimed, no new angles) and re-proves the
+  12-seed sweep under the new cadence.
+
+- **OPEN — unowned (next director pass)**: the boss shaft is staged over the
+  open river — the gate and bastion fights happen on a deck over the jungle's
+  water band, girder void and all, while clip `boss-gate-core`'s shaft is a
+  sealed interior room (carpet floor, side pillars, no sky). The ask: seal
+  the shaft in our own look language — interior backdrop, closed deck
+  underside, room framing — zero sim change.
+
 - **CLOSED by #13123**: the shelf sky was empty while the climb ran — the
   cabinet's stage-2 gorge fields red winged sensor pods over every shelf gap
   (reference clip `waterfall-gorge-climb`), and our gate law (#2847, cargo)
@@ -1966,3 +1995,34 @@ bridge's). Five node pins carry the family: sites deterministic off
 the burst and the pay, the art painting the same run the sim runs, and no
 fire mid-telegraph. The probe fields (`sockets: {n, tele, die}`) ride the DEV
 hook for the browser legs.
+
+## #13156 The wall's state eye — the bastion reads as a pattern at rest
+
+Scout round 4 (slot d, squad contra, #12979) played the loop-2 boss answer as
+a player — desktop real keys and phone trusted touch — against the frozen bar
+in `~/Dev/forge-reference/contra/`: clip `boss-gate-core` (telegraph-and-
+pattern law, core destruction, hit feedback) shows the cabinet's shaft as a
+grid of core modules that EACH wear a coloured state eye at rest, so the
+player reads the wall between volleys. Ours answered with three dark slabs:
+state lived only in the 24-tick fire-window glow (`battery.glow`, the #2880
+blink language widened by phase in #12994), so mid-fight the wall was blank
+rock and the round-4 frame read as furniture.
+
+**The law.** `battEyeState(g, tele)` in `sim.js` — a pure read over the
+mount's own countdown (`g.t`, `g.dead`): `ruin` when dead (the charred stub
+stays the dead read, no eye), `hot` when `g.t < tele` (the pinned fire window
+itself — the probe's glow law and the art's blink band, byte-identical),
+`warm` when `g.t < tele + BATT_WARM` (30), `idle` beyond. The art paints the
+ladder: a dim cool pupil on a dark socket at rest, a warming amber with a
+gold centre one band in, the hot blink inside the window. Zero `gs.r`, no
+`stateHash` surface — presentation outside the referee, the #3035 rollT law;
+the countdown ladder is monotone idle -> warm -> hot, and the warm band only
+warns EARLIER than the glow, so no fairness pin moves: the 12-seed autopilot
+sweep and the loop bank clear byte-for-byte (the sim never sees a pixel).
+
+**Proof.** contracheck's node leg gains six pins: ruin carries no eye at any
+countdown, the hot band is strictly below `battTele`, the warm band sits
+between the window and rest, rest reads idle, the countdown ladder is
+monotone, and art.js draws the eye through the same `battEyeState` call
+(source pin — the drawn read and the pinned read cannot disagree). Before /
+after frame of the wall at rest in the PR.

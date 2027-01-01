@@ -995,6 +995,23 @@ export const BOSS_ROSTER = {
 // family. The area slices re-host entries at their own places when they ship.
 export function bossForLoop (loop) { return loop <= 1 ? 'gate' : 'bastion' }
 
+// #13156 the battery's state eye. The cabinet's boss shaft keeps a lit state
+// eye on every module at rest (reference clip boss-gate-core: idle blue,
+// active red), so the player reads the wall's pattern between volleys and
+// picks a target by eye. Ours is a pure read over the mount's OWN countdown:
+// zero gs.r, no hash surface — presentation outside the referee, the #3035
+// rollT law. The hot band IS the pinned fire window (battTele, the #2880
+// blink language and the probe's own glow law), so fairness never moves; the
+// warm band only warns EARLIER than the glow does, never later.
+export const BATT_WARM = 30
+export function battEyeState (g, tele) {
+    if (!g || g.dead) return 'ruin'
+    const t = tele || CFG.battTele
+    if (g.t < t) return 'hot'
+    if (g.t < t + BATT_WARM) return 'warm'
+    return 'idle'
+}
+
 // #2885 hanging vines — the original put the odd vine on the way up. Each
 // hangs from a canyon overhang so its LOW point sits at chest height over a
 // shelf's middle; swinging (pure tick arithmetic, zero gs.r) the tip sweeps

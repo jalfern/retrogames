@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, SOCKET_AT, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, DR_BANDS, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, hangarBayRead, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS } from '../src/games/Contra/sim.js'
+import { makeGame, step, autopilot, stateHash, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, SOCKET_AT, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, DR_BANDS, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, hangarBayRead, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS, battEyeState, BATT_WARM } from '../src/games/Contra/sim.js'
 import { parseCall, intentKey } from '../src/games/Contra/voicecalls.js'
 import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle, outNotice, drawVine, drawSocket } from '../src/games/Contra/art.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -7495,6 +7495,46 @@ const browser = await launch()
         `pending=${out && out.out && out.out.pending} fx=${JSON.stringify(out && out.out && out.out.fx)}`)
     r.check('#12015 seat notice leg: zero page errors', errs.length === 0, errs.join(' | '))
     await page.close()
+}
+
+// ---------------------------------------------------------------- #13156 ---
+// The battery's state eye: the cabinet's boss shaft keeps a lit state eye on
+// every module at rest (clip boss-gate-core), so the wall reads as a pattern
+// between volleys. The hot band must stay the pinned fire window itself
+// (battTele — the probe's glow law and the #2880 blink language), the warm
+// band only warns EARLIER, and a dead mount keeps its charred stub with no
+// eye. Pure read over the mount's own countdown: zero gs.r, no hash surface.
+{
+    const tele = CFG.battTele
+    const M = (t, dead) => ({ t, dead: !!dead })
+    r.check('#13156 a dead mount keeps its charred stub — no eye on it',
+        battEyeState(M(0, true), tele) === 'ruin' && battEyeState(M(500, true), tele) === 'ruin')
+    r.check('#13156 the hot band IS the pinned fire window — below battTele, never at or above it',
+        battEyeState(M(tele - 1, false), tele) === 'hot' && battEyeState(M(tele, false), tele) !== 'hot')
+    r.check('#13156 the warm band sits between the fire window and rest — an earlier warning, never a later one',
+        battEyeState(M(tele, false), tele) === 'warm' && battEyeState(M(tele + BATT_WARM - 1, false), tele) === 'warm' &&
+        battEyeState(M(tele + BATT_WARM, false), tele) === 'idle')
+    r.check('#13156 at rest the eye is a dim idle — the wall reads as a pattern, not blank rock',
+        battEyeState(M(500, false), tele) === 'idle' && battEyeState(M(tele + BATT_WARM + 1, false), tele) === 'idle')
+    {
+        // the countdown ladder is monotone as the round approaches: idle ->
+        // warm -> hot, one step per band, no skips and no regressions
+        const seen = []
+        for (let t = 500; t >= 0; t--) {
+            const s = battEyeState(M(t, false), tele)
+            if (!seen.length || seen[seen.length - 1] !== s) seen.push(s)
+        }
+        r.check('#13156 the countdown ladder is monotone idle -> warm -> hot',
+            seen.join('>') === 'idle>warm>hot', seen.join('>'))
+    }
+    {
+        // the art reads the same law (source pin): the eye ladder is drawn
+        // through battEyeState, so the drawn read and the pinned read can
+        // never disagree about which mount is warm.
+        const src = readFileSync(join(ROOT, 'src/games/Contra/art.js'), 'utf8')
+        r.check('#13156 the wall paints the eye through the pinned law — battEyeState in art.js',
+            src.includes('battEyeState(g, boss.battTele || 24)'))
+    }
 }
 
 r.exit(browser)

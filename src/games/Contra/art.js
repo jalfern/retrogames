@@ -5,7 +5,7 @@
 // viridian darks, olive soldier uniforms, the hero's white tank + blue pants
 // + red bandana, hazard-orange capsules.
 
-import { CFG, LOOP_FX, LOOP_SKY_HOT, SOMERSAULT_TICKS, HALL_RANKS, HULL_RIBS, BRIDGE, hangarBayRead } from './sim.js'
+import { CFG, LOOP_FX, LOOP_SKY_HOT, SOMERSAULT_TICKS, HALL_RANKS, HULL_RIBS, BRIDGE, hangarBayRead, battEyeState } from './sim.js'
 
 const C = {
     skyTop: '#04140b', skyMid: '#0b3018', skyLow: '#17512a',
@@ -2595,15 +2595,34 @@ export function drawBastionStructure (ctx, boss, tick) {
             // THE TELEGRAPH — the mouth glows for the whole window before the
             // round leaves (battTele ticks, phase-widened): the shot is never
             // born in the dark. Blink cadence is the gate's own (#2880 family).
-            if (g.t < (boss.battTele || 24)) {
+            // #13156 the state eye — the cabinet's modules wear a lit eye at
+            // rest (clip boss-gate-core), so the wall reads as a pattern
+            // between volleys instead of blank rock. The ladder reads the
+            // mount's own countdown through battEyeState: dim cool at rest,
+            // a warming amber as the round approaches, the hot blink inside
+            // the pinned fire window (the law above, untouched), and no eye
+            // at all on a caved mount — the charred stub is the dead read.
+            const eye = battEyeState(g, boss.battTele || 24)
+            if (eye === 'hot') {
                 const hot = Math.floor(tick / 3) % 2 === 0
                 ctx.fillStyle = hot ? '#ff8c1a' : '#ffb347'
                 ctx.fillRect(g.x + 2, g.y - 3, 6, 6)
                 ctx.fillStyle = hot ? '#ffd23c' : '#ff8c1a'
                 ctx.fillRect(g.x + 4, g.y - 1, 4, 3)
-            } else {
-                ctx.fillStyle = '#3c4650'
+            } else if (eye === 'warm') {
+                ctx.fillStyle = '#7a4c14'
+                ctx.fillRect(g.x + 1, g.y - 3, 7, 6)
+                ctx.fillStyle = '#c07a1e'
                 ctx.fillRect(g.x + 2, g.y - 2, 5, 4)
+                ctx.fillStyle = '#ffd23c'
+                ctx.fillRect(g.x + 3, g.y - 1, 2, 2)
+            } else {
+                ctx.fillStyle = '#101820'
+                ctx.fillRect(g.x + 1, g.y - 3, 7, 6)
+                ctx.fillStyle = '#2c5871'
+                ctx.fillRect(g.x + 2, g.y - 2, 5, 4)
+                ctx.fillStyle = '#3f7fa0'
+                ctx.fillRect(g.x + 3, g.y - 1, 2, 2)
             }
         }
     }
