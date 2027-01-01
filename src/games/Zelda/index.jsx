@@ -160,8 +160,37 @@ function drawTile(ctx, ch, x, y, kind, t, c, r, scr, g) {
         // on texture. Presentation only: no sim, hitbox or probe change; the
         // tones stay inside the file's green family.
         const ph = ((c >> 1) * 73 + (r >> 1) * 151) & 3
-        if (ph === 1) { ctx.fillStyle = '#58a848'; ctx.fillRect(x, y, TILE, TILE) }
-        else if (ph === 2) { ctx.fillStyle = '#68b856'; ctx.fillRect(x, y, TILE, TILE) }
+        const tone = ph === 1 ? '#58a848' : ph === 2 ? '#68b856' : GRASS
+        ctx.fillStyle = tone
+        ctx.fillRect(x, y, TILE, TILE)
+        // #13180: the #12914 patches toned whole tiles, so every tone step
+        // landed on a tile edge and at play scale the lawn read as square
+        // seams like woven cloth (ART.md Rule 3: ground has grain — the grain
+        // sat ON the patches). Keep the patches, break the seam: where a
+        // neighbour's patch tone differs, dither that tone along the shared
+        // edge in a ragged 1-2px band, so the boundary reads as grain
+        // transitioning, not a stitched line. Presentation only: no sim,
+        // hitbox or probe change; tones stay inside the file's green family.
+        const patchTone = (nc, nr) => {
+            const nph = ((nc >> 1) * 73 + (nr >> 1) * 151) & 3
+            return nph === 1 ? '#58a848' : nph === 2 ? '#68b856' : GRASS
+        }
+        const seam = (nc, nr, horiz) => {
+            const nt = patchTone(nc, nr)
+            if (nt === tone) return
+            ctx.fillStyle = nt
+            for (let i = 0; i < TILE; i++) {
+                const s = c * 31 + r * 17 + i * 53 + (horiz ? 0 : 7)
+                if ((s & 3) === 0) continue // gaps so the band never reads solid
+                const d = 1 + ((s >> 2) & 1) // ragged depth, 1-2px
+                if (horiz) ctx.fillRect(x + i, y, 1, d)
+                else ctx.fillRect(x, y + i, d, 1)
+            }
+        }
+        seam(c, r - 1, true)
+        seam(c, r + 1, true)
+        seam(c - 1, r, false)
+        seam(c + 1, r, false)
         const h = (c * 131 + r * 197 + ((c * r) & 63)) & 255
         const h2 = (c * 67 + r * 211 + (((c + r) * 7) & 63)) & 255
         const clump = (bx, by, lit) => {
