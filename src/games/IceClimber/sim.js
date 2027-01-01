@@ -45,6 +45,18 @@
 // bores with you — and the stacked pair (the shoulder geometry) clears two
 // cells per swing. The bearer who goes down drops it; the mountain returns
 // it to its post.
+//
+// Falling icicles (#12901, the deep-gap bundle's first item): the original
+// shakes icicles loose from the ceiling over the climb. This clone's ceiling
+// over the climb is the corridor under the massif — row 29's underside — and
+// an icicle hangs from it at head height. The law is the bear's, widened: a
+// presence tell (the shake, 40 ticks), then a committed fall under the
+// mountain's own gravity, then a hit that names its cause. Hang is inert —
+// the spike is scenery until the mountain spends it — and the trigger is a
+// body BELOW the ceiling line, so the shelf walks and the stack never trip
+// one. No RNG anywhere: the same body in the same column always gets the
+// same shake, so a route can be timed against it exactly like the condors
+// and the beast bands.
 
 export const W = 15
 export const H = 34
@@ -84,6 +96,11 @@ export const CFG = {
     bearCharge: 40,            // ticks of sweep; the fence caps it, so a waiting body is never reached
     bearCool: 150,             // ticks of calm after a sweep before the next commit
     bearSpd: 0.11,             // sweep speed — the march is 0.025, so the sweep reads as a sweep
+    icicle: true,              // #12901 the ceiling answers: falling icicles over the corridor
+    icicleShake: 40,           // ticks of shake before the release — the player's 0.66 s read
+    icicleTrig: 0.6,           // half-width of the trigger column under a hanging icicle
+    icicleHit: 0.55,           // half-width of the FALLING icicle's hit column (the condor's own)
+    icicleLen: 0.6,            // the spike's length in cells — hangs at head height in the 2-cell corridor
     hammer: true,              // #9556 the hammer power-up
     steal: true,               // #9940 the thief condor: the carrot is CARGO until its dive resolves
     cornLife: true,            // #7294 scout r3: the original's corn buys a climber back (lives carry)
@@ -134,6 +151,20 @@ export const mkBeasts = (level) =>
         return { id: i, kind: e.kind || 'topi', ...e, h: k.h, hw: k.hw, y: e.y ?? H - 2, dir: e.dir || 1, stun: 0, tell: 0, charge: 0, cool: 0, faceX: 0 }
     })
 
+// Falling icicles (#12901): level data in, live entity out — the same shape
+// as mkBeasts, so makeGame and the planner's nextMountain can never leave a
+// stale spike behind. The default hang point is the corridor ceiling: the
+// massif's underside (row 29), y = 30 — a level may hang one elsewhere with
+// an explicit `y`. States: hang (inert) → shake (the tell, t counting down)
+// → fall (y, vy under CFG.g) → gone (broken on a body or the floor).
+export const ICICLE_CEIL_Y = 30
+
+export const mkIcicles = (level) =>
+    (level.icicles || []).map((e, i) => ({
+        id: i, col: e.col, x: e.col + 0.5, y: e.y ?? ICICLE_CEIL_Y,
+        state: 'hang', t: 0, vy: 0,
+    }))
+
 export function cellAt(g, cx, cy) {
     if (cx < 0 || cx >= W || cy < 0 || cy >= H) return ROCK   // world edges are rock
     return g.grid[idx(cx, cy)]
@@ -155,6 +186,7 @@ export function stateHash(g) {
     for (const c of g.climbers) s += `|${c.x.toFixed(4)},${c.y.toFixed(4)},${c.vy.toFixed(4)},${c.down ? 1 : 0}${c.climbing ? 'C' : ''}`
     for (const b of g.birds) s += `|b${b.x.toFixed(4)},${b.dir}`
     for (const e of g.beasts) s += `|e${e.x.toFixed(4)},${e.dir},${e.stun},${e.tell},${e.charge}`
+    for (const ic of g.icicles || []) s += `|i${ic.col},${ic.y.toFixed(3)},${ic.state},${ic.t}`
     s += `|h${g.hammerTaken ? 1 : 0},${g.hammerWho},${g.hammerT},${g.swingT}`
     s += '|' + (g.carrot ? g.carrot.join(',') : '-') + (g.carrotTaken ? '!' : '')
     s += `|v${g.vegTally || 0}`
@@ -171,6 +203,7 @@ export function cloneGame(g) {
         climbers: g.climbers.map(c => ({ ...c })),
         birds: g.birds.map(b => ({ ...b })),
         beasts: g.beasts.map(e => ({ ...e })),
+        icicles: (g.icicles || []).map(i => ({ ...i })),
         carrot: g.carrot ? [...g.carrot] : null,
         hammer: g.hammer ? [...g.hammer] : null,
         steal: g.steal ? { ...g.steal } : null,
@@ -656,6 +689,56 @@ export function step(g, inputs = { a: {}, b: {} }) {
     stepClimber(g, a, inputs.a || {}, b)
     stepClimber(g, b, inputs.b || {}, a)
 
+    // ---- the ceiling answers (#12901): an icicle hangs inert until a body
+    // is under it BELOW the ceiling line (the shelf walks and the stack never
+    // trip one — their feet are above y=30), or until the tile it hangs from
+    // is punched away. The shake is the tell; the fall commits; the hit names
+    // its cause like every other hazard, and the floor takes the spike that
+    // misses. One block AFTER the bodies move, so the hit reads the position
+    // the tick actually ended at — the same contract the beast band keeps.
+    if (CFG.icicle) {
+        for (const ic of g.icicles) {
+            if (ic.state === 'gone') continue
+            if (ic.state === 'hang') {
+                const loose = cellAt(g, ic.col, Math.floor(ic.y) - 1) !== ICE
+                const under = !g.end && g.climbers.some(c => !c.down && c.invuln <= 0 &&
+                    Math.abs(c.x - ic.x) < CFG.icicleTrig && c.y > ic.y)
+                if (loose || under) {
+                    ic.state = 'shake'; ic.t = CFG.icicleShake
+                    g.events.push({ type: 'icicleTell', x: ic.col, y: ic.y })
+                }
+                continue
+            }
+            if (ic.state === 'shake') {
+                if (--ic.t <= 0) {
+                    ic.state = 'fall'; ic.vy = 0
+                    g.events.push({ type: 'icicleCrack', x: ic.col, y: ic.y })
+                }
+                continue
+            }
+            ic.vy = Math.min(CFG.maxFall, ic.vy + CFG.g)
+            ic.y += ic.vy
+            let hit = false
+            if (!g.end) {
+                for (const c of g.climbers) {
+                    if (c.down || c.invuln > 0) continue
+                    if (Math.abs(c.x - ic.x) < CFG.icicleHit &&
+                        ic.y + CFG.icicleLen > c.y - CFG.h && ic.y < c.y) {
+                        goDown(g, c, 'icicle')
+                        hit = true
+                        break
+                    }
+                }
+            }
+            const tip = ic.y + CFG.icicleLen
+            const tipTile = cellAt(g, ic.col, Math.floor(Math.min(tip, H - 0.001)))
+            if (hit || tipTile === ROCK || tipTile === ICE || tipTile === PLAT) {
+                ic.state = 'gone'
+                g.events.push({ type: 'icicleBreak', x: ic.col, y: Math.min(tip, H - 1) })
+            }
+        }
+    }
+
     // ---- the thief's dive (#9940): committed at the grab, landed on its own
     // clock. The column is the contract — step out of it and the vegetable is
     // banked; stand in it (or be down when it lands) and the condor takes it.
@@ -732,6 +815,7 @@ export function makeGame(level) {
         ],
         birds: (level.birds || []).map((b, i) => ({ id: i, ...b, dir: b.dir || 1 })),
         beasts: mkBeasts(level),
+        icicles: mkIcicles(level),
         hammer: level.hammer ? [...level.hammer] : null,
         hammerTaken: false,
         hammerWho: -1,

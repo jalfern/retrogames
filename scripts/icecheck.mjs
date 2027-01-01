@@ -313,6 +313,127 @@ section('THE TRAILHEAD PAIR (#12825: two bodies side by side, like the original)
         ok(!idle.hammerTaken, `${LEVELS[i].name}: an idle body auto-grabbed the hammer — the detour is gone`)
     }
 }
+// ------------------------------------------------- the ceiling answers ----
+section('THE CEILING ANSWERS (#12901: falling icicles — deep-gap bundle item 1)')
+{
+    // Placement doctrine: FIRST FROST is the no-hazard teach mountain; the
+    // other two each hang two spikes in the corridor ceiling (the massif's
+    // underside, y=30) flanking the taught bore column 8 — the proven route
+    // walks clean, an off-column punch is the gamble.
+    ok(!buildLevel(0).icicles?.length, 'FIRST FROST carries icicles — the teach mountain is no-hazard doctrine')
+    for (let i = 1; i < LEVELS.length; i++) {
+        const meta = buildLevel(i)
+        const g = sim.makeGame(meta)
+        ok(g.icicles.length === 2, `${meta.name}: ${g.icicles.length} icicles — the ceiling must hang two`)
+        ok(g.icicles.every(ic => ic.state === 'hang' && ic.y === sim.ICICLE_CEIL_Y),
+            `${meta.name}: an icicle does not hang from the corridor ceiling (y=${sim.ICICLE_CEIL_Y})`)
+        ok(g.icicles.every(ic => ic.col !== 8), `${meta.name}: an icicle hangs over the taught bore column 8`)
+        ok(g.icicles.every(ic => ic.x === ic.col + 0.5), `${meta.name}: an icicle is not centred in its column`)
+    }
+    // the mountain change rebuilds the ceiling — a stale spike never survives
+    const seated = sim.makeGame(buildLevel(0))
+    nextMountain(seated)
+    ok(seated.icicles.length === 2 && seated.icicles.every(ic => ic.state === 'hang'),
+        'nextMountain did not re-hang the ceiling for the next mountain')
+}
+{
+    // Hang is inert: with no body under the column the spike is scenery —
+    // 200 idle ticks, no state change, no icicle event at all.
+    const g = sim.makeGame(buildLevel(1))
+    for (const e of g.beasts) e.stun = 1e9   // isolate the spike from the band
+    let evs = 0
+    for (let t = 0; t < 200; t++) { sim.step(g); evs += g.events.filter(e => e.type.startsWith('icicle')).length }
+    ok(g.icicles.every(ic => ic.state === 'hang'), `an untriggered icicle moved on its own: ${g.icicles.map(i => i.state)}`)
+    ok(evs === 0, `an untriggered icicle made ${evs} events — hang must be inert`)
+}
+{
+    // The tell: a body walking into the trigger column starts the shake, and
+    // the shake is long enough to read (the bear's own tell law, widened).
+    const g = sim.makeGame(buildLevel(1))
+    for (const e of g.beasts) e.stun = 1e9
+    const c = g.climbers[0]
+    c.x = 5.2; c.y = 32; c.grounded = true
+    let told = -1
+    for (let t = 0; t < 60 && told < 0; t++) {
+        sim.step(g, { a: { r: 1 }, b: {} })
+        if (g.events.some(e => e.type === 'icicleTell')) told = t
+    }
+    ok(told >= 0, 'walking into the icicle column never started the tell')
+    ok(g.icicles[0].state === 'shake', `the tell did not shake the spike (state=${g.icicles[0].state})`)
+    ok(sim.CFG.icicleShake >= 24, `icicleShake=${sim.CFG.icicleShake} — the tell must out-read the bear's 24-tick crouch`)
+}
+{
+    // The dodge is a skill, not a lottery: enter, step out during the shake —
+    // the body lives, the spike takes the floor, no life is spent.
+    const g = sim.makeGame(buildLevel(1))
+    for (const e of g.beasts) e.stun = 1e9
+    const c = g.climbers[0]
+    c.x = 5.2; c.y = 32; c.grounded = true
+    let told = false, out = false
+    for (let t = 0; t < 200; t++) {
+        const inp = { a: {}, b: {} }
+        if (!told) { inp.a.r = 1; if (g.events.some(e => e.type === 'icicleTell')) told = true }
+        else if (!out) { inp.a.l = 1; if (c.x < 5.4) out = true }
+        sim.step(g, inp)
+    }
+    ok(out, 'the dodging climber never made it out of the column')
+    ok(!c.down && g.lives === sim.CFG.lives, `the readable dodge still cost a life (down=${c.down} lives=${g.lives})`)
+    ok(g.icicles[0].state === 'gone', `the dodged spike never broke (state=${g.icicles[0].state})`)
+    ok(g.events.some(e => e.type === 'icicleBreak') || g.icicles[0].state === 'gone',
+        'the spike that missed did not report its break')
+}
+{
+    // The hit: stand in the column through the release — down, the cause is
+    // named, exactly one shared life, and the spike is spent on the body.
+    const g = sim.makeGame(buildLevel(1))
+    for (const e of g.beasts) e.stun = 1e9
+    const c = g.climbers[0]
+    c.x = 6.5; c.y = 32; c.grounded = true; c.vy = 0
+    let downAt = -1
+    for (let t = 0; t < 200 && downAt < 0; t++) { sim.step(g, { a: {}, b: {} }); if (g.events.some(e => e.type === 'down')) downAt = t }
+    ok(downAt >= 0, 'standing in the icicle column was never downed — the hazard is a ghost')
+    ok(g.events.some(e => e.type === 'down' && e.cause === 'icicle'), 'the down did not name the icicle')
+    ok(g.lives === sim.CFG.lives - 1, `an icicle down must cost exactly one shared life: lives=${g.lives}`)
+    ok(g.icicles[0].state === 'gone', `the spike that hit did not break (state=${g.icicles[0].state})`)
+    ok(!g.climbers[1].down && g.climbers[1].y === 32, 'the icicle took the wrong climber (setup bug, not a rule)')
+    // the fall must not outrun the hit box: at max fall speed the body is 1.5
+    // tall, so one tick of travel can never skip the overlap window
+    ok(sim.CFG.maxFall < 1.5, `maxFall=${sim.CFG.maxFall} — a falling spike can tunnel through a body`)
+}
+{
+    // The dig trigger: the tile the spike hangs from is punched away (the
+    // bore law at work — hammer and punch both qualify) and the ceiling
+    // answers even with no body under it now.
+    const g = sim.makeGame(buildLevel(1))
+    for (const e of g.beasts) e.stun = 1e9
+    g.grid[29 * sim.W + 6] = sim.EMPTY
+    let told = false, broke = false
+    for (let t = 0; t < 200 && !broke; t++) {
+        sim.step(g, { a: {}, b: {} })
+        if (g.events.some(e => e.type === 'icicleTell')) told = true
+        if (g.events.some(e => e.type === 'icicleBreak')) broke = true
+    }
+    ok(told, 'punching the ceiling tile away never shook the icicle loose')
+    ok(broke && g.icicles[0].state === 'gone', `the loose spike never broke (told=${told} state=${g.icicles[0].state})`)
+    ok(!g.climbers.some(c => c.down) && g.lives === sim.CFG.lives,
+        'the loose spike downed a body that was nowhere near it')
+    // and the trigger law is the ceiling LINE: a body above it (the shelf
+    // walks, the stack) can never trip a corridor spike
+    const shelf = sim.makeGame(buildLevel(2))
+    for (const e of shelf.beasts) e.stun = 1e9
+    shelf.climbers[0].x = 6.5; shelf.climbers[0].y = 6; shelf.climbers[0].grounded = true
+    for (let t = 0; t < 120; t++) sim.step(shelf, { a: {}, b: {} })
+    ok(shelf.icicles.every(ic => ic.state === 'hang'),
+        'a body on the SHELF tripped a corridor icicle — the trigger law is the ceiling line, not the column')
+}
+{
+    // The clone must copy the spikes — the hop gate and the condor phase both
+    // dry-run on clones, and an aliased icicle would rewrite the live mountain.
+    const g = sim.makeGame(buildLevel(1))
+    const t = sim.cloneGame(g)
+    t.icicles[0].state = 'shake'
+    ok(g.icicles[0].state === 'hang', 'cloneGame aliased the icicles — a dry run would shake the live ceiling')
+}
 // --------------------------------------------------------------- the hammer ----
 section('THE HAMMER (#9556: the floor has counterplay)')
 {
@@ -862,6 +983,19 @@ if (MUT) {
         g.climbers[0].x = 2.5
         for (let t = 0; t < 90; t++) sim.step(g, { a: { r: 1 }, b: {} })
         return g.climbers[0].down
+    })
+    // #12901: the ceiling must answer its own pin — silence the switch and the
+    // tell/fall/hit checks lose their accident (the spike is a stalactite)
+    tryMut('icicle=false (the ceiling never answers)', { icicle: false }, () => {
+        const g = sim.makeGame(buildLevel(1))
+        for (const e of g.beasts) e.stun = 1e9
+        g.climbers[0].x = 6.5; g.climbers[0].y = 32; g.climbers[0].grounded = true
+        let answered = false
+        for (let t = 0; t < 200 && !g.end; t++) {
+            sim.step(g, { a: {}, b: {} })
+            if (g.icicles[0].state !== 'hang' || g.climbers[0].down) answered = true
+        }
+        return answered
     })
     // #9556: the hammer must be load-bearing for its own pin — silence the post
     // and the pickup flow loses its accident (the post is just a wall)

@@ -16,7 +16,7 @@
 // the other's head and jumps twice — 1.5 + 2.1 ≥ 3, the only height in the
 // game that reaches the carrot shelf.
 
-import { CFG, step, makeGame, cloneGame, mkBeasts, SPAWN_DX } from './sim.js'
+import { CFG, step, makeGame, cloneGame, mkBeasts, mkIcicles, SPAWN_DX } from './sim.js'
 import { buildLevel } from './levels.js'
 
 const idle = () => ({ a: {}, b: {} })
@@ -240,6 +240,7 @@ export function nextMountain(g) {
     g.carrotTaken = false
     g.birds = (meta.birds || []).map((b, i) => ({ id: i, ...b, dir: b.dir || 1 }))
     g.beasts = mkBeasts(meta)
+    g.icicles = mkIcicles(meta)     // #12901: the ceiling is per-mountain, like the bands
     g.hammer = meta.hammer ? [...meta.hammer] : null
     g.hammerTaken = false
     g.hammerWho = -1
