@@ -346,7 +346,10 @@ const TOWN_STONE = '#6b5f4e'   // warm mortared stone (the overhead face colour)
 const TOWN_PLASTER = '#7d6e58' // lime-washed plaster between the stones
 const TOWN_TIMBER = '#3a2e22'  // dark oak beams
 const TOWN_ROOF = '#4a5468'    // slate roof planes
-const SKY_TOP = '#6fb7e8', SKY_HAZE = '#fdeecd'
+// #12968 gap 3: the sky is daylight with depth, not a wash — a deep zenith
+// falling through mid and pale blue into the warm horizon haze the facades
+// and the ground fade mix toward.
+const SKY_DEEP = '#3e7ec2', SKY_MID = '#6fb7e8', SKY_PALE = '#a9d3ec', SKY_HAZE = '#fdeecd'
 const GRASS_FAR = '#3a6b44', GRASS_NEAR = '#2c5a36'
 
 // shade() but returns #rrggbb so results can feed mix() (aerial perspective).
@@ -366,17 +369,49 @@ export function drawTown(ctx, st, t) {
     const dirX = HX[st.dir], dirY = HY[st.dir]
     const plX = -dirY * 0.66, plY = dirX * 0.66   // camera plane, ~66° fov
 
-    // ---- sky: daylight gradient, pale sun, three slow blocky clouds ----
+    // ---- sky: four-stop depth gradient, haloed sun, six shaded cloud puffs ----
+    // #12968 gap 3: the old two-stop fill + one pale disk + three 26px dashes read
+    // as a flat wash. The town has a real sky: deeper at the zenith, pale at the
+    // horizon, a sun with air around it, and clouds with volume.
     const sky = ctx.createLinearGradient(0, 0, 0, HZ)
-    sky.addColorStop(0, SKY_TOP); sky.addColorStop(1, SKY_HAZE)
+    sky.addColorStop(0, SKY_DEEP); sky.addColorStop(0.45, SKY_MID)
+    sky.addColorStop(0.75, SKY_PALE); sky.addColorStop(1, SKY_HAZE)
     ctx.fillStyle = sky; ctx.fillRect(0, 0, VW, HZ)
-    ctx.fillStyle = 'rgba(255,246,216,0.9)'
-    ctx.beginPath(); ctx.arc(VW - 52, 26, 9, 0, 7); ctx.fill()
-    ctx.fillStyle = 'rgba(255,255,255,0.78)'
-    for (let c = 0; c < 3; c++) {
-        const cx = ((c * 97 + t * 0.004 * (1 + c * 0.3)) % (VW + 60)) - 30
-        const cy = 16 + c * 15
-        ctx.fillRect(cx, cy, 26, 5); ctx.fillRect(cx + 5, cy - 3, 14, 4); ctx.fillRect(cx + 8, cy + 4, 12, 3)
+    // Sun: a disk in three tone steps inside a wide soft halo — it sits in the
+    // sky instead of floating as a flat pale disc.
+    const sunX = VW - 52, sunY = 26
+    const halo = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, 30)
+    halo.addColorStop(0, 'rgba(255,250,230,0.8)')
+    halo.addColorStop(0.4, 'rgba(255,246,215,0.3)')
+    halo.addColorStop(1, 'rgba(255,246,215,0)')
+    ctx.fillStyle = halo; ctx.fillRect(sunX - 30, sunY - 30, 60, 60)
+    ctx.fillStyle = '#fdf6dd'
+    ctx.beginPath(); ctx.arc(sunX, sunY, 9, 0, 7); ctx.fill()
+    ctx.fillStyle = '#fffbe9'
+    ctx.beginPath(); ctx.arc(sunX, sunY, 5, 0, 7); ctx.fill()
+    // Clouds: six clusters at two heights, each overlapping rects with a shaded
+    // base row and a lit crown, drifting at their own slow speed (blocky on
+    // purpose — RETRO pixel scale, not soft sprites). World-locked hashes, so
+    // they never shimmer; the field wraps, so none pops out of nowhere.
+    const CLOUD_N = 6, FIELD = VW + 64
+    for (let i = 0; i < CLOUD_N; i++) {
+        const h1 = grainHash(i, 91, 3), h2 = grainHash(i, 57, 7)
+        const speed = 0.006 + h1 * 0.008
+        const w = 30 + Math.floor(h1 * 26)
+        const span = FIELD + w
+        const cx = (((h2 * span + t * speed) % span) + span) % span - w
+        const cy = 14 + Math.floor(h2 * 0.55 * HZ)
+        const depth = 0.75 + h1 * 0.25 // far puffs sit a touch hazier
+        const base = mix('#eef4f8', SKY_HAZE, (1 - depth) * 0.5)
+        const dark = mix('#c9d8e4', SKY_HAZE, (1 - depth) * 0.5)
+        const puff = (px, py, pw, ph) => {
+            ctx.fillStyle = dark; ctx.fillRect(px, py + ph - 2, pw, 2)
+            ctx.fillStyle = base; ctx.fillRect(px, py, pw, ph - 2)
+        }
+        puff(cx, cy, w, 6)
+        puff(cx + Math.floor(w * 0.18), cy - 3, Math.floor(w * 0.4), 5)
+        puff(cx + Math.floor(w * 0.52), cy - 4, Math.floor(w * 0.3), 6)
+        puff(cx + Math.floor(w * 0.3), cy + 4, Math.floor(w * 0.5), 3)
     }
 
     // ---- ground: perspective grass with world-locked tufts and pebbles ----
