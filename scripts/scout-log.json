@@ -107,9 +107,9 @@
     ]
   },
   "TidalRush": {
-    "last": "2027-01-01T10:49:43Z",
+    "last": "2027-01-01T21:22:47Z",
     "found": 0,
-    "note": "scout (SCOUT TIDAL RUSH round 36, #13072, slot b): played as a player across all four modes to their sheets - clean sunny race to BAY CHAMPION, full 4-race BAY SERIES (cut at R2, champion card, recap math checked), TIME TRIAL splits card, STUNT horn stamp; bay carry, phone attract/start, menu picker both directions and the real-time start ceremony all healthy. Zero new gaps filed: the FIELD RESULT score-over-rank read is fieldRows' progress law (#7342 book freezes at the line, round-32 over-card ruling); a GO-at-t=6 frame is an autoDrive fast-forward artifact (real-time clears by ~4 s); attract verbs ride the MESSAGES cycle; a steer-sign bake-off sloppy under both signs re-confirms #12733. Docs-only ship: the round's record is the deliverable.",
+    "note": "scout (SCOUT TIDAL RUSH round 37, #13230, slot e): played as a player on desktop 1280x720 and phone 390x844/844x390, all four modes to their sheets - real-key RACE pins (throttle/steer #6168/hop) + pause round-trip with the tick-delta proof + full autoDrive run to the FIELD RESULT book per #7342; STUNT via the real-key chip walk to 9/20 rings, POINTS BOOK stamped and surviving a reload; TIME TRIAL splits card (null hole = missed gate, by design) + streak + 719-sample ghost trace, ghost hull verified in source (TT-only, clamped, translucent) after two frames caught it out of camera; STORM lap wore rain in band + front mid-sweep + swell re-roll; phone trusted tap-to-start + stick drag 0.785/-0.607 returning to zero + landscape pad band reserved (r33 law) + context A chip; couch 2P C-seats P2, race runs. Zero new gaps filed: the setMode-hook leg ran a RACE (driver flaw - the chip walk, the player path, seats cleanly), rounds 32/35/36 rulings all held under fresh play. Second straight found-0 round; docs-only ship: the round's record is the deliverable.",
     "issues": [
       "#9831",
       "#9868",
@@ -146,7 +146,8 @@
       "#12754",
       "#12858",
       "#13055",
-      "#13072"
+      "#13072",
+      "#13230"
     ]
   },
   "DoubleDragon": {

@@ -6205,3 +6205,43 @@ Ruled out this round so round 33 does not re-hunt them:
   out at #12733. The round's ship is the record itself: a docs-only PR, the
   lane's first of the current non-game-code streak (rule 4, reported not
   hidden).
+
+## Honest gaps — scout round 37, slot e (#13230, 2027-01-01)
+
+- **No new player-visible gap filed this round.** Played as a player on
+  desktop 1280×720 and phone 390×844 / 844×390, all four modes to their
+  sheets, 0 pageerrors across every leg. The attract demo runs (hash and
+  clock advance while idle); RACE took real-key pins — throttle 7.7 m/s in
+  1.3 s, steer Δheading −0.373 (the #6168 sign law reads), hop airborne —
+  then a full autoDrive run to the over card with the FIELD RESULT book
+  reading per #7342 (TUNDRA on lap 3/3 with no invented time). STUNT via
+  the real-key chip walk seats solo, banks 9/20 rings for the autopilot,
+  stamps POINTS BOOK, and the record survives a reload (`tidalrush.stunt.*`
+  carried, the REC chip still reads). TIME TRIAL runs the fixed course
+  solo, writes the gate-splits card — ten rows, a `null` hole where a gate
+  was missed, by design — plus the streak and a 719-sample ghost trace; the
+  ghost hull is built, added to the scene and replayed from the trace
+  (TT-only, clamped, translucent), and the BEST chip is per-course (storm
+  reads BEST — on a fresh book). STORM bay's one lap wore rain inside the
+  band, the front mid-sweep, and a swell re-roll at the lap-2 crossing.
+  Phone: a trusted tap seats from attract, the analog stick drag reads
+  throttle 0.785 / steer −0.607 and returns to zero on release, the
+  landscape pad band stays reserved below the HUD (the r33 law), and the A
+  chip answers the context (SPIN in the air). Couch 2P: C seats P2 — the
+  P2 · MAKO chip rides the attract and the race runs the field of three.
+- **Considered, not filed: the `setMode` hook leg ran a RACE after a
+  STUNT/TIME TRIAL ask.** The hook path is the harness's, not the player's —
+  the real-key chip walk (the path #10438 shipped and tidaldrive proves)
+  seats the named mode cleanly, field 1 solo. A driver flaw, not a game
+  fault; recorded so a future probe rides the chips.
+- **Considered, not filed: the ghost invisible in two second-run frames.**
+  The ghost rides the best pace, so at t≈9 s / 21 s it is long out of the
+  chase camera's frame; the replay code was verified at the source instead
+  (translucent `makeSki` hull, trace index clamped, TT-only). Not a gap.
+- **Re-confirmed the round-32/35/36 rulings** held under fresh play: the
+  FIELD RESULT score-over-rank read (#7342), the attract verbs (MESSAGES
+  cycle), the pack-visibility census (#11108's fixed-pace AI), the steer-sign
+  crawl (#12733), tap-to-start, and the phone pad/start ceremony (#13055).
+  Two consecutive found-0 rounds on this shelf (r36 too): the round's ship
+  is the record itself — a docs-only PR after the lane's game-code ship
+  (#13201, JOUST r4); rule 4's streak stands at one, reported not hidden.
