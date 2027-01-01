@@ -2336,7 +2336,17 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
             // rounds within hullGunGate — every round it does throw keeps the
             // hop answer (the rapGate law in the horizontal). Runners gun flat
             // at any range (ground-to-ground geometry) and stand ungated.
-            (!s.hold || gs.phase !== 'hull' || Math.abs(dx) >= CFG.hullGunGate)) {
+            // #12993 rebase — the strut law in the vertical (the #3067 frogman
+            // grammar): a rib gunner HOLDS ITS ROUND WHILE THE AIMED SEAT IS
+            // AIRBORNE. The gunner aims the LANE (the last grounded feet-y), so
+            // a stream fired at a hopping seat crosses its falling arc — and a
+            // hop cannot be re-spent mid-air. The two last-life graves of the
+            // loop bank (seeds 6 and 7, loops 2+, the bastion answer) died
+            // exactly there: one stream fired at an airborne seat each, and the
+            // fall met the lane crossing. A seat on the deck always keeps the
+            // hop answer; runners stay exempt (ground-to-ground flat fire is
+            // the clean hop already).
+            (!s.hold || gs.phase !== 'hull' || (Math.abs(dx) >= CFG.hullGunGate && tgt.onGround))) {
             const a = Math.atan2(dy, dx)
             const sp = s.hold ? (gs.phase === 'falls' ? 1.8 : CFG.eBulletSpeed) : CFG.eBulletSpeed
             gs.eb.push({ x: s.x + Math.cos(a) * 8, y: s.y - 12 + Math.sin(a) * 8, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp })

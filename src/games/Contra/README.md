@@ -1632,6 +1632,15 @@ pass starts at the jungle, hull and all rebuilt fresh.
   fires within 72px of the seat — the `rapGate` (#3064) / `jlGate` (#3067)
   law extended to the interior. A point-blank round has no answer; a strut
   round keeps the hop answer at every distance.
+- **The air law** (the strut law in the vertical — the #3067 frogman grammar,
+  rebase addition). The rib gunner aims the LANE (the last grounded feet-y),
+  so a stream fired at a seat that is mid-hop crosses its falling arc — and a
+  hop cannot be re-spent in mid-air. The gunner holds its round while the
+  aimed seat is airborne, so every round keeps the hop answer. The loop bank's
+  two last-life graves (seed 6 loop 2, seed 7 loop 4 — the bastion answers
+  loops 2+) died exactly here: one stream fired at an airborne seat each, and
+  the fall met the lane crossing. Runners stay exempt — ground-to-ground flat
+  fire is the clean hop already.
 - **Reach law.** The heart answers only a seat inside the firing band
   (`x >= hullWallX - 32`). Fired from approach distance its rounds sweep
   diagonally faster than any escape (two graves found between x1388 and
@@ -1689,6 +1698,6 @@ audited to the tick (scratch `diag10`–`diag12`):
 `contracheck` pins the hull: the breach law (no win at the gate, phase
 discipline), the heart's armor/open cadence and zero-`gs.r` schedule, the
 stateHash surface (hull state rides the hash), the cascade choreography, the
-strut and reach laws, and a browser leg that warps to the hull (`warp:'hull'`
+strut, air and reach laws, and a browser leg that warps to the hull (`warp:'hull'`
 on the probe's `setup` — the DebugKit's `TO THE HULL` button drives the same
 warp by hand) and lets the honest brain drive the chamber to the win.

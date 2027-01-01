@@ -594,6 +594,41 @@ const mkBoss = (seed = 7) => {
         near === 0 && far > 0, `near(40px)=${near} far(120px)=${far}`)
 }
 {
+    // The air law — the strut law in the vertical (the #3067 frogman grammar):
+    // the rib gunner aims the LANE (the last grounded feet-y), so a stream
+    // fired at a seat that is mid-hop crosses its falling arc — and a hop
+    // cannot be re-spent in mid-air. The gunner holds its round while the
+    // aimed seat is airborne, so every round it does throw keeps the hop
+    // answer. The loop bank's two last-life graves died exactly here (seed 6
+    // loop 2, seed 7 loop 4 — the bastion answers loops 2+): one stream fired
+    // at an airborne seat each, and the fall met the lane crossing. Pinned in
+    // both directions: held in the air, answered on the deck.
+    const airAt = (airborne) => {
+        const gs = makeGame(7); warpHull(gs)
+        gs.p2.out = true
+        gs.soldiers.forEach((s, i) => { if (i !== 0) s.dead = true })   // isolate the 288 rib gunner
+        gs.turrets.forEach((t) => { t.dead = true })
+        gs.p.x = 288 - 120   // outside the strut gate — the air law is the only hold left
+        gs.p.inv = 100000
+        let fired = 0
+        for (let i = 0; i < 300; i++) {
+            // re-pin the seat's height every tick: the pin is about the gunner's
+            // GATE, not about hover physics (an empty pad cannot stay airborne)
+            gs.p.y = airborne ? CFG.ground - 60 : CFG.ground
+            gs.p.vy = 0
+            gs.p.onGround = !airborne
+            step(gs, {})
+            fired += gs.ev.filter((e) => e.type === 'efire').length
+            gs.ev.length = 0
+        }
+        return fired
+    }
+    const held = airAt(true)
+    const answered = airAt(false)
+    r.check('#12993 the air law — the rib gunner holds its rounds while the seat is airborne and answers it on the deck',
+        held === 0 && answered > 0, `air(60px up)=${held} deck=${answered}`)
+}
+{
     // The heart's fall is choreography (#2885's law at the interior's own
     // coordinates): conduit nodes first, the heart last — scripted sites, zero
     // gs.r, the same finale on every seed, every loop.
