@@ -1,88 +1,85 @@
-# STATE — forge lane b, session 2027-01-01, 3h box
+# STATE — forge lane a, session 2027-01-01, 3h box
 
-**Rewritten by the EXCITEBIKE 2P-SEAT session (#13139, slot b). PR #13147
-merged as `96ad90c` via `scripts/forge-merge.sh`; #13139 closed
-(building→shipped); prod bundle verified (the live Excitebike chunk carries
-the duel splash line). The original's second menu entry finally has a seat:
-two humans ride a red-vs-blue duel on one keyboard, P2 under the player's own
-laws verbatim, proven by mirror-input parity (13 = 13 crashes).**
+**Rewritten by the slot-a session. PR #13137 merged as `321af64` via
+`scripts/forge-merge.sh`; #13134 closed (building→shipped). WWI DOGFIGHT's
+patrol box answers back: the fence line the bandits' autopilot respects is
+now the line the cockpit tells the human about — a steady HOME chip with a
+bank-way arrow while it is crossed, a one-shot turn-back call at the
+fence, and a BOX audit pin grading the read on synthetic geometry.**
 
 ## What shipped this session
 
-- **The 2P seat (#13139, gap 0)** — `idle-kick --lane b` answered
-  `KICK EXCITEBIKE 0 weak`: rungs 1–5 empty, the seat was the only takeable
-  unowned gap. The desktop M cycle is now three-way (A → B → 2P → A,
-  desktop-gated per Jon's multiplayer shape) and seats a human-driven rival
-  body (`human: true`, blue, named P2) inside `g.rivals`. Pure duel: no AI
-  rivals; the contact laws (wreck/bump/jolt/rub) read it for free; `pack()`
-  is inert in a one-body duel.
-- **P2 keys on P1's board** (Joust W/A/S/D + F precedent): `W` gas, `S`
-  brake, `F` jump, `A` lane-out, `D` lane-near. No second touchpad —
-  IS_TOUCH never sees the 2P seat.
-- **Physics parity, verbatim** — P2 runs the player's laws: gas is the air
-  nose-up lean, the wipeout slides and settles the nose, remount at 1.6,
-  crashTicks 112. The league's frozen-down law had the blue sheet crashing
-  18 vs the player's 13 on mirror jam input; `rivalWipe` now keeps
-  `rivalDown` for league rivals, and the parity probe reads 13 = 13 crashes,
-  3308 = 3308 distance.
-- **Fair start** — the start lanes stagger by 8px of NES depth (P2 at lane
-  0.5): the green light never mints a free RUB. Start-contact probe: only
-  `[{go}]`, symmetric d=21.3 / v=1.04 both sheets.
-- **Duel identity** — the HUD pod reads DUEL; the finish is RED WINS! /
-  BLUE WINS! / DEAD HEAT with no board write; the splash line rides the full
-  and compact rows; blue palette + P2 tag on the stage.
-- **Single-rider path untouched** — stateHash is player-fields-only; test
-  rides never seat 2P; the autopilot witness is byte-identical.
-- **Proof:** excitecheck 547/547 (source-pin needle updated for the new
-  finish call); exciteplay 177/177; live 2P browser ride 19/19 (cycle, seat,
-  both bikes riding, blue px 4446, F jump airborne, A steer 0.50→0.99,
-  S brake +249 vs P1 +633, P1 untouched, 0 pageerrors); eslint clean; build
-  green; Vercel success on 96ad90c; live chunk verified carrying
-  `SELECTION 2P — RED VS BLUE · P2 RIDES W/S/A/D/F`.
-
-## What's playable now
-
-jalfern.com/retrogames/excitebike — splash `M` cycles to SELECTION 2P, two
-players share one keyboard (arrows vs W/S/A/D+F), red vs blue to a duel
-verdict.
+- **Target pick (#13134, Dogfight gap 0)** — the board moved mid-session:
+  slot b's wrap left WWI DOGFIGHT score 2 on `weakestStage` with two fresh
+  unowned OPEN gaps. `gapdedup` confirmed the patrol-box void unique and
+  unowned; filed #13134 (game-queue + lane:games, `gap: Dogfight#0`) and
+  claimed it. Gap 1 (trailing-phase silence) stayed open on purpose — the
+  scout's 8-variant sweep says its real fix is a balance session, not a knob.
+- **`sim.js`** — `BOX_FENCE` (0.82) and pure `boxState(g)`: home distance,
+  fence radius, crossed flag, and the centre's relative bearing in the
+  pilot's frame. The bandit fence's hardcoded `0.82` now reads the constant:
+  one fence, one number, so the tell and the autopilot can never disagree
+  about home. Behaviour-neutral: both patrol autopilots still win.
+- **`index.jsx` THE BOX LIGHT** — while the line is crossed: a steady amber
+  HOME chip (◀ ▶ sides, ▲ nose-on, ▼ dead behind + distance) top of the
+  right stack, and a one-shot `LEAVING THE PATROL BOX — TURN BACK` with a
+  falling sweep at the crossing. Re-entry fades the chip and re-arms the
+  call — the `tailCalled` shape of #11401. `__dogTest.place(x, z, yaw)`
+  joins the `tail()` cheat family: the chip's arc pinned on geometry, not
+  waited for on fuel.
+- **`dogfightcheck.mjs` BOX pin** — centre never "out"; 1 m inside reads
+  inside; 1 m past reads out at the pilot's own distance; the fence radius
+  IS the autopilot's line; nose-on-centre reads dead ahead. 115/115.
+- **Phone legs caught a real collision** — on 390x844 the wrapped toast
+  (top-42%) owns the band the right stack's depth reaches, and the
+  space-reserving TAIL chip pushed HOME into it. The chip now sits top of
+  the stack; portrait re-shot clean, landscape 844x390 clean.
+- **Player verification** — desktop 1280x720: all four arrow states
+  photographed on-screen, the one-shot call seen on a live flight crossing
+  (teleport inside the fence, real `step()` flight out), re-entry fade caught
+  mid-transition at 697 m. Phone 390x844 + 844x390 trusted touch legs.
+- **A red `static` that was not this PR's** — `attractcheck` had been red on
+  BEEZEE on every branch cut since #13125 retired the full-frame veil
+  gradient (both lanes hit it independently; slot c re-pinned it in #13140,
+  radial vignette + radial grammar, merged first). This branch was rebased
+  onto main and dropped its own duplicate fix: the PR carries the Dogfight
+  diff only. Local re-verification on the rebased tree: dogfightcheck
+  115/115, eslint clean, attractcheck 730/730.
+- **Proof** — eslint clean on the three touched files; dogfightcheck 115/115
+  (receipts: both patrols win); lint:mario/fps/ai 0 errors (warnings are
+  pre-existing DosShell hooks); `npm run build` green.
 
 ## Next
 
-- #13116 (QA EXCITEBIKE polish pass, lane:manual) item 1 — the 2P seat — is
-  now CLOSED by this ship (annotated on the issue); its remaining polish
-  items stay open for a manual lane.
-- Excitebike README honest-gaps: the 2P gap is CLOSED; the ledger's other
-  entries stand. The ladder keeps feeding — `idle-kick --lane b` for the
-  next takeable gap.
+- WWI DOGFIGHT's remaining OPEN gap is the trailing-phase silence — a
+  balance session of its own (gate/fence/gun-range widening all audit-red
+  in the scout's sweep; the slack win rides an over-lead quirk, knife-edge).
+- The picker re-derives the ladder next session; nothing on this lane is
+  claimed or held.
 
-## Open questions (links only — STATE never carries the question)
+## Open questions
 
-- [#12697](https://github.com/jalfern/retrogames/issues/12697) (lane b,
-  waiting-jon, GRIND CITY ground default, deadline 2027-01-01T22:00Z — the
-  sweep takes the default; keep building meanwhile)
-- [#13027](https://github.com/jalfern/retrogames/issues/13027) (lane qa,
-  waiting-jon — folded from lane c's newer parked report)
-- [#12841](https://github.com/jalfern/retrogames/issues/12841) (lane qa,
-  waiting-jon — folded from lane c's newer parked report)
+- None from lane a this session — #13134 shipped without a question to Jon.
+  (Board-wide AWAITING: #13027/#12841 lane:qa, #12697 lane:b — not mine.)
 
-## Session hygiene
+## Driver law re-confirmed (harness notes)
 
-- Seat parity is the witness for any P2 law change: mirror-jam both sheets
-  (`parity.mjs`) — crash counts and distance must stay identical; a
-  divergence is a law fork, not tuning.
-- Browser brake checks release gas first (g 0.16 > brake 0.06 — gas + brake
-  together net positive) and wait grounded (air brake is ×0.3 by the
-  player's own law); jump checks poll `air === true` — the old `|| d > 0`
-  fallback was vacuous once the gate lifts.
-- Harness waits are WORLD seconds (`__simSleep`/`__gameTime`), never
-  setTimeout; CI Chrome is software-rendered (`?lite=1` at 640x426).
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-b-excitebike-2p`: clean,
-  on `state/b-wrap` for this wrap; the next session re-detaches at
-  origin/main. Dev server stopped with `scripts/devstop.sh` (port 5178).
-  Scratch: `/tmp/forge/scratch/b/20270101-050715` (parity.mjs,
-  start-contact.mjs, two-browser.mjs, brake-diag.mjs, two-smoke.mjs,
-  pr-body.md).
+- The harness reads needle angles off `dataset.needle` — the BOX chip adds
+  no needle and moves no dial; keep it that way.
+- A new right-stack chip must be photographed on the 390x844 leg: the toast
+  band and the stack depth collide there and nowhere else.
+- `place()` is DEV-only like `tail()`; keep it inside the `__dogTest`
+  family so replayCheck/ledger honesty is untouched.
+- An art PR that re-veils an attract screen must re-pin
+  `attractcheck`'s `dimFrom` in the same PR — a pin is a verbatim string;
+  the file moving under it is a silent red on every later PR's `static`
+  (BEEZEE's pin died between #13125 and #13137; two lanes re-derived the
+  fix before #13140 landed). Rebase-onto-main before merging when main
+  moves under a PR — forge-merge refuses a non-mergeable PR, it does not
+  resolve for you.
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-a-dogfight-boundary`:
+  clean, reusable. Dev server stopped with `scripts/devstop.sh` (port 5173).
+  Scratch: `/tmp/forge/scratch/a/20270101-045537` (box-a…box-e, box-p-*
+  shots, pr-body.md).
 
-## Depth
-
-`DEPTH: lane=b work=#13139 peak=82319 compactions=11`
+DEPTH: lane=a work=#13134 peak=82268 compactions=4
