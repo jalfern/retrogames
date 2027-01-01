@@ -1054,12 +1054,13 @@ const PapersPleaseMinGame = () => {
         // a small green slip under the guard plate. The country it names and
         // the day it dies print like every other field the booth reads, so
         // the wall's clause and the card in the hand are the same promise.
+        // Three lines only: the pocket ends where the pinned night slip
+        // begins (y 302), and the ministry line was decor, not law.
         const drawPermit = (pm, x, y) => {
-            box(x, y, 152, 58, '#b9c9ae', '#5f7355')
-            text('ENTRY PERMIT', x + 7, y + 13, 10, '#2a3a22')
-            text(`COUNTRY ${pm.country}`, x + 7, y + 29, 10)
-            text(`EXPIRES ${dshow(pm.expiry)}`, x + 7, y + 43, 10)
-            text('MINISTRY OF ADMISSION', x + 7, y + 54, 8, '#57684c')
+            box(x, y, 152, 36, '#b9c9ae', '#5f7355')
+            text('ENTRY PERMIT', x + 7, y + 12, 10, '#2a3a22')
+            text(`COUNTRY ${pm.country}`, x + 7, y + 23, 9)
+            text(`EXPIRES ${dshow(pm.expiry)}`, x + 7, y + 33, 9)
         }
 
         // #11296 THE PURSE HAS A FACE — the room at the foot of the morning

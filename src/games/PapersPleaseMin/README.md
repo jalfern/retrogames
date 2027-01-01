@@ -868,6 +868,32 @@ paints the month-name comparison on the strip verbatim, serial-free (134/134).
 
 ## Honest gaps
 
+- **OPEN (scout round 3, 2027-01-01, #13260):** DETAIN is a door, not a room —
+  the head vanishes the instant the guards take them, while the original's
+  detention opens a second phase: a room, questions, a confession or a lie,
+  then release or imprison. The counter verbs (ASK #11296, the guard button
+  #5345, the frisk #11285) carry the witness, but the phase is missing: a
+  player of the original reaches for a room on entrant one with a story.
+- **OPEN (scout round 3, 2027-01-01, #13260):** the wrapper footer paints over
+  the booth's own testimony — the evidence strip ("NO PASSPORT PRESENTED"),
+  the week-end plate's closing lines and "TAP / PRESS ANY KEY", and the
+  landscape top band all sit under "JALFERN.COM / PAPERS, PLEASE-MIN". The
+  OUTPOST entry opts the footer out (#4413, Frogger #3436 precedent): one
+  registry line, and the promise text reads clean on every form factor.
+- **OPEN (scout round 3, 2027-01-01, #13260):** feel detail — the bribe chip
+  rests in the FORMS column, away from the head's hands (the original's notes
+  slide across the counter); the pad's FIRE face keeps the default label on a
+  game whose A verb is ADMIT (#906 reads law); the phone portrait verb bar
+  lists desktop keys on a touch device.
+- **CLOSED by #13260 (2027-01-01):** the desk never changed — passport and ID
+  card across the whole week while the original's documents multiply as the
+  week bites (the laws grow three-to-nine; the paper stack never moved). THE
+  ENTRY PERMIT ships the desk's third paper: from day 5 a VESKOLE entrant must
+  carry one, its country must match the passport's, and it must not be void —
+  the violators are the guilty (they slide money like every trap), the honest
+  carrier is staged deterministically, and the booth's strip quotes the void
+  in the permit's own printed shape. See "THE ENTRY PERMIT (#13260)."
+
 - **CLOSED by #2020 (2026-11-12):** #2012's crowded shift was staged exactly
   like a solo day — no visual beat marked the denser morning, neighbors never
   acknowledged each other, and bodies teleported in. THE CROWDED SHIFT SPEAKS:
@@ -1628,3 +1654,56 @@ real gap the same scout round found.
   faces, not a counter slot; and the Ministry's count is per-week, so a
   pocketed bribe cannot buy its warning back (the original escalates the same
   way across weeks; this port's week is a week).
+
+## THE ENTRY PERMIT (#13260) — the desk's third paper
+
+Scout round 3's top gap: the laws grew three-to-nine across the week while the
+paper stack never moved — the original's documents multiply as the week bites.
+The permit wakes day 5, one line after WANTED, and the finale morning (day 7)
+wakes the paperwork and the curfew together; the growth law is re-pinned with
+that one exception and nothing else.
+
+**The law** (`rules.js`): a VESKOLE entrant must carry an entry permit; the
+permit's printed country must match the passport's; a permit expired before
+today is void. `decide` reads only what the card prints (country, expiry) and
+quotes the void in the permit's own shape — `PERMIT EXPIRED OCT 30 1982 <
+TODAY OCT 31 1982` — so the #2130 token law sees a date the booth really shows
+(the permit card's `EXPIRES` line joined the printed-surface whitelist).
+`judge` keys on the SAME stated country as `decide` (the permit law is a paper
+law on both paths: a forged-country head cannot split the booths apart) and
+grades the paper against the truth (`hasPermit` / `permitCountry` /
+`permitExpiry`).
+
+**Staging** (`gen.js`): honest carriers are deterministic — a stated-VESKOLE
+entrant always carries a valid permit naming its own country, zero `rnd()`
+draws (the #11285 purity law), so regulars and the fill loop stay legal. The
+void shapes are staged by `violator('PERMIT')`, one per permit day: no permit
+at all, a permit naming KIRINIA, or a permit that expired yesterday — each sets
+`breakRule`, so the violators are the guilty and slide money like every other
+trap (#11375). The passport's own printed country becomes the law's trigger in
+the stager, which keeps decide and judge on the same word.
+
+**The naive eye** (`paperscheck`): the rookie never misses real guilt on the
+third paper — no permit, another country's paper, or a void permit all deny
+here exactly as the wall's clause denies. No species stages a permit twin, so
+the trap contract's `flip === planted` law holds untouched and the strike
+budget (three mistakes end a DAY) never gains a mistake per permit day.
+
+**The wall** (`layout.js`): a tenth law needs room. The relief is the #1943
+donor again — `ruleLine 12 -> 11`, `ruleGap 3 -> 2` — plus a two-line permit
+clause; the worst buildable day and the worst arc day both land above the
+SCALE box with slack the fit law pins.
+
+**The desk** (`index.jsx`, `layout.js`): the permit is a small green slip in
+its own pocket under the guard plate (clear of the bubble, the bribe chip's
+rest, the pocket's reach, the pinned night slip's top edge — the slip stays
+pinned all day, so the pocket ends exactly where it begins — and the evidence
+strip), joined to the #2120 hand —
+grab, carry tilted, set down — through the same CARDS/desk table, so the
+original's desk verb reaches the third paper on day one of its law.
+
+**Proof**: `paperscheck` 38084/38084 on all 12 seeds (fairness sweep, staging
+purity, the quote shapes, the token law, the growth law with its finale
+exception, the fit law, the trap contract, the naive-economy slack) and the
+fail-once: mutating the decide line's country to KIRINIA turns 118 UNFAIR
+PAPER checks red — the prover catches the split booth by name.
