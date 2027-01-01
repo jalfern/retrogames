@@ -120,6 +120,26 @@ to clear, it is unclassic and lodecheck's winnability gate fails it.
 
 ## Honest gaps
 
+- **A buried thief ate the loot (#13252 scout round 2).** The 1983 trapped
+  guard "surrenders any gold he was carrying"; here a refill that buried a
+  CARRYING guard reset `carry` with no drop, and a nugget the carry clock
+  dropped into a live hole was overwritten by the regrow — either leak
+  destroyed the gold for good and stranded the vault unwinnable (the exit
+  never reveals, and the runner has no way to force it), and the no-dig solver
+  never digs, so the winnability gate never saw it. Probe-proven: 1 of 2
+  nuggets recoverable after a burial. — **SHIPPED (#13252, same session)**:
+  `surrenderGold` puts the nugget back at the first open cell above the grave —
+  the mouth — where the runner can still reach it, on a burial of a carrying
+  guard AND on a regrow over a dropped nugget, with the carry clock's own
+  `goldDrop` voice; cells already holding gold are stepped over so two never
+  stack. Two lodecheck pins, fail-once proven (mutating the surrender line
+  reddens the bury-thief pin, 185/186). lodecheck 186/186, receipts identical.
+- **The phone stick zone paints no anchor at rest (#13252 scout round 2).** At
+  390x844 the left steering half is bare black until a thumb lands on it — the
+  run verb has no visible well/anchor on a game whose steering is a held
+  direction. MomentumRunner closed the identical observation with the shared
+  stick-well opt-in (#11144, disc floors at the thumb's rest anchor); Lode
+  Runner never took it. OPEN.
 - **No slow-motion fall (#11255 gap 1).** The original's signature beat — drop
   from a great height and time slows so the player can steer the landing — was
   missing: `sim.js` had no slow-fall state and every fall was instant at any
