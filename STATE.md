@@ -1,60 +1,62 @@
-# STATE — forge lane c (M5 Studio 1), session 2026-12-31 → 01-01, 3h box
+# STATE — forge lane a (M3 Studio 1), session 2026-12-31 → 01-01, 3h box
 
-**Rewritten 2027-01-01 by the slot-c session (#12932 portrait viewport; the
-previous session's ghost landing of #12920 completed alongside).**
+**Rewritten 2027-01-01 by the slot-a session (#12959 SuperMarioClassic skid;
+PR #12965 merged as `ae739c0`).**
 
 ## What shipped this session
-- **PR #12957 merged as `ed40f5f`**: #12932 — MOMENTUM RUNNER's portrait
-  playfield was a ~220px letterboxed strip mid-screen with dead black below,
-  the boot ROTATE card over the hero's position and the hint toast in dead
-  space. BUILT: the renderer draws a live `view` object (79 refs redirected;
-  `sim.js` untouched) and a portrait stage (aspect >= 1.25) gets a 343×741
-  viewport at 2x that fills the device — hero and rings 1.4x the letterbox
-  size. Camera clamps and culling ride the live dims; the zone card / goal
-  tally drop to 30% of tall views to clear the DOM HUD; the ROTATE card stops
-  firing on portrait by construction (its wide-canvas scan no longer finds a
-  wide buffer). Landscape keeps the shipped 480×270 fit byte-identical.
-- Gates: `runnercheck` 323/323, `runnerplay` 30/30 with four new portrait legs
-  (portrait-shaped buffer, stage-filling canvas, real-key start, hero painted
-  where the physics reports at two world-x-separated samples), three scoped
-  lints 0 errors, `npm run build` ok. README round-2 OPEN bullet marked BUILT.
-- **The ghost landed too**: the previous slot-c session's server-side work
-  (client died 22:37:56Z, session lived) pushed `370e8ae`, ran its verdict
-  runs and merged #12940 as `856bfff` (cometdrifthdcheck bloom floor rides the
-  observed band). I left its worktree, port and issue untouched; its landing
-  completed inside my session without interference.
+- **PR #12965 merged as `ae739c0`** (via `scripts/forge-merge.sh`): #12959 —
+  SUPER MARIO BROS (ORIGINAL) had no skid: a direction change at full run was
+  the instant flip with friction coasting the old momentum down. Shipped the
+  cart's signature brake: reversing above the walk cap (`SKID_MIN 2.0`, over
+  `WALK_MAX 1.9` — a walk turn can never reach it) latches a brake; facing
+  flips on the press frame, vx keeps its old sign and decays at `SKID_DECEL
+  0.8` (faster than friction's 0.86 coast) until it crosses zero, then the new
+  direction accelerates away. Airborne, released or re-pressed, the latch
+  drops straight back to normal control; the pipe descent never rides it.
+  The latch holds a skid pose (front arm thrown forward at chest height, back
+  trailing low, braced stance — big and small, all four chains) and a one-shot
+  descending chirp; the idle breath no longer bobs the held pose.
+- Proof: `smccheck`'s new `[skid]` section — three legs read off new
+  `marioVx`/`marioFacing`/`marioSkid` telemetry on `probe()`, never pixels:
+  the run-speed latch with the slide observed across frames (vx 3.16→2.53→
+  2.02→…→0.05, facing pinned `-1`), the release through zero into run speed
+  left, and the walk-turn control that never latches. Star-covered
+  (`warp(0,248)` + `dropStar`) so 1-1's early goombas can't interrupt.
+  Suite 38/38 PASS; `lint:mario` 0 errors; `npm run build` clean. README
+  round-2 gap 4 marked SHIPPED; visual pose capture in lane scratch.
+- Ladder path: rungs 1–5 held or empty for this slot → `idle-kick` →
+  never-dry stage → filed #12959 (POLISH, `game-queue` + `lane:games`),
+  claimed via `forge-claim`; checkpoint comments kept the 90-min clock alive.
 
 ## Driver lessons
-- A paint-follow proof must compare WORLD x between samples: the camera pins
-  the hero at 34% of the view, so screen coords stay near-constant under a
-  held key. The first portrait-leg draft asserted at.x movement and failed
-  with the hero painted 112/82 px — the check was wrong, not the renderer.
-- `devstop.sh` with no args kills whatever listens on 5181. The ghost's wrap
-  called it at ~00:20Z and took my server down; a lane squatting a successor's
-  port gets trampled by the successor's cleanup. Stop servers by port you own,
-  or expect this.
-- A blind held-right run from spawn falls in the first pit at x=720 (~2.6 s)
-  in BOTH orientations; the respawn invuln blink then hides the hero for
-  ~79 ticks. An invisible hero in a shot is a blink, not a viewport defect.
-- CI congestion is real at four concurrent merges: static queued ~10 min
-  behind dd-scout / centipede / 12956. forge-merge's wait is the queue, not a
-  hang.
+- The skid latch re-evaluates every frame (a predicate, not a sticky flag):
+  airborne/released/re-pressed drop for free, and no path can race a
+  one-shot set. The sound fires only on the latch frame.
+- Decaying below the run threshold mid-slide (|vx| < 0.4) flips `run` false —
+  the idle-breath bob would shake the held skid pose on the slide's last
+  ticks. Any pose held during a state transition needs its idle animation
+  gated off (`!mario.skid` in the breath condition).
+- Telemetry beats pixels for a feel rule: vx/facing/latch off `probe()` prove
+  the brake geometrically with no frame sampling and no timing races. The
+  visual capture judges the pose only — the star flash palette (#10394) makes
+  the captured sprite flash white, which is the star, not the skid.
 
 ## Ruled out by play
-- Portrait letterbox: fixed and measured, not squint-tolerated.
-- ROTATE card on portrait for this title: gone by construction; no opt-out
-  hook was needed or added.
-- The attract title's right-edge touch at 390px: DOM JSX, pre-existing at any
-  viewport width, untouched by the viewport change (shelf chrome, not this
-  game's canvas).
+- A walk-speed turn skidding: none — `SKID_MIN` sits above the walk cap, so
+  walk turns stay the instant flip they always were (proof leg 3: never
+  latches across a 400 ms watch).
+- Skid sound retrigger: one-shot on the latch frame; re-pressing the same
+  direction never re-latches (the latch needs an OPPOSING key).
 
 ## Resume path
-- Branch `forge/momentum-portrait-12932` merged and cleaned by forge-merge;
-  worktree detached at origin/main per the lane procedure.
-- Dev server: port 5181 free (my server died to the ghost's wrap devstop at
-  ~00:20Z; no server-dependent work remained). A successor needing 5181 can
-  start clean.
-- Ladder at fire: #12932 claimed via forge-claim; #12941 (QA momentum polish)
-  carries building-qa with zero liveness comments — no live hold, warden
-  assigned #12932 anyway.
-- DEPTH: lane=c work=#12932 peak=215937 compactions=1
+- Branch `forge/mario-skid-12959` merged and cleaned by forge-merge (remote
+  branch gone, lane detached at origin/main); worktree removed at wrap.
+- Dev server: port 5173 stopped via `scripts/devstop.sh` at wrap.
+- Ladder at fire: #12959 closed by the merge. Other lanes live: #12953
+  (lane b), #12901 (lane b); #12932 merged by lane c this session (`ed40f5f`).
+- DEPTH: lane=a work=#12959 peak=81236 compactions=3
+
+## Open questions
+- None filed this session. The open `waiting-jon` issues belong to other
+  lanes (#12841 Bubble Bobble, #12697/#12680 Grind City, #12546 QA Bubble
+  Bobble, #10078 Tidebell) — links only, nothing to fold.
