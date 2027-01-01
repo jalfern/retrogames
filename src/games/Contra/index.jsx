@@ -1620,7 +1620,7 @@ export default function ContraGame () {
                 setup: (opts = {}) => {
                     if (screen !== 'play') return false
                     if (opts.warp === 'falls') warpFalls(gs)
-                    if (opts.warp === 'boss') warpBoss(gs)
+                    if (opts.warp === 'boss') warpBoss(gs, opts.bossId)   // #12996: the id lets a pixel leg pose ONE family's mouth
                     if (opts.warp === 'hull') warpHull(gs)   // #12993: stand the breach interior for the hull legs
                     if (opts.coreOpen !== undefined && gs.hull) gs.hull.coreT = opts.coreOpen ? 0 : CFG.hullCoreOpen + 20   // the heart's shutter, on the harness's clock
                     if (opts.x !== undefined) gs.p.x = opts.x
