@@ -455,9 +455,32 @@ plus phone portrait 390×844 and landscape 844×390 with trusted CDP touch
   ownership pass-through, the set-down down, the head-stack connect, the
   airborne exemption, the topi exclusion, and the `shove` / `shoveTicks` /
   `shoveDist` mutants.
-- **OPEN (deep, unscheduled).** The bundle's remaining two — floor variety
-  and the bonus stage — the three-mountain bar keeps them at rung 7+, not
-  this round.
+- **SHIPPED (#12901, this PR).** The original's varied floors — the bundle's
+  fourth item. A slab entity: a PLAT-thick band (0.25 cells) that sweeps a
+  fence-to-fence span and carries its grounded rider — the slab moves first
+  (per-tick `dx`/`dy`), the carry snaps the body before the climber steps,
+  and the landing law re-catches every tick, so the ride holds on descent as
+  well as ascent. The band is never a ceiling: an up-jump passes THROUGH it
+  (the corridor slider's top is 31.5, the floor jump's apex 29.9) and lands
+  on it from above; DOWN drops through like the shelf does (`way:'slab'`).
+  Every slab dwells `slabHold` 90 ticks at each fence, so boarding and
+  dismount are clocks to read, never coin flips. Placement is doctrine:
+  FIRST FROST is the teach mountain — zero new furniture. CONDOR PASS gets
+  the horizontal slider over the corridor's east end (y 31.5, x 11.0–12.6 —
+  a rider's head at 30.0 is exactly the spur's underside: an honest ceiling
+  under the spur, full rise clear at x=10.5). THE STACK gets the vertical
+  lift on col 13, the one column open on all three mountains (y 30→18: board
+  by the floor jump, step off WEST onto the serac top at y=18). The fences
+  never reach west of col 9 (the taught bore is col 8) and no slab's top
+  reach comes near the shelf row — stage fabric, never a bypass. The swept
+  band never enters a solid cell: the carry does not consult
+  `solidColsBlock`, so geometry IS the safety. `icecheck` pins the floor-plan
+  identity (pairwise distinct — a variety regression is an audit failure),
+  the fences, the geometry, the carry, jump-off, up-through + drop-through,
+  boarding, dismount, motion + dwell and clone isolation, and four mutants
+  (`slabs=false`, mover-off, fence-breach, geometry-breach).
+- **OPEN (deep, unscheduled).** The bundle's last one — the bonus stage —
+  the three-mountain bar keeps it at rung 7+, not this round.
 
 ## Silhouettes & the walk band (#10111, QA gpu3090, 2026-12-22)
 
