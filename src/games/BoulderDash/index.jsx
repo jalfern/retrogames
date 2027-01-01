@@ -633,25 +633,36 @@ const DashGame = () => {
                         // it, so a deep chamber now reads under its own mouth
                         // while the dirt/cave contrast stays absolute. One warm
                         // hue family; renderer only.
+                        // #13033 gap 3: measured on the shot — a chamber still read
+                        // as a punched hole at play scale. Two causes: the interior
+                        // grain sat at 0.16-0.26 alpha on 60% of cells (a tint over
+                        // the wash, not grain), and the joint's only cave-side marks
+                        // were dark beds (dark-on-dark, invisible against the void)
+                        // plus 2-3px chips at 0.16-0.32. Now the grain carries a
+                        // weight that survives the wash, and the joint's shadow slot
+                        // carries the lit lip instead of a second dark row: the cut
+                        // face catches the shaft like the soil side's lips do. One
+                        // warm hue family; dirt/cave contrast stays absolute
+                        // (chip-over-void ≈ #37240f vs soil #8d5024). Renderer only.
                         const tRow = y / H
                         const depthShade = 0.05 + Math.pow(tRow, 1.5) * 0.30
                         ctx.fillStyle = `rgba(10,6,3,${depthShade.toFixed(3)})`
                         ctx.fillRect(px, py, TS, TS)
                         const g1 = jh(x + 211, y + 57), g2 = jh(x + 13, y + 211), g3 = jh(x + 307, y + 61)
-                        if (g1 < 0.38) {
-                            ctx.fillStyle = 'rgba(122,69,32,0.26)'
+                        if (g1 < 0.52) {
+                            ctx.fillStyle = 'rgba(122,69,32,0.34)'
                             ctx.fillRect(px + 2 + ((g2 * (TS - 5)) | 0), py + 2 + ((g3 * (TS - 5)) | 0), 2, 2)
-                        } else if (g1 < 0.60) {
-                            ctx.fillStyle = 'rgba(122,69,32,0.16)'
+                        } else if (g1 < 0.80) {
+                            ctx.fillStyle = 'rgba(122,69,32,0.24)'
                             if (g2 < 0.5) ctx.fillRect(px + 2 + ((g3 * (TS - 6)) | 0), py + 3 + ((g2 * (TS - 7)) | 0), 3, 1)
                             else ctx.fillRect(px + 3 + ((g3 * (TS - 7)) | 0), py + 2 + ((g2 * (TS - 6)) | 0), 1, 3)
                         }
-                        if (jh(x + 47, y + 17) < 0.09) {
+                        if (jh(x + 47, y + 17) < 0.12) {
                             // the #6529 pebble idiom in cave tones: bed + crown
                             const gx = px + 3 + ((g2 * (TS - 8)) | 0), gy = py + 3 + ((g3 * (TS - 8)) | 0)
                             ctx.fillStyle = 'rgba(5,3,1,0.60)'
                             ctx.fillRect(gx, gy, 4, 3)
-                            ctx.fillStyle = 'rgba(164,104,46,0.28)'
+                            ctx.fillStyle = 'rgba(164,104,46,0.36)'
                             ctx.fillRect(gx, gy, 3, 1)
                         }
                         // #8146 art pass: the cave's own side of the contract.
@@ -673,19 +684,37 @@ const DashGame = () => {
                             return {
                                 off: j < 0.3 ? 1 : 0,
                                 bed: 0.34 + jh(a + 9, b + 3) * 0.30,
-                                deep: jh(a + 2, b + 7) < 0.18,
                                 worn: jh(a + 13, b + 1) < 0.10,
-                                chip: jh(a + 5, b + 11) < 0.45,
-                                cw: 0.16 + jh(a + 23, b + 29) * 0.16,
+                                chip: jh(a + 5, b + 11) < 0.55,
+                                cw: 0.24 + jh(a + 23, b + 29) * 0.18,
                                 clen: jh(a + 31, b + 37) < 0.2 ? 3 : 2,
                                 twin: jh(a + 41, b + 43) < 0.15,
+                                // gap 3: the lit lip in the shadow slot — the same
+                                // weight band the masonry lip declares (0.30-0.60),
+                                // one hash-placed worn gap per joint so the line is
+                                // cut rock, not a border.
+                                lip: 0.30 + jh(a + 45, b + 47) * 0.26,
+                                lgap: (jh(a + 53, b + 59) * (TS - 3)) | 0,
+                                lgapw: jh(a + 59, b + 61) < 0.35 ? 3 : 2,
                             }
+                        }
+                        // gap 3: lip pair — horizontal and vertical segments around
+                        // the worn gap, drawn on the void side one px inside the bed.
+                        const lipH = (lx, ly, s) => {
+                            ctx.fillStyle = `rgba(164,104,46,${s.lip.toFixed(3)})`
+                            ctx.fillRect(lx, ly, s.lgap, 1)
+                            if (s.lgap + s.lgapw < TS) ctx.fillRect(lx + s.lgap + s.lgapw, ly, TS - s.lgap - s.lgapw, 1)
+                        }
+                        const lipV = (lx, ly, s) => {
+                            ctx.fillStyle = `rgba(164,104,46,${s.lip.toFixed(3)})`
+                            ctx.fillRect(lx, ly, 1, s.lgap)
+                            if (s.lgap + s.lgapw < TS) ctx.fillRect(lx, ly + s.lgap + s.lgapw, 1, TS - s.lgap - s.lgapw)
                         }
                         if (solidAt(x, y - 1)) {
                             const s = face(x, y - 1)
                             ctx.fillStyle = `rgba(5,3,1,${(s.worn ? 0.08 : s.bed).toFixed(3)})`
                             ctx.fillRect(px, py + s.off, TS, 1)
-                            if (s.deep && !s.worn) ctx.fillRect(px, py + s.off + 1, TS, 1)
+                            if (!s.worn) lipH(px, py + s.off + 1, s)
                             if (s.chip) {
                                 ctx.fillStyle = `rgba(164,104,46,${s.cw.toFixed(3)})`
                                 const cl = s.clen
@@ -697,7 +726,7 @@ const DashGame = () => {
                             const s = face(x - 1, y)
                             ctx.fillStyle = `rgba(5,3,1,${(s.worn ? 0.08 : s.bed).toFixed(3)})`
                             ctx.fillRect(px + s.off, py, 1, TS)
-                            if (s.deep && !s.worn) ctx.fillRect(px + s.off + 1, py, 1, TS)
+                            if (!s.worn) lipV(px + s.off + 1, py, s)
                             if (s.chip) {
                                 ctx.fillStyle = `rgba(164,104,46,${s.cw.toFixed(3)})`
                                 const cl = s.clen
@@ -709,7 +738,7 @@ const DashGame = () => {
                             const s = face(x, y)
                             ctx.fillStyle = `rgba(5,3,1,${(s.worn ? 0.08 : s.bed).toFixed(3)})`
                             ctx.fillRect(px + TS - 1 - s.off, py, 1, TS)
-                            if (s.deep && !s.worn) ctx.fillRect(px + TS - 2 - s.off, py, 1, TS)
+                            if (!s.worn) lipV(px + TS - 2 - s.off, py, s)
                             if (s.chip) {
                                 ctx.fillStyle = `rgba(164,104,46,${s.cw.toFixed(3)})`
                                 const cl = s.clen
