@@ -43,7 +43,9 @@ export const SOFT_FRAMES = 2
 export const GRAVITY = [48, 42, 36, 30, 24, 20, 16, 12, 8, 6]
 export const gravityFrames = (roundIdx) => GRAVITY[Math.min(roundIdx, GRAVITY.length - 1)]
 
-// child-orb offset by rotation, clockwise from spawn (child to the right).
+// child-orb offset by rotation: rot 0 = child to the right, 1 = below,
+// 2 = left, 3 = above. The 1991 spawn is rot 3 — the pair stands vertical,
+// the pivot (c1, the orb pairCells anchors) is the LOWER one (#13108).
 export const ROT_OFFSETS = [[0, 1], [1, 0], [0, -1], [-1, 0]]
 
 export function mulberry32(a) {
@@ -119,7 +121,13 @@ export function fits(w, x, y, rot) {
 function spawnPair(w, seat, ev) {
     const [c1, c2] = w.next || drawPair(w._rng)
     w.next = drawPair(w._rng)
-    w.cur = { x: 2, y: 0, rot: 0, c1, c2 }
+    // The 1991 cabinet's posture (#13108): the pair enters VERTICAL in the
+    // third column and "starts vertically rotate around the lower one" — the
+    // pivot (c1, the orb pairCells anchors) is the LOWER orb, the child above:
+    // cells (1,2) + (0,2). The death square is literally the first row, third
+    // column, and the death zone is one column wide, not the old horizontal
+    // two (columns 2-3 across row 0).
+    w.cur = { x: 2, y: 1, rot: 3, c1, c2 }
     w.g = 0; w.softF = 0; w.dasF = 0; w.dasDir = 0; w.prevDrop = false
     w.slide = []
     w.phase = 'fall'

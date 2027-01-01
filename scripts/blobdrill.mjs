@@ -40,10 +40,13 @@ r.check('any key starts the match vs CPU', p.screen === 'play' && p.mode === 'cp
 {
     // real inputs move the LIVE pair: rotate, slide, hard-drop; and the drawn
     // pixels agree with the logical board (sampled in the same evaluate).
+    // The settle is RELATIVE to the captured rot — the spawn is vertical now
+    // (#13108, rot 3), so an absolute `rot !== 0` wait would return instantly.
     const before = await probe()
+    const rot0 = before.cur ? before.cur.rot : -1
     await page.keyboard.press('ArrowUp', { delay: 120 })
-    const turned = await settle((q) => q.cur && q.cur.rot !== 0, 3000)
-    r.check('UP rotates the pair', !!before.cur && !!turned.cur && turned.cur.rot !== before.cur.rot, `${before.cur && before.cur.rot} -> ${turned.cur && turned.cur.rot}`)
+    const turned = await settle((q) => q.cur && q.cur.rot !== rot0, 3000)
+    r.check('UP rotates the pair', !!before.cur && !!turned.cur && turned.cur.rot !== rot0, `${rot0} -> ${turned.cur && turned.cur.rot}`)
     await page.keyboard.down('ArrowLeft')
     await page.waitForTimeout(220)
     await page.keyboard.up('ArrowLeft')
@@ -57,9 +60,10 @@ r.check('any key starts the match vs CPU', p.screen === 'play' && p.mode === 'cp
 
 {
     // #13098 scout r2 — the cabinet turns BOTH ways (Puyo Nexus "Basic rules":
-    // clockwise OR anticlockwise). Z is the anticlockwise face. CCW from the
-    // spawn row is ceiling-blocked (the child would sit on row -1), so wait
-    // for one row of fall, then Z must land rot - 1.
+    // clockwise OR anticlockwise). Z is the anticlockwise face. The spawn is
+    // vertical since #13108 (rot 3, child on the spawn row), so Z works AT the
+    // spawn row now — the old flat spawn's CCW was ceiling-blocked there (the
+    // child would sit on row -1); the vertical pair's child sits on row 0.
     await settle((q) => q.cur && q.cur.y >= 1, 5000)
     const r0 = await probe()
     if (r0.cur) {

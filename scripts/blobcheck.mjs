@@ -5,7 +5,7 @@
 // wire), and proves a match can be WON. Proven to fail by mutant (see README).
 
 import {
-    newGame, step, stateHash, findGroups, idx, COLS, ROWS, GARBAGE, ROUNDS_TO_WIN, POP_FRAMES, winPresentation,
+    newGame, step, stateHash, findGroups, idx, pairCells, COLS, ROWS, GARBAGE, ROUNDS_TO_WIN, POP_FRAMES, winPresentation,
 } from '../src/games/BlobBattle/sim.js'
 import { makeCpu, choosePlacement, TIERS, TIER_ORDER, cycleTier } from '../src/games/BlobBattle/planner.js'
 import { readFileSync } from 'node:fs'
@@ -21,9 +21,53 @@ console.log('boot')
     const s = newGame(1, 2)
     ok(s.tick === 0 && !s.over, 'fresh match at tick 0')
     ok(!!s.wells[0].cur && !!s.wells[1].cur, 'both wells spawn a pair')
-    ok(s.wells[0].cur.x === 2 && s.wells[0].cur.y === 0, 'pair spawns top-center (col 2)')
+    ok(s.wells[0].cur.x === 2 && s.wells[0].cur.y === 1 && s.wells[0].cur.rot === 3, 'pair spawns VERTICAL top-center (col 2, the 1991 posture)')
     for (let t = 0; t < 120; t++) step(s, [{}, {}])
     ok(s.tick === 120 && !s.over, 'idle ticks advance without error')
+}
+
+console.log('spawn posture round (#13108) — the 1991 vertical spawn')
+{
+    // The original's I-block "starts vertically rotate around the lower one"
+    // and the death square is "the first row, third column" (code198x via
+    // #13108 item 1). The sim rotates about the FIRST orb, so the pivot (c1)
+    // is the LOWER orb: the pair stands in column 2 at rows 1 + 0.
+    const s = newGame(1, 1)
+    const w = s.wells[0]
+    const [lo, hi] = pairCells(w.cur.x, w.cur.y, w.cur.rot)
+    ok(lo[0] === 1 && lo[1] === 2 && hi[0] === 0 && hi[1] === 2, 'the pair stands vertical in column 2, the pivot (c1) the LOWER orb')
+    // CW from the vertical spawn swings the child RIGHT along the spawn row;
+    // the pivot never moves — "rotate around the lower one" made observable.
+    const s2 = newGame(1, 1)
+    step(s2, [{ rot: true }])
+    ok(s2.wells[0].cur.rot === 0, 'CW from the vertical spawn: rot 3 -> 0')
+    const cw = pairCells(s2.wells[0].cur.x, s2.wells[0].cur.y, s2.wells[0].cur.rot)
+    ok(cw[0][0] === 1 && cw[0][1] === 2 && cw[1][0] === 1 && cw[1][1] === 3, 'CW keeps the pivot at (1,2) and swings the child right')
+    // CCW swings the child left — both ways, the pivot holds.
+    const s3 = newGame(1, 1)
+    step(s3, [{ ccw: true }])
+    ok(s3.wells[0].cur.rot === 2, 'CCW from the vertical spawn: rot 3 -> 2')
+    const ccw = pairCells(s3.wells[0].cur.x, s3.wells[0].cur.y, s3.wells[0].cur.rot)
+    ok(ccw[0][0] === 1 && ccw[0][1] === 2 && ccw[1][0] === 1 && ccw[1][1] === 1, 'CCW keeps the pivot at (1,2) and swings the child left')
+}
+{
+    // The death square — "the first row, third column" — is (0,2), the upper
+    // orb's cell: occupied at spawn, the well tops out. And the LAW CHANGE:
+    // the death zone is ONE column wide now — the old horizontal spawn made
+    // columns 2-3 both fatal, a col-3 stack at row 0 must no longer kill.
+    const s = newGame(2, 1)
+    const w = s.wells[0]
+    w.board[idx(0, 2)] = 1
+    w.phase = 'drop'; w.phaseT = 0 // force the respawn this tick
+    step(s, [{}])
+    ok(w.over && w.phase === 'over', 'the death square (row 0, col 2) occupied: the spawn tops the well out')
+    const s2 = newGame(2, 1)
+    const w2 = s2.wells[0]
+    w2.board.fill(0)
+    for (let r = 0; r < ROWS; r++) w2.board[idx(r, 3)] = 1 // col 3 stacked to the ceiling
+    w2.phase = 'drop'; w2.phaseT = 0
+    step(s2, [{}])
+    ok(!w2.over && !!w2.cur, 'a col-3 stack no longer tops out — the death zone is the spawn column alone')
 }
 
 console.log('rules — groups, chains, attacks, counter, garbage')
@@ -322,13 +366,15 @@ console.log('both ways round (#13098 scout r2) — the cabinet turns anticlockwi
     step(s, [{ rot: true, ccw: true }, {}])
     ok(w.cur.rot === 0, 'both edges on one frame: CW fires first, CCW answers — net zero')
 
-    // the spawn row's ceiling: CCW from rot 0 needs the child ABOVE — row -1
+    // the top row's ceiling (the spawn is vertical since #13108, so this is
+    // the garbage-shove shape, not the spawn): CCW from rot 0 at row 0 needs
+    // the child ABOVE — row -1: blocked by the ceiling.
     w.cur = { x: 2, y: 0, rot: 0, c1: 1, c2: 2 }
     w.prevRot = false; w.prevCcw = false
     step(s, [{ ccw: true }, {}])
-    ok(w.cur.rot === 0, 'CCW at the spawn row is blocked by the ceiling (child above row -1)')
+    ok(w.cur.rot === 0, 'CCW at the top row is blocked by the ceiling (child above row -1)')
     step(s, [{ rot: true }, {}])
-    ok(w.cur.rot === 1, 'CW at the spawn row still works (child below)')
+    ok(w.cur.rot === 1, 'CW at the top row still works (child below)')
 
     // the wall: CCW would push the child out of the board
     w.cur = { x: 0, y: 5, rot: 3, c1: 1, c2: 2 }
@@ -441,7 +487,16 @@ console.log('online — re-join resyncs after a desync (#863)')
     wire(); mkGs(0xa11ce)
     let r = advance(180)
     ok(r.desyncAt === -1 && stateHash(A.gs) === stateHash(B.gs), `the pair runs clean to tick ${r.ticks} (${r.checked} checkpoints, no desync)`)
-    B.gs.wells[1].board[idx(11, 0)] = 3 // box B's board flips -> the two sims diverge
+    // Diverge box B by ONE score point — the hash covers the score and nothing
+    // can erase an offset (score only accumulates; both boxes earn equally, B
+    // stays +1 ahead, so every checkpoint disagrees). A BOARD cell used to be
+    // the injection — but a cell's value is trajectory-dependent: under the
+    // #13108 vertical spawn the cell already holds the same color in BOTH
+    // boxes at the flip tick, so the write is a no-op and the divergence never
+    // exists (measured: (11,0) = 3 in both boxes at tick 180). The law tested
+    // is unchanged: the lockstep catches ANY divergence at the next hash
+    // checkpoint and freezes both boxes on the same tick.
+    B.gs.wells[1].score += 1 // box B's score offsets -> the two sims diverge
     r = advance(240)
     ok(r.desyncAt !== -1, `a diverged box is caught at the next hash checkpoint (tick ${r.desyncAt})`)
     ok(A.gs.tick === B.gs.tick, 'both boxes froze on the same tick at the desync')
