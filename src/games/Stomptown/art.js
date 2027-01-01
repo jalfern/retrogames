@@ -227,6 +227,10 @@ export function drawGround(ctx, g) {
     const base = ctx.createLinearGradient(0, GROUND, 0, H)
     base.addColorStop(0, P.ground[0]); base.addColorStop(1, P.ground[1])
     ctx.fillStyle = base; ctx.fillRect(0, GROUND, W, H - GROUND)
+    // the walk band sits one step above the road in value BEFORE any detail
+    // lands, so curb / sidewalk / asphalt separate at 1x dusk exposure
+    ctx.fillStyle = 'rgba(255,255,255,0.05)'
+    ctx.fillRect(0, GROUND, W, SW)
     // sidewalk: paving joints + grain, both wrapped on the world scroll
     ctx.save()
     ctx.beginPath(); ctx.rect(0, GROUND, W, SW); ctx.clip()
@@ -237,9 +241,14 @@ export function drawGround(ctx, g) {
     for (let jx = -(((camX % JOINT) + JOINT) % JOINT); jx < W; jx += JOINT) {
         ctx.strokeStyle = 'rgba(0,0,0,0.38)'
         ctx.beginPath(); ctx.moveTo(jx, GROUND + 2); ctx.lineTo(jx, GROUND + SW); ctx.stroke()
-        ctx.strokeStyle = 'rgba(255,255,255,0.09)'
+        ctx.strokeStyle = 'rgba(255,255,255,0.14)'
         ctx.beginPath(); ctx.moveTo(jx + 1, GROUND + 2); ctx.lineTo(jx + 1, GROUND + SW); ctx.stroke()
     }
+    // one horizontal course joint mid-walk: slabs, not stripes
+    ctx.strokeStyle = 'rgba(0,0,0,0.30)'
+    ctx.beginPath(); ctx.moveTo(0, GROUND + 22.5); ctx.lineTo(W, GROUND + 22.5); ctx.stroke()
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)'
+    ctx.beginPath(); ctx.moveTo(0, GROUND + 23.5); ctx.lineTo(W, GROUND + 23.5); ctx.stroke()
     for (let i = 0; i < 80; i++) {
         const sx = ((h01(i * 3.7 + 1.3) * W - camX) % W + W) % W
         const sy = GROUND + 3 + h01(i * 9.1 + 2.7) * (SW - 8)
@@ -252,7 +261,7 @@ export function drawGround(ctx, g) {
     for (let i = 0; i < 90; i++) {
         const sx = ((h01(i * 5.3 + 41.7) * W - camX * 1.0) % W + W) % W
         const sy = GROUND + SW + 5 + h01(i * 7.9 + 53.1) * (H - GROUND - SW - 12)
-        ctx.fillStyle = i % 4 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.45)'
+        ctx.fillStyle = i % 4 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.45)'
         ctx.fillRect(sx, sy, 2, 1)
     }
     // sparse wear streaks: short horizontal scuffs on the same scroll
@@ -260,8 +269,30 @@ export function drawGround(ctx, g) {
         const sx = ((h01(i * 6.1 + 71.3) * W - camX) % W + W) % W
         const sy = GROUND + SW + 8 + h01(i * 8.3 + 83.9) * (H - GROUND - SW - 20)
         const len = 10 + h01(i * 2.9 + 91.1) * 16
-        ctx.fillStyle = 'rgba(255,255,255,0.05)'
+        ctx.fillStyle = 'rgba(255,255,255,0.08)'
         ctx.fillRect(sx, sy, len, 1)
+    }
+    // asphalt tonal shifts: broad soft patches of value so the road reads as
+    // worn pavement in patches, not one black fill (slab rule at road scale)
+    for (let i = 0; i < 6; i++) {
+        const px = ((h01(i * 4.7 + 11.3) * W * 1.4 - camX * 0.9) % (W + 240)) - 120
+        const py = GROUND + SW + 14 + h01(i * 6.3 + 17.9) * (H - GROUND - SW - 30)
+        const pr = 70 + h01(i * 3.1 + 23.7) * 60
+        const patch = ctx.createRadialGradient(px, py, 4, px, py, pr)
+        patch.addColorStop(0, i % 2 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.07)')
+        patch.addColorStop(1, 'rgba(0,0,0,0)')
+        ctx.fillStyle = patch
+        ctx.beginPath(); ctx.ellipse(px, py, pr, pr * 0.45, 0, 0, 6.28); ctx.fill()
+    }
+    // manholes: dark discs with a lit top rim — the road's own hardware
+    for (let i = 0; i < 3; i++) {
+        const mx = ((h01(i * 8.9 + 31.1) * W * 1.6 - camX) % (W + 200)) - 100
+        const my = GROUND + SW + 26 + h01(i * 5.7 + 37.3) * (H - GROUND - SW - 44)
+        ctx.fillStyle = 'rgba(0,0,0,0.50)'
+        ctx.beginPath(); ctx.ellipse(mx, my, 11, 4, 0, 0, 6.28); ctx.fill()
+        ctx.strokeStyle = 'rgba(255,255,255,0.14)'
+        ctx.lineWidth = 1
+        ctx.beginPath(); ctx.ellipse(mx, my - 1, 11, 4, 0, Math.PI, 6.28); ctx.stroke()
     }
     // window light spilled on the sidewalk — warm panes cast warm, cool cast cool
     ctx.save()
@@ -297,22 +328,85 @@ export function drawGround(ctx, g) {
         ctx.beginPath(); ctx.ellipse(cx, GROUND + SW + 10, rx * 1.15, 16, 0, 0, 6.28); ctx.fill()
     }
     ctx.restore()
+    // street-light pools: the band's own light sources at the same stations
+    // the lamps stand at (drawStreetLamps) — a warm pool on the walk and its
+    // spill on the road, so the dusk band has light with a findable source
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    for (let lx = -(((camX % LAMP_SPACING) + LAMP_SPACING) % LAMP_SPACING); lx < W + LAMP_SPACING; lx += LAMP_SPACING) {
+        const px = lx + 16
+        const pool = ctx.createRadialGradient(px, GROUND + SW + 2, 4, px, GROUND + SW + 2, 62)
+        pool.addColorStop(0, 'rgba(255,205,120,0.20)')
+        pool.addColorStop(0.5, 'rgba(255,180,100,0.10)')
+        pool.addColorStop(1, 'rgba(255,160,80,0)')
+        ctx.fillStyle = pool
+        ctx.beginPath(); ctx.ellipse(px, GROUND + SW + 4, 62, 26, 0, 0, 6.28); ctx.fill()
+        const core = ctx.createRadialGradient(px, GROUND + SW, 2, px, GROUND + SW, 20)
+        core.addColorStop(0, 'rgba(255,225,160,0.30)')
+        core.addColorStop(1, 'rgba(255,200,120,0)')
+        ctx.fillStyle = core
+        ctx.beginPath(); ctx.ellipse(px, GROUND + SW + 1, 20, 9, 0, 0, 6.28); ctx.fill()
+    }
+    ctx.restore()
     // dusk sheen fading down from the curb — the sky's last light on the road
     const sheen = ctx.createLinearGradient(0, GROUND + SW, 0, GROUND + SW + 34)
     sheen.addColorStop(0, hexA(P.haze, 0.22)); sheen.addColorStop(1, hexA(P.haze, 0))
     ctx.fillStyle = sheen; ctx.fillRect(0, GROUND + SW, W, 34)
     ctx.strokeStyle = hexA(P.edge, 0.5); ctx.lineWidth = 2
     ctx.beginPath(); ctx.moveTo(0, GROUND + 1); ctx.lineTo(W, GROUND + 1); ctx.stroke()
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.5
+    // curb: lit top edge at 1x-legible weight, then the road-side face in
+    // shadow one line down so walk and road never merge into one black band
+    ctx.strokeStyle = 'rgba(255,255,255,0.38)'; ctx.lineWidth = 1.5
     ctx.beginPath(); ctx.moveTo(0, GROUND + SW + 0.5); ctx.lineTo(W, GROUND + SW + 0.5); ctx.stroke()
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.moveTo(0, GROUND + SW + 2.5); ctx.lineTo(W, GROUND + SW + 2.5); ctx.stroke()
     // worn lane dashes mid-road (they used to sit on the curb line at
-    // GROUND+44 == GROUND+SW, invisible against it); 0.16 alpha reads as
-    // faded paint at dusk exposure
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 3; ctx.setLineDash([26, 30])
+    // GROUND+44 == GROUND+SW, invisible against it); faded paint at dusk
+    ctx.strokeStyle = 'rgba(255,255,255,0.26)'; ctx.lineWidth = 3; ctx.setLineDash([26, 30])
     ctx.lineDashOffset = -(((camX % 56) + 56) % 56)
     ctx.beginPath(); ctx.moveTo(0, GROUND + 70); ctx.lineTo(W, GROUND + 70); ctx.stroke()
     ctx.lineDashOffset = 0
     ctx.setLineDash([])
+}
+
+// The street lamps: one post per LAMP_SPACING world px at the curb. index.jsx
+// calls drawStreetLamps AFTER drawBuildings so the posts stand in FRONT of the
+// facades (curb furniture is nearer than the towers) and BEHIND the cars and
+// the monster (the road is nearer still). Dark post, warm head, hot core — the
+// light pools in drawGround sit at the same stations, so the eye finds the
+// source of every pool on the band. Deterministic: no rng, no per-frame jitter.
+export const LAMP_SPACING = 240
+export function drawStreetLamps(ctx, g) {
+    const camX = g.camX
+    const baseY = GROUND + 44 - 2
+    const topY = baseY - 84
+    ctx.save()
+    for (let lx = -(((camX % LAMP_SPACING) + LAMP_SPACING) % LAMP_SPACING); lx < W + LAMP_SPACING; lx += LAMP_SPACING) {
+        const x = lx
+        // post: dark silhouette with a 1px lit edge on the sky side
+        ctx.strokeStyle = 'rgba(8,6,12,0.92)'
+        ctx.lineWidth = 3
+        ctx.beginPath(); ctx.moveTo(x, baseY); ctx.lineTo(x, topY); ctx.stroke()
+        ctx.strokeStyle = 'rgba(255,255,255,0.10)'
+        ctx.lineWidth = 1
+        ctx.beginPath(); ctx.moveTo(x - 1.5, baseY); ctx.lineTo(x - 1.5, topY); ctx.stroke()
+        // arm reaching over the road, then the head
+        ctx.strokeStyle = 'rgba(8,6,12,0.92)'
+        ctx.lineWidth = 2.5
+        ctx.beginPath(); ctx.moveTo(x, topY); ctx.quadraticCurveTo(x + 10, topY - 6, x + 16, topY - 2); ctx.stroke()
+        // halo + hot core at the head
+        const halo = ctx.createRadialGradient(x + 16, topY - 1, 1, x + 16, topY - 1, 15)
+        halo.addColorStop(0, 'rgba(255,214,140,0.55)')
+        halo.addColorStop(1, 'rgba(255,190,110,0)')
+        ctx.fillStyle = halo
+        ctx.beginPath(); ctx.arc(x + 16, topY - 1, 15, 0, 6.28); ctx.fill()
+        ctx.fillStyle = '#ffe9b8'
+        ctx.beginPath(); ctx.ellipse(x + 16, topY - 1, 3.5, 2.5, 0, 0, 6.28); ctx.fill()
+        // base plate at the curb
+        ctx.fillStyle = 'rgba(8,6,12,0.92)'
+        ctx.fillRect(x - 4, baseY - 3, 8, 5)
+    }
+    ctx.restore()
 }
 
 // ------------------------------------------------------------ buildings ----
