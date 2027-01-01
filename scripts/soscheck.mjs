@@ -581,9 +581,11 @@ if (!process.env.SOS_SKIP_BROWSER) {
             for (let j = 0; j < 8 && !denySeen; j++) { await sleep(40); denySeen = await page.evaluate(() => window.__sosTest.radio().deny) }
         }
         ok('#2079 a held radio refuses the grab', denySeen > 0 && (await cookState()).holding === null, `deny=${denySeen}`)
-        // ON AIR amber blinks at ~150ms — sample across the busy window
+        // ON AIR amber blinks at ~150ms — sample across the busy window.
+        // #12978 item 7: the status rode the strip's floor row-2 at (150, 213);
+        // it now sits in the top HUD's centre slot at (44, 38), 6px glyphs.
         let amber = 0
-        for (let i = 0; i < 8; i++) { await sleep(40); amber = Math.max(amber, await band(150, 200, 64, 14, (r, g, b) => r > 230 && g > 170 && b < 110)) }
+        for (let i = 0; i < 8; i++) { await sleep(40); amber = Math.max(amber, await band(40, 30, 64, 12, (r, g, b) => r > 230 && g > 170 && b < 110)) }
         ok('#2079 the strip lights ON AIR while busy', amber > 8, `amber px=${amber}`)
         // the chip blink alternates every 4 ticks — watch the WHOLE deny
         // countdown for a red frame (max over frames, never one fixed instant)

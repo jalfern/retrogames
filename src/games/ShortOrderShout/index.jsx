@@ -999,10 +999,28 @@ export default function ShortOrderShout() {
                 ctx.globalAlpha = 1
             }
 
-            // runner post hint (co-op): a soft mat where the runner should stand
-            if (g.seats > 1) {
-                ctx.fillStyle = 'rgba(240,220,120,0.10)'
-                ctx.fillRect(KITCHEN_X + RUNNER_POST[0] * TILE + 2, KITCHEN_Y + RUNNER_POST[1] * TILE + 2, TILE - 4, TILE - 4)
+            // runner post (#12978 item 3): the service half was bare checker
+            // with one floating green box. The post is now a floor marking even
+            // solo — steel wash, ink frame, hazard ticks — so the half reads as
+            // a working kitchen; co-op keeps its yellow stand-here glow over it.
+            {
+                const mx = KITCHEN_X + RUNNER_POST[0] * TILE, my = KITCHEN_Y + RUNNER_POST[1] * TILE
+                ctx.fillStyle = 'rgba(106,124,136,0.30)'
+                ctx.fillRect(mx + 2, my + 2, TILE - 4, TILE - 4)
+                ctx.fillStyle = '#181018' // ink frame
+                ctx.fillRect(mx + 2, my + 2, TILE - 4, 1)
+                ctx.fillRect(mx + 2, my + TILE - 3, TILE - 4, 1)
+                ctx.fillRect(mx + 2, my + 2, 1, TILE - 4)
+                ctx.fillRect(mx + TILE - 3, my + 2, 1, TILE - 4)
+                ctx.fillStyle = '#f8d038' // hazard corner ticks
+                ctx.fillRect(mx + 3, my + 3, 3, 1); ctx.fillRect(mx + 3, my + 3, 1, 3)
+                ctx.fillRect(mx + TILE - 6, my + 3, 3, 1); ctx.fillRect(mx + TILE - 4, my + 3, 1, 3)
+                ctx.fillRect(mx + 3, my + TILE - 4, 3, 1); ctx.fillRect(mx + 3, my + TILE - 6, 1, 3)
+                ctx.fillRect(mx + TILE - 6, my + TILE - 4, 3, 1); ctx.fillRect(mx + TILE - 4, my + TILE - 6, 1, 3)
+                if (g.seats > 1) {
+                    ctx.fillStyle = 'rgba(240,220,120,0.16)' // co-op: stand here
+                    ctx.fillRect(mx + 3, my + 3, TILE - 6, TILE - 6)
+                }
             }
 
             // projectiles (arc by flight progress)
@@ -1368,21 +1386,26 @@ export default function ShortOrderShout() {
                 })
                 // PTT mic light + heard-flash (#1416 gap 1): your own live mic
                 // blinks green; a friend's finished take flashes seat + length.
+                // #12978 item 7: the radio status rides the top HUD's free centre
+                // slot (between clock and strikes). The old strip row-2 at
+                // baseline CANVAS_H-11 sat ON the walkable floor — the opaque
+                // band only starts at KITCHEN_Y + GRID_H*TILE — so cooks walked
+                // through the label. Same text, same blink, out of the playfield.
                 if (net.voice.live) {
                     ctx.fillStyle = Math.floor(performance.now() / 250) % 2 ? '#38e07b' : '#1d7a44'
-                    ctx.fillText('MIC LIVE', 150, CANVAS_H - 11)
+                    ctx.fillText('MIC LIVE', 44, 38)
                 } else if (net.ptt.pending > 0) {
                     // #2079 the take is draining — the hands are still on the radio
                     ctx.fillStyle = Math.floor(performance.now() / 150) % 2 ? '#ffd23f' : '#7a5c14'
-                    ctx.fillText('SEND...', 150, CANVAS_H - 11)
+                    ctx.fillText('SEND...', 44, 38)
                 } else {
                     ctx.fillStyle = '#c8bfa4'
-                    ctx.fillText('V=TALK', 150, CANVAS_H - 11)
+                    ctx.fillText('V=TALK', 44, 38)
                 }
                 const vf = net.voice.flash
                 if (vf && vf.t > 0 && Math.floor(vf.t / 8) % 2) {
                     ctx.fillStyle = '#7ee0ff'
-                    ctx.fillText(`P${vf.seat + 1} SPOKE ${(vf.ms / 1000).toFixed(1)}s`, 230, CANVAS_H - 19)
+                    ctx.fillText(`P${vf.seat + 1} SPOKE ${(vf.ms / 1000).toFixed(1)}s`, 230, 38)
                 }
                 // voice chips (#1416 voice stage): the VOX arm chip (M) and a
                 // hold-to-talk mic — phones finally get walkie-talkie; mouse
@@ -1428,10 +1451,13 @@ export default function ShortOrderShout() {
                     ctx.fillText(legTxt, legRight - legW, CANVAS_H - 3)
                 } else {
                     const legR1 = IS_TOUCH ? 'PAD MOVE  FACE TAKE' : 'ARROWS MOVE  SPACE TAKE'
-                    const legR2 = IS_TOUCH ? 'FACE TOSS' : 'B TOSS  V RADIO'
+                    const legR2 = IS_TOUCH ? 'FACE TOSS' : 'B TOSS V RADIO'
                     ctx.fillText(legR1, legRight - ctx.measureText(legR1).width, CANVAS_H - 3)
-                    // row 2 is the radio-status row: yield to it when lit
-                    if (!radioBusy() && !net.voice.enabled) ctx.fillText(legR2, legRight - ctx.measureText(legR2).width, CANVAS_H - 11)
+                    // the split tail rides the top-HUD status slot (#12978 item 7 —
+                    // the strip's floor row-2 is gone); it and the radio status are
+                    // mutually exclusive: the tail only shows when the radio is idle
+                    // and unarmed, the status only when busy or armed.
+                    if (!radioBusy() && !net.voice.enabled) ctx.fillText(legR2, 44, 38)
                 }
                 // #2079 the radio exists solo too: the same MIC/VOX chips and
                 // ON-AIR light ride the offline strip (tap the mic on a phone,
@@ -1460,10 +1486,10 @@ export default function ShortOrderShout() {
                     if (radioDenied > 0 && Math.floor(radioDenied / 4) % 2) { ctx.strokeStyle = denyStreak >= SOFT_AT ? '#8a4030' : '#f05030'; ctx.strokeRect(MIC_RECT.x - 2.5, MIC_RECT.y + 0.5, MIC_RECT.w + 5, MIC_RECT.h + 5) }
                     if (radioBusy()) {
                         ctx.fillStyle = Math.floor(performance.now() / 150) % 2 ? '#ffd23f' : '#7a5c14'
-                        ctx.fillText('ON AIR', 150, CANVAS_H - 11)
+                        ctx.fillText('ON AIR', 44, 38) // #12978 item 7: top-HUD slot, off the floor
                     } else if (armed) {
                         ctx.fillStyle = '#c8bfa4'
-                        ctx.fillText('V=RADIO', 150, CANVAS_H - 11)
+                        ctx.fillText('V=RADIO', 44, 38)
                     }
                     drawMicMeter(ctx, 0)
                 }
