@@ -1376,5 +1376,114 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
         `the duel lands exactly two sword swings (bossHits ${r.state.ledger.bossHits})`)
 }
 
+// ---- 20. the dungeon's back exit: the declared down edges walk (#13084) ------
+{
+    // Scout round 2 played the trap as a player: the graph has always
+    // declared D0 down -> '1,0' and D1 down -> D0, and both bottom rows
+    // carry the gap — but the only bottom-edge branch in the sim was the
+    // shop's, so a player who walked into Level-1 could not walk back out:
+    // the browser probe held down at both lips and the screen never changed.
+    // The 1986 cabinet lets Link retreat through any door he entered; death
+    // (wakeAtHome) was the port's only exit.
+    const d0 = screenOf('D0'), d1 = screenOf('D1'), d2 = screenOf('D2')
+    ok(!!d0.down && d0.down.to === '1,0', "D0 declares the down edge home to DOOR CLIFFS")
+    ok(!!d1.down && d1.down.to === 'D0', 'D1 declares the down edge to D0')
+    ok(!d2.down, "D2 declares no down edge — the boss room's way out is the west door")
+    ok(GRAPH.some((e) => e.from === 'D0' && e.dir === 'down' && e.to === '1,0'), 'GRAPH carries D0 down')
+    ok(GRAPH.some((e) => e.from === 'D1' && e.dir === 'down' && e.to === 'D0'), 'GRAPH carries D1 down')
+    for (const [id, scr] of [['D0', d0], ['D1', d1]]) {
+        ok([...scr.rows[ROWS - 1]].some((ch) => !isWall(ch, 'dungeon')),
+            `${id}'s bottom row carries the walkable gap the edge promises (#11289's law: a declared edge must be walkable)`)
+        // the gap is a doorway at last: the O door law (step on = cross, the
+        // landing row 1 of the host) is what carries the declared edge — the
+        // same machinery as every other dungeon door, no parallel branch.
+        ok(scr.rows[ROWS - 1][7] === 'O' && scr.rows[ROWS - 1][8] === 'O',
+            `${id}'s bottom gap is authored as O doorway tiles the door law resolves`)
+    }
+
+    // the walk itself: at the lip the push is the player's (crossEdge's intent
+    // law — a knockback slide at the lip must never eject Link).
+    const goto = (s, id, c, r) => { s.trans = { t: 0, kind: 'wipe', to: id, c, r, dir: 'up' }; for (let i = 0; i < 40; i++) step(s, {}) }
+    const s1 = makeGame()
+    goto(s1, 'D0', 7, 9)
+    s1.inv = 9999
+    for (let i = 0; i < 240 && s1.scr === 'D0'; i++) { step(s1, { d: true }); s1.enemies.length = 0; s1.shots.length = 0 }
+    ok(s1.scr === '1,0', "holding down at D0's bottom gap walks out to DOOR CLIFFS")
+    ok(s1.py === 14 && Math.abs(s1.px - 7 * 16) <= 16, 'the exit lands Link in row 1, under the D door he came in')
+
+    const s2 = makeGame()
+    goto(s2, 'D1', 7, 9)
+    s2.inv = 9999
+    for (let i = 0; i < 240 && s2.scr === 'D1'; i++) { step(s2, { d: true }); s2.enemies.length = 0; s2.shots.length = 0 }
+    ok(s2.scr === 'D0', "holding down at D1's bottom gap walks out to D0")
+
+    // the retreat chain on foot: both D0 landings connect to the gap, so
+    // D1 -> D0 -> DOOR CLIFFS runs without dying.
+    const reach = (scr, from) => {
+        const seen = new Set([from.join(',')]); const q = [from]
+        while (q.length) {
+            const [c, r] = q.shift()
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                const nc = c + dx, nr = r + dy
+                if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS || seen.has(nc + ',' + nr) || isWall(scr.rows[nr][nc], 'dungeon')) continue
+                seen.add(nc + ',' + nr); q.push([nc, nr])
+            }
+        }
+        return seen.has('7,10') || seen.has('8,10')
+    }
+    ok(reach(d0, [7, 1]), "D0's overworld landing connects on foot to its bottom gap")
+    ok(reach(d0, [8, 1]), "D0's landing from D1 (the slide spot) connects on foot to its bottom gap")
+
+    // no position tripwire: standing above the doorway without stepping on it
+    // holds — the step is the player's, the door law's tripwire.
+    const s3 = makeGame()
+    goto(s3, 'D0', 7, 9)
+    s3.inv = 9999
+    for (let i = 0; i < 60; i++) { step(s3, {}); s3.enemies.length = 0 }
+    ok(s3.scr === 'D0', 'standing above the doorway without stepping on it holds — the step is the player\'s')
+}
+
+// ---- 21. the phone pad says the game's own verbs (#13084) -------------------
+{
+    // Scout round 2: on a phone the pad IS the control surface. The A face
+    // dispatches Space — the sword — but the registry pad declared no aLabel,
+    // so faceLayout defaulted the label to FIRE (the #11970/#12060 family):
+    // the one button a phone player sees advertised a flame in a game with no
+    // flame. STRIKE is the padGlyphs sword silhouette (blade, crossguard,
+    // grip, pommel), the same verb Tidebell wears.
+    const reg = readFileSync('src/config/games.js', 'utf8')
+    const i = reg.indexOf("path: '/zelda'")
+    const entry = reg.slice(i, reg.indexOf('path:', i + 10))
+    ok(entry.includes("aLabel: 'STRIKE'"),
+        'FACE-VERB: the /zelda registry pad declares aLabel STRIKE — the A face says the sword, not faceLayout\'s FIRE default (#11970/#12060 family)')
+    ok(!/label:\s*'FIRE'/.test(entry), 'FACE-VERB: no FIRE face rides the /zelda pad — fire lives nowhere in this game')
+}
+
+// ---- 22. a fresh cart wears the start screen's loot (#13084) ---------------
+{
+    // Scout round 2: makeGame spawns the START cast's monsters but not its
+    // ground loot — enterRoom (every re-entry, and wakeAtHome) spawns the
+    // rupees and hearts. The same screen therefore wore two states: a fresh
+    // cart's START lawn was empty where the authored (5,8)/(14,1) rupees
+    // live, and die once and they were there. The room-entry law is one law:
+    // the cast — monsters AND loot — spawns on entry, fresh or re-entered.
+    const s = makeGame()
+    ok(s.scr === '1,1' && s.items.length >= 2, 'a fresh cart spawns the START screen\'s authored ground loot with its cast')
+    ok(s.items.some((it) => it.kind === 'rupee' && it.x === 5 * 16 && it.y === 8 * 16),
+        'the (5,8) rupee is on the fresh START lawn')
+    ok(s.items.some((it) => it.kind === 'rupee' && it.x === 14 * 16 && it.y === 1 * 16),
+        'the (14,1) rupee is on the fresh START lawn')
+    // and it books like any other pickup
+    const r = s.items.find((it) => it.x === 5 * 16 && it.y === 8 * 16)
+    s.px = r.x; s.py = r.y - 2
+    for (let i = 0; i < 6; i++) step(s, {})
+    ok(s.rupees === 1 && s.ledger.rupeeGot === 1, 'the fresh-start rupee books into the purse like any other')
+    // parity: wakeAtHome rebuilds the same cast (the law it already claims)
+    const w = makeGame()
+    w.hearts = 0; w.dieT = 1
+    for (let i = 0; i < 240 && w.dieT > 0; i++) step(w, {})
+    ok(w.scr === '1,1' && w.items.length >= 2, 'death rebuilds the START cast with its loot — fresh and re-woken agree')
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

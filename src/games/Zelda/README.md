@@ -348,3 +348,86 @@ house driver law, same as MarioKart #11153), so the crack-wall route IS
 completable on a phone. Also ruled out: the sword-cave talk flow, combat
 kills + drops, the pause overlay, tap-to-start, the floating stick
 (portrait and landscape).
+
+## Honest gaps (scout round 2 — #13084, 2027-01-01)
+
+Played as a player: a desktop run on real keys (sword cave talk + the wooden
+blade, the octorok fight and its drop, the rupee grind, the shop's trade AND
+the refused trade, the crack wall and CAVE_BOMBS, the magical sword, the
+recorder's warpfail and its warp, Level 1's three halls with the push-block,
+the key door and the annex, the Aquamentus duel and the pedestal) and phone
+legs at 390x844 and 844x390 (tap-to-start, floating-stick drags in both
+orientations, the face chips, the pause pill). Zero page errors anywhere.
+Five player-visible gaps; three were built the same session.
+
+- ~~The dungeon was a one-way trap: its declared back exits never fired.~~ —
+  **SHIPPED (#13084):** the graph has always declared `D0 down -> '1,0'` and
+  `D1 down -> D0`, and both bottom rows carried the gap — but the gap was
+  bare floor, and the sim's only bottom-edge branch was the shop's, so a
+  player who walked into Level-1 could not walk back out: the pre-fix §20
+  walk pin was red on exactly that hold, and death (wakeAtHome) was the
+  port's only exit. The 1986 cabinet lets Link retreat through any door he
+  entered. The gap is now authored as `O` doorway tiles — the door law
+  (step on = cross, land row 1 of the host: under the D door on DOOR
+  CLIFFS, at the slide spot in D0) carries the declared edge, the same
+  machinery as every other dungeon door; no new sim branch, and standing
+  above the doorway without stepping on it holds (no position tripwire).
+  Both D0 landings connect on foot to the doorway, so the retreat chain
+  D1 -> D0 -> DOOR CLIFFS runs without dying, and the hold that was red
+  pre-fix crosses post-fix in the headless walk and in the browser probe.
+  zeldacheck §20 pins the declarations, the doorway tiles, both walks, the
+  landing band, the foot-connections and the hold.
+- ~~The phone A face said FIRE on a sword game.~~ — **SHIPPED (#13084):**
+  the pad declared no `aLabel`, so faceLayout defaulted the A face's label
+  to FIRE — the one button a phone player sees advertised a flame in a game
+  whose A is the sword (the #11970/#12060 family; Frogger #12436 and Beezee
+  #12060 wore the same fix). The registry pad now declares
+  `aLabel: 'STRIKE'` — the padGlyphs STRIKE silhouette is the sword itself
+  (blade, crossguard, grip, pommel), the verb Tidebell wears — and the
+  stale reason text now names the pad's real six actions. The phone leg
+  reads STRIKE with the sword glyph in both orientations; zeldacheck §21
+  pins the declaration and the absence of any FIRE face on the /zelda entry.
+- ~~A fresh cart's START lawn wore no loot.~~ — **SHIPPED (#13084):**
+  `makeGame` spawned the START screen's monsters but not its ground drops —
+  `enterRoom` (every re-entry, and `wakeAtHome`) spawned the rupees and
+  hearts. The same screen wore two states: on a fresh cart the authored
+  (5,8)/(14,1) rupees did not exist until you left and came back once, and
+  the desktop scout caught it (the route walked the lawn and picked up
+  nothing — the probe's `items: []` on a tick-119 game). The loot law is now
+  one law — `spawnLoot`, called by both entry paths, so fresh and re-entered
+  agree — and zeldacheck §22 pins the fresh lawn, both rupees, the pickup
+  booking and the wake-parity.
+- **A slain Stalfos pays nothing.** The 1986 cabinet's Stalfos drops from a
+  fixed ten-slot table — 5 rupees most often, then a rupee, a heart, a clock
+  (59% of kills); the port's idiom is one fixed drop per enemy ("every kill
+  drops exactly what the NES ledger says it drops"). `killEnemy` has no
+  stalfos row at all — and its own comment claims "the stalfos already pays
+  rupees". D1's two stalfos are the only stalfos in the port, and slaying
+  them yields nothing. Parked: the drop is a balance choice on a ledger the
+  harness pins, not a missing rule — which row of the chart the fixed table
+  wears (5 rupees matches the C group) wants one hand.
+- **Bomb carry tops out at 9 where the cabinet caps at 8.** The manual:
+  "Link can carry at most eight bombs." The port's authored economy hands
+  out 4 (shop) + 5 (CAVE_BOMBS) with no clamp, so a player who takes both
+  gifts carries 9 — the HUD counts one bomb the cabinet never allows.
+  Parked: clamping to 8 would silently eat the cave's fifth bomb, which is
+  a re-authoring of the gift, not a fix; the cap and the gift sizes want
+  one hand.
+- **The floating stick draws nothing at rest on the dark board.** The phone
+  pad band is pure black under the canvas and the stick zone paints no ring
+  or floor until a thumb lands (#11129/#11301 family; Frogger #12436 floored
+  its night board with `stickWell`). On Zelda the "PAD · STICK" pill names
+  the mode but the zone itself is invisible — a new phone player has no
+  affordance that dragging the left half walks. Parked: the well floor is a
+  look change on this game's own canvas-bottom band (#4250 art pass), and it
+  wants its own visual pass, not a scout bullet's drive-by.
+
+Ruled out by play, not filed: the shop's refused trade (the cool beat and
+the closed counter), the recorder's warpfail and its warp, the push-block
+switch, the key door and the D1W annex (bow, pots, the 5-rupee pile), the
+boomerang's flight, the stalfos/moblin fights and the moblin's key, the pot
+loot and the heart containers, the crack wall and CAVE_BOMBS, the cave talk
+flows, the boss gate and the pedestal, the pause pill, tap-to-start, the
+stick in both orientations, and the face chips — the A chip's empty-hand
+jab books `emptyT`, not a swing (#6946's law, not a dead chip), and the B
+chip's gated no-op at zero bombs is the purse law. Second Zelda scout round.
