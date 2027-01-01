@@ -278,10 +278,11 @@ const ArkanoidGame = () => {
                 else if (e.type === 'silverHit') { audioController.playNoise(0.04, 0.06); burst(e.x, e.y, 3, '#cfd8ff') }
                 // #6992 — the gold wall answers: a low short triangle clank (below
                 // the paddle's 220, softer than silver's hiss — gold is a dead
-                // wall, not a dent) plus sparks in the brick's own #ffe27a. The
+                // wall, not a dent) plus sparks in the brick's own #f8dd8c (the
+                // #12905 specular tone of the #f0b400 plate). The
                 // clank stream is also the cue for the dry>=60 re-aim: the grind
                 // is audible, so being shaken loose reads as the game, not a ghost.
-                else if (e.type === 'goldHit') { audioController.playTone(160, 0.04, 'triangle', 0.06); burst(e.x + 8, e.y + 4, 3, '#ffe27a') }
+                else if (e.type === 'goldHit') { audioController.playTone(160, 0.04, 'triangle', 0.06); burst(e.x + 8, e.y + 4, 3, '#f8dd8c') }
                 // #7892 — the launch is the bed's resume seam: death (playDeath)
                 // and the fanfare stop it, so the next launch restarts it. Gated
                 // on 'play' — handleEvents has no screen gate, and the attract
@@ -400,7 +401,7 @@ const ArkanoidGame = () => {
             return c
         }
         const brickCol = (b) => {
-            if (b.kind === 'gold') return '#ffe27a'
+            if (b.kind === 'gold') return '#f0b400'
             if (b.kind === 'silver') return '#a8b6cf'
             return ROWCOL[b.row % ROWCOL.length]
         }
@@ -453,15 +454,24 @@ const ArkanoidGame = () => {
                 if (b.hp <= 2) { ctx.fillRect(x + 4, y + 2, 1, 2); ctx.fillRect(x + 5, y + 3, 1, 1); ctx.fillRect(x + 6, y + 2, 1, 1) }
                 if (b.hp <= 1) { ctx.fillRect(x + 9, y + 4, 1, 1); ctx.fillRect(x + 10, y + 3, 1, 2); ctx.fillRect(x + 11, y + 4, 1, 1) }
             } else if (b.kind === 'gold') {
-                // gloss streak + corner rivets: never breaks, so it reads precious
-                ctx.fillStyle = shade(main, 0.75)
-                ctx.fillRect(x + 3, y + 1, 4, 1)
-                ctx.fillRect(x + 2, y + 2, 3, 1)
+                // #12905 — a riveted gold plate, not a pale brick with a scratch
+                // on it. The old top-left gloss was two near-white dashes that
+                // read as damage at a glance and the pale base sat on the yellow
+                // row's hue. Now the face carries ONE coherent full-width
+                // specular band with a shadow ridge beneath it — a polished metal
+                // line catching the cabinet lights, warm (never white) — with the
+                // rivets pinned above and below the band. Horizontal grammar kept:
+                // only silver carries diagonals, so breakable-vs-pickup still
+                // reads instantly. Render-only; sim untouched.
+                ctx.fillStyle = shade(main, 0.55)
+                ctx.fillRect(x + 1, y + 2, w - 2, 1)
+                ctx.fillStyle = shade(main, -0.45)
+                ctx.fillRect(x + 1, y + 3, w - 2, 1)
                 ctx.fillStyle = shade(main, -0.5)
-                ctx.fillRect(x + 2, y + 2, 1, 1)
-                ctx.fillRect(x + w - 3, y + 2, 1, 1)
-                ctx.fillRect(x + 2, y + h - 3, 1, 1)
-                ctx.fillRect(x + w - 3, y + h - 3, 1, 1)
+                ctx.fillRect(x + 2, y + 1, 1, 1)
+                ctx.fillRect(x + w - 3, y + 1, 1, 1)
+                ctx.fillRect(x + 2, y + 4, 1, 1)
+                ctx.fillRect(x + w - 3, y + 4, 1, 1)
             }
         }
         let lastPaddleX = null
