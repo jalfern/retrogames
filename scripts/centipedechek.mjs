@@ -12,7 +12,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { mushroomField, fieldTop, fieldBottom, LOGICAL_W, LOGICAL_H, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, MAX_BULLETS, extraLifeAward, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, LADDER_BASE, LADDER_RUNG, DETACHED_SPEED_UP, waveColumnLength, columnSeat, waveDetachedHeads, detachedSpd, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_ROWS, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec, matchWinner } from '../src/games/Centipede/sim.js'
+import { mushroomField, fieldTop, fieldBottom, LOGICAL_W, LOGICAL_H, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, MAX_BULLETS, extraLifeAward, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, LADDER_BASE, LADDER_RUNG, DETACHED_SPEED_UP, waveColumnLength, columnSeat, entryDir, waveDetachedHeads, detachedSpd, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_ROWS, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec, matchWinner } from '../src/games/Centipede/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -213,9 +213,50 @@ console.log('#12945 column seat: the wave opens as one column')
     ok(centred, 'the seated column is centred on the field')
     ok(spaced, 'the seated chain keeps the CELL_SIZE spacing — one column, not a scatter')
     const src = readFileSync('src/games/Centipede/index.jsx', 'utf8')
-    ok(/const headX = columnSeat\(colLen, state\.width\)/.test(src) &&
-        /x: headX, y: MARQUEE_H/.test(src) && /x: headX - i \* CELL_SIZE/.test(src),
+    ok(/const headX = columnSeat\(colLen, state\.width, dir\)/.test(src) &&
+        /x: headX, y: MARQUEE_H/.test(src) && /x: headX - dir \* i \* CELL_SIZE/.test(src),
         'spawnCentipede seats the column through the seat law — head and body both read headX')
+}
+
+// -------------------------------------------- #13051 entry direction ----
+console.log('#13051 entry direction: the column opens either left or right')
+{
+    // The law (sim.js): one roll on the run's stream at spawn only — both
+    // directions appear across seeds, and one seed answers one direction, so
+    // ?seed=N replays stay bit-exact within a version.
+    let sawLeft = false, sawRight = false, exact = true
+    for (let s = 1; s <= 40; s++) {
+        const a = seedRng(s), b = seedRng(s)
+        const d1 = entryDir(a), d2 = entryDir(b)
+        if (d1 !== d2) exact = false
+        if (d1 === 1) sawRight = true
+        else sawLeft = true
+    }
+    ok(sawLeft && sawRight, 'both entry directions appear across the seeded stream — the wave opens the way the arcade opens it')
+    ok(exact, 'one seed answers one direction — the roll rides the run stream, replays stay exact')
+    // The seat law holds for BOTH directions: whole chain inside the wall law,
+    // centred on the field, the body trailing opposite the travel.
+    let seated = true, centred = true, trailing = true
+    for (let w = 1; w <= 20; w++) {
+        const colLen = waveColumnLength(w)
+        for (const dir of [1, -1]) {
+            const headX = columnSeat(colLen, LOGICAL_W, dir)
+            const tail = headX - dir * (colLen - 1) * CELL_SIZE
+            const lo = Math.min(headX, tail), hi = Math.max(headX, tail)
+            if (lo < 0 || hi > LOGICAL_W - 16) seated = false
+            if (Math.abs((headX + tail) / 2 - LOGICAL_W / 2) > 0.5) centred = false
+            // the head leads the travel: it seats at the FRONT edge of the span
+            if (Math.sign(headX - tail) !== dir && colLen > 1) trailing = false
+        }
+    }
+    ok(seated, 'the seat law holds for both directions — neither opening starts a segment past the wall law')
+    ok(centred, 'both openings seat centred on the field')
+    ok(trailing, 'the body trails opposite the travel — the head leads the way it goes')
+    const src = readFileSync('src/games/Centipede/index.jsx', 'utf8')
+    ok(/const dir = entryDir\(rand\)/.test(src) &&
+        /vx: dir \* CENTIPEDE_SPEED/.test(src) &&
+        /import \{[^}]*entryDir[^}]*\} from '\.\/sim\.js'/.test(src),
+        'spawnCentipede reads the entry law — the roll rides the run stream, head and body wear its sign')
 }
 
 // --------------------------------------------- #12945 high score ----
@@ -875,8 +916,15 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     const S = 'src/games/Centipede/sim.js'
     const MUTANTS = [
         ['the column enters ragged again (tail seats past the wall law)', I,
-            `const headX = columnSeat(colLen, state.width)`,
+            `const headX = columnSeat(colLen, state.width, dir)`,
             `const headX = state.width / 2`],
+        // #13051 — the entry law must be mortal both ways.
+        ['the entry direction is pinned right again (every wave opens the same way)', I,
+            `const dir = entryDir(rand)`,
+            `const dir = 1`],
+        ['the seat ignores the direction (a left-going column seats ragged)', S,
+            `return Math.max(4, Math.min(width - 16 - span - 4, width / 2 - span / 2))`,
+            `return right`],
         // #12945 high score — every new law must be mortal. (\${} escaped:
         // the anchors are source text, not live interpolation.)
         ['the HI column mirrors the live score again (no memory of the machine best)', I,

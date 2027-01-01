@@ -363,7 +363,7 @@ on every leg. Four player-visible bullets:
   mount, banked at the terminal with the compare as the guard, never written
   from attract, never reset by a fresh run); pinned by `centipedechek`
   §#12945 high score (+ three mutants: mirror, no-bank, erase-on-restart).
-- **Two-player: alternating seats (#12945 bullet 3).** The original cabinet
+- **CLOSED (#12945) — Two-player: alternating seats (bullet 3).** The original cabinet
   shipped alternating two-player (the Wikipedia infobox lists Modes:
   single-player, multiplayer) — and that alternation is the spec. Two humans
   share one keyboard: seat 1 plays the garden out, its last life banks the
@@ -379,3 +379,33 @@ on every leg. Four player-visible bullets:
   arms the duel for bots. Screenshots: `shots/12945-centipede-2p-*.png`
   (handoff + terminal); the attract look is unchanged
   (`shots/12945-centipede-attract-*.png`).
+
+### Scout round 3 (2027-01-01, slot c) — played as a player
+
+Cold attract on desktop 1280x720, seeded descents driven through the contract
+(`reset` + `step`, ticks 240 / 1800 / 3000), a keyed run on real keys (move +
+fire; score 10; a cut near the tail left the rear piece as one lone head — the
+arcade's own outcome), and a phone 390x844 touch leg (the pad absent on that
+capture is #290's keyboard-hides-touchpad law, not a gap). The movement law was
+probed numerically, not eyeballed: the column stays a connected 16px train
+through wall and cap bounces (consecutive-segment gaps hold 16 at every sample),
+and the split law is faithful — pieces continue independently, the rear sprouting
+its head. Zero page errors on every leg. One player-visible rule gap:
+
+- **The column's entry was pinned — every wave opened traveling right.**
+  Wikipedia (verbatim): "The centipede starts at the top of the screen,
+  traveling either left or right." `spawnCentipede` seated the head with
+  `vx: CENTIPEDE_SPEED` and the body trailing left on every spawn — wave 1,
+  wave 40, every respawn — while the side-heads (#9567) and detached heads
+  (#9554) already rolled their own direction. A player learns the opening is
+  fixed: the first bounce is always the right wall. **Fixed this session
+  (#13051):** `entryDir(rand)` in sim.js rolls the direction on the run's
+  stream at spawn only (dice-at-spawn, so `?seed=N` replays stay bit-exact
+  within a version); `columnSeat(colLen, width, dir)` mirrors the seat for a
+  left-going column so the whole chain still sits on screen, centred, tail
+  inside the wall law (#12945 stage 1's invariant, both directions); the body
+  trails opposite the travel (`headX - dir * i * CELL_SIZE`) and head and body
+  wear `dir * CENTIPEDE_SPEED`. Proof: `centipedechek` §entry (six pins — both
+  directions across the seeded stream, one seed one direction, the seat law for
+  both dirs, the head leading the travel, the wiring reading the law) plus two
+  mutants (the roll pinned right; the seat ignoring the direction).

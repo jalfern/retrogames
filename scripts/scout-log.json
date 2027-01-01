@@ -107,9 +107,45 @@
     ]
   },
   "TidalRush": {
-    "last": "2027-01-01T10:25:00Z",
-    "found": 1,
-    "note": "scout (SCOUT TIDAL RUSH round 35, #13055, slot d): played as a player \u2014 desktop 1280x720 (attract, picker surfaces incl. the rider cycle, a SUNNY race ridden by the game's OWN autopilot to the over card, the STORM leg with the squall toast and a pinned strike wash, a real-key feel leg with manual steer + the boost button) and phone 390x844 on trusted CDP touch (tap-to-start, labeled pad + SPRINT/AIR legend). One player-visible gap found and BUILT same session: the #11452 boost strips paid a sprint burst but were never drawn \u2014 invisible water; now a foam band rides the swell at each pad's arc point, square to the tangent, flashing on touch and ghosting through the PAD_CD re-arm, rain-dimmed in storm (draw-only, #2565 law; DEV padView receipt). Ruled out by play: pack visibility (24-sample census: rival <60 m in 40/48 samples; late scatter is the fixed-pace AI by design #11108), rider pick (ink by design #10115/#10141), storm leg, phone pad, desktop start ceremony (measured side-by-side vs main). Zero pageerrors on every leg."
+    "last": "2026-12-31T14:58:52Z",
+    "found": 3,
+    "note": "scout (SCOUT TIDAL RUSH round 34, #12858, slot d): played as a player - desktop 1280x720 on real keys (attract IS the picker; a full 3-lap SUNNY race to the over card; the storm leg with a rocket start and the squall front; BAY SERIES race 1 + sheet + NEXT RACE; TIME TRIAL solo with GATE SPLITS; the STUNT ring run with HANDSTAND pops; couch 2P split), phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start at open water, fixed-stick gas + weave steer, BOOST/BRAKE/HOP faces held, rocket via a thumb-length A hold = 0.917), zero pageerrors on every leg. Content sweep vs Wave Race 64: modes, series table, TT courses/ghosts, stunt clock, tow, couch seats - all present; found 3 player-visible gaps: (1) the couch split right eye rode the start lights blind (P1 own countdown column at 25%, P2 nothing - WR64 shows the signal to both riders and the rocket start is a timed press AT the light); (2) spray reads as confetti at phone scale (hidden-rounds bullet re-confirmed at 390x844); (3) the couch split reads one sea as two liquids (left eye pale teal, right eye deep blue, same frame). Top gap BUILT same session: the split now carries the same dots + GO stamp at 75% (the right eye centre), painted from the same lightPhase in the same frame - render-only, three tidalcouchcheck pins (rect at the eye centre, lit dots in both eyes, GO in both eyes) + the data-hud attrs the P1 column never wore. Gates: tidalcheck 759/759, tidalcouchcheck GREEN, eslint + lint x3, build. Ruled out by play, not filed: the mode-walk direction (ArrowUp-forward is documented intent at the picker and the chips give a direct pick - my driver confusion, not the game); spectate rooms (URL-only by law, untestable offline); the headland fog-eaten relief (#8564 law); a 10 ms synthetic tap missing the rocket window (driver artifact - a thumb-length hold fires).",
+    "issues": [
+      "#9831",
+      "#9868",
+      "#9920",
+      "#10005",
+      "#10049",
+      "#10104",
+      "#10185",
+      "#10249",
+      "#10272",
+      "#10357",
+      "#10384",
+      "#10438",
+      "#10532",
+      "#10585",
+      "#10607",
+      "#10663",
+      "#10751",
+      "#10755",
+      "#10985",
+      "#11108",
+      "#11156",
+      "#11305",
+      "#11443",
+      "#11565",
+      "#11634",
+      "#11684",
+      "#11774",
+      "#11826",
+      "#12276",
+      "#12374",
+      "#12432",
+      "#12733",
+      "#12754",
+      "#12858"
+    ]
   },
   "DoubleDragon": {
     "last": "2027-01-01T00:06:05Z",
@@ -397,13 +433,14 @@
     ]
   },
   "Centipede": {
-    "last": "2026-12-31T19:54:00Z",
-    "found": 4,
-    "note": "scout (SCOUT CENTIPEDE round 2, #12904, slot d): played as a player \u2014 attract over the live demo on desktop 1280x720 (demo ticks ~68/s, pixels move), a full run on real keys + the contract clock to GAME OVER at wave 9 (score 7429, three deaths, 13 side-heads, 30 spider bites), staged spider/scorpion/crawl-floor legs, phone 390x844 + 844x390 on touch (tap-to-start, floating stick, FIRE face); zero pageerrors on every leg. Found 4: (1) the zapper's death was heard but never seen \u2014 the ship vanished into an empty pad while every enemy kill pops debris (#3620/#3736/#3749) \u2014 BUILT same session: ten white shards + a canopy-teal ring (#57c9a6) at the fall site in killPlayer, render-only and dice-free, born before the attract branch so the demo dies in the same language; centipedechek \u00a7#12904 five pins, fail-proven by hand, plus a mutant and a centipedadrive browser leg; (2) the column enters ragged \u2014 spawnCentipede seats the body off-screen left so the tail trips the wall-bounce law on tick one and drops a row before the player acts (the original enters one whole column); (3) the marquee carries no HIGH SCORE column and the run's best is never remembered (house pattern arcade.<slug>.top since #12594); (4) no two-player mode (the original cabinet shipped alternating 2P; Jon's multiplayer law shapes any build). Bullets 2-4 logged in the README, not built. Ruled out by play, not filed: the spider's roaming band does reach the player strip (sBottom = height-16), the phone pad carries a FIRE face (the button scan missed it \u2014 it is not a <button>), the landscape PAD\u00b7STICK pill over the playfield is shell chrome (#4646 family), and the pause-overlay stage captures were a harness artifact, not a game surface.",
+    "last": "2027-01-01T09:20:00Z",
+    "found": 1,
+    "note": "scout (scout round 3, #13051, slot c): played as a player - cold attract on desktop 1280x720, seeded descents driven through the contract (reset+step, ticks 240/1800/3000) and a keyed run on real keys (move+fire, score 10, split near the tail), phone 390x844 on touch emulation (the missing pad on that leg was #290's keyboard-hides-touchpad law, not a gap); zero pageerrors on every leg. Probed the movement law numerically (the column stays a connected 16px train through wall and cap bounces; the split law is faithful - the lone head in the play shot is the arcade's rear piece). Found 1: the column's entry direction was pinned right on every spawn while Wikipedia has it starting 'either left or right' (side-heads and detached heads already rolled theirs) - BUILT same session: entryDir(rand) rolls on the run stream at spawn, columnSeat mirrors for a left-going column, body trails opposite the travel; centipedechek \u00a7entry six pins + two mutants. Ruled out by play, not filed: column coherence (probe: gaps hold 16px), split coherence, phone pad (#290), attract, marquee HI column, mushroom 4-shot law, one-dart law. Also marked the scout-round-2 two-player bullet CLOSED (#12945) - a shipped receipt the picker kept reading as an open gap.",
     "issues": [
       "#9387",
       "#9762",
-      "#12904"
+      "#12904",
+      "#13051"
     ]
   },
   "Defender": {
