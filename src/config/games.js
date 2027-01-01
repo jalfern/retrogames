@@ -841,7 +841,7 @@ export const GAMES = [
         // footer out (Frogger #3436 precedent).
         footer: 'none',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [{ label: 'B', code: 'KeyX' }], analog: false, supports: ['stick', 'full'], reason: '#3132 chrome audit — HUD band moved to the canvas top strip (NES position), clear of the pad zone; full = d-pad+stick walk, ✕ sword (Space) · ○ B bomb' },
+        pad: { layout: 'stick', aLabel: 'STRIKE', buttons: [{ label: 'B', code: 'KeyX' }], analog: false, supports: ['stick', 'full'], reason: '#3132 chrome audit — HUD band moved to the canvas top strip (NES position), clear of the pad zone; full = d-pad+stick walk · ✕ STRIKE the sword (Space) · ○ BOMB (B/X) · ARROW/CANDLE/REC/BOOM chips (#11245\'s six actions). #13084: the A face dispatches the sword but the pad declared no aLabel and faceLayout defaulted its label to FIRE — fire lives nowhere in this game, so the phone A face read a verb the game does not have (#11970/#12060 family)' },
         builtBy: 'forge',
         genre: 'adventure',
         added: '2026-10-13',
