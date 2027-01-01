@@ -56,6 +56,23 @@ r.check('any key starts the match vs CPU', p.screen === 'play' && p.mode === 'cp
 }
 
 {
+    // #13098 scout r2 — the cabinet turns BOTH ways (Puyo Nexus "Basic rules":
+    // clockwise OR anticlockwise). Z is the anticlockwise face. CCW from the
+    // spawn row is ceiling-blocked (the child would sit on row -1), so wait
+    // for one row of fall, then Z must land rot - 1.
+    await settle((q) => q.cur && q.cur.y >= 1, 5000)
+    const r0 = await probe()
+    if (r0.cur) {
+        const want = (r0.cur.rot + 3) % 4
+        await page.keyboard.press('KeyZ', { delay: 120 })
+        const back = await settle((q) => q.cur && q.cur.rot === want, 1500)
+        r.check('Z turns the pair anticlockwise — the cabinet turns both ways', !!back.cur && back.cur.rot === want, `rot ${r0.cur.rot} -> ${back.cur ? back.cur.rot : 'none'} (want ${want})`)
+    } else {
+        r.check('Z turns the pair anticlockwise — the cabinet turns both ways', false, 'no live pair')
+    }
+}
+
+{
     // drawn state == logical state: count non-empty board cells and non-background
     // pixels inside the left well; they must move together after a drop barrage.
     const evalPx = () => page.evaluate(() => {

@@ -702,11 +702,11 @@
     ]
   },
   "BlobBattle": {
-    "last": "2026-12-26T07:55:00Z",
-    "found": 3,
-    "note": "scout (SCOUT BLOB BATTLE round 1, #11522, slot d): played as a player - 20 s attract dwell over the live CPU-vs-CPU demo (incoming queues sampled six times), two full desktop matches on real keys with a low flat stacker (rounds to tick 171/369/603, one round won 400-290, one real chain queued an attack vs the CPU, zero pageerrors), and phone 390x844 on trusted CDP touch holds (tap-to-start, B hold 0->8 locks, A hold rotated, d-pad hold slid 2->0; the pass-1 '0 ms tap does nothing' scare was the tap-vs-hold per-tick sampling law, ruled out by re-drive). Found 3: (1) the 1991 cabinet's chip rule was missing - landed garbage was a tombstone (chip-probe: a five-orb pop directly above a garbage row left all 11 grey cells standing; the original's ojama puyos disappear when an adjacent puyo pops) - BUILT same session: popStage chips grey orthogonally adjacent to a popping group into the same pop beat (renderer pulse/fade covers them, dry crunch under the pop), the rest of the row stands, chips score and send nothing, a chain runs through the dig when the freed slot drops the stack into a new group; seven laws, five proven load-bearing by hand (skipping the scan reddened them); (2) open: the garbage economy's theater is thin - chain-1 pops send zero rows and any clear nullifies the whole queue, so across both legs not one row landed; (3) open: portrait phones letterbox the wide two-well stage to a ~250 px band (orbs ~28 px at 390x844). Ruled out by play/reading, not filed: the 0 ms phone tap (sampling law), the attract demo (live, clean), the counter toast and chain theater (read clean at play distance), the 4-color field (the README's declared tuning; the 1991 cabinet's color count is contested source). First BlobBattle round.",
+    "last": "2027-01-01T11:24:00Z",
+    "found": 2,
+    "note": "scout (SCOUT BLOB BATTLE round 2, #13098, slot e): played as a player on desktop (real keys, 43 planned pairs, one 2 CHAIN on camera, garbage landings seen) and phone (CDP touch, 44 pairs, 15 garbage frames) - the cabinet turns BOTH ways (Puyo Nexus: clockwise or anticlockwise) but the sim was CW-only - BUILT: tryRotateCCW + pad.ccw edge (Z / P2-Q / phone CCW chip / full-pad triangle), wire u bit, blobcheck 130/0 mutant-proven; OPEN: pair spawns lying down while the original I-block starts vertical around the lower one (re-tunes every opening - own session). Found: 2.",
     "issues": [
-      "#11522"
+      "#13098"
     ]
   },
   "QBert": {

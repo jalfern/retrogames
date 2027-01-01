@@ -78,7 +78,7 @@ function makeWell() {
         rounds: 0,
         score: 0,
         over: false,
-        dasDir: 0, dasF: 0, softF: 0, prevRot: false, prevDrop: false,
+        dasDir: 0, dasF: 0, softF: 0, prevRot: false, prevCcw: false, prevDrop: false,
         g: 0,
         locks: 0,
     }
@@ -137,6 +137,17 @@ export function tryMove(w, dx) {
 
 export function tryRotate(w) {
     const nr = (w.cur.rot + 1) % 4
+    if (fits(w, w.cur.x, w.cur.y, nr)) { w.cur.rot = nr; return true }
+    return false
+}
+
+// The cabinet turns BOTH ways — Puyo Nexus "Basic rules": "You can also rotate
+// the group clockwise or anticlockwise by pressing an action button" (the
+// arcade's own description: "rotated in either direction"). CCW is the same
+// law mirrored: rot - 1 about the same pivot, blocked by the same fits() wall
+// (the original's "no double rotation" wedge rule falls out of fits() too).
+export function tryRotateCCW(w) {
+    const nr = (w.cur.rot + 3) % 4
     if (fits(w, w.cur.x, w.cur.y, nr)) { w.cur.rot = nr; return true }
     return false
 }
@@ -324,7 +335,7 @@ function stepWell(w, pad, seat, s, ev) {
     if (!w.cur) return
 
     const left = !!pad.left, right = !!pad.right, down = !!pad.down
-    const rot = !!pad.rot, drop = !!pad.drop
+    const rot = !!pad.rot, drop = !!pad.drop, ccw = !!pad.ccw
 
     const dir = left && !right ? -1 : right && !left ? 1 : 0
     if (dir !== 0 && dir !== w.dasDir) {
@@ -341,6 +352,11 @@ function stepWell(w, pad, seat, s, ev) {
 
     if (rot && !w.prevRot) { if (tryRotate(w)) ev.push({ t: 'rot', seat }) }
     w.prevRot = rot
+    // Both edges can land on one frame (two fingers, or a wire pad carrying
+    // both): CW fires first, then CCW — the net turn is zero when both fit,
+    // and the fixed order is what keeps the lockstep wire equal on both boxes.
+    if (ccw && !w.prevCcw) { if (tryRotateCCW(w)) ev.push({ t: 'rotccw', seat }) }
+    w.prevCcw = ccw
 
     if (drop && !w.prevDrop) {
         let y = w.cur.y
