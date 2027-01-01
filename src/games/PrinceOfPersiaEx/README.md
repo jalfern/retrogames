@@ -1065,4 +1065,52 @@ settle into the stone); restoring greens the suite.
   catch asks the drop zone, foreign stone refuses the hang, and the prince
   lands where he was already going (pinned — the issue's repro, the buried
   face, the floor-level step, a second court; the eight-court scan measures
-  zero embeds).
+  zero embeds).- **SCOUT round 2 (#13211, slot d, 2027-01-01) — played as a player: desktop
+  1280×720 real keys (attract dwell, tap-walk, held run to vx 3.6, held
+  jump, the pool fall and the wade out, the doorway walk, all twelve courts
+  toured, the Guard Post duel staged and fenced — block, parry, strike), a
+  staged fatal fall under the running hour, '?' and the chrome PAUSE button;
+  the phone leg at 390×844 on trusted CDP touch (the rotate card's way out,
+  tap-to-start, stick drag to a run, the JUMP face held to airborne, the ⚔
+  face under a real 120 ms touch, the PAD·STICK cycle to the d-pad, the
+  chrome pause) and the landscape frame at 844×390. Zero pageerrors in every
+  leg. Three player-visible gaps written; the top two built the same
+  session:**
+  - **The board answers the width and ignores the shell's height — CLOSED by
+    this scout's build.** The stage was `w-full max-w-[960px] aspect-[16/9]`:
+    width-driven under a hard cap, tied to nothing vertical. Measured before:
+    960×540 at 1280×720 (three quarters of the frame, black dead space either
+    side), 960×540 at 1920×1080 (half the width), and in landscape phone
+    812×457 inside a 390 px viewport — 31 px clipped top and bottom, the
+    hourglass HUD row (the hour, the game's whole tension) almost wholly
+    above the viewport edge. The house `--shell-h` cap (the TidyBot /
+    PickRush #12007 family) now ties the width to the shell height:
+    `min(100%, calc((var(--shell-h) - 32px) * 16 / 9))`. Measured after:
+    1000×563 at 1280×720 (the full width between the rails), 1640×923 at
+    1920×1080, 636×358 at 844×390 with zero clip, and the portrait stamp
+    unchanged (the cap never binds there — the rotate card is its way out).
+  - **The phone's jump face read FIRE — CLOSED by this scout's build.**
+    faceLayout defaults the A label to FIRE, and fire lives nowhere in this
+    game: the pad's primary verb, jump (Space / ✕), was named FIRE on every
+    phone, beside the ⚔ strike face. The pad now carries `aLabel: 'JUMP'`
+    (the law the END-TURN pad in games.js already carries). Verified on the
+    phone leg: the face reads JUMP, held it lifts the prince to vy −6.90
+    airborne, and the ⚔ face strikes under a real touch (strikeT 17).
+  - **The prince never swims.** Water in the 1989 original is a space the
+    prince moves through — pools are swum, not stood in. Here water is the
+    #8396 pool's law: never solid, a catch at any depth, and the prince wades
+    or runs through it as if dry (measured: a three-floor fall into the pool
+    lands at full health, and the wade-out runs at vx 3.6 with no water state
+    in the sim at all). Left open for a stage, not built here: turning water
+    swimmable fights the pinned pool law and the brain's measured route, and
+    the pool is one tile deep — the harm is real for a player who knows the
+    original but small on this shelf's courts.
+  Ruled out by play, not filed: the drink pose playing over the run (the
+  shelf's 1989 law in both PoP titles — round 1's exclusion, re-confirmed:
+  clip=drink while state=run with a flask walked over); the prince's blade
+  absent at idle (the original's poses carry the blade only in the strike /
+  block / wind-up grammar — anim.js's own law, not a gap); sunrise ending the
+  run terminal and R restarting the whole court chain (the original's rule,
+  sim.js's own comment); the doorway both ways (popexcheck's crossing pins);
+  the chrome PADS button versus the in-flow PAD·STICK chip (chrome, not the
+  game's verbs).

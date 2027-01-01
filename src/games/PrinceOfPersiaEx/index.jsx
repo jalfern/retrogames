@@ -694,7 +694,17 @@ const PrinceOfPersiaExGame = () => {
 
     return (
         <div className="fixed inset-0 bg-black flex items-center justify-center p-4" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
-            <div ref={containerRef} className="relative w-full max-w-[960px] aspect-[16/9] border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black">
+            {/* the board answers the shell's height, not only its width (#13211 scout r2):
+                the width-driven 16:9 box under a hard max-w cap ran small in every wide
+                window (960x540 at 1280x720 — three quarters of the frame, black dead space
+                either side; half the width at 1920x1080) and overflowed the shell in
+                landscape phone (812x457 inside a 390px viewport, 31px clipped top and
+                bottom, the hourglass HUD row — the hour, the game's whole tension — almost
+                wholly above the viewport edge). The house --shell-h cap (the TidyBot /
+                PickRush #12007 family) ties the width to the shell height: landscape scales
+                the board to the shell, wide desktops fill it, portrait keeps its width (the
+                cap never binds there). */}
+            <div ref={containerRef} className="relative w-full aspect-[16/9] border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black" style={{ width: 'min(100%, calc((var(--shell-h) - 32px) * 16 / 9))' }}>
                 <canvas ref={canvasRef} className="block w-full h-full outline-none" tabIndex={0} />
                 {paused && <PauseOverlay game={GAMES.find((game) => game.label === 'PRINCE OF PERSIA EX')} onResume={handleResume} />}
                 {/* #1624 WATCH — the proven route is the court's own brain; the

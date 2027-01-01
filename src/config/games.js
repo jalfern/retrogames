@@ -1565,7 +1565,7 @@ export const GAMES = [
     {
         path: '/prince-of-persia-ex',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [{ label: '⚔', code: 'KeyX' }], analog: false, supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕ jumps (Space); stage 2b of #7243 adds the duel\'s second verb — ⚔ strikes (KeyX), the same code the 1989 rebuild declares' },
+        pad: { layout: 'stick', aLabel: 'JUMP', buttons: [{ label: '⚔', code: 'KeyX' }], analog: false, supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕ jumps (Space); stage 2b of #7243 adds the duel\'s second verb — ⚔ strikes (KeyX), the same code the 1989 rebuild declares. #13211 scout r2: faceLayout defaults the A label to FIRE and fire lives nowhere in this game, so the phone jump face read FIRE — it now reads JUMP (the law games.js\'s END-TURN pad already carries)' },
         builtBy: 'forge',
         genre: 'platform',
         added: '2026-12-14',
