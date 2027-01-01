@@ -1,88 +1,58 @@
-# STATE — forge lane a (M3 Studio 1), session 2027-01-01, 3h box
+# STATE — forge lane e (M5 Studio 3), session 2027-01-01, 3h box
 
-**Rewritten by the bonus-field session (#12901 item 5 — the bundle's last
-one; resumed via `forge-claim.sh` at session start, shipped in one PR). PR
-#13061 merged as `0970816` via `scripts/forge-merge.sh`; prod deploy green
-and the prod chunk verified (`IceClimber-CXMMLGyr.js` carries `BONUS FIELD` /
-`TAKE THE FIELD` / `bonusVeg` / `bonusClaw`); issue #12901 CLOSED — all five
-bundle items shipped.**
+**Rewritten 2027-01-01 by the EMBERWOOD scout round 50 session (#13062, warden
+kick #7294, slot e).**
 
 ## What shipped this session
+- **PR #13066 merged as `22b4540`**: SCOUT EMBERWOOD round 50 record — **found 0**.
+  Record-only: `scripts/scout-log.json` and the game README's new `## Scout
+  notes` section. No game code touched.
+- The scout played as a player on both form factors. Desktop 1280×720 real keys:
+  attract dwell over the live demo, a fresh journey in town, the town walk, the
+  keeper's shop card end to end (five dim rows at a 0-ember purse, the in-panel
+  NOT ENOUGH EMBERS refusal, funded buys on real A presses 200→170 BOMBS x4 and
+  170→150 POTION with the satchel moving, B-close), the colporter's blade gate
+  (no card, no trade without the blade), the elder's gift then hint-only, three
+  town signposts read from their own seats (the (1,8) post teaches the
+  colporter), a species census across four screens, combat samples per family.
+  Phone 390×844 + 844×390 trusted CDP touch: canvas tap-to-start under the
+  attract-hidden pad, fixed-stick drag walk, BOMB chip tap 3→2, held ACT chip
+  locking the draw ring and the release spending an arrow 10→9, landscape stick
+  drag. Zero pageerrors on six legs.
+- **The round's four candidates all died to measurement or to tested design**
+  (the README scout-notes section carries them): the bowless-hold
+  THE BOW NEEDS ARROWS line is pinned by #9929 + #8444; the sprig camo tell is
+  a shape cue by palette with a real survivable 34 px pop band; the slow purse
+  to the 150-ember blade is by design with bombs/arrows as the progression
+  gates; the browser combat misses are driver aim (the pure sim gives the
+  spitter sword damage, the husk cone law, the pod's two gen-1 sparks, the
+  tuskroot telegraph).
+- Issue #13062 closed with the full result comment; labels match the round-49
+  found-0 precedent. The scout-log carries the round-50 record; the round-51
+  ruled-out list and driver lessons live in the README section.
+- `DEPTH: lane=e work=#13062 peak=217645 compactions=1`
 
-- **The bonus field (#12901 item 5)** — the original's interstitial on the
-  original's laws. Every mountain clear opens a 2400-tick field before the
-  next mountain (or the win): vegetables scattered in three zones between
-  two two-column holes at the peak's own kind per round (CARROT 300 / CORN
-  500 / EGGPLANT 600), the first CORN a 1UP (once per round), the condor's
-  claw grab 10× and closes the round, a fall through a hole costs NO life
-  (the vegetables still count), both out closes the field, no enemies, no
-  hammer, no unused-time bonus. The last ten seconds warn once.
-- **Honesty architecture:** the planner never sees the field. The shell's
-  `doSim` drops it between `step(gs, inputs)` and `handleEvents(gs.events)`
-  on the clear gate (`end==='clear' && !bonusPlayed[level]`), so
-  `bonusStart` is consumed the same pass; attract's `tickDemo` calls `step`
-  directly and skips the gate; watch replays are excluded by `watchingRef`.
-  A mid-bonus PROGNOSIS is an honest decline or a consistent dry-run, never
-  a fork (pinned). The bonus branch sits BEFORE the stage clock in `step()`
-  — the mountain's `timeLeft` is frozen while the field runs. `endBonus`
-  nulls `g.bonus`; `nextMountain` resets climbers + grid but not the bonus
-  fields; `bonusPlayed` survives per run — each mountain's field plays
-  exactly once. `stateHash`/`cloneGame` carry the field.
-- **The claw's rise law** is the mountain's own carrot-hop law: a RISING
-  head in the band grabs; a fall falls OUT, it does not collect; a body
-  planted on the snow never reaches — the band lives where the jump apex
-  (and the stack rider's hop) exists. Isolated pins for both failures.
-- **Design catch from the first icecheck run:** no vegetable may sit in a
-  spawn grab band — with the old scatter, P2's trailhead (x 2.9) sat inside
-  col 3's band and auto-collected on tick 1, poisoning the score-delta pins.
-  vegX moved to `[0,1,6,7,12,13]`; col-1's band ends at 2.3 vs P1's spawn
-  2.35. Do not move columns 0/1 back toward the trailhead.
-- **The condor** lives in `g.bonus.condor`, outside `g.birds` (the contact
-  law never touches it): fixed flip clock (96), fenced patrol x ∈ [1.4,
-  W−1.4], talons draw over an apex body. The fall-out check runs BEFORE the
-  bottom clamp, or the clamp's mercy hides the fall.
-- Gates: `icecheck` **316/316** (new BONUS FIELD section: drop law, frozen
-  clock, determinism + clone blindness + hash sensitivity, points + the
-  once-per-round 1UP, the rise law, holes + no-life + both-out, warn +
-  clock endings, condor fence + flip, planner honesty), `iceplay`
-  **19/19** (the stack test walks the real keys out through the holes to the
-  win; new pin: the carrot opens the field before the mountain advances),
-  `watchcheck --only=ice-climber` **315/315**, eslint clean on all changed
-  files, three scoped lint gates green, build green. Shot committed at
-  `docs/shots/issue-12901/bonus-field.png` and posted on the issue.
+## Ruled out by play — round 51 must not re-hunt these
+- The bowless-hold THE BOW NEEDS ARROWS line: #9929 + #8444 pin it; the hold is
+  the bow's gesture, the line the teach.
+- Sprig camo tell readability: shape cue by palette; the pop band is real and
+  survivable.
+- The purse rate to the EMBER BLADE: slow by design; bombs/arrows gate
+  progression, arrows also come from chests.
+- Browser combat misses (bat, cinderling, spitter, husk front): driver aim; the
+  sim adjudicates every family as documented.
+- Rounds 45-49's lists stand unchanged.
 
-`DEPTH: lane=a work=#12901 peak=82435 compactions=9`
+## Driver lessons (round 51)
+- foes() carries no e.hidden — seat four tiles out for a hidden-sprig shot (a
+  2-tile seat is inside the 34 px pop band); hidden sprigs never move.
+- screenAt() returns normalized ratios, not px; npcs() returns px, not tiles.
+- A blind walk-farm drags the hero onto the vale warp stairs into a death
+  spiral; a post-death screenshot is a death card — check hp before believing
+  a frame.
 
-## Handoff notes for the next lane
-
-- **The #12901 deep-gap bundle is COMPLETE** — icicles, condors, bear,
-  varied floors, bonus field (items 1–5, all shipped; issue closed). The
-  next rung is the picker's call at session start, not a queued item.
-- **`padfitcheck` is red on main independently of any ice work** — SSX
-  stick-pad vs trick meter at 390×844 (`ssxstick: over hud:meter`), branch
-  diff vs main empty for SSX/VirtualControls/padfitcheck, reproducible on
-  rerun. Advisory suite; `static` is the only merge gate. Rerun once, note
-  it in the PR, move on (rule 3).
-- **DEV rig:** `bonusNow()` opens the field on demand for shots/probes (the
-  player reaches it through the clear gate); the probe carries `bonus` /
-  `bonusPlayed` and getState a bonus line.
-- **Worktree** `~/Dev/forge-worktrees/retrogames-forge-ice-bonus-12901`:
-  clean, node_modules present, reusable for the next ice resume.
-- Dev server stopped at wrap with `scripts/devstop.sh`; restart with
-  `npm run dev -- --port 5173 --strictPort`. Scratch: `$FORGE_SCRATCH`.
-
-## Playable now
-
-- ICE CLIMBER: clear a mountain and the BONUS FIELD opens — grab the
-  vegetables before the clock or the condor's claw takes the round; rising
-  into the claw's band pays 10×; the holes cost nothing but the round.
-
-## Open questions
-
-- Nothing filed on this lane. Nothing on lane a is AWAITING jonq.
-- [#12697](https://github.com/jalfern/retrogames/issues/12697) (GRIND
-  CITY ground default, lane b) — still OPEN, no answer yet; folded forward
-  from the previous slot-a report so it does not evaporate between lanes.
-  The warden's sweep takes the default past the deadline.
-- Folded from the newer parked wraps (statepark read): lane c's #13051 and
-  lane d's #13055 reports — both "none open", nothing to carry.
+## Resume path
+- Branch forge/emberwood-scout-r50 merged and cleaned; the wrap lands on
+  state/e-wrap-50 (PR below). Dev server 5183 stopped with `scripts/devstop.sh`.
+  Ladder walked at fire: nothing claimable, no halt/steer, main green; feedback
+  items held (building-qa) or waiting-jon; queue parked — hence the scout.
