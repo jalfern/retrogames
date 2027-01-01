@@ -809,6 +809,30 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### QA gpu3090 (#12989 residual 1, 2026-12-31) — BUILT: bar-only meter cluster
+### below 700 px portrait. Round 40's residual 1: at 667 px tall (iPhone SE/8
+### era) the FULL pad arm's 384 px band inverts the free window between the GO!
+### banner (bottom 323) and the pad top (283) — the two-floor anchor keeps the
+### centre cards clear but the 69 px full cluster sinks into the band. The fix
+### is the shape round 40 wanted: a `tinyPortrait` gate (`(orientation:
+### portrait) and (max-height: 700px)`, same listener pattern as `tallPhone`)
+### retires the caption + OVER!! rows and keeps the bar, with the full-meter
+### blink riding its own flash layer (`meterBar` key, the same 160 ms cadence
+### as the old OVER!! writer; the callback refs null on unmount, so exactly one
+### blink writer is alive at a time). Proof — touch-only rect probes (no
+### keydown, so the pad's hide-on-key feel law never fires; coarse-pointer
+### override pre-boot so the headless shell reads as a phone): 375×667 → 1 row,
+### 12 px, no caption/OVER!!, flash layer present, bottom 339 clears the
+### topmost interactive chip (`sh`, top 439) by 100 px, sitting in the band's
+### dead top margin; 390×844 control leg → 3 rows [25,12,24] with caption +
+### OVER!! intact; a regression leg forcing the gate OFF at 375×667 remounts
+### the full cluster (the conditional branches both ways). Live blink: the
+### flash layer reads `0` before the #9880 `meterFull` lever, then alternates
+### `1`↔`0.3`. ssxcheck 689/689 (+4 pins: the gate, the conditional cluster,
+### the blink on the flash layer, the P2 plate untouched), eslint 0, build
+### green. HUD placement only — sim, trick economy and pad laws untouched.
+### Residual 2 (landscape WATCH stacking) still rides.
+
 ### Scout #12969 round 40 (forge slot c, 2027-01-01) — played as a player:
 ### desktop 1280×720 at FULL quality (the attract with the lit mode chips;
 ### the select; a WHOLE freeride ride — INDY AIR +187 banked, a valley-wall
@@ -843,7 +867,9 @@ both spines are mountains by every rule the audit imposes.
   WATCH mode, where the compact cluster stacks over the right column's
   WATCH pill, mode chip and clock while normal landscape play measures clean.
   Both live as filed bug notes and in the scout-log note.~~
-  #12969: BUILT this session.
+  #12969: BUILT this session. #12989 residual 1: BUILT by QA gpu3090
+  (2026-12-31, the entry above) — bar-only readout below 700 px portrait;
+  residual 2 (landscape WATCH) still rides.
 
 ### Scout #12685 round 39 (forge slot d, 2026-12-30) — played as a player:
 ### desktop 1280×720 at FULL quality (the attract reel riding itself — tick
