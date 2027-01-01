@@ -9,18 +9,21 @@ import { ORBIT_Y } from './sim.js'
 
 export function makeStars(seed) {
     // screen-band stars (drawStars plots at raw screen coords, not world):
-    // y in the visible sky band above the terrain ridge — the 1979 cabinet
-    // wore a star field across the black void, not a dusting of 2px flecks
-    // floating mostly off-screen. Seeded (rng.js) so the attract replay haunts
-    // the same sky.
+    // y in the visible sky band above the terrain ridge — quiet dim flecks per
+    // the look page's declared void (#7902). Seeded (rng.js) so the attract
+    // replay haunts the same sky.
     const rnd = mulberry32((seed ^ 0x5EED) >>> 0)
     const stars = []
-    // thicker seeded field (was 96) — the 1979 cabinet ran a star field across
-    // the black void; half-zoom must not read as emptiness. Distribution stays
-    // same-sign so the seeded attract haunts the same sky.
-    for (let i = 0; i < 156; i++) {
-        const b = 0.35 + rnd() * 0.65
-        stars.push({ x: rnd() * WORLD_W, y: 10 + rnd() * 330, b, tw: rnd() * 6.28, glint: b > 0.8 })
+    // a sparse dusting, not a field (#13129): the look page (#7902) declares
+    // "one quiet horizon and one falling speck — the emptiness is the point",
+    // so the sky carries dim single-point flecks and nothing else. The old
+    // 156-star field with cross glints read as generic space dressing — the
+    // same sparkle the night-sky titles wear — inside a frame whose every
+    // other mark is one beam stroke. Distribution stays same-sign and seeded
+    // so the attract still haunts the same sky.
+    for (let i = 0; i < 64; i++) {
+        const b = 0.22 + rnd() * 0.5
+        stars.push({ x: rnd() * WORLD_W, y: 10 + rnd() * 330, b, tw: rnd() * 6.28 })
     }
     return stars
 }
@@ -44,16 +47,13 @@ export function drawStars(ctx, stars, camX, tick) {
         const x = ((st.x - camX * 0.12) % WORLD_W + WORLD_W) % WORLD_W
         if (x < -8 || x > 520) continue
         const b = st.b * (0.72 + 0.28 * Math.sin(tick / 22 + st.tw))
-        const size = st.b > 0.8 ? 2.2 : st.b > 0.55 ? 1.5 : 1
-        ctx.fillStyle = `rgba(233,240,255,${b.toFixed(2)})`
+        // quiet flecks only (#13129): one or one-and-a-half screen px, no
+        // cross glint — the glint arms were the frame's only sparkle language
+        // and the look page's void is the point. The twinkle stays: the sky
+        // breathes, it does not glitter.
+        const size = st.b > 0.55 ? 1.5 : 1
+        ctx.fillStyle = `rgba(233,240,255,${(b * 0.8).toFixed(2)})`
         ctx.fillRect(x, st.y, size, size)
-        // the brightest stars get a small cross glint — period vector tubes ran
-        // a light aura on every lit glyph
-        if (st.glint) {
-            ctx.fillStyle = `rgba(233,240,255,${(b * 0.55).toFixed(2)})`
-            ctx.fillRect(x - 3, st.y + size / 2 - 0.5, size + 6, 1)
-            ctx.fillRect(x + size / 2 - 0.5, st.y - 3, 1, size + 6)
-        }
     }
 }
 
