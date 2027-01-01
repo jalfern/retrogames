@@ -172,19 +172,26 @@ export const CFG = {
                              //   the gate's own blink language (#2880's
                              //   recharging tell) made law: nothing is ever
                              //   born on screen (#2917's telegraph law)
-    battRearm: 320,          // fixed cadence between a barrel's rounds (+ per-
-                             //   barrel seed jitter), ramped at sortieK
-    battJit: 40,             // the per-barrel jitter window — (seed ^ i·K) % this
-    battCoreHp: 12,          // the bastion's core rides deeper than the gate's
+    battRearm: 440,          // base cadence between a barrel's rounds, ramped
+                             //   at sortieK — and PER-SHOT jittered off the
+                             //   tick clock: a fixed volley schedule resonates
+                             //   with the patrol zigzag and lands on rhythm
+                             //   (the sweep named it — #2917's law: the threat
+                             //   bends toward the brain). The gate's rnd window
+                             //   is the family's proven anti-resonance; this is
+                             //   the same law on seed/tick arithmetic, zero gs.r.
+    battJit: 40,             // the per-shot jitter window — (seed ^ tick·K) % this
+    battCoreHp: 10,          // the bastion's core rides deeper than the gate's
                              //   8 — the family's second member is the longer
                              //   fight, and the phases key to its health
-    battPh2: 8,              // phase 2 opens at core ≤ 8 …
-    battPh3: 4,              // … phase 3 at core ≤ 4
-    battPh2Mul: 0.9,         // phase 2: re-arm ×0.9, the glow window +4 ticks
-    battPh3Mul: 0.8,         // phase 3: re-arm ×0.8, glow +8, doors ×0.8 — the
+    battPh2: 7,              // phase 2 opens at core ≤ 7 …
+    battPh3: 3,              // … phase 3 at core ≤ 3
+    battPh2Mul: 0.95,        // phase 2: re-arm ×0.95, the glow window +4 ticks
+    battPh3Mul: 0.9,         // phase 3: re-arm ×0.9, glow +8, doors ×0.9 — the
                              //   wall bleeds faster as the core does (#12994's
                              //   phase law: the second half is not the first
-                             //   half repeated)
+                             //   half repeated) — and gently: the sweep's budget
+                             //   is the gate's own (≈1 boss death per 12 fights)
     eBulletSpeed: 2.2,
     respawnFreeze: 50,
     invuln: 100,
@@ -721,7 +728,18 @@ export const CASCADE = [
 // shutter law, because the autopilot's answer (up-right fire from the patrol
 // band into the opening) is the family's answer — #2917's law: the threat
 // bends toward the brain, the brain never changes.
-const BARS = [{ x: 208, y: 40 }, { x: 264, y: 64 }, { x: 320, y: 88 }]
+// The stagger is chosen off the brain's own bands, not off the eye: a round's
+// |vy| at the patrol band decides the answer (under 1.2 = hop it, over = slip
+// it sideways), so every mount has to land cleanly inside one band across the
+// WHOLE band x 136..158. The sweep then named the second law: ONE hop source —
+// two flat mounts mean the second round crosses while the first hop's fall is
+// still committed (10 of 14 boss deaths rode the mid mount's flat road), while
+// the steep sidestep answer is compatible with itself. So the battery runs TWO
+// steep howitzers high and close (1.52..1.82 — slip them) and ONE long gun far
+// (0.51..0.57 — hop it, the gate's own flat-gun answer), and a far mount
+// physically cannot run steep at the pinned 2.0 speed (it would need vx≈3.8
+// to drop into the band). #2917's law again: the threat bends toward the brain.
+const BARS = [{ x: 200, y: 44 }, { x: 232, y: 24 }, { x: 320, y: 88 }]
 
 // #12994 THE BASTION'S SCRIPTED FINALE — the same choreography law as the
 // gate's (#2885): barrels blow first, the wall comes apart in tiers bottom to
@@ -1552,6 +1570,19 @@ function enterFalls (gs) {
     gs.ev.push({ type: 'enter' })
 }
 
+// #12994: a TRUE per-seed scramble for the opening timers. The naive
+// (seed ^ i·K) form lets the multiplier dominate the high bits, so every seed
+// lands on nearly the same offset — the sweep named it: three seeds died to
+// the SAME fight tick to the SAME flat round. This avalanches (final mix
+// shift-multiply), so the first crossing scatters across seeds the way the
+// gate's rnd cadence scatters the rest. Zero gs.r — #2917 lane.
+function seedJit (seed, i) {
+    let h = (seed + Math.imul(i + 1, 0x9e3779b1)) >>> 0
+    h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0
+    return ((h ^ (h >>> 16)) >>> 0) % 60
+}
+
 function makeBoss (gs, id = bossForLoop(gs.loop)) {
     // #12994 the roster builds the boss: the gate is entry zero (its object is
     // the shipped object — every loop-1 pin byte-identical), the bastion is the
@@ -1585,7 +1616,18 @@ function makeBoss (gs, id = bossForLoop(gs.loop)) {
         cycle: R.cycle, openWin: R.openWin,         // #12994 the family's shutter law
         rndLaws: R.rndLaws,                         //   (the gate's numbers = the shipped ones)
         hangarOn: R.hangar,                         // #12994 the sortie layer is the gate's; the bastion's stays shut
-        guns: R.guns.map((g, i) => ({ x: g.x, y: g.y, t: R.gunT0 + i * R.gunTStep, hp: R.gunHp, dead: false })),
+        guns: R.guns.map((g, i) => ({
+            x: g.x, y: g.y, hp: R.gunHp, dead: false,
+            // #12994: the gate's opening timers are the shipped constants, byte
+            // for byte. The bastion's carry a per-seed offset — a fixed opening
+            // volley resonates with the patrol routine's fixed phase (the sweep
+            // named it: five seeds died to the SAME fight tick, same mount),
+            // and the offset scatters the first crossing the way the gate's rnd
+            // cadence scatters the rest. Zero gs.r — seed arithmetic, #2917.
+            t: R.id === 'bastion'
+                ? R.gunT0 + i * R.gunTStep + seedJit(gs.seed, i)
+                : R.gunT0 + i * R.gunTStep,
+        })),
         doors: R.doors.map((d, i) => ({ x: d.x, y: d.y, t: 150 + i * 120 })),
         // #2917 the hangar: `open` is the grind left on the door, `launchAt`
         // the tick the hull is due to appear in the mouth (0 = nothing armed).
@@ -2361,7 +2403,11 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
                         gs.eb.push({ x: g.x + Math.cos(a) * 12, y: g.y + Math.sin(a) * 12, vx: Math.cos(a) * 2.0, vy: Math.sin(a) * 2.0 })
                         gs.ev.push({ type: 'battery', x: g.x, y: g.y })
                         const mul = bo.phase >= 3 ? CFG.battPh3Mul : bo.phase >= 2 ? CFG.battPh2Mul : 1
-                        g.t = Math.round((CFG.battRearm * mul) / sortieK(gs.lk)) + (((gs.seed ^ ((bi + 1) * 40503)) >>> 21) % CFG.battJit)
+                        // #12994: the jitter is PER-SHOT off the tick clock — a
+                        // fixed volley lands on the patrol zigzag's rhythm (the
+                        // sweep named it); this is the gate's anti-resonance
+                        // law on seed/tick arithmetic, zero gs.r (#2917 lane).
+                        g.t = Math.round((CFG.battRearm * mul) / sortieK(gs.lk)) + (((gs.seed ^ Math.imul(gs.tick + bi * 7919, 2654435761)) >>> 21) % CFG.battJit)
                     }
                 }
             }
@@ -2372,10 +2418,11 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
                     gs.soldiers.push({ x: d.x, y: d.y, hold: false, hp: 1, awake: true, t: 30, walk: 0, walkDir: d.x > 192 ? -1 : 1, dead: false, flash: 0, nade: false, throwT: 0 })
                     gs.ev.push({ type: 'door' })
                     if (bo.rndLaws) d.t = Math.round((300 + Math.floor(rnd(gs) * 150)) / gs.lk)   // #2894 loop n: the doors spit faster
-                    // #12994: the bastion's doors are zero-gs.r — fixed cadence +
-                    // per-door seed jitter at half tempo, and phase 3 compresses
-                    // them by the same multiplier the battery runs at.
-                    else d.t = Math.round((300 * (bo.phase >= 3 ? CFG.battPh3Mul : 1)) / sortieK(gs.lk)) + (((gs.seed ^ ((d.x + 7) * 2654435761)) >>> 19) % 60)
+                    // #12994: the bastion's doors are zero-gs.r too — fixed base
+                    // cadence at half tempo + PER-SHOT tick jitter (the same
+                    // anti-resonance law as the battery), and phase 3 compresses
+                    // them by the battery's own multiplier.
+                    else d.t = Math.round((300 * (bo.phase >= 3 ? CFG.battPh3Mul : 1)) / sortieK(gs.lk)) + (((gs.seed ^ Math.imul(gs.tick + d.x, 2654435761)) >>> 19) % 60)
                 }
             }
             if (bo.hangarOn) {
@@ -2507,7 +2554,7 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
 // --- S2 hazards warp helpers (DEV harness/DebugKit): drop straight into a
 // vertical phase with fully constructed state (no cheat physics). ---
 export function warpFalls (gs) { enterFalls(gs) }
-export function warpBoss (gs) { enterFalls(gs); makeBoss(gs) }
+export function warpBoss (gs, id) { enterFalls(gs); makeBoss(gs, id) }   // #12994: the optional id lets a pin test one family's law in isolation (default: the roster answers the loop)
 
 // --- attract autopilot: the demo drives the seat, and so does the harness's
 // "it can be won" leg. Honest-percept law: reads only what a player on the

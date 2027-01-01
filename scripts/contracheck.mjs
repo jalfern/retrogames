@@ -1595,7 +1595,7 @@ if (MUTANT) {
         },
         {
             name: 'sealed-core',
-            anchor: 'const open = (bo.coreT % CFG.coreCycle) < CFG.coreOpen\n                if (open) {',
+            anchor: 'const open = (bo.coreT % bo.cycle) < bo.openWin   // #12994: the shutter law reads the roster — the gate\'s numbers are the shipped ones\n                if (open) {',
             plant: 'const open = false /* MUTANT(sealed-core): the shutter never rides */\n                if (open) {',
             harm: async (mod) => {
                 let wins = 0
@@ -1928,7 +1928,7 @@ if (MUTANT) {
         // #2885 finale + vine-carrier laws — each named harm must kill a pin.
         {
             name: 'cascade-random',
-            anchor: "                const site = CASCADE[CASCADE.length - 1 - bo.dying / CFG.cascadeStep]\n                boom(gs, site.x, site.y, false, 'tnt')",
+            anchor: "                const site = cast[cast.length - 1 - bo.dying / CFG.cascadeStep]\n                boom(gs, site.x, site.y, false, 'tnt')",
             plant: "                boom(gs, mod_wallX(gs) + 20 + rnd(gs) * 180, 30 + rnd(gs) * 110, false, 'tnt') /* MUTANT(cascade-random): noise around the wall, not the script */\n                function mod_wallX (g) { return 168 }",
             harm: async (mod) => {
                 const run = (seed) => {
