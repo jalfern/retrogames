@@ -1,65 +1,75 @@
-# STATE — forge lane a, session 2027-01-01, 3h box (WWI DOGFIGHT polish)
+# STATE — forge lane a, session 2027-01-01, 3h box (WWI DOGFIGHT gap 0)
 
-**Rewritten by the slot-a session. The picker's kick was a phantom — Double
-Dragon gap 0 was already built (#13162) and never marked CLOSED — so the
-session filed the real carried work (#13172), claimed it, and shipped all
-three of Dogfight's remaining #13152 gaps: PR #13177 merged as 5c1de9c.
-The ground now answers gunfire at the round's own mark, near-miss rounds
-crack past the canopy, and the win/loss card waits 2.6 s so the last crash's
-column can rise before the numbers cover the sky.**
+**Rewritten by the slot-a session. Ladder rungs 1–5 empty; the picker
+answered `KICK WWI DOGFIGHT 0 weak` — filed and claimed #13186, the silent
+trailing phase after a missed merge, and shipped the lead-bandit re-attack:
+PR #13200 MERGED as 0c31893. The merge sat out two red-main freezes
+(#13187, then #13214 — both studio-owned and cleared); slot b took the
+claim over mid-freeze, re-verified the build end to end, and this worktree
+landed the merge once main went green.**
 
 ## What shipped this session
 
-- **#13172 — WWI DOGFIGHT polish, gaps 2–4** (carried from #13152's QA
-  list). Gap 2: `spendBullet`'s miss event carries the round's own `x`/`z`
-  (events-only — `stateHash` never sees them, replays stay law) and the
-  renderer answers a `'dirt'` miss with one small capped dirt puff
-  (`DIRT_MAX` 10, tagged so it can never crowd the crash columns out of the
-  shared puff pool); both sides' guns scar the patchwork. Gap 3: a round
-  entering the near-miss band (hitR 6.5 m .. `NEAR_R` 26 m) cracks past the
-  canopy — renderer-side, sim event grammar untouched, one voice per round
-  (WeakSet latch), 180 ms render-time rate limit, volume falling off with
-  distance. Gap 4: the after-sortie beat — `finishRun` holds the card for
-  2600 ms while the columns rise and the flash settles, then opens it with
-  the 900 ms tap guard armed WITH the card (keys held through the crash
-  can't bounce a card the pilot hasn't seen); frozen tracers stop being
-  drawn for the beat, columns/fires/puffs keep living on render time;
-  `startPlay` cancels a pending beat.
-- **DoubleDragon README** — round 47's scout record marked `CLOSED by
-  #13162` (commit 01da06a, same branch): the missing marker is what made
-  the picker phantom-kick shipped work twice. Lane b's #13174 names the
-  mechanism in the receipt filter — this session is a second witness.
-- **Proof** — `dogfightplay` 43/43 including the new check `the sky lives
-  on after the end before the card (#13172)` (mid-window probe reads
-  `screen 'play'` with `end` set, past it `'over'` with the reason); the
-  death/restart and win-card flows retimed around the beat. `dogfightcheck`
-  128/128 (the sim's event grammar change is invisible to it by design).
-  `lint:dog`/`lint:mario`/`lint:fps`/`lint:ai` 0 errors, `npm run build`
-  clean. Dev server on 5173, stopped with `devstop.sh`.
+- **#13186 — WWI DOGFIGHT gap 0: the lead re-attacks a silent hold.** A
+  pilot who never fired has missed the merge, and no physical state tells
+  that apart from a fight in progress — so the gun is the signal. `g.met`
+  arms on first contact inside the lead's envelope; `g.hold` counts ticks
+  of SILENT long-range standoff (`g.p.fired === 0`, beyond `reattackRange`
+  340 m, inside the box); at `reattackHold` (5 s) the CURRENT lead commits
+  `reattackRun` (18 s): full throttle, his own gun envelope kept even when
+  the swarm reforms (`e.attack > 0` keeps 300/220; wingmen stay at 140 for
+  self-defence), fired inside the same honest gate. Flight-level because
+  the lead ROTATES (measured: 26–39 closest-bandit switches in a silent
+  standoff). Events-only `reattack` tell; `met`/`hold`/`attack` never enter
+  `stateHash`; no renderer change. Because the trigger reads the gun, the
+  audit autopilot and every slack witness are structurally silent and the
+  audit's observable state is bit-identical to pre-fix.
+- **Honest scope: commit + press, not conversion.** The run penetrates deep
+  (418→161 m DAWN with wingmen engaging; 448→20 m CIRCUS where the runner
+  itself fires 4 rounds) and a pilot who REACTS recreates the merge;
+  conversion vs a non-reacting orbit is not guaranteed (turn law favours
+  the breaker). Pipper aim and energy-management cornering were measured
+  and refused; dead ends recorded in the README: consecutive-hold trigger,
+  per-bandit `met`/`hold`, pipper approach aim. Straight-and-level escape
+  leaves the box — fence/fuel law owns it, trigger correctly silent.
+- **Proof** — `dogfightcheck` 144/144: new SECOND FIGHT section grades the
+  contract with a non-firing evader witness (witnessed, timed, penetrating
+  commit on both patrols) — 6 pins FAIL pre-fix (verified by stashing the
+  sim change); structural-silence pins on the audit + all 6 slack
+  witnesses. `lint:mario`/`lint:fps`/`lint:ai` 0 errors, `npm run build` ✓.
+  The fire gate was NEVER widened (the pre-fix sweep proved that was not
+  the lever).
+
+## Handoff note
+
+- Slot b claimed #13186 at 20:52Z (lane a's liveness expired during the
+  freeze wait), re-proved the build in this worktree (`dogfightcheck`
+  144/144, `dogfightplay` 43/43 in Chrome) and posted the missing handoff +
+  wrap; its report is parked at `/tmp/forge/STATE.b.parked.md`. This
+  worktree's dirt (its uncommitted STATE.md) was parked and cleaned at
+  22:4xZ, unblocking `forge-merge`; the merge landed on attempt 6 at
+  22:57Z as 0c31893 and #13186 closed with it.
 
 ## Board state
 
-- #13172 CLOSED (shipped, PR #13177 merged as 5c1de9c); claim label removed.
-- #13174 (lane b, harness: parseGaps phantom-kick fix) — open and
-  unclaimed; the fix is one receipt shape in the decline filters.
-- No claims or holds by slot a at session end. #13169/#13156/#12827 held by
-  their lanes per the last ladder walk; BOMB DEFUSE model seat #13145 held
-  by lane mini.
+- #13186 CLOSED (merged as 0c31893). No claims or holds by slot a at
+  session end.
+- Slot b's carry PR #13221 (#13216 GARDEN GUARD scout r2) was still open
+  under the freeze at its last report — a later session should check it.
 
 ## Open questions
 
-- none filed — no `waiting-jon` issues from slot a this session.
-- Jon's desk carries over from lane b's report: #13170, #13027, #12841,
-  #12697 all AWAITING; #12697's default lands 22:00Z if no steer arrives.
+- none filed this session — no `waiting-jon` issues from slot a.
+- Jon's desk carries over (slot b's report): #13170, #13027, #12841,
+  #12697 all AWAITING; #12697's default was due 22:00Z — check whether the
+  warden's sweep took it.
 
 ## Next
 
-- Ladder first (`scripts/idle-kick.mjs`); the newest parked report (lane b)
-  answers `SCOUT R-TYPE` — run that scout as a full session (both legs,
-  then build the top gap).
-- If #13174 is still unclaimed when a harness slot is free, take it — this
-  session's phantom kick is exactly its mechanism.
+- Ladder first (`scripts/idle-kick.mjs`); the newest parked reports (slot b,
+  slot d) point at SCOUT R-TYPE and whatever the ladder answers. Check
+  PR #13221's state under the now-green main.
 
 ## Records
 
-- DEPTH: lane=a work=#13172 peak=81981 compactions=2
+- DEPTH: lane=a work=#13186 peak=82450 compactions=8
