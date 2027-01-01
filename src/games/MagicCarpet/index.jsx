@@ -138,6 +138,7 @@ const MagicCarpetGame = () => {
     const pillDirtyRef = useRef(true)
     const pillReserveRef = useRef(0)
     const layoutRef = useRef(null)
+    const resizeRef = useRef(null)
     const bedLevelRef = useRef(0.55)
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
 
@@ -147,6 +148,10 @@ const MagicCarpetGame = () => {
         const lite = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('lite')
         const glCanvas = document.createElement('canvas')
         glCanvas.dataset.mcStage = '1'
+        // #13219 scout r2: the stage rescales to any aspect (tall wraps give the
+        // world the whole column), so RotateHint #1147's letterbox premise does
+        // not hold here — the #1353 adaptive mark stands the card down.
+        glCanvas.dataset.adaptive = '1'
         glCanvas.className = 'absolute block'
         glCanvas.style.touchAction = 'none'
         glCanvas.style.width = '100%'
@@ -154,6 +159,7 @@ const MagicCarpetGame = () => {
         wrap.appendChild(glCanvas)
         const canvas = document.createElement('canvas')
         canvas.dataset.mcHud = '1'
+        canvas.dataset.adaptive = '1' // #13219 scout r2: band rescales to any stage width
         canvas.width = W; canvas.height = H
         canvas.className = 'absolute block'
         canvas.style.imageRendering = 'pixelated'
@@ -1547,9 +1553,41 @@ const MagicCarpetGame = () => {
             if (!r.width || !r.height) return
             const dprCap = lite ? 1 : 1.5
             const dpr = Math.min(window.devicePixelRatio || 1, dprCap)
-            const sc = Math.min(r.width / W, r.height / H)
-            const hw = Math.round(W * sc), hh = Math.round(H * sc)
-            const lx = Math.round((r.width - hw) / 2), ty = Math.round((r.height - hh) / 2)
+            // One frame law (scout round 1, #11662): the GL pass shares the HUD
+            // overlay's rect instead of bleeding to the wrap edges, so the
+            // blue-stone band always anchors the bottom of the world (the look
+            // page's law) and no bare 3D strip surrounds the HUD stage.
+            //
+            // Scout round 2 (#13219): on a wrap TALLER than wide the 16:10
+            // letterbox stranded the whole stage — world and HUD alike — in a
+            // ~240px band with two black deserts above and below (the shape
+            // RotateHint #1147 asks around). The stage now takes the whole
+            // column above the pad band and the HUD keeps its ONE rect inside
+            // it: a bottom-anchored band at the stage's own width (uniform
+            // pixel scale), the world filling everything above it. The band's
+            // bottom still IS the stage's bottom; on landscape/desktop wraps
+            // the two rects still coincide exactly, as before.
+            const tall = r.height > r.width * 1.15
+            let sc, hw, hh, lx, ty, gw, gh, glx, gty
+            if (!tall) {
+                sc = Math.min(r.width / W, r.height / H)
+                hw = Math.round(W * sc); hh = Math.round(H * sc)
+                lx = Math.round((r.width - hw) / 2); ty = Math.round((r.height - hh) / 2)
+                gw = hw; gh = hh; glx = lx; gty = ty
+            } else {
+                sc = r.width / W
+                hw = Math.round(r.width); hh = Math.round(H * sc)
+                // reserve the pad band: VirtualControls mounts with play, so its
+                // dpad defines how much column the stage may take (no dpad yet =
+                // the whole column; the play-mount effect re-runs resize()).
+                let sh = r.height
+                const dpad = wrap.parentElement?.querySelector('[data-vc="dpad"]')
+                const db = dpad && dpad.getBoundingClientRect()
+                if (db && db.top - r.top > 80) sh = Math.min(r.height, db.top - r.top - 8)
+                sh = Math.max(hh, sh)
+                gw = hw; gh = Math.round(sh); glx = 0; gty = 0
+                lx = 0; ty = gh - hh // the band hugs the stage's bottom edge
+            }
             // #11682: keep the letterbox so the toast can reserve the WATCH
             // pill's column in canvas space (measured lazily, see the HUD draw).
             layoutRef.current = { sc, lx, ty }
@@ -1558,20 +1596,13 @@ const MagicCarpetGame = () => {
             canvas.style.height = `${hh}px`
             canvas.style.left = `${lx}px`
             canvas.style.top = `${ty}px`
-            // One frame law (scout round 1, #11662): the GL pass shares the HUD
-            // overlay's letterbox rect instead of bleeding to the wrap edges.
-            // The world window and the 320x200 HUD are ONE framed stage at every
-            // viewport, so the blue-stone band always anchors the bottom of the
-            // world (the look page's law) and no bare 3D strip surrounds the HUD
-            // stage — on a portrait phone the old split floated the band mid-world
-            // over full-bleed sea, and wide/desktop wraps left raw strips top and
-            // bottom of it.
-            glCanvas.style.width = `${hw}px`
-            glCanvas.style.height = `${hh}px`
-            glCanvas.style.left = `${lx}px`
-            glCanvas.style.top = `${ty}px`
-            if (renderer) renderer.resize(Math.round(hw * dpr), Math.round(hh * dpr))
+            glCanvas.style.width = `${gw}px`
+            glCanvas.style.height = `${gh}px`
+            glCanvas.style.left = `${glx}px`
+            glCanvas.style.top = `${gty}px`
+            if (renderer) renderer.resize(Math.round(gw * dpr), Math.round(gh * dpr))
         }
+        resizeRef.current = resize
         window.addEventListener('resize', resize)
         resize()
 
@@ -1912,6 +1943,13 @@ const MagicCarpetGame = () => {
     // #11682: the WATCH pill appears and disappears with screen+pause — whenever
     // that happens the toast's reserved column must be re-measured.
     useEffect(() => { pillDirtyRef.current = true }, [screen, paused])
+    // #13219 scout r2: VirtualControls mounts with play — its dpad reserves the
+    // bottom of a tall wrap; re-measure after commit so the HUD band keeps clear
+    // of the pad instead of sitting under it.
+    useEffect(() => {
+        const id = requestAnimationFrame(() => { if (resizeRef.current) resizeRef.current() })
+        return () => cancelAnimationFrame(id)
+    }, [screen, paused])
     const play = screen === 'play'
 
     return (

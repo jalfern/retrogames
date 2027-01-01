@@ -3172,7 +3172,34 @@ const fDesk = await frameAt(1280, 720)
 const fPort = await frameAt(390, 844)
 const sameRect = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 2)
 r.check('one frame law: GL pass and HUD share one rect on desktop 1280x720', sameRect(fDesk.gl, fDesk.hud), JSON.stringify(fDesk))
-r.check('one frame law: GL pass and HUD share one rect on portrait 390x844', sameRect(fPort.gl, fPort.hud), JSON.stringify(fPort))
+// #13219 scout r2: on a wrap taller than wide the 16:10 letterbox stranded the
+// stage in a ~240px band between two black deserts (the shape RotateHint #1147
+// asks around). The stage now takes the whole column and the HUD keeps ONE rect
+// inside it: band bottom == stage bottom, band width == stage width, band
+// aspect 320:200 (uniform pixel scale), world filling everything above.
+const bandInside = (f) => Math.abs(f.gl[0] - f.hud[0]) < 2 && Math.abs(f.gl[2] - f.hud[2]) < 2
+    && Math.abs(f.gl[1] + f.gl[3] - (f.hud[1] + f.hud[3])) < 2 && f.hud[1] > f.gl[1]
+    && Math.abs(f.hud[3] - f.hud[2] * (200 / 320)) < 2 && f.gl[3] > 400
+r.check('one frame law (scout r2): portrait stage fills the column, HUD band anchors its bottom', bandInside(fPort), JSON.stringify(fPort))
+// ...and once the pad mounts (play), the band keeps clear of it: the stage
+// reserves the pad column instead of sitting under the dpad.
+{
+    const page2 = await openGame(browser, { url: `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/magic-carpet`, hook: '__game', start: false })
+    await page2.setViewportSize({ width: 390, height: 844 })
+    await page2.waitForTimeout(300)
+    await page2.evaluate(() => window.__game.reset(7))
+    await page2.waitForTimeout(500)
+    const fPlay = await page2.evaluate(() => {
+        const gl = document.querySelector('[data-mc-stage]').getBoundingClientRect()
+        const hud = document.querySelector('[data-mc-hud]').getBoundingClientRect()
+        const d = document.querySelector('[data-vc="dpad"]')
+        const db = d && d.getBoundingClientRect()
+        return { gl: [gl.x, gl.y, gl.width, gl.height], hud: [hud.x, hud.y, hud.width, hud.height], dpadTop: db ? db.top : -1 }
+    })
+    r.check('one frame law (scout r2): the pad keeps clear of the HUD band in portrait play',
+        fPlay.dpadTop > fPlay.hud[1] + fPlay.hud[3] - 2 && bandInside(fPlay), JSON.stringify(fPlay))
+    await page2.close()
+}
 await page.setViewportSize({ width: 900, height: 760 })
 await page.waitForTimeout(150)
 
