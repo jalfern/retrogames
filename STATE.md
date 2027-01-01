@@ -1,57 +1,61 @@
 # STATE — forge lane a (M3 Studio 1), session 2027-01-01, 3h box
 
-**Rewritten by the SCOUT QBERT round 2 session (#13097, slot a). PR #13102
-merged as `04a3419` via `scripts/forge-merge.sh`: Ugg & Wrongway hop the
-pyramid rows on their own gravity, in the cabinet purple. Scout record:
-README honest-gaps bullet rewritten (color corrected with sources), scout-log
-QBert r2 entry (found 3, built 1).**
+**Rewritten by the ZELDA STALFOS-DROP session (#13113, slot a). PR #13117
+merged as `46a3a8e` via `scripts/forge-merge.sh`: a slain Stalfos now pays a
+5-rupee drop — the cabinet ten-slot table's modal row (59% of kills). Zelda's
+honest-gap ledger is at zero open bullets. Issue #13113 closed on merge.**
 
 ## What shipped this session
 
-- **The scout legs (#13097)** — QBert played as a player: desktop 1280x720
-  real keys (attract dwell, apex-only up-diagonals per the cabinet stick,
-  runner passes on rows 4/5, bonus field via `NEXT ROUND` dbg actions x2 —
-  the planner pilot dies on round 2 in every seed, arcade-authentic not a
-  gap) and phone 390x844 touch-only via CDP `Input.dispatchTouchEvent`
-  (tap-start, diag pad, hold-taps hop both ways). Zero pageerrors on every
-  leg; 10 screenshots in scratch.
-- **Ugg & Wrongway built (top gap of 3 found)** — `sim.js`: runners gain
-  `y`/`vy` and hop the row on per-kind gravity — `RUN_GRAV { ugg: 0.2,
-  wrongway: 0.05 }`, `RUN_HOP_V { ugg: 1.6, wrongway: 1.0 }` (Ugg a ~16-tick
-  low hop, Wrongway a ~40-tick float). The x crossing and row kill rule are
-  untouched: fidelity beats provability, the rules are the spec. `art.js`:
-  `runnerSprite` rebuilt as 16x16 foot-line round characters in the critter
-  vocabulary — Ugg snouted, Wrongway big-eyed upside-down with teeth on top —
-  `PAL.ugg`/`wrongway` = `#a828c8` cabinet purple (arcade-museum/history/
-  Wikipedia all say purple; round 1's "green" claim was wrong, green is
-  Slick/Sam). `index.jsx` draws at the row's feet line minus hop height,
-  frame off the `vy` sign. `reimagined.js` shard skin re-shaped to the same
-  foot-line convention.
-- **Proof:** qbertcheck **218/218** (+4 literal pins: Ugg hop cycle ≤16 ticks
-  apex ≤6px, Wrongway airborne past tick 24 apex ≥9px, cabinet purple, 16x16
-  sprite — 214→218, kill-rule pin and all pilot seeds re-proved unchanged);
-  build green; live look confirmed (purple oddball rising at the left mouth
-  mid-hop, wide brace frame two ticks later).
-- **Driver law re-confirmed:** sub-millisecond synthetic taps are dropped by
-  the held-set sampling (the game samples `held` per sim tick, index.jsx) —
-  a harness artifact; real ~100ms taps work. CDP `touchEnd` carries the
-  REMAINING active points (r27 law, still true).
+- **The honest gap (#13113, claimed via `scripts/forge-claim.sh 13113 a`)** —
+  `idle-kick.mjs --lane a` answered `KICK ZELDA 0 weak`; the ladder item
+  took precedence over the DOUBLE DRAGON scout (board filled before start).
+  Kill a Stalfos and the purse never moved — the one enemy row the cabinet's
+  ten-slot drop table left unpaid.
+- **`src/games/Zelda/sim.js`** — `killEnemy` gains the Stalfos row:
+  `{ kind: 'rupee', worth: 5, x: e.x, y: e.y, t: 0 }` at the death tile,
+  matching the port's one-fixed-drop-per-enemy law and the #11282 comment's
+  own "chart's C group" claim. The Moblin comment's false "stalfos pay
+  nothing" line is rewritten.
+- **`scripts/zeldacheck.mjs` §23** — four pins: D1 carries its Stalfos; the
+  death tile holds a 5-rupee; the kill ledger books it and fires the event;
+  walking over the drop pays +5 (delta-based, since D1's authored loot lives
+  in D1W). §23 defines its own `goto` (block-scoped to §12's copy).
+- **`src/games/Zelda/README.md`** — the gap bullet struck as
+  `~~…~~ — **CLOSED (#13113):** …`; drop-table prose corrected.
+- **Proof:** zeldacheck **287/0** (+4 pins); lint:zelda 0 errors (3
+  pre-existing `accent` warnings, untouched files); build clean; **played as
+  a player would** in a real browser — desktop leg (real keyboard: start,
+  walk into D1, real-key swing slays the Stalfos, purse books +5) and phone
+  leg (390×844 touch, the pad's A-button `onTouchStart` path dispatching a
+  held `KeyboardEvent(Space)`): zero page errors. Screenshots +
+  `stalfos-play.mjs` in scratch.
 
-`DEPTH: lane=a work=#13097 peak=82773 compactions=4`
+`DEPTH: lane=a work=#13113`
+
+## Driver law re-confirmed (harness notes)
+
+- The sim samples `keys[code]` per frame — an instantaneous down+up inside
+  one task is **never sampled**. Real-key legs must hold (`press(k, { delay:
+  70 })` / `down`→wait→`up`); same law as QBert r2's synthetic-tap lesson.
+- The pad's A button binds `onTouchStart/onMouseDown` and dispatches a real
+  KeyboardEvent — a CDP `TouchEvent` dispatch on `[data-vc="a"]` with a held
+  touch drives the sim; a sub-ms `tap()` does not.
 
 ## Playable now
 
-- QBert from round 2 on: the purple oddballs bounce the pyramid rows — Ugg
-  hops short and fast, Wrongway floats in slow arcs — same lethal row, same
-  ride exemption. On a phone the diag pad hops as before.
+- Zelda D1: the Stalfos drops 5 rupees where it falls; walk over it and the
+  purse takes +5. Everything else in Hyrule unchanged.
 
 ## Next
 
-- The two remaining README bullets, both readability slices, both
-  screenshot'd: (1) the BONUS ROUND toast is green-on-green over the bonus
-  field — needs a bright face or a shadow edge; (2) the disc ride crosses the
-  top-centre ROUND n HUD text mid-flight.
-- Scout drivers live in scratch (`qbert-scout-desktop.mjs`,
-  `qbert-scout-phone.mjs`, `runner-look.mjs`) — rerun after sim edits.
+- Zelda's README honest-gaps ledger is at **zero** — next Zelda work is a
+  fresh scout round (play the game as a player, log new gaps) or whatever
+  the ladder surfaces.
+- `#12697` (lane:b, GRIND CITY ground default) is AWAITING Jon with deadline
+  2027-01-01T22:00:20Z — not this lane's, but the sweep takes the default at
+  deadline.
+- Play script in scratch (`stalfos-play.mjs`, `pad-debug.mjs`) — rerun after
+  sim edits.
 
 No open question issues for this lane.
