@@ -88,7 +88,7 @@ export const chipDocked = (barH, viewH) => barH + CHIP_DOCK_TOP_PX > viewH * CHI
 // leaves ~72px) the #7019 top dock stands: never worse than today, and the
 // portrait stack never reaches this law (chipDocked is false there).
 export const CHIP_TOP_BAND_MIN_PX = 48 // the docked chip's box is 12..34px (0.75rem + 22px); a canvas starting above this line is playfield under it
-export const CHIP_SIDE_MIN_PX = 128 // widest compact label 105px + a thumb-safe margin
+export const CHIP_SIDE_MIN_PX = 120 // widest compact label 105px + a thumb margin; the 844x390 letterbox measures 122px and clears it (#13015)
 export const CHIP_SIDE_TOP_MIN_PX = 88 // ARCADE (12..41) + FeedbackButton (44..73) + margin — the corner pills own the top of the side band
 export const CHIP_SIDE_CHIP_H = 30 // the chip (~22px) + breathing room: the free band must clear it
 
@@ -98,8 +98,29 @@ export const CHIP_SIDE_CHIP_H = 30 // the chip (~22px) + breathing room: the fre
 // unmeasured); `barTop` the pad bar's measured top edge; sal/sar the
 // safe-area insets on each side (0 off-notch). Unmeasured inputs keep the
 // #7019 dock — the law never makes a home out of nothing.
-export function chipHome(barH, viewH, viewW, canvas, barTop, sal = 0, sar = 0) {
-    if (!chipDocked(barH, viewH)) return 'bar'
+export function chipHome(barH, viewH, viewW, canvas, barTop, sal = 0, sar = 0, leftFull = false) {
+    if (!chipDocked(barH, viewH)) {
+        // #13015 — the above-bar anchor (#4323) is chrome only while the
+        // canvas ENDS above it. The #10073 side-band release makes the
+        // landscape canvas height-bound (it fills the viewport under the bar),
+        // so an undocked chip's bar home floats over the playfield — ARENA
+        // ARCHERY's PAD·STICK pill sat on the stone row at 844x390 while the
+        // letterboxes stayed empty. The same chrome logic as the docked case
+        // below: a chip whose bar home lands on a height-bound canvas rides
+        // the side letterbox in its compact form. `leftFull` marks a bar whose
+        // left cluster is a full-height stick well — that drag zone owns the
+        // left band, and a chip parked in it steals aim drags — so the chip
+        // takes the right band instead. Where no chrome home clears, the #4323
+        // anchor stands: never worse than today.
+        if (!canvas || !(canvas.h > 0) || !(barTop > 0)) return 'bar'
+        if (canvas.y + canvas.h < viewH - 2 || canvas.y >= CHIP_TOP_BAND_MIN_PX) return 'bar'
+        if (barTop - CHIP_SIDE_TOP_MIN_PX < CHIP_SIDE_CHIP_H) return 'bar' // no free side band: the anchor stands
+        const side = (viewW - canvas.w) / 2
+        const left = side - sal
+        const right = side - sar
+        const useLeft = !leftFull && left >= right
+        return (useLeft ? left : right) >= CHIP_SIDE_MIN_PX ? (useLeft ? 'left' : 'right') : 'bar'
+    }
     if (!canvas || !(canvas.h > 0) || !(barTop > 0)) return 'top'
     if (canvas.y >= CHIP_TOP_BAND_MIN_PX) return 'top' // width-bound canvas: the top band IS chrome
     if (barTop - CHIP_SIDE_TOP_MIN_PX < CHIP_SIDE_CHIP_H) return 'top' // no free side band: the #7019 dock stands

@@ -374,6 +374,20 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
     ok(chipHome(199, 426, 640, null, 0) === 'top', 'nothing measured yet: the law keeps the #7019 dock — it never makes a home out of nothing (#8880)')
     ok(chipHome(199, 390, 844, { x: 144, y: 0, w: 557, h: 390 }, 100) === 'top', 'no free side band (bar crowds the pills): the #7019 dock stands (#8880)')
     ok(CHIP_SIDE_MIN_PX > 105, 'the side letterbox must clear the widest compact label (FULL PAD ▸ measures 105px) by a thumb margin (#8880)')
+    // #13015 — the side-letterbox law extends to the UNDOCKED chip. #8880 only
+    // guarded the docked one: ARENA ARCHERY at 844x390 (the #10073 side-band
+    // release makes the canvas height-bound: {x:122,y:0,w:600,h:390}) kept the
+    // #4323 above-bar anchor and the PAD·STICK pill floated over the stone row
+    // while the letterboxes stayed empty. Same chrome logic: a chip whose bar
+    // home lands on a height-bound canvas rides the side letterbox compact.
+    // `leftFull` — the stickWell well floor or the float stick's left-half zone
+    // is a full-height drag band — hands the chip the RIGHT band instead.
+    ok(chipHome(140, 390, 844, { x: 122, y: 0, w: 600, h: 390 }, 292) === 'left', 'archery 844x390 undocked: the height-bound canvas side-docks the chip in the left letterbox, off the stone row (#13015)')
+    ok(chipHome(140, 390, 844, { x: 122, y: 0, w: 600, h: 390 }, 292, 0, 0, true) === 'right', 'a full-height stick well owns the left drag band: the chip takes the right letterbox (#13015)')
+    ok(chipHome(140, 390, 844, { x: 102, y: 0, w: 640, h: 390 }, 292) === 'bar', 'narrow side bars (102px): no chrome home — the #4323 above-bar anchor stands, never worse (#13015)')
+    ok(chipHome(140, 390, 844, { x: 122, y: 0, w: 600, h: 360 }, 292) === 'bar', 'width-bound canvas (ends above the bar): the bar home IS chrome — the side law never reaches it (#13015)')
+    ok(chipHome(140, 390, 844, { x: 122, y: 0, w: 600, h: 390 }, 100) === 'bar', 'no free side band (the bar crowds the corner pills): the above-bar anchor stands (#13015)')
+    ok(vc.includes('stickWell || floatMode'), 'the well floor and the float stick zone are declared as full-height left drag bands (#13015)')
     ok(CHIP_TOP_BAND_MIN_PX >= 34 && CHIP_SIDE_TOP_MIN_PX > 73 && CHIP_SIDE_CHIP_H >= 22, 'the chrome thresholds are sane: past the chip box, past the corner-pill stack, a real chip height (#8880)')
     ok(/data-vc="typecycle"[\s\S]{0,1600}?chipSide \? `\$\{PAD_TYPE_LABELS/.test(vc), 'the side-docked chip wears the compact label — the full PAD · form (154px) cannot fit a 144px letterbox (#8880)')
     ok(/data-vc="typecycle"[\s\S]{0,1600}?translate: 'none'/.test(vc), "the side home clears Tailwind v4's native-translate centering explicitly — transform:none alone leaves the chip half off-screen (#8880)")
