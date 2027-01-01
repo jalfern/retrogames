@@ -452,7 +452,8 @@ console.log('paddle art')
 // #6992: gold is the most common collision surface in the mid game and was the
 // only one with zero feedback — silent bounce, plus a silent dry>=60 re-aim.
 // Render-only audit of the goldHit arm in handleEvents: the clank must exist,
-// and the sparks must carry the brick's own gold (#ffe27a, the drawBrick color)
+// and the sparks must carry the brick's own gold (#f8dd8c, the #12905 specular
+// tone of the #f0b400 drawBrick plate)
 // so the cue reads as gold, not as silver's hiss or the paddle's blip.
 console.log('gold wall feedback')
 {
@@ -460,7 +461,7 @@ console.log('gold wall feedback')
     const arm = src.match(/e\.type === 'goldHit'[^\n]*/)?.[0] ?? ''
     ok(arm !== '', 'the renderer answers gold contacts — handleEvents has a goldHit arm')
     ok(/playTone/.test(arm), 'the goldHit arm clanks (a tone, distinct from silver\'s noise)', arm.slice(0, 90))
-    ok(/burst\(/.test(arm) && /#ffe27a/.test(arm), 'the goldHit arm sparks in the brick\'s own gold', arm.slice(0, 90))
+    ok(/burst\(/.test(arm) && /#f8dd8c/.test(arm), 'the goldHit arm sparks in the brick\'s own gold', arm.slice(0, 90))
 }
 
 // ------------------------------------------- silent player-facing moment ----
