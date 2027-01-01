@@ -756,8 +756,12 @@ const BlobBattleGame = () => {
             const col = p.youWin ? PALETTE.good : PALETTE.bad
             text(ctx, p.title, cx - textWidth(p.title, 4) / 2, py0 + 14, col, 4)
             const rr = `ROUNDS ${p.rounds[0]}-${p.rounds[1]}`
-            text(ctx, rr, cx - textWidth(rr, 1) / 2, py0 + 40, PALETTE.dim, 1)
-            text(ctx, 'ENTER / R REMATCH', cx - textWidth('ENTER / R REMATCH', 1) / 2, py0 + 164, PALETTE.dim, 1)
+            // #13128 — portrait reads the two dim lines at scale 2: the tall
+            // cabinet keeps the same hierarchy (dim stays dim, ink stays ink),
+            // just legible on the 240-wide canvas. Landscape is byte-identical.
+            // REMATCH climbs 4px so the taller line clears TAP / ANY KEY.
+            text(ctx, rr, cx - textWidth(rr, P ? 2 : 1) / 2, py0 + 40, PALETTE.dim, P ? 2 : 1)
+            text(ctx, 'ENTER / R REMATCH', cx - textWidth('ENTER / R REMATCH', P ? 2 : 1) / 2, py0 + (P ? 160 : 164), PALETTE.dim, P ? 2 : 1)
             if (Math.floor(performance.now() / 420) % 2 === 0) text(ctx, 'TAP / ANY KEY', cx - textWidth('TAP / ANY KEY', 2) / 2, py0 + 174, PALETTE.ink, 2)
         }
 

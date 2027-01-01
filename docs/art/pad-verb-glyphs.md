@@ -52,13 +52,25 @@ contradiction, so the map is keyed to the live word:
 
 The tap mark serves the action family (ACT, DO, USE, ITEM, AGAIN, and POST
 — #12766, the colony's commit tap: the face that posts the selected job); the
-check serves the promise (✓, CONFIRM); the loop arrow serves both spellings
-of turning (ROT, ROTATE); the projectile serves both spellings of throwing
+check serves the promise (✓, CONFIRM); the loop arrow serves the turning
+family (ROT, ROTATE, TURN R — and CCW, #13128: the loop is already drawn
+counter-clockwise and CCW is the name of that motion, so word and shape
+agree on direction); the projectile serves both spellings of throwing
 (THROW, TOSS); the speed chevrons serve the accelerate family (BOOST,
 FAST, SPEED); the rising arc serves the leap family (JUMP, HOP — #11684:
 a hop leaves the ground like a jump, the word carries the scale). Synonyms
 sharing a silhouette is one shape for one meaning — the no-shared-silhouette
 rule is about two DIFFERENT meanings.
+
+## The C chip (#13128)
+
+The pad bar's thirdAction chip is a face like any other: its live label
+routes through the same AGlyph, so the shelf's mapped chips (THROW, PUNCH,
+BOMB — and CCW via the loop arrow) carry their glyphs and the rest stay
+word-only. The law reaches the bar, not just the actzone. The phosphor chip
+(PONG) keeps its contrast contract: held, the amber ground carries a black
+glyph with its black word; at rest, white on black glass like every other
+face.
 
 ## The shelf (#11444 batch)
 
