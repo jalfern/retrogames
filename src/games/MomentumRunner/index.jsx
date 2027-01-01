@@ -1298,13 +1298,22 @@ const MomentumGame = () => {
                 if (px < -30 || px > view.w + 30) continue
                 const fired = tick - (gs.spent.get(sp) || -99)
                 const flash = fired >= 0 && fired < 18
-                ctx.fillStyle = P.panel0; ctx.fillRect(px - 11, py - 5, 22, 5)
+                // anticipatory squash (#12941 look pass): a grounded hero closing
+                // on the pad inside 70px makes the coil take a breath — plate
+                // sinks and spreads, chevron flattens by the same amount — the
+                // squash-and-stretch the original's launchers give before they
+                // fire. Renderer-side only; the sim still launches on contact.
+                const arm = !flash && p.mode === 'track' && p.x > sp[0] - 70 && p.x < sp[0] + 6
+                    ? Math.min(1, (70 - Math.abs(p.x - sp[0])) / 70) : 0
+                const sq = arm * 2.5
+                ctx.fillStyle = P.panel0
+                ctx.fillRect(px - 11 - sq * 0.6, py - 5 + sq * 0.5, 22 + sq * 1.2, 5 - sq * 0.5)
                 ctx.strokeStyle = flash ? '#ffffff' : P.accent; ctx.lineWidth = 1.5
-                ctx.strokeRect(px - 11, py - 5, 22, 5)
-                const lift = flash ? -6 : 0
+                ctx.strokeRect(px - 11 - sq * 0.6, py - 5 + sq * 0.5, 22 + sq * 1.2, 5 - sq * 0.5)
+                const lift = (flash ? -6 : 0) + sq
                 ctx.strokeStyle = flash ? '#ffffff' : P.accent; ctx.lineWidth = 2
-                ctx.beginPath(); ctx.moveTo(px - 7, py - 8 + lift); ctx.lineTo(px, py - 14 + lift); ctx.lineTo(px + 7, py - 8 + lift); ctx.stroke()
-                ctx.beginPath(); ctx.moveTo(px - 5, py - 12 + lift); ctx.lineTo(px, py - 17 + lift); ctx.lineTo(px + 5, py - 12 + lift); ctx.stroke()
+                ctx.beginPath(); ctx.moveTo(px - 7, py - 8 + lift); ctx.lineTo(px, py - 14 + lift + sq * 0.4); ctx.lineTo(px + 7, py - 8 + lift); ctx.stroke()
+                ctx.beginPath(); ctx.moveTo(px - 5, py - 12 + lift); ctx.lineTo(px, py - 17 + lift + sq * 0.4); ctx.lineTo(px + 5, py - 12 + lift); ctx.stroke()
             }
 
             // ---- spring-high route telegraph (#934): dashed chevrons arcing from
