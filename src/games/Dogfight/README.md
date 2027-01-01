@@ -173,13 +173,27 @@ untouched: a tell, never a rule.
   older over-leading solve (the patrols' winnable-by-human balance is tuned
   around it; see the open gap below for the measurements).
 
-- **OPEN (#13106 scout b 2027-01-01): the patrol box is a void — fly out
+- **CLOSED (#13134 lane a 2027-01-01): the patrol box was a void — fly out
   of it and nothing answers.** Player-measured: 12 km off the patrol box in
   under a minute of full throttle, with the HUD silent, the bandits still
   home and the mission simply timing out at the fuel mark — no turn-back
   cue, no distance tell, no fade. The fence bends the autopilot at 0.82 r;
-  a human gets no courtesy. A boundary cue (a compass needle home, a
-  fading sky, a toast at the edge) is a slice of its own.
+  a human gets no courtesy. The fix hands the cockpit the fence's own
+  geometry: `sim.boxState` — a pure read of home distance, fence radius,
+  crossed flag, and the centre's relative bearing in the pilot's frame —
+  over the bandits' `BOX_FENCE` line, and the fence's hardcoded 0.82 now
+  reads the same constant, so the tell and the autopilot can never disagree
+  about home. While the line is crossed a steady amber HOME chip (bank-way
+  arrow + distance: ◀ ▶ sides, ▲ nose-on, ▼ behind) stays lit and a one-shot
+  "LEAVING THE PATROL BOX — TURN BACK" call with a falling sweep fires at
+  the crossing; re-entry fades the chip and re-arms the call, the
+  `tailCalled` shape of #11401. The chip sits top of the right stack: on a
+  390 px phone the wrapped toast owns the band the stack's depth reaches.
+  A BOX pin in `dogfightcheck` grades the read on synthetic geometry —
+  centre never "out", 1 m inside reads inside, 1 m past reads out at the
+  pilot's own distance, the fence radius IS the autopilot's line, nose-on-
+  centre reads dead ahead — and a `place` cheat in the `tail()` family pins
+  the chip's arc on demand instead of waiting on fuel.
 
 - **OPEN (#13106 scout b 2027-01-01): the trailing phase is silent — a
   competent pilot who misses the merge gets no second fight.** Player-
