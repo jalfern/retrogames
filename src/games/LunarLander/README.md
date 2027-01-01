@@ -112,9 +112,10 @@ X/L/ZOOM toggles zoom. `?` pauses. Tap the screen starts and restarts.
 
 ```bash
 npm run lint:lander            # eslint gate for this game + shared code
-npm run landercheck            # 44 Node checks: determinism, terrain flatness,
+npm run landercheck            # 55 Node checks: determinism, terrain flatness,
                                # gravity/fuel/crash/dock rules, the pad ledger,
-                               # 4-seed deathless campaign wins, the slack rule
+                               # 4-seed deathless campaign wins, the slack rule,
+                               # and the #13208 pins (pad verb, band, demo loop)
 npm run landercheck -- --mutate  # + 4 mutants (gravity off, softVert gate off,
                                # refuel off, frozen multiplier) — all must die
 npm run landerreplay           # PPO button tape in public/replays/lander-ppo.json
@@ -149,14 +150,16 @@ load-bearing.
 
 ### Scout round 1 (#11496) — what a player would notice, not yet built
 
-- **Landscape phones fly blind.** The stage box is width-driven (`w-full` +
+- ~~**Landscape phones fly blind.** The stage box is width-driven (`w-full` +
   `aspect-[512/384]`), so at a 844×390 phone the 512×384 canvas overflows
   the viewport 121 px top and bottom (measured live: canvas box 0,−121
   844×633 in an 844×390 viewport). The SCORE row and all four gates —
   FUEL / ALT / VERT / HORIZ, the game's only instruments — sit above the
   screen, and the top of the world (the orbiter line, a launch approach) is
-  cut with them. GAME-SHELL's scaling law ("CSS-scaled to fit") is unmet in
-  that posture; portrait fits (390×293 at y=276).
+  cut with them.~~ **Fixed (#11500):** the stage measures the root and sets
+  both dimensions. Re-verified by scout round 2 (#13208): at 844×390 the
+  canvas is 520×390 at (162,0) — fully inside the viewport, instruments and
+  orbiter line included; portrait keeps 390×293 at y=276.
 - **The pads' values are invisible where you fly them.** ~~The
   100·50·20·50·100 pay table — the whole risk/reward of a descent — is drawn
   only when zoomed (`cam.s > 0.7`, art.js `drawTerrain`)~~ **Fixed (#11501):**
@@ -172,3 +175,46 @@ load-bearing.
   every player run that scores above zero lands on the board, win or crash.
   Machine modes (attract demo, replay, RL lab) never write, so the planner's
   looping scripted win can't own the board.
+
+### Scout round 2 (#13208) — what a player would notice, not yet built
+
+- ~~**The cabinet's own demo never loops.**~~ **Fixed this round (#13208):**
+  played as a player, an unattended cabinet flew the planner's proven campaign
+  tick-for-tick (land@20 at ~14 s, dock at ~29 s, ×2 multiplier, new terrain)
+  and then — around the 2-minute mark — the demo won, `finish()` flipped the
+  mode to `over`, and `tickDemo`'s reset became unreachable (the rAF loop
+  stops calling it once the mode leaves `attract`). The player was left staring
+  at an end card reading SCORE 000000 for a campaign the demo had just won,
+  until a key touched it. `finish()` now resets the ended game and returns
+  while in attract: the win fanfare rings through `handleEvents`, then the next
+  campaign starts and the demo loops forever, the way the cabinet's does.
+  Pinned in `landercheck` (DEMO-LOOP) and proven in the browser: 150 s of
+  unattended attract, two campaigns landed, zero `over` events, screen still
+  `attract` at the end.
+- ~~**The site mark rides over the instrument row in landscape.**~~ **Fixed
+  this round (#13208):** on padBand phones the JALFERN.COM mark moves to the
+  TOP band (#885/#11499); a landscape canvas fills the viewport, so the band
+  sat on the SCORE / x1 LEM rows — the game's only instruments (measured at
+  844×390). The registry now declares `topHud: true`: the canvas banner IS
+  this game's top HUD (#3566), and the house law (#4715) lets a canvas-HUD
+  title own its band — the mark yields (opacity 0) and the corner chrome
+  recedes to a ghost. Desktop keeps its bottom-centre mark, clear of the
+  terrain. Pinned in `landercheck` (TOP-HUD); post-fix shot shows the row
+  clean at 844×390.
+- ~~**The phone's one button advertises fire.**~~ **Fixed this round
+  (#13208):** the A face dispatches Space — the main engine — but the pad
+  declared no `aLabel`, so `faceLayout` defaulted the label to FIRE
+  (the #11970/#11974/#12060 family): the one button a phone player sees
+  promised an attack in a game with no gun. The registry now declares
+  `aLabel: 'THRUST'` (the bee's #12060 precedent); a CDP touch hold on the
+  face burns the tank (240→234) under the THRUST label. Pinned in
+  `landercheck` (FACE-VERB), fail-once proved.
+- **OPEN — the stick's well disc sits on the playfield in landscape.** The
+  house floating stick owns the left half of the screen (#11129/#11301); in
+  portrait the visible well floors at the bottom band and clears the canvas,
+  but in landscape the canvas fills the viewport and the well draws over the
+  left terrain — the left 100 pad and its value tag sit under the translucent
+  disc (measured: stick zone 0,0 422×390 over a canvas at x=162). Readable
+  through the disc, but it is ink on the instrument the player flies by. The
+  fix is shell-level pad placement (every stick-layout title shares it), not a
+  per-game line — left open for the shell rung rather than papered over here.
