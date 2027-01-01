@@ -537,12 +537,31 @@ export function ownsGap(qaIssues, game, gap, handleLen = 40) {
     // repetition, only a label's ghost — a degenerate all-label bullet then
     // falls back to the verbatim handle's terms, the old law untouched.
     const substance = fold(stripGapWrapping(gap)).slice(0, handleLen)
+    // #13054: the short-quote shape — a THIRD handle, the gap's leading bold
+    // title folded on its own. 2027-01-01: #13027 quotes Arena Archery's gap
+    // title verbatim ('One duel shape against the depth bar', 36 folded
+    // chars) and stops there; both 40-char windows overshoot the quote into
+    // the bullet's volatile wrapping (`** (scout round 2, #12982):`), so the
+    // question issue — work Jon parked — was invisible to ownsGap and
+    // idle-kick answered `KICK ARENA ARCHERY 0 weak` on it (#3672/#3813
+    // phantom family, aimed at a parked question instead of shipped work).
+    // A quoted handle that ends BEFORE char handleLen can never match a
+    // window that straddles it; the title handle is the whole quote. The
+    // substance floor applies (under 12 folded chars a title proves no
+    // repetition, only a label's ghost) and the window cap holds (a title
+    // longer than handleLen is already covered by the substance handle).
+    // Monotone by construction: ownership may only GROW (#3074) — a quoted
+    // gap can never rekindle a kick.
+    const boldTitle = /^\*{2}(.+?)\*{2}/.exec(String(gap ?? ''))
+    const title = boldTitle ? fold(boldTitle[1]) : ''
     const gameName = fold(game)
     return qaIssues.some((q) => {
         const text = `${q.title || ''} ${q.body || ''}`
         const n = fold(text)
         if (!n.includes(gameName)) return false
-        return n.includes(handle) || (substance.length >= 12 && n.includes(substance))
+        return n.includes(handle)
+            || (substance.length >= 12 && n.includes(substance))
+            || (title.length >= 12 && title.length <= handleLen && n.includes(title))
     })
 }
 
