@@ -2572,36 +2572,81 @@ const PitfallGame = () => {
             // Ground body — olive/khaki ($14 BROWN+2)
             ctx.fillStyle = '#848424'
             ctx.fillRect(0, 354, SCREEN_WIDTH, 116)
-            // Ground dirt texture stripes
+            // Soil, not masonry (#13046): the three straight full-width stripes
+            // were the cavern's retired mortar grid in olive — straight courses
+            // read at play scale (the #10779 lesson), and the uniform 2px
+            // scatter covered under 1% of the band, so the largest area in the
+            // frame read flat. Now the horizons undulate per 8px column in the
+            // cavern's own quantized wobble language, a darker topsoil hangs
+            // under the grass line with a stepped edge, the sawdust lands in
+            // clumps (the canopy's #11931 lesson), and a few root/pebble
+            // inclusions sit in the band. Era palette only ($12 olive / $10
+            // dark olive); seeded off roomTreeBits, no entropy. Draw-time only —
+            // no gameplay change; pits/holes are drawn later and cover it.
+            let soilSeed = (roomTreeBits * 2246822519 + 0x9E3779B9) >>> 0
+            const soil = () => {
+                soilSeed = (soilSeed * 1664525 + 1013904223) >>> 0
+                return soilSeed / 4294967296
+            }
+            // Topsoil — darker soil under the grass line, stepped bottom edge.
+            for (let sx = 0; sx < SCREEN_WIDTH; sx += 8) {
+                ctx.fillStyle = '#646410'
+                ctx.fillRect(sx, 354, 8, 6 + Math.floor(soil() * 3) * 2)
+            }
+            // Soil horizons — undulating darker lines, ±4px in 2px steps.
             ctx.fillStyle = '#646410'
-            ctx.fillRect(0, 370, SCREEN_WIDTH, 2)
-            ctx.fillRect(0, 400, SCREEN_WIDTH, 2)
-            ctx.fillRect(0, 435, SCREEN_WIDTH, 2)
-            // Ground grain — deterministic seeded speckle and dark pockets, era
-            // palette ($12 olive / $10 dark olive), the same stable surface per
-            // room (seeded off roomTreeBits, no entropy). Draw-time only — no
-            // gameplay change; pits/holes are drawn later and cover it.
+            for (const hy of [378, 412, 442]) {
+                let w = 0
+                for (let sx = 0; sx < SCREEN_WIDTH; sx += 8) {
+                    w += soil() < 0.5 ? -2 : 2
+                    w = Math.max(-4, Math.min(4, w))
+                    ctx.fillRect(sx, hy + w, 8, 2)
+                }
+            }
+            // Dark pockets — irregular 5–10px hollows
+            for (let i = 0; i < 16; i++) {
+                const gx = Math.floor(soil() * SCREEN_WIDTH)
+                const gy = 358 + Math.floor(soil() * 104)
+                const gw = 5 + Math.floor(soil() * 6)
+                const gh = 3 + Math.floor(soil() * 3)
+                ctx.fillStyle = soil() < 0.7 ? '#646410' : '#444400'
+                ctx.fillRect(gx, gy, gw, gh)
+            }
+            // Speckle clumps — sawdust in 2–4-speck clumps biased toward the
+            // topsoil, not a uniform scatter
+            for (let i = 0; i < 46; i++) {
+                const gx = Math.floor(soil() * SCREEN_WIDTH)
+                const gy = 356 + Math.floor(Math.pow(soil(), 0.8) * 110)
+                const n = 2 + Math.floor(soil() * 3)
+                for (let j = 0; j < n; j++) {
+                    ctx.fillStyle = soil() < 0.68 ? '#646410' : '#444400'
+                    ctx.fillRect(gx + (j % 2) * 3, gy + Math.floor(j / 2) * 3, soil() < 0.82 ? 2 : 3, 2)
+                }
+            }
+            // Root/pebble inclusions — a few seated chunks per room: stepped
+            // dark-olive body with a lighter core, sparse — inclusion, not
+            // confetti
+            for (let i = 0; i < 5; i++) {
+                const gx = 20 + Math.floor(soil() * (SCREEN_WIDTH - 40))
+                const gy = 366 + Math.floor(soil() * 92)
+                const gw = 4 + Math.floor(soil() * 3)
+                ctx.fillStyle = '#444400'
+                ctx.fillRect(gx, gy, gw, 3)
+                ctx.fillRect(gx + 1, gy - 2, gw - 2, 2)
+                ctx.fillStyle = '#646410'
+                ctx.fillRect(gx + 1, gy, gw - 2, 1)
+            }
+            // The cavern's chain keeps its historical position (#13046): the
+            // old soil grain consumed 640 steps (16 pockets × 5 + 140 specks ×
+            // 4) before the cavern's first wobble; the soil now runs on its own
+            // chain, so advance the old one the same distance and every room's
+            // rock stays pixel-identical to before.
             let grainSeed = (roomTreeBits * 2654435761 + 0x1234567) >>> 0
             const grain = () => {
                 grainSeed = (grainSeed * 1664525 + 1013904223) >>> 0
                 return grainSeed / 4294967296
             }
-            // Dark pockets — irregular 5–10px hollows
-            for (let i = 0; i < 16; i++) {
-                const gx = Math.floor(grain() * SCREEN_WIDTH)
-                const gy = 358 + Math.floor(grain() * 104)
-                const gw = 5 + Math.floor(grain() * 6)
-                const gh = 3 + Math.floor(grain() * 3)
-                ctx.fillStyle = grain() < 0.7 ? '#646410' : '#444400'
-                ctx.fillRect(gx, gy, gw, gh)
-            }
-            // Fine speckle — sawdust, biased toward the surface soil band
-            for (let i = 0; i < 140; i++) {
-                const gx = Math.floor(grain() * SCREEN_WIDTH)
-                const gy = 356 + Math.floor(Math.pow(grain(), 0.8) * 110)
-                ctx.fillStyle = grain() < 0.68 ? '#646410' : '#444400'
-                ctx.fillRect(gx, gy, grain() < 0.82 ? 2 : 3, 2)
-            }
+            for (let i = 0; i < 640; i++) grain()
             // Contact shadows — where the trunks meet the soil: a dark pool with
             // stepped ends (#6502), so the trunks stand ON the ground line the
             // root flare lands on, not in front of it. Draw-time only.
