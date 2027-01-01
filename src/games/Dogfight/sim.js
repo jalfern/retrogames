@@ -312,7 +312,11 @@ function spendBullet(g, b, why) {
     if (shooter) shooter.missed++
     const k = g.bullets.indexOf(b)
     if (k >= 0) g.bullets.splice(k, 1)
-    if (why) g.events.push({ type: 'miss', who: b.owner, why })
+    // #13172: the miss carries its own coordinates — a round that finds the
+    // dirt answers it at the round's own mark, not at a generic point. The
+    // bullets are already spent here, so the renderer cannot look the mark
+    // up afterwards. Events only: stateHash never sees them, replays stay law.
+    if (why) g.events.push({ type: 'miss', who: b.owner, why, x: b.x, z: b.z })
 }
 
 function stepBullets(g) {

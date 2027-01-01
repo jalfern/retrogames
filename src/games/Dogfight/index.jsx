@@ -34,6 +34,15 @@ import { CFG, FIXED_DT, newGame, step, pilotInput, recordMission, replay, stateH
 import { MISSION_COUNT, buildMission } from './levels.js'
 
 const GOLD = 2.399963229728653 // golden angle — deterministic puff offsets
+// #13172 — the after-sortie beat: the sky keeps living OVER_BEAT_MS after the
+// end (the last crash's column rises, the flash settles) before the card
+// covers it. The sim is frozen by then; this runs on render time.
+const OVER_BEAT_MS = 2600
+// #13172 — the near-miss band: a round closer than this to the scout but
+// outside the hit radius still cracks past the canopy. The hit radius is
+// 6.5 m, so the audible band is 6.5–26 m — a merge's worth of geometry.
+const NEAR_R = 26
+const NO_BULLETS = [] // the guns are silent once the run is over: no frozen tracers hang in the beat or behind the card
 
 // ---- painted instruments (#2316) — round period dials, not text + bars ----
 // The face is static (bezel, cream dial, ticks, numerals, arcs) and cached per
@@ -1008,6 +1017,7 @@ const DogfightGame = () => {
                 s, t: 0, op: opt?.opacity ?? 0.5,
                 life: opt?.life ?? (1.1 + ((puffs.length * 7) % 5) / 10), grow: sc * 3.2,
                 rise: opt?.rise ?? 0, dx: opt?.dx ?? 0, dz: opt?.dz ?? 0,
+                tag: opt?.tag,
             })
         }
 
@@ -1197,6 +1207,23 @@ const DogfightGame = () => {
             if (d < 160) shake = Math.min(0.35, shake + 0.2 * (1 - d / 160))
         }
 
+        // #13172 — the ground answers GUNFIRE, not just falls: one small dirt
+        // puff per round that falls short, at the round's own mark (the miss
+        // event carries x/z — the bullet is already spent when it arrives).
+        // Small and brief, and capped on its own count: a sustained spray
+        // reads as the field flinching under the bursts, never as a smoke
+        // screen crowding the crash columns out of the shared puff pool.
+        const DIRT_MAX = 10
+        let dirtLive = 0
+        const spawnDirt = (x, z) => {
+            if (dirtLive >= DIRT_MAX) return
+            dirtLive++
+            const a = gs.tick * GOLD
+            spawnPuff(x + Math.cos(a) * 0.4, 0.9, z + Math.sin(a) * 0.4, 1.4, {
+                color: 0x9a7a52, opacity: 0.5, life: 0.55, rise: 1.8, tag: 'dirt',
+            })
+        }
+
         let raf = 0, last = 0, acc = 0
         let gs = newGame(0)
         let mission = 0
@@ -1211,6 +1238,9 @@ const DogfightGame = () => {
         let overheatSeen = 0
         let tailCalled = false // #11401: the break call fires once per entry
         let boxCalled = false // #13134: the turn-back call fires once per crossing
+        let lastCrackAt = 0 // #13172: the near-miss crack's rate limit — render time
+        const nearCracked = new WeakSet() // #13172: one voice per round, ever — bullets are objects, the latch never leaks
+        let overBeatAt = 0, overBeatPending = false // #13172: the after-sortie beat
 
         const say = (m) => { toastMsg = m; toast = 120 }
 
@@ -1295,6 +1325,13 @@ const DogfightGame = () => {
                         const f = gs.foes.find((q) => q.id === e.who)
                         if (f) groundAnswer(f.x, f.z)
                     }
+                } else if (e.type === 'miss' && e.why === 'dirt') {
+                    // #13172: the round found the dirt — the field answers at
+                    // the round's own mark. Both sides' guns: a bandit's short
+                    // burst scars the patchwork too, and the player's own spray
+                    // finally leaves where it went. 'flight' misses (the round
+                    // retires mid-air) stay silent — nothing below to answer.
+                    spawnDirt(e.x, e.z)
                 }
             }
         }
@@ -1303,7 +1340,6 @@ const DogfightGame = () => {
             watchingRef.current = false; setWatching(false) // #1637 the sortie ends in your hands
             lastEnd = gs.end
             setEnd({ end: gs.end, why: gs.why, ticks: gs.tick, mission, belt: [gs.p.belt, gs.p.total], hp: gs.p.hp })
-            overAtRef.current = performance.now()
             audioController[gs.end === 'win' ? 'playSweep' : 'playDeath'](...(gs.end === 'win' ? [330, 990, 0.9, 'square', 0.09] : []))
             // #13152: the sim freezes at the over panel — no fire may stay
             // lit on a frozen airframe behind it (the columns may smolder:
@@ -1311,7 +1347,15 @@ const DogfightGame = () => {
             // win card is the point)
             for (const f of wreckFires) f.material.opacity = 0
             burning.clear()
-            setMode('over')
+            // #13172 gap 4 — the after-sortie beat: the end used to slam the
+            // card over the sky the instant the last round landed, before the
+            // eye could read the last crash. The card is held for
+            // OVER_BEAT_MS — the columns rise, the flash settles, the ground
+            // finishes answering — then opens. The tap guard arms WITH the
+            // card, not with the end: keys held through the crash must not
+            // bounce a card the pilot has not seen yet.
+            overBeatAt = performance.now() + OVER_BEAT_MS
+            overBeatPending = true
         }
 
         const startPlay = (m = 0) => {
@@ -1329,6 +1373,7 @@ const DogfightGame = () => {
             burning.clear()
             trailAt.fill(-1)
             columns.length = 0
+            overBeatPending = false // #13172: a new sortie cancels any beat the last one left pending
             for (const b of groundFlashes) { scene.remove(b.s); b.s.material.dispose() }
             groundFlashes.length = 0
             for (const f of wreckFires) f.material.opacity = 0
@@ -1383,6 +1428,32 @@ const DogfightGame = () => {
             }
         }
 
+        // #13172 gap 3 — the near-miss crack: a round that passes within
+        // NEAR_R of the scout without hitting still cracks past the canopy.
+        // Renderer-side on purpose: the sim's event grammar stays untouched
+        // (stateHash/replay law), and this is pure perception. One voice per
+        // round (WeakSet latch — spent bullets are garbage anyway), at most
+        // one every 180 ms of render time, so a whole burst passing close
+        // reads as a riff, not a drum solo. Volume falls off with distance:
+        // a round at the hit radius screams, one at NEAR_R is a whisper.
+        const nearMissCrack = () => {
+            if (screenRef.current !== 'play' || !gs || gs.end || !gs.p.alive) return
+            const now = performance.now()
+            if (now - lastCrackAt < 180) return
+            const p = gs.p
+            for (const b of gs.bullets) {
+                if (nearCracked.has(b)) continue
+                const dx = b.x - p.x, dy = b.y - p.y, dz = b.z - p.z
+                const d = Math.sqrt(dx * dx + dy * dy + dz * dz)
+                if (d >= CFG.hitR && d < NEAR_R) {
+                    nearCracked.add(b)
+                    lastCrackAt = now
+                    audioController.playNoise(0.05 + 0.04 * (1 - d / NEAR_R), 0.03 + 0.11 * (1 - d / NEAR_R))
+                    break
+                }
+            }
+        }
+
         const fwdv = (p) => {
             const cp = Math.cos(p.pitch)
             return { x: Math.sin(p.yaw) * cp, y: Math.sin(p.pitch), z: Math.cos(p.yaw) * cp }
@@ -1413,6 +1484,14 @@ const DogfightGame = () => {
                     while (acc >= FIXED_DT * 1000 && guard < 20) { doSim(); acc -= FIXED_DT * 1000; guard++ }
                     if (guard >= 20) acc = 0
                 }
+                nearMissCrack()
+            }
+            // #13172 gap 4 — the beat closes on render time, pause or no: the
+            // card opens when the window ends, and the tap guard arms with it.
+            if (overBeatPending && performance.now() >= overBeatAt) {
+                overBeatPending = false
+                overAtRef.current = performance.now()
+                setMode('over')
             }
 
             const p = gs.p
@@ -1444,8 +1523,13 @@ const DogfightGame = () => {
                 if (q.alive || q.y > 3) placePlane(mesh, q)
                 else mesh.visible = false
             })
-            paintTracers(T0, gs.bullets, 0)
-            paintTracers(T1, gs.bullets, 1)
+            // #13172 gap 4: the frozen sky keeps its columns and fires, but
+            // the tracers in flight when the run ended stop being drawn —
+            // hang them still and the beat reads as a freeze-frame bug, not
+            // as a sky catching its breath.
+            const tracers = gs.end ? NO_BULLETS : gs.bullets
+            paintTracers(T0, tracers, 0)
+            paintTracers(T1, tracers, 1)
 
             // in-world heat: the breech glows with the barrel, and past the
             // redline the cooling shroud throws wisps. Spawn positions come
@@ -1528,7 +1612,7 @@ const DogfightGame = () => {
                 if (b.rise) b.s.position.y += b.rise * ft / 1000
                 if (b.dx) b.s.position.x += b.dx * ft / 1000
                 if (b.dz) b.s.position.z += b.dz * ft / 1000
-                if (k >= 1) { scene.remove(b.s); b.s.material.dispose(); puffs.splice(i, 1) }
+                if (k >= 1) { scene.remove(b.s); b.s.material.dispose(); puffs.splice(i, 1); if (b.tag === 'dirt') dirtLive-- }
             }
             // #13152: the ground flash — a warm flattened bloom, gone in half
             // a second: distant by the time the eye settles on it
