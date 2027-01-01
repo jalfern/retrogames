@@ -961,31 +961,52 @@ const DashGame = () => {
                         // a row shimmers instead of blinking in unison.
                         // #5306: the embed is paintEarth (full dither + depth
                         // falloff), so the row no longer reads as a bright stripe.
-                        paintEarth(px, py, x, y)
-                        const g = ctx
                         // #5631: a faint embedded glow — cut stone catching the
                         // lamp light inside the soil, not a stripe over it.
+                        // #13033 gap 4: a gem is cut stone with weight, not a
+                        // flat cyan diamond — the boulder's mass language on the
+                        // harvest row: only the shaft-lit crown plane stays
+                        // near-white, a mid plane rides the girdle seam, the
+                        // unlit pavilion drops to the cave's dark slate family,
+                        // and a two-row stepped rim seats the stone IN the earth
+                        // instead of floating pale over it. One hash per cell
+                        // wears the seam step and an occasional worn gap, so no
+                        // two gems wear the same cut; the shimmer rides the lit
+                        // plane alone. Renderer only: sim, crush rules and
+                        // levels untouched; the embed and glow stay as they were.
+                        paintEarth(px, py, x, y)
+                        const g = ctx
                         g.fillStyle = 'rgba(127,231,255,0.10)'
                         g.beginPath(); g.arc(px + 8, py + 8, 7, 0, Math.PI * 2); g.fill()
-                        // facet planes: crown (two faces, light from the left)
-                        // over the girdle, pavilion (two faces) below it. The
-                        // per-cell beat phase (#5159) now shimmers the crown
-                        // instead of blinking the whole stone.
+                        // one hash per cell: the cut (seam step + worn gap)
+                        const cut = speck(x * 3 + 5, y * 5 + 2)
+                        const seam = cut < 0.5 ? 8 : 9          // girdle row, stepped 1px
+                        const worn = cut > 0.82                 // occasional worn seam gap
                         const beat = (gs.tick + (x * 7 + y * 13) % 20) < 10
-                        g.fillStyle = beat ? '#b8f4ff' : '#9fe8fa'
+                        // stepped dark rim: two rows under the pavilion tip so
+                        // the stone has a bottom and sits ON something
+                        g.fillStyle = '#0a1c26'
+                        g.fillRect(px + 5, py + 14, 6, 1)
+                        g.fillRect(px + 6, py + 15, 4, 1)
+                        // pavilion: left mid-dark, right the unlit dark slate
+                        g.fillStyle = '#2a7a9c'
+                        g.beginPath(); g.moveTo(px + 3, py + 8); g.lineTo(px + 8, py + 8); g.lineTo(px + 8, py + 14); g.closePath(); g.fill()
+                        g.fillStyle = '#16405a'
+                        g.beginPath(); g.moveTo(px + 13, py + 8); g.lineTo(px + 8, py + 8); g.lineTo(px + 8, py + 14); g.closePath(); g.fill()
+                        // crown: shaft-lit left plane near-white, mid right plane
+                        g.fillStyle = beat ? '#e8fdff' : '#d8fbff'
                         g.beginPath(); g.moveTo(px + 8, py + 2); g.lineTo(px + 8, py + 8); g.lineTo(px + 3, py + 8); g.closePath(); g.fill()
                         g.fillStyle = beat ? '#8fe4f8' : '#7fd8f0'
                         g.beginPath(); g.moveTo(px + 8, py + 2); g.lineTo(px + 13, py + 8); g.lineTo(px + 8, py + 8); g.closePath(); g.fill()
-                        g.fillStyle = '#5fc8e8'
-                        g.beginPath(); g.moveTo(px + 3, py + 8); g.lineTo(px + 8, py + 8); g.lineTo(px + 8, py + 14); g.closePath(); g.fill()
-                        g.fillStyle = '#3aa8d0'
-                        g.beginPath(); g.moveTo(px + 13, py + 8); g.lineTo(px + 8, py + 8); g.lineTo(px + 8, py + 14); g.closePath(); g.fill()
-                        g.fillStyle = '#2a8ab0'; g.fillRect(px + 3, py + 8, 10, 1)   // girdle
+                        // girdle seam: stepped dark line over the joint, worn gaps
+                        g.fillStyle = '#0e2836'
+                        if (worn) { g.fillRect(px + 3, py + seam, 4, 1); g.fillRect(px + 10, py + seam, 3, 1) }
+                        else g.fillRect(px + 3, py + seam, 10, 1)
                         if (beat) {
-                            g.fillStyle = '#ffffff'                                   // twinkle: a sparkle cross on the crown
+                            g.fillStyle = '#ffffff'                                   // twinkle: a sparkle cross on the lit plane
                             g.fillRect(px + 6, py + 3, 1, 4); g.fillRect(px + 5, py + 4, 3, 1)
                         } else {
-                            g.fillStyle = '#d8fbff'; g.fillRect(px + 7, py + 5, 2, 2)
+                            g.fillStyle = '#b8f4ff'; g.fillRect(px + 7, py + 5, 2, 2)
                         }
                     } else if (t === FIRE) {
                         // #10233 art pass: the old fire was a flat 12x10 two-tone
