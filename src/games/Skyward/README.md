@@ -488,3 +488,16 @@ pins untouched).
   park's speed-on-event, renderer source pins for joints/mirror/vista-glide),
   +9 mutants — skywardcheck 194/194, 60/60 die. skywardplay gained the dusk
   pixel legs, the landscape audit and the abort-direction shot.
+
+## Sky polish (#13215)
+
+Rung-7 art pass, presentation-only — sim, hash, `stateOf` and scoring untouched
+(skywardcheck green, same pins as before):
+
+- **Cumuli read as cumuli** — the old single radial-gradient `softSprite()`
+  puff read as lens smudges in every sky frame: one soft blob, no structure.
+  `cumulusSprite(variant)` now builds four deterministic canvases — a lumpy
+  silhouette from overlapping lobes with solid cores, the flat-base cut, and
+  source-atop shading inside the shape (white crown, blue-grey underside).
+  `addCloud` picks a variant by position hash so neighbours never repeat.
+  Sprite API, scale and tint unchanged; the sim never sees a sprite.
