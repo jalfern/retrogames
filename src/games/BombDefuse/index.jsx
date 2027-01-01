@@ -26,6 +26,7 @@ import { makeTransport } from '../../utils/linkPeers.js'
 import { createLobby, lobbyRole, relayFromQuery } from '../../utils/lobby.js'
 import { createDefuseSync, snapshotNet, restoreNet, packSnap, DROP_GRACE, HASH_EVERY, RESEAT_LEAD, RESEAT_WINDOW } from './net.js'
 import * as E from './engine.js'
+import { createModelPolicy } from './model.js' // #13145: the WATCH seat's model brain (trained BC policy)
 import { sfx, BED } from './audio.js'
 import { parseCall } from './voice.js'
 
@@ -1470,6 +1471,14 @@ export default function BombDefuseGame() {
     // crew defusecheck wins 40/40 seeds with. Reactive from any live position.
     const [watching, setWatching] = useState(false)
     const watchingRef = useRef(false)
+    // #13145: the WATCH seat's brain — 'solver' (the proven crew, the default)
+    // or 'model' (?brain=model seats the trained BC policy from model.js). The
+    // seat laws — take-back, the #1656 online no-op, the run-end release — are
+    // the shared upstream gates; the brain only swaps which pads are chosen
+    // while the seat is seated. The sim never learns a model exists.
+    const watchBrainRef = useRef(
+        typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('brain') === 'model' ? 'model' : 'solver')
+    const modelSeatRef = useRef(null)
 
     useEffect(() => { pausedRef.current = paused }, [paused])
     // #12080 item 1: the relay mounts only on a phone in portrait — the one
@@ -1874,6 +1883,7 @@ export default function BombDefuseGame() {
                 if (watchingRef.current) { watchingRef.current = false; setWatching(false); playWatchStop() }
                 else if (screenRef.current === 'play' && !net.active && g && !g.done) {
                     watchingRef.current = true; setWatching(true); playWatchStart()
+                    if (modelSeatRef.current) modelSeatRef.current.reset() // #13145: fresh intent for a fresh seat
                 }
                 return
             }
@@ -2058,7 +2068,15 @@ export default function BombDefuseGame() {
             // same driver defusecheck wins 40/40 seeds with; it verifies every
             // action against live integer state, so it is honest from any
             // mid-run position. Takeover keys release the seat first.
-            if (watchingRef.current && gsw && !gsw.done) { pads = E.solvePads(gsw); p1 = pads[0] }
+            // #13145: the brain swap sits INSIDE the watching gate — take-back,
+            // the online no-op and the run-end release are upstream, shared.
+            if (watchingRef.current && gsw && !gsw.done) {
+                if (watchBrainRef.current === 'model') {
+                    if (!modelSeatRef.current) modelSeatRef.current = createModelPolicy()
+                    pads = [modelSeatRef.current.decide(gsw, 0), modelSeatRef.current.decide(gsw, 1)]
+                    p1 = pads[0]
+                } else { pads = E.solvePads(gsw); p1 = pads[0] }
+            }
             spec.tick(p1, pads)
             pumpTurnPoses(gsRef.current)
             pumpBed(gsRef.current)
@@ -2500,6 +2518,7 @@ export default function BombDefuseGame() {
                 marquee: () => ({ shot: E.attractCam(attractRef.current), cam: { ...camRef.current } }),
                 // #1637 WATCH probes (harness-visible state of the seat)
                 watching: () => watchingRef.current,
+                brain: () => watchBrainRef.current, // #13145: 'solver' | 'model' — which brain the seat runs
                 watchSfx: watchSfxLog,
                 probe: () => (gsRef.current ? E.simState(gsRef.current) : null),
                 // #1932: live step facts for the coach drive (DEV-only, like the
