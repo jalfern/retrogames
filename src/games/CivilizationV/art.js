@@ -7,7 +7,7 @@
 // Math.random at render time (terrain jitter is a hash of the tile).
 
 import * as THREE from 'three'
-import { CFG, T, CIVS, RES, RES_IDS, resRevealed, WONDER_IDS, suppliedSea, workedYieldMap } from './sim.js'
+import { CFG, T, CIVS, RES, RES_IDS, resRevealed, WONDER_IDS, suppliedSea, workedYieldMap, neighbors } from './sim.js'
 
 const SQ3 = Math.sqrt(3)
 export const HEX = 1
@@ -38,6 +38,20 @@ const COL = {
     [T.PLAINS]: [0.78, 0.7, 0.28], [T.DESERT]: [0.9, 0.78, 0.42], [T.HILLS]: [0.52, 0.46, 0.22],
     [T.MOUNTAIN]: [0.62, 0.62, 0.7],
 }
+// #13074 water pass: the ocean's depth grade — seven steps from the coast's
+// turquoise shelf (one step under COL[COAST], so the shoreline stays continuous)
+// to open-water navy with a bottom. Index is land-distance in rings (BFS,
+// cached per view): shelf water reads bright at the coast, the deep reads as
+// floor, and the gradient gives the water a surface with depth instead of a
+// carpet of one blue. Explored ocean only; the shroud derives from COL, not this.
+const SEA_LUT = (() => {
+    const a = []
+    for (let d = 0; d < 7; d++) {
+        const t = d / 6
+        a.push([0.1 + (0.02 - 0.1) * t, 0.42 + (0.08 - 0.42) * t, 0.62 + (0.26 - 0.62) * t])
+    }
+    return a
+})()
 // #10517 gap 1: relief heights for the hillshade — a pseudo-elevation per tile
 // (terrain band + seeded noise) so flat biomes still carry landform and the
 // continent stops reading as one flat pastel sheet. Art-only: never read by sim.
@@ -58,13 +72,17 @@ const TERRH = {
 // left. Now the sea sinks (mix 0.22 → 0.10, capped at 0.16) and the land keeps
 // a stronger hue share (0.42 → 0.52): unexplored water is a darker void and
 // unexplored land a raised hue-family mass above it, two cues instead of one.
+// #13074 water pass: the 0.16 cap still scaled the sea shroud to the SAME
+// perceived lightness as the 0.19 land cap, so fogged water and fogged land
+// converged into one pale mass. The sea sinks further (mix 0.07, cap 0.12):
+// unseen water is a cold void under every land shroud, the two-cue read lands.
 const SHROUD = (() => {
     const COLD = [0.085, 0.105, 0.145]
     const out = []
     for (const t of [T.OCEAN, T.COAST, T.GRASS, T.PLAINS, T.DESERT, T.HILLS, T.MOUNTAIN]) {
         const sea = t === T.OCEAN || t === T.COAST
-        const m = sea ? 0.10 : 0.52   // sea sinks toward the void; land keeps a stronger hue family
-        const cap = sea ? 0.16 : 0.19
+        const m = sea ? 0.07 : 0.52   // sea sinks toward the void; land keeps a stronger hue family
+        const cap = sea ? 0.12 : 0.19   // #13074: 0.16 sat at the land family's lightness after scaling
         const c = COL[t]
         const v = [COLD[0] + (c[0] - COLD[0]) * m, COLD[1] + (c[1] - COLD[1]) * m, COLD[2] + (c[2] - COLD[2]) * m]
         const s = Math.min(1, cap / Math.max(v[0], v[1], v[2]))
@@ -880,7 +898,7 @@ export function updateView(view, gs, extra = {}) {
     // fills". The hex tops were single-colour cards; a ±8% luminance wobble per
     // tile (seeded hash, precomputed once, no Math.random, no per-frame alloc)
     // gives the board a hand-painted surface in one grain language. Floor-safe:
-    // the dimmest ocean shroud reads ≈0.27 against the unseenMin > 0.10 bar.
+    // the dimmest ocean shroud reads ≈0.21 against the unseenMin > 0.10 bar.
     const grain = view._grain || (view._grain = (() => {
         const g = new Float32Array(gs.tiles.length)
         for (let i = 0; i < g.length; i++) {
@@ -906,11 +924,35 @@ export function updateView(view, gs, extra = {}) {
         return e
     })())
     const E = (c, r) => (c < 0 || c >= CFG.W || r < 0 || r >= CFG.H ? 0 : elev[r * CFG.W + c])
+    // #13074 water pass: depth from land — multi-source BFS over water tiles from
+    // every land tile, cached once like grain/elev (coastlines never move mid-view).
+    // -1 means unreached (open-ocean core): clamps to the far end of SEA_LUT.
+    const depth = view._depth || (view._depth = (() => {
+        const d = new Int8Array(gs.tiles.length).fill(-1)
+        const q = []
+        for (let i = 0; i < gs.tiles.length; i++) {
+            const t = gs.tiles[i].terr
+            if (t !== T.OCEAN && t !== T.COAST) { d[i] = 0; q.push(i) }
+        }
+        for (let h = 0; h < q.length; h++) {
+            const i = q[h]
+            if (d[i] >= 12) continue
+            const c0 = i % CFG.W, r0 = (i - c0) / CFG.W
+            for (const [nc, nr] of neighbors(c0, r0)) {
+                const n = nr * CFG.W + nc
+                if (d[n] === -1) { d[n] = d[i] + 1; q.push(n) }
+            }
+        }
+        return d
+    })())
     let hz = 0   // #2075 probe: how many sea tiles carried the horizon tint last frame
     let swellDirty = false   // #12162: any sea hex lifted this frame → re-upload instance matrices
     for (let i = 0; i < gs.tiles.length; i++) {
         const tl = gs.tiles[i]
-        const base = COL[tl.terr]
+        // #13074 water pass: explored ocean carries the depth grade instead of one
+        // flat blue; coast keeps its turquoise (the shoreline read already works)
+        let base = COL[tl.terr]
+        if (tl.terr === T.OCEAN) base = SEA_LUT[depth[i] < 0 ? 6 : Math.min(6, depth[i] >> 1)]
         let k = sunK(i)
         const fogv = gs.explored[0][i] ? (gs.visible[0][i] ? 1 : 0.52) : 0.0   // in-sight / explored / unexplored(dim world)
         // #12162 the sea breathes — and now the breath is visible. One wave per
@@ -923,7 +965,7 @@ export function updateView(view, gs, extra = {}) {
         if (animate && (tl.terr === T.OCEAN || tl.terr === T.COAST)) {
             const wc = i % CFG.W, wr = (i - wc) / CFG.W
             swellW = Math.sin(wt * 1.3 + wc * 0.45 + wr * 0.7 + ((wc + wr) & 1) * 0.5)
-            k *= 0.9 + 0.1 * swellW
+            k *= 0.88 + 0.12 * swellW   // #13074: troughs deepen a touch harder — water reads as depth, not just crest
             // the swell itself: crest +amp above the resting sea, trough back
             // at rest (asymmetric — crests read, troughs just deepen the blue).
             // Amplitude caps at 0.12: an ocean crest reaches exactly the grass
@@ -979,7 +1021,9 @@ export function updateView(view, gs, extra = {}) {
         // #12162 crest highlight: the top of a swell catches the light — the
         // same move the land's hillshade makes. Explored water only: the
         // fogged sea keeps its shroud read, the swell carries it.
-        if (swellW > 0.6 && fogv > 0) col.lerp(CRESTCOL, (swellW - 0.6) * 0.65)
+        // #13074: at 0.65 the wash bleached crests to pale sky-teal stains at
+        // board scale; halved, the crest reads as light ON the water, in-hue.
+        if (swellW > 0.6 && fogv > 0) col.lerp(CRESTCOL, (swellW - 0.6) * 0.28)
         // selection reach highlight
         if (extra.reach && extra.reach.has(i) && gs.visible[0][i]) col.lerp(REACHCOL, 0.42)
         // #2075: while a hull is selected, its flag's whole port horizon sits on
