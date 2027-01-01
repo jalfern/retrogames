@@ -924,6 +924,34 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 49 (2027-01-01, scout #13244, slot e, played as a player) — no new
+  player-visible delta; the run's END was walked to its end and two close-play
+  mechanics stayed inconclusive with their probe outputs posted on the issue.
+  Found: 0.** (Round 48 — slot b, found 0 — sits unmerged in the freeze queue
+  as PR #13178; `origin/main`'s scout-log still reads 47, so this is 49.)
+  Desktop 1280×720 on real keys, solo run (`?solo=1`): the death/bank law
+  walked to its end — the meter bled to zero twice with the respawn mercy read
+  on every wake (inv 100 decaying), the spent bank earned its table place, the
+  #10324 ceremony opened (up/down cycled the letter, a key signed it), the
+  continue window took the credit and re-opened stage 1 with the score carried
+  (300) and the bank full at three — the #7364 law exact, the run never
+  rewound. The close-play family then walked beat by beat: the stomp pinned a
+  downed man (down 2 → 1), the spin answered a two-body surround, the bat arc
+  killed, the dynamite walked its fuse and blew, the knife threw flat and the
+  steel came back over the walk (the street's rock proved the pickup path when
+  the knife landed past the step), the whip lashed its line and named itself
+  in the HUD strip, and Jeff — the rival — left his walk the tick a strike
+  landed near him. Two mechanics stayed inconclusive and are posted, not
+  filed: the player-side grapple chain (#8288 — stagger → walk-in grip → three
+  knees → the shoulder) never showed `held` across three probes, each failing
+  on its own ground (a punch whiffed off an `enter`-state man; a spawned field
+  read empty; a walking man left the field the tick a blow landed) while the
+  grip laws stay pinned in ddragoncheck; and the barrel took cracks under
+  whip-armed kicks but stayed whole under bare ones — settled in source as
+  reach geometry (applySwing's window is `dx <= reach`; the probe spawned the
+  barrel at +24 and never walked into kick range), not a rule. Zero pageerrors
+  on every leg.
+
 - **Round 47 (2027-01-01, scout #13160, slot a, played as a player) — one
   gap, built here. CLOSED by #13162. The stage-clear banner's next-stage line
   rode on the street's own signage: "TO THE BUILDING SITE" and friends draw at

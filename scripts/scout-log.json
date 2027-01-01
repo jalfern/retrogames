@@ -150,10 +150,11 @@
     ]
   },
   "DoubleDragon": {
-    "last": "2027-01-01T16:14:00Z",
-    "found": 1,
-    "note": "scout (SCOUT DOUBLE DRAGON round 47, slot a, #13160): played as a player — desktop 1280x720 real keys (attract, movie, stage-1 waves, P2 drop-in co-op brawl on F, stage-2 weapons wall walked on keys, walk-over dynamite at x=340) and phone 390x844 trusted CDP touch (tap-start, whole-box dpad walk, punch/kick chips, full stage-1 clear by thumb at 6700 with 3 lives); zero pageerrors on every leg. Found: 1 — the stage-clear banner next-stage caption drew at y=122, the exact band of the street WALNUTS sign (board y=118-140, letters at 122 scale 2), so the two text faces interleaved on every stage-1 clear; the caption now rides below the board at y=146 and the sign reads alone (re-shot on the phone clear leg). Friendly fire checked in source: hitSeat only from enemy-side sources, seats cannot trade.",
+    "last": "2027-01-01T22:06:00Z",
+    "found": 0,
+    "note": "scout (SCOUT DOUBLE DRAGON round 49, slot e, #13244): solo run (?solo=1) desktop 1280x720 real keys — the end chain walked to its end: two meter deaths with the respawn mercy read on every wake (inv 100 decaying), the spent bank earned its table place, the #10324 scores ceremony opened (up/down cycled the letter, a key signed it), the continue window took the credit and re-opened stage 1 with the score 300 carried and the bank full at three — the #7364 law exact, the run never rewound. Close-play beats walked: the stomp pinned a downed man (down 2->1), the spin answered a two-body surround, the bat arc killed, the dynamite walked its fuse and blew, the knife threw flat and the steel came back over the walk (the street's rock proved the pickup path), the whip lashed its line and named itself in the HUD strip, Jeff left his walk the tick a strike landed near him. Inconclusive, posted not filed: the #8288 grapple chain (stagger -> walk-in grip -> three knees -> the shoulder) never showed held across three probes, each failing on its own ground (enter-state whiff; empty spawned field; a walking man left the field the tick a blow landed) with the grip laws pinned in ddragoncheck; the barrel cracked under whip-armed kicks but stayed whole under bare ones — reach geometry in source (applySwing dx <= reach, probe spawned at +24 and never walked into kick range), not a rule. Round 48 (slot b, found 0) unmerged in the freeze queue as PR #13178. Zero pageerrors on every leg.",
     "issues": [
+      "#13244",
       "#13160",
       "#12139",
       "#11922",
