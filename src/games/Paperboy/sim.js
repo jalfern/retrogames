@@ -82,6 +82,16 @@ export const CFG = {
     tireS: 8,                              // |tireS - s| hit window along the street
     tireHit: 10,                           // |tireX - x| hitbox across the street
     tireTail: 120,                         // gone once it rolls this far past the anchor
+    // #12827 hazard roster family four — the LAWN MOWER: the machine that mows
+    // whether or not the boy is there. One per street, anchoring a lateral band
+    // [x0, x1] (levels.js `mowers`): the machine ping-pongs across the band at
+    // mowerSpd as a pure function of the absolute tick (mowerX below) — no
+    // s-trigger, no commit, the only hazard class that never waits. mowerS is
+    // the |anchor - s| hit window along the street, mowerHit the machine's
+    // half-width across it.
+    mowerSpd: 1.1,                         // px/tick across the band
+    mowerS: 8,                             // |m.s - s| hit window along the street
+    mowerHit: 9,                           // |mowerX - x| hitbox across the street
     carW: 14, carBand: 12, carSpd: 3, carAhead: 26,   // the sweeper
     crateW: 12, crateS: 11,
     stun: 45, iframes: 120, lives: 3, sparePapers: 6,
@@ -108,6 +118,7 @@ export const CFG = {
     dogLunge: true,                        // dogs actually leave the kerb
     riderRoll: true,                       // skateboarders actually roll off the kerb (#12827 gap 1)
     tireRoll: true,                        // tires actually roll down the street (#12827)
+    mowerMow: true,                        // mowers actually patrol their band (#12827 family four)
     carSweep: true,                        // the road behind a cart's front is closed
     crashReset: true,                      // a crash resets the streak
     subEcon: true,                        // want-houses convert to subscribers and throw money
@@ -165,6 +176,10 @@ export function stateHash(g) {
     // the tire's s MOVES (it rolls toward the boy), so it is hashed with the
     // same toFixed(2) discipline as the flights and bills
     for (const t of g.tires) s += `|T${t.s0},${t.x},${t.tC ?? -1},${t.s.toFixed(2)},${t.gone ? 1 : 0}`
+    // the mower's x MOVES on its own clock (it mows whether or not the boy is
+    // there), so it is hashed with the same toFixed(2) discipline — the band's
+    // own endpoints ride along so the machine's identity is in the hash too
+    for (const m of g.mowers) s += `|M${m.s},${m.x0},${m.x1},${mowerX(m, g.tick).toFixed(2)}`
     for (const f of g.flights) s += `|f${f.x.toFixed(2)},${f.s.toFixed(2)},${f.side},${f.fwd ? 1 : 0},${f.s0.toFixed(2)}`
     for (const b of g.bills) s += `|b${b.x.toFixed(2)},${b.s.toFixed(2)},${b.t0},${b.amt}`
     for (const h of g.houses) s += h.sub ? 'S' : h.broken ? 'B' : h.done ? 'D' : '.'
@@ -190,6 +205,9 @@ function loadStage(g, i) {
     // the tire wakes at its anchor-relative spawn (tireAhead past the anchor)
     // and only ROLLS once committed — dormant, it is not on the road at all
     g.tires = (st.tires ?? []).map((t) => ({ s0: t.s, x: t.x, s: t.s + CFG.tireAhead, tC: null, gone: false }))
+    // #12827 family four: the mowers patrol from tick 0 — no spawn, no
+    // trigger, the machine is mid-band wherever the week's clock has it
+    g.mowers = (st.mowers ?? []).map((m) => ({ ...m }))
     g.crossings = st.crossings.map((c) => ({ ...c, launched: [], nextL: c.ph }))
     g.bundles = (st.bundles || []).map((b) => ({ s: b.s, x: b.side * CFG.bundleX, got: false }))
     g.flights = []
@@ -212,7 +230,7 @@ export function makeGame(stageIdx = 0, mult = 1, day = stageIdx) {
         stun: 0, inv: 0,
         type: 'route', y: 0, vy: 0, timeLeft: 0,
         end: null, win: false,
-        houses: [], crates: [], dogs: [], riders: [], tires: [], crossings: [], flights: [], bills: [],
+        houses: [], crates: [], dogs: [], riders: [], tires: [], mowers: [], crossings: [], flights: [], bills: [],
         bundles: [],
         targets: [], ramps: [], barriers: [],
         cmds: [], events: [],
@@ -235,6 +253,31 @@ export function sweepBlock(xc, from) {
     const back = mv ? xc - CFG.carW - 4 : xc + CFG.carW + 4
     const head = mv ? xc + CFG.carW + 4 + CFG.carAhead : xc - CFG.carW - 4 - CFG.carAhead
     return mv ? [back, head] : [head, back]
+}
+
+// #12827 family four — the LAWN MOWER: the hazard with no trigger. Every
+// family before it waits on the boy (the dog's lunge, the rider's commit, the
+// tire's roll); the mower mows whether or not he is there. Its x at ANY tick
+// is a pure function — a ping-pong across the band [x0, x1] at mowerSpd — so
+// the sim, the planner and the witness all read the SAME closed form and the
+// DP needs no commit-union: there is no commit. The phase is the absolute
+// tick (g.tick never resets across the week), so the machine is mid-band at
+// every stage start — the street is never empty of it.
+export function mowerX(m, tick) {
+    const span = m.x1 - m.x0
+    if (span <= 0) return m.x0
+    const period = 2 * span
+    const k = ((tick * CFG.mowerSpd) % period + period) % period
+    return m.x0 + (k < span ? k : period - k)
+}
+// which way the machine is walking at a tick — +1 toward x1, -1 toward x0.
+// The direction FLIP is the band reversal: the 'engine' event's whole reason.
+export function mowerDir(m, tick) {
+    const span = m.x1 - m.x0
+    if (span <= 0) return 1
+    const period = 2 * span
+    const k = ((tick * CFG.mowerSpd) % period + period) % period
+    return k < span ? 1 : -1
 }
 
 export function push(g, e) { if (!g.search) g.events.push(e) }
@@ -332,6 +375,22 @@ export function step(g, inp = {}) {
         } else {
             t.s -= CFG.tireSpd
             if (t.s < t.s0 - CFG.tireTail) t.gone = true
+        }
+    }
+
+    // #12827 family four — the lawn mower: NO trigger, NO commit. Its x at
+    // this tick is mowerX's closed form (the machine mows whether or not the
+    // boy is there — the only hazard class that never waits), and the ONE
+    // event it makes is the band reversal: the machine has turned at the kerb
+    // end of its band. The 'engine' tell fires street-wide (no trigger means
+    // no distance guarantee), so index.jsx distance-filters it, unlike the
+    // commit tells. With mowerMow off the band is inert scenery: no events,
+    // no collision, nothing to render.
+    if (CFG.mowerMow) {
+        for (const m of g.mowers) {
+            if (mowerDir(m, g.tick) !== mowerDir(m, g.tick - 1)) {
+                push(g, { type: 'engine', s: m.s, x: mowerX(m, g.tick) })
+            }
         }
     }
 
@@ -536,6 +595,15 @@ export function step(g, inp = {}) {
         if (t.gone || t.tC === null) continue
         if (Math.abs(t.s - g.s) < CFG.tireS && Math.abs(t.x - g.x) < CFG.tireHit) { crash(g, 'tire'); break }
     }
+    // the lawn mowers (#12827 family four) — pure timeline: the machine is
+    // where mowerX says it is, in its band, whether or not the boy is near.
+    // The hit window is the anchor's s ± mowerS and the machine's mowerHit.
+    if (CFG.mowerMow) {
+        for (const m of g.mowers) {
+            if (Math.abs(m.s - g.s) >= CFG.mowerS) continue
+            if (Math.abs(mowerX(m, g.tick) - g.x) < CFG.mowerHit) { crash(g, 'mower'); break }
+        }
+    }
 
     // the end of the route
     if (g.s >= STAGES[g.si].len) {
@@ -593,7 +661,7 @@ export function makeCourse(mult = 1) {
         stun: 0, inv: 0,
         y: 0, vy: 0, timeLeft: COURSE.time,
         end: null, win: false,
-        houses: [], crates: [], dogs: [], riders: [], tires: [], crossings: [], flights: [], bills: [],
+        houses: [], crates: [], dogs: [], riders: [], tires: [], mowers: [], crossings: [], flights: [], bills: [],
         bundles: [],
         targets: COURSE.targets.map((t) => ({ ...t, hit: false })),
         ramps: COURSE.ramps.map((r) => ({ ...r, used: false })),

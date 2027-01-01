@@ -12,7 +12,7 @@
 // scripts are replayed through the real step() by papercheck; a planner that
 // lies about geometry cannot survive that witness.
 
-import { CFG, G, XMAX, PEDAL, cartAt, sweepBlock, houseList, makeGame, step } from './sim.js'
+import { CFG, G, XMAX, PEDAL, cartAt, sweepBlock, mowerX, houseList, makeGame, step } from './sim.js'
 import { STAGES, WEEK } from './levels.js'
 
 const N = Math.round((2 * XMAX) / G) + 1     // 161 slots, -64..64 step 0.8
@@ -79,6 +79,17 @@ function blocksAt(stage, v, t, t0, pad) {
             if (Math.abs(ts - s) >= CFG.tireS + pad) continue
             out.push([tire.x - CFG.tireHit - pad, tire.x + CFG.tireHit + pad])
         }
+    }
+    // the lawn mower (#12827 family four): the hazard with NO trigger — its x
+    // at the DP's absolute tick (t0 + t) is mowerX's closed form, the same one
+    // the sim reads, so there is no commit and no union: while the boy's s is
+    // within mowerS of the anchor, the machine's band position IS the block —
+    // pure timeline, exactly what step() will make him feel.
+    for (const m of stage.mowers ?? []) {
+        if (!CFG.mowerMow) continue
+        if (Math.abs(m.s - s) >= CFG.mowerS + pad) continue
+        const mx = mowerX(m, t0 + t)
+        out.push([mx - CFG.mowerHit - pad, mx + CFG.mowerHit + pad])
     }
     for (const c of stage.crossings) {
         // launches anchored to ph on the absolute tick grid (like the sim):

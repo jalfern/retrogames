@@ -20,6 +20,10 @@
 //              street instead of across it. It spawns ahead of its anchor,
 //              commits when your s nears, and rolls back down the road; steer
 //              out of its lane and it passes harmlessly.
+//   mowers:    {s, x0, x1} — #12827 family four: a lawn mower anchoring a
+//              lateral band [x0, x1] on its street. No trigger, no commit —
+//              the machine mows whether or not the boy is there, ping-ponging
+//              across the band at mowerSpd. Pure timeline.
 //   crossings: {s, P, ph, from} — a cart enters the road every P ticks (phase
 //              ph, measured in ticks; at mid pedal that is a house length)
 //              from side ±1, sweeping across.
@@ -52,6 +56,11 @@ export const STAGES = [
         ],
         dogs: [{ s0: 1250, side: 1 }, { s0: 2200, side: 1 }, { s0: 2950, side: -1 }],
         riders: [{ s: 2540, side: -1 }], // #12827 gap 1: one skateboarder per street
+        // #12827 family four: MAPLE's mower owns the left two-thirds — the
+        // right lane (x >= 24, past the deck's reach) stays dry. Anchor clears
+        // houses 3660/3860, crates 3500/4400, dogs 2950, crossings 3200/4800,
+        // bundles 3360/4360, the rider at 2540.
+        mowers: [{ s: 3790, x0: -50, x1: 14 }],
         crossings: [
             { s: 1600, P: 150, ph: 100, from: -1 },
             { s: 3200, P: 135, ph: 75, from: 1 },
@@ -77,6 +86,12 @@ export const STAGES = [
             { s0: 4450, side: -1 },
         ],
         riders: [{ s: 3220, side: 1 }], // #12827 gap 1
+        // #12827 family four: RADISH's mower owns the right half — the left
+        // lane (x <= 5, past the deck's reach) stays dry, the centre line with
+        // it. Anchor clears houses 1320/1500, crates 900/1550, dogs
+        // 700/1800, crossings 1200/2100, bundles 1050/2310, the rider at
+        // 3220.
+        mowers: [{ s: 1400, x0: 14, x1: 56 }],
         crossings: [
             { s: 1200, P: 140, ph: 84, from: -1 },
             { s: 2100, P: 130, ph: 65, from: 1 },
@@ -111,6 +126,11 @@ export const STAGES = [
         // 5000, houses 4440/4630. One tire on the street (the roster rule:
         // same-family anchors sit >=100 apart — trivially true with one).
         tires: [{ s: 4500, x: -18 }],
+        // #12827 family four: IRON HILL's mower patrols the left-centre — the
+        // right lane (x >= 20, past the deck's reach) stays dry. Anchor clears
+        // houses 1970/2160, crates 1800/2500, dogs 1900/3050, the rider at
+        // 2800, crossings 1400/2600, bundle 2255, the tire at 4500.
+        mowers: [{ s: 2090, x0: -50, x1: 10 }],
         crossings: [
             { s: 1400, P: 135, ph: 95, from: -1 },
             { s: 2600, P: 125, ph: 60, from: 1 },

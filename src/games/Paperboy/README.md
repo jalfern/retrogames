@@ -323,7 +323,8 @@ player would miss in the first two minutes:
   is locked by the audit row: ≥60px from houses and crates, ≥80px from dogs,
   crossings and bundles, no door window of its OWN side inside the trigger —
   MAPLE s=2540 (left), RADISH s=3220 (right), IRON HILL s=2800 (left).
-  Still open: cars/breakdancers/mowers from the original's list.
+  Still open: cars/breakdancers from the original's list (the mower shipped as
+  family four, below).
 - ~~The rolling tire~~ SHIPPED (#12827): the original's one hazard that moves
   ALONG the street toward the boy — every family before it crosses or stands.
   `tires: [{ s, x }]` in levels.js (IRON HILL s=4500, x=-18, the only tire):
@@ -341,7 +342,27 @@ player would miss in the first two minutes:
   never enters the world, and the mutant dies for the roll. The audit row
   locks the placement: fully on the road, run-out both ways, ≥60px from
   houses and crates, ≥80px from dogs, crossings and bundles. Still open: the
-  rest of the original's list — cars, breakdancers, mowers, drunkards, tornado.
+  rest of the original's list — cars, breakdancers, drunkards, tornado.
+- ~~The lawn mower~~ SHIPPED (#12827 family four): the hazard with NO trigger —
+  every family before it waits on the boy's s (the dog's lunge, the rider's
+  commit, the tire's roll); the mower mows whether or not he is there. One per
+  street (`mowers: [{ s, x0, x1 }]` in levels.js — MAPLE s=3790 band [-50, 14],
+  RADISH s=1400 band [14, 56], IRON HILL s=2090 band [-50, 10]): the machine
+  ping-pongs across its band at `mowerSpd` px/tick as a PURE function of the
+  absolute tick (`mowerX` in sim.js — the same closed form the planner and the
+  witness read, so there is no commit and no union in the DP block: pure
+  timeline). The band reversal is the ONE event (`engine`, a low square cough
+  in index.jsx — distance-filtered there, because a trigger-free hazard has no
+  distance guarantee), and the collision is the closed form: `|m.s − s| <
+  mowerS && |mowerX(m, tick) − x| < mowerHit`. The patrol starts at tick 0 with
+  no spawn — the machine is mid-band wherever the week's clock has it, so the
+  street is never empty of it. Each stage keeps one dry lane past the deck's
+  reach (MAPLE right, RADISH left, IRON HILL right). `mowerMow: false` keeps
+  the band inert scenery — no events, no collision — and the mutant dies for
+  the mow. The audit row locks the placement: band fully on the road, anchor
+  with run-out, ≥60px from houses and crates, ≥80px from dogs, crossings,
+  bundles, riders and tires, same-family ≥100. The route map draws the band as
+  a thin line with the machine's deck on it (papercheck pins the data link).
 - ~~One target per house — the original accepts a paper at the mailbox OR the
   doorstep, the mailbox worth more (MobyGames: "delivering to a mailbox is
   worth more than landing a paper on a porch"). Ours has a single door-window
