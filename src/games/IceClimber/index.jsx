@@ -24,7 +24,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
-import { W, H, CELL, ICE, ROCK, PLAT, EMPTY, SLAB_H, CFG, makeGame, step, stateHash, cloneGame } from './sim.js'
+import { W, H, CELL, ICE, ROCK, PLAT, EMPTY, SLAB_H, CFG, makeGame, step, stateHash, cloneGame, startBonus, BONUS } from './sim.js'
 import { buildLevel, LEVELS } from './levels.js'
 import { plan, nextMountain } from './planner.js'
 import { isWatchKey, isTakeoverKey, NO_GUIDE, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
@@ -33,6 +33,37 @@ import WatchButton, { WatchToast, AttractWatchButton } from '../../components/Wa
 const VIEW_W = W * CELL
 const VIEW_H = H * CELL
 const SIM_MS = 1000 / 60
+
+// #12901 item 5 — the three vegetables, one painter: the mountain's carrot
+// and the field's scatter draw the same shapes at the same scale (the trio is
+// #7294 scout r3's: the trailhead carrot, the middle peak's corn — the life —
+// the eggplant crown). The bob is the caller's; the shape is law.
+function paintVeg(ctx, kind, px, py) {
+    if (kind === 'CORN') {
+        ctx.fillStyle = '#f2c94c'
+        ctx.beginPath(); ctx.ellipse(px, py, 4, 8, 0, 0, Math.PI * 2); ctx.fill()
+        ctx.strokeStyle = '#d9a92e'; ctx.lineWidth = 1
+        ctx.beginPath()
+        for (let i = -1; i <= 1; i++) { ctx.moveTo(px + i * 2.4, py - 6); ctx.lineTo(px + i * 2.4, py + 6) }
+        ctx.stroke()
+        ctx.strokeStyle = '#54d15a'; ctx.lineWidth = 2
+        ctx.beginPath(); ctx.moveTo(px - 3, py + 6); ctx.lineTo(px - 6, py + 1); ctx.moveTo(px + 3, py + 6); ctx.lineTo(px + 6, py + 1); ctx.stroke()
+    } else if (kind === 'EGGPLANT') {
+        ctx.fillStyle = '#7b3fa0'
+        ctx.beginPath(); ctx.ellipse(px, py + 2, 5, 7, 0, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = '#a06cc4'
+        ctx.beginPath(); ctx.ellipse(px - 1.6, py, 1.6, 3.4, -0.4, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = '#54d15a'
+        ctx.beginPath(); ctx.moveTo(px - 3, py - 4); ctx.lineTo(px + 3, py - 4); ctx.lineTo(px, py - 7); ctx.closePath(); ctx.fill()
+        ctx.strokeStyle = '#3fa04a'; ctx.lineWidth = 2
+        ctx.beginPath(); ctx.moveTo(px, py - 6); ctx.lineTo(px + 1, py - 10); ctx.stroke()
+    } else {
+        ctx.fillStyle = '#ff8c1a'
+        ctx.beginPath(); ctx.moveTo(px - 4, py - 5); ctx.lineTo(px + 4, py - 5); ctx.lineTo(px, py + 8); ctx.closePath(); ctx.fill()
+        ctx.strokeStyle = '#54d15a'; ctx.lineWidth = 2
+        ctx.beginPath(); ctx.moveTo(px, py - 5); ctx.lineTo(px - 3, py - 11); ctx.moveTo(px, py - 5); ctx.lineTo(px + 3, py - 11); ctx.stroke()
+    }
+}
 // #9556 stage palettes — three mountains, three skies. M1 keeps the blue
 // night baseline; CONDOR PASS burns at dusk (violet-rose light, taller dark
 // jags); THE STACK chills into aurora teal. The seeded micro-texture (wedge
@@ -329,6 +360,51 @@ const IceGame = () => {
                         parts.push({ x: -10 - Math.random() * 30, y: Math.random() * H, vx: 5 + Math.random() * 7, vy: (Math.random() - 0.5) * 1.2, t: 0, col: '#eaf6ff' })
                     }
                 }
+                // #12901 item 5 — the field answers: the fanfare at the drop,
+                // the pop at each vegetable (the first CORN's jingle is the
+                // life), the claw's big moment, the fall-out's whistle — no
+                // life spent, and the toast says so — and the last ten
+                // seconds' double tick.
+                else if (e.type === 'bonusStart') {
+                    audioController.playSweep(392, 784, 0.35, 'square', 0.08)
+                    audioController.playTone(587, 0.12, 'square', 0.06)
+                    audioController.playTone(784, 0.18, 'square', 0.06)
+                    say('BONUS STAGE — TAKE THE FIELD!')
+                    burst(VIEW_W / 2, VIEW_H / 2, 14, '#cfeaff')
+                }
+                else if (e.type === 'bonusVeg') {
+                    audioController.playTone(660, 0.06, 'square', 0.07)
+                    burst((e.x + 0.5) * CELL, (e.y + 0.5) * CELL, 5, '#ffe97a')
+                    if (e.life) {
+                        audioController.playTone(880, 0.12, 'square', 0.07)
+                        audioController.playTone(1320, 0.16, 'square', 0.06)
+                        say('CORN! +1 CLIMBER')
+                    } else say(`${e.veg}! +${e.pts}`)
+                }
+                else if (e.type === 'bonusClaw') {
+                    audioController.playSweep(300, 1800, 0.5, 'square', 0.09)
+                    audioController.playNoise(0.08, 0.06)
+                    shake = 7
+                    burst(e.x * CELL, e.y * CELL, 16, '#ffcf3f')
+                    say(`CLAW GRAB! +${e.pts}`)
+                }
+                else if (e.type === 'bonusOut') {
+                    audioController.playSweep(700, 120, 0.5, 'sawtooth', 0.07)
+                    say('DOWN THE HOLE! NO LIFE LOST')
+                }
+                else if (e.type === 'bonusWarn') {
+                    audioController.playTone(980, 0.07, 'square', 0.05)
+                    audioController.playTone(980, 0.07, 'square', 0.05)
+                    say('TEN SECONDS!')
+                }
+                else if (e.type === 'bonusEnd') {
+                    // the claw's moment already spoke (bonusClaw); the quiet
+                    // ends — the clock, the field closing — get their own note
+                    if (e.way !== 'claw') {
+                        audioController.playSweep(500, 240, 0.3, 'triangle', 0.05)
+                        say(e.way === 'time' ? 'TIME!' : 'THE FIELD CLOSES!')
+                    }
+                }
             }
         }
 
@@ -350,6 +426,14 @@ const IceGame = () => {
 
         const doSim = (inputs) => {
             step(gs, inputs)
+            // #12901 item 5 — the field is inserted at the clear gate, LIVE
+            // play only. The watch replay shares this path but its script/
+            // advanceAt contract is pinned by watchcheck and the planner never
+            // sees the bonus; the attract demo never reaches doSim at all
+            // (tickDemo drives step directly). The insertion sits between step
+            // and handleEvents so the bonusStart event is consumed in the same
+            // pass — and startBonus nulls end, so the clear gate below skips.
+            if (!watchingRef.current && gs.end === 'clear' && !gs.bonusPlayed[gs.level]) startBonus(gs)
             handleEvents(gs.events)
             if (gs.end === 'clear') { if (advance()) return }
             // #9940: the clock reads its own cause onto the headstone — the
@@ -439,6 +523,23 @@ const IceGame = () => {
                     const t = gs.grid[y * W + x]
                     const px = x * CELL, py = y * CELL
                     if (t === EMPTY) {
+                        // #12901 item 5 — the field: open sky above the snow,
+                        // and the holes read as abyss. The mountain's cut-mark
+                        // and overhang logic never runs here — the field was
+                        // never chewed, it wears no chewing marks.
+                        if (gs.bonus) {
+                            if (y >= H - 2) {
+                                const deep = y > H - 2
+                                ctx.fillStyle = deep ? '#020409' : '#0a0f22'
+                                ctx.fillRect(px, py, CELL, CELL)
+                                if (!deep) {
+                                    // the snow's lip over the throat — one cool line
+                                    ctx.fillStyle = 'rgba(158,200,250,0.28)'
+                                    ctx.fillRect(px, py, CELL, 2)
+                                }
+                            }
+                            continue
+                        }
                         // #4664 fresh-cut marks: cells this run punched get a
                         // brighter scored face + chip facets on every ice side,
                         // so the shaft reads as chewed ice, not open sky. Same
@@ -715,30 +816,15 @@ const IceGame = () => {
             // (the life), the eggplant crown. Same bob, same scale, own shape.
             if (gs.carrot && !gs.carrotTaken) {
                 const [cx, cy] = gs.carrot
-                const px = cx * CELL + 8, py = cy * CELL + 8 + Math.sin(gs.tick / 18) * 1.5
-                if (gs.veg === 'CORN') {
-                    ctx.fillStyle = '#f2c94c'
-                    ctx.beginPath(); ctx.ellipse(px, py, 4, 8, 0, 0, Math.PI * 2); ctx.fill()
-                    ctx.strokeStyle = '#d9a92e'; ctx.lineWidth = 1
-                    ctx.beginPath()
-                    for (let i = -1; i <= 1; i++) { ctx.moveTo(px + i * 2.4, py - 6); ctx.lineTo(px + i * 2.4, py + 6) }
-                    ctx.stroke()
-                    ctx.strokeStyle = '#54d15a'; ctx.lineWidth = 2
-                    ctx.beginPath(); ctx.moveTo(px - 3, py + 6); ctx.lineTo(px - 6, py + 1); ctx.moveTo(px + 3, py + 6); ctx.lineTo(px + 6, py + 1); ctx.stroke()
-                } else if (gs.veg === 'EGGPLANT') {
-                    ctx.fillStyle = '#7b3fa0'
-                    ctx.beginPath(); ctx.ellipse(px, py + 2, 5, 7, 0, 0, Math.PI * 2); ctx.fill()
-                    ctx.fillStyle = '#a06cc4'
-                    ctx.beginPath(); ctx.ellipse(px - 1.6, py, 1.6, 3.4, -0.4, 0, Math.PI * 2); ctx.fill()
-                    ctx.fillStyle = '#54d15a'
-                    ctx.beginPath(); ctx.moveTo(px - 3, py - 4); ctx.lineTo(px + 3, py - 4); ctx.lineTo(px, py - 7); ctx.closePath(); ctx.fill()
-                    ctx.strokeStyle = '#3fa04a'; ctx.lineWidth = 2
-                    ctx.beginPath(); ctx.moveTo(px, py - 6); ctx.lineTo(px + 1, py - 10); ctx.stroke()
-                } else {
-                    ctx.fillStyle = '#ff8c1a'
-                    ctx.beginPath(); ctx.moveTo(px - 4, py - 5); ctx.lineTo(px + 4, py - 5); ctx.lineTo(px, py + 8); ctx.closePath(); ctx.fill()
-                    ctx.strokeStyle = '#54d15a'; ctx.lineWidth = 2
-                    ctx.beginPath(); ctx.moveTo(px, py - 5); ctx.lineTo(px - 3, py - 11); ctx.moveTo(px, py - 5); ctx.lineTo(px + 3, py - 11); ctx.stroke()
+                paintVeg(ctx, gs.veg, cx * CELL + 8, cy * CELL + 8 + Math.sin(gs.tick / 18) * 1.5)
+            }
+            // #12901 item 5 — the field's scatter: the peak's own vegetable,
+            // taken for the taking. Same shapes, same bob; a taken vegetable
+            // is gone — the sim owns the tally, the painter owns the pixels.
+            if (gs.bonus) {
+                for (const v of gs.bonus.veg) {
+                    if (v.taken) continue
+                    paintVeg(ctx, gs.veg, v.x * CELL + 8, v.y * CELL + 8 + Math.sin(gs.tick / 18) * 1.5)
                 }
             }
             // the hammer post (#9556, readability #12836): the power-up waits
@@ -1135,6 +1221,10 @@ const IceGame = () => {
             ]
             const INK = '#221c38' // plum-black outline, the boots' own family
             for (const c of gs.climbers) {
+                // #12901 item 5 — a climber down a field hole is GONE (out,
+                // not fallen): the painter skips them the way the mountain
+                // skips the dead. No life spent, no body to draw.
+                if (gs.bonus && gs.bonus.out[c.id]) continue
                 const px = c.x * CELL, py = c.y * CELL
                 const blink = c.invuln > 0 && gs.tick % 8 < 3
                 if (blink) continue
@@ -1250,6 +1340,46 @@ const IceGame = () => {
                 ctx.restore()
                 lastX[c.id] = c.x
             }
+            // #12901 item 5 — the field's condor: the same silhouette language
+            // as the patrolling and thief condors (moonlit wings over ink), but
+            // here it is a PRIZE — the claw rides 1.1 cells below the body and
+            // pays 10x to a rising head in the band. Drawn after the climbers
+            // so the talons stay visible over a body at the apex: the claw is
+            // offered, not hidden. Draw-only — the sim owns the flip clock.
+            if (gs.bonus) {
+                const cd = gs.bonus.condor
+                const bx = cd.x * CELL, by = cd.y * CELL
+                const flap = Math.floor(gs.tick / 6) % 2
+                const wy = flap ? -5 : 3
+                ctx.strokeStyle = '#7d8fc0'; ctx.lineWidth = 5
+                ctx.beginPath()
+                ctx.moveTo(bx - 6, by); ctx.lineTo(bx - 13, by + wy)
+                ctx.moveTo(bx + 6, by); ctx.lineTo(bx + 13, by + wy)
+                ctx.stroke()
+                ctx.fillStyle = '#7d8fc0'
+                ctx.beginPath(); ctx.ellipse(bx, by - 1, 9, 5, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = '#1d1830'
+                ctx.beginPath(); ctx.ellipse(bx, by, 8, 4, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.strokeStyle = '#1d1830'; ctx.lineWidth = 3
+                ctx.beginPath()
+                ctx.moveTo(bx - 6, by); ctx.lineTo(bx - 13, by + wy)
+                ctx.moveTo(bx + 6, by); ctx.lineTo(bx + 13, by + wy)
+                ctx.stroke()
+                // the head leans the way it flies, beak gold
+                ctx.fillStyle = '#1d1830'
+                ctx.beginPath(); ctx.ellipse(bx + cd.dir * 9, by - 1, 3.4, 2.6, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = '#ffcf3f'
+                ctx.beginPath(); ctx.moveTo(bx + cd.dir * 12, by - 1.8); ctx.lineTo(bx + cd.dir * 15, by - 0.6); ctx.lineTo(bx + cd.dir * 12, by + 0.6); ctx.closePath(); ctx.fill()
+                // the claw: two strokes and a hook, riding down to the band's
+                // altitude — the tip IS the prize's reach (BONUS.clawY)
+                const tipY = BONUS.clawY * CELL
+                ctx.strokeStyle = '#ffcf3f'; ctx.lineWidth = 2
+                ctx.beginPath()
+                ctx.moveTo(bx - 2.5, by + 3); ctx.lineTo(bx - 2.5, tipY - 3)
+                ctx.moveTo(bx + 2.5, by + 3); ctx.lineTo(bx + 2.5, tipY - 3)
+                ctx.stroke()
+                ctx.beginPath(); ctx.arc(bx, tipY - 3, 2.5, 0, Math.PI); ctx.stroke()
+            }
             ctx.restore()
             for (let i = parts.length - 1; i >= 0; i--) {
                 const pa = parts[i]; pa.t++; pa.x += pa.vx; pa.y += pa.vy; pa.vy += 0.16
@@ -1266,18 +1396,29 @@ const IceGame = () => {
             if (now - lastHud < 80) return
             lastHud = now
             const h = hudRef.current
-            if (h.level) h.level.textContent = ['FIRST FROST', 'CONDOR PASS', 'THE STACK'][gs.level] || '—'
+            if (h.level) h.level.textContent = gs.bonus ? 'BONUS FIELD' : (['FIRST FROST', 'CONDOR PASS', 'THE STACK'][gs.level] || '—')
             if (h.lives) h.lives.textContent = String(gs.lives).repeat(1)
             if (h.score) h.score.textContent = String(gs.score).padStart(5, '0')
             if (h.veg) h.veg.textContent = String(gs.vegTally || 0)
             if (h.vegIcon) h.vegIcon.textContent = gs.veg === 'CORN' ? '🌽' : gs.veg === 'EGGPLANT' ? '🍆' : '🥕'
             if (h.time) {
-                const secs = Math.max(0, Math.ceil((gs.timeLeft ?? 0) / 60))
-                h.time.textContent = `⏱ ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
-                // the last quarter reads as urgent — the blizzard is coming
-                h.time.className = gs.timeLeft <= CFG.blizzardAt
-                    ? 'border border-red-400/70 text-red-200 px-2 py-0.5 rounded bg-black/40 animate-pulse'
-                    : 'border border-sky-300/40 text-sky-100 px-2 py-0.5 rounded bg-black/40'
+                if (gs.bonus) {
+                    // #12901 item 5 — the field's own clock: seconds left on
+                    // the bonus, red through the last ten. timeLeft is frozen
+                    // while the field runs, so the two timers never disagree.
+                    const secs = Math.max(0, Math.ceil(gs.bonus.t / 60))
+                    h.time.textContent = `⏱ ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
+                    h.time.className = gs.bonus.t <= BONUS.warnAt
+                        ? 'border border-red-400/70 text-red-200 px-2 py-0.5 rounded bg-black/40 animate-pulse'
+                        : 'border border-sky-300/40 text-sky-100 px-2 py-0.5 rounded bg-black/40'
+                } else {
+                    const secs = Math.max(0, Math.ceil((gs.timeLeft ?? 0) / 60))
+                    h.time.textContent = `⏱ ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
+                    // the last quarter reads as urgent — the blizzard is coming
+                    h.time.className = gs.timeLeft <= CFG.blizzardAt
+                        ? 'border border-red-400/70 text-red-200 px-2 py-0.5 rounded bg-black/40 animate-pulse'
+                        : 'border border-sky-300/40 text-sky-100 px-2 py-0.5 rounded bg-black/40'
+                }
             }
             if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
             if (toast > 0 && !pausedRef.current) toast--
@@ -1418,10 +1559,26 @@ const IceGame = () => {
                         icicles: gs.icicles.map(i => ({ col: i.col, y: Math.round(i.y * 100) / 100, state: i.state, t: i.t })),
                         slabs: gs.slabs.map(s => ({ kind: s.kind, x: Math.round(s.x * 100) / 100, y: Math.round(s.y * 100) / 100, dir: s.dir, hold: s.hold })),
                         hammer: { taken: gs.hammerTaken, who: gs.hammerWho, t: gs.hammerT, swingT: gs.swingT, post: gs.hammer ? [...gs.hammer] : null },
+                        // #12901 item 5 — the field's own truth for the bots
+                        bonus: gs.bonus ? {
+                            t: gs.bonus.t, corn: gs.bonus.corn, out: [...gs.bonus.out],
+                            condor: { x: Math.round(gs.bonus.condor.x * 100) / 100, dir: gs.bonus.condor.dir },
+                            veg: gs.bonus.veg.map(v => ({ x: v.x, taken: v.taken })),
+                        } : null,
+                        bonusPlayed: { ...gs.bonusPlayed },
                         boreRows: bore, evLog: evLog.slice(-90),
                     }
                 },
                 start: startPlay,
+                // #12901 item 5: the field on demand — the same call the
+                // BONUS NOW debug action makes (the shot rig needs it; the
+                // player reaches the field through the clear gate).
+                bonusNow: () => {
+                    if (gs.bonus || gs.end) return false
+                    startBonus(gs)
+                    handleEvents(gs.events)
+                    return true
+                },
                 // #1637 batch 7: planning IS seating — the rAF re-plan (#1650)
                 // resolves within a frame; the pill already answers "planning…"
                 // for this window. Honesty holds: a declined plan never raises
@@ -1451,6 +1608,9 @@ const IceGame = () => {
                         `P1 ${a.x.toFixed(1)},${a.y.toFixed(1)} ${a.climbing ? 'CLIMB' : a.grounded ? 'ground' : 'air'}${a.onPartner ? ' (on P2)' : ''}${a.down ? ' DOWN' : ''}  digs ${a.digs}`,
                         `P2 ${b.x.toFixed(1)},${b.y.toFixed(1)} ${b.climbing ? 'CLIMB' : b.grounded ? 'ground' : 'air'}${b.onPartner ? ' (on P1)' : ''}${b.down ? ' DOWN' : ''}  digs ${b.digs}`,
                         `screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end}`,
+                        ...(gs.bonus
+                            ? [`BONUS FIELD  t ${(gs.bonus.t / 60).toFixed(1)}s  corn ${gs.bonus.corn ? 'taken' : 'free'}  out ${gs.bonus.out.filter(Boolean).length}/2  condor ${gs.bonus.condor.x.toFixed(1)}${gs.bonus.condor.dir > 0 ? '→' : '←'}`]
+                            : []),
                         ...(CFG.hammer && gs.hammerT > 0
                             ? [`hammer: P${gs.hammerWho + 1} carries — ${(gs.hammerT / 60).toFixed(1)}s left, next swing in ${gs.swingT}t`]
                             : []),
@@ -1470,6 +1630,18 @@ const IceGame = () => {
                         },
                     },
                     { label: '+1 LIFE', run: () => { gs.lives++; return `lives ${gs.lives}` } },
+                    {
+                        // #12901 item 5 — drop straight into the field (setup rig:
+                        // the same startBonus the clear gate calls). Events are
+                        // handled here so the fanfare is heard, not swallowed.
+                        label: 'BONUS NOW', run: () => {
+                            if (gs.bonus) return 'already in the field'
+                            if (gs.end) return `already ${gs.end}`
+                            startBonus(gs)
+                            handleEvents(gs.events)
+                            return `bonus stage — ${BONUS.time / 60}s on the clock, ${gs.bonus.veg.length} vegetables`
+                        },
+                    },
                     {
                         label: 'DOWN P2', run: () => {
                             const b = gs.climbers[1]

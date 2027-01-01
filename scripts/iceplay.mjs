@@ -198,8 +198,28 @@ await wait(300)
     await page.keyboard.up('ArrowRight')
     // #9946: the carrot is CARGO — the stage clears only when the thief's dive
     // resolves (the 180-tick window). The old probe here read the sim two
-    // ticks after the grab and could never see the win; wait the window out
-    // (the assertion itself is unchanged: carrot, over, win).
+    // ticks after the grab and could never see the win; wait the window out.
+    // #12901 item 5: the clear now opens the BONUS FIELD first — walk both
+    // climbers out through the holes (the faithful round-end), then the
+    // mountain advances and the win arrives (assertion unchanged: carrot, over, win).
+    let field = false
+    for (let i = 0; i < 100 && !field; i++) {
+        const s = await probe()
+        if (s.bonus) { field = true; break }
+        await wait(100)
+    }
+    r.check('the carrot opens the bonus field before the mountain advances', field,
+        `bonus=${field ? 'open' : 'never seen'}`)
+    await page.keyboard.down('ArrowRight')   // P1 walks right into hole 4/5
+    await page.keyboard.down('KeyD')         // P2 follows into the same hole
+    let closed = false
+    for (let i = 0; i < 120 && !closed; i++) {
+        const s = await probe()
+        if (!s.bonus || (s.bonus.out[0] && s.bonus.out[1])) closed = true
+        await wait(50)
+    }
+    await page.keyboard.up('ArrowRight')
+    await page.keyboard.up('KeyD')
     let fin = await probe()
     for (let i = 0; i < 100 && fin.screen !== 'over'; i++) {
         await wait(100)
