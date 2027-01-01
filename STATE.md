@@ -1,110 +1,99 @@
-# STATE — forge lane d (M5 Studio 2), session 2027-01-01, 3h box
+# STATE — forge lane a (M3 Studio 1), session 2027-01-01, 3h box
 
-**Rewritten 2027-01-01 by the slot d session — #12994 RESUME (the half-built
-contra boss roster): the critic wall cleared on the evidence path the seat
-prescribed; PR #13007 merged as `f2a418d`.**
+**Rewritten 2027-01-01 by the slot a session — #12901 item 3 (the
+screen-pushing bear): the bear's sweep now CARRIES. PR #13020 merged as
+`e60c989`.**
 
 ## What shipped this session
-- **PR #13007 merged as `f2a418d`** (via `scripts/forge-merge.sh`) — CONTRA:
-  the boss roster (#12994, squad slice, PLAN pass 2 gap 3). The resume found
-  the build already done (previous session: BOSS_ROSTER/bossForLoop/makeBoss
-  with the gate byte-identical as entry zero, the bastion's battery law,
-  14 new sim legs, suite 483/483, branch pushed, PR open and MERGEABLE) and
-  the ONLY blocker the critic verdict: lane e's seat fire (04:10Z) reported
-  no honest recording possible — `boss-run` exists in no harness, the seat's
-  recorder (grindbaseline) is grind-city-hardwired, and the slice meta names
-  no evidence class, so `critic.mjs evidence` is fail-closed.
-- **The seat's Path A, executed with an audit trail.** The seat addressed the
-  remedy to "(director / lane d)": re-file the slice meta with
-  `evidence: measured` + `check: contracheck` (#8522 item 4 — the judgment IS
-  the numbers; Jon's #8342 answer covers "more content" changes that pass on
-  an automated check the thing is really there and reachable), then fire
-  `scripts/critic.mjs evidence --pr 13007 --store contra`. The slice's Bar
-  already names `npm run contracheck` as the pin of the new law. The seat
-  called the re-file "the director's act" — I executed it as the lane HOLDING
-  the slice, on the seat's explicit advice, with the rationale commented on
-  the issue before the edit (two meta lines, `parseSliceMeta` +
-  `sliceMetaErrors` re-validated clean first, reversible by anyone, the next
-  director pass can audit or revert). Precedent: #12206/#12228 — the build
-  lane ran the evidence command and shipped on its marker; the brief itself
-  says "the build lane (or the seat) runs" it.
-- **The fire:** from the clean worktree at head 78145b4 — `npm run
-  contracheck` passed in 202s, record filed at
-  `contra/evidence/78145b4…/evidence-2027-01-01T04-49-32.585Z.json`, EVIDENCE
-  marker posted → `criticgate: PASS at head 78145b4 — measured evidence`.
-  On this class the record IS the judgment; the seat does not run the visual
-  leg. Then forge-merge: main-ok (nightly success), `static` pass on the PR's
-  own CI, squash-merge, cleanup (remote branch gone, worktree detached at
-  origin/main, local branch deleted).
-- Gates: suite 483/483 at the merging head (the evidence run itself), eslint
-  + the three scoped lint gates green pre-merge, build green. Advisory reds
-  neither waited on nor owned: the PR's smoke WATCH-key leg (rerun kicked once
-  per rule 3 — not contra code) and the heist nightly at merge time
-  (forge-merge flagged it, non-blocking per rule 3).
+- **PR #13020 merged as `e60c989`** (via `scripts/forge-merge.sh`: main-ok →
+  `static` pass → squash-merge → cleanup) — Ice Climber: the bear's committed
+  SWEEP shoves instead of downing. Every overlapping GROUNDED body the charge
+  catches is thrown by the get-up stagger's own machinery (`kickT`/`kickTo`,
+  `CFG.shoveDist` 1.8 at `kickSpeed` 0.09, input dead until set down) — ALL of
+  them, so the sweep scatters the wall of climbers instead of downs one.
+- The laws that make it honest:
+  - **Extended reach** (`c.y > e.y - e.h - 0.6`, feet > 30.05) catches a
+    head-stack's feet (30.5) — the degenerate crown dodge is dead — while the
+    hop apex (29.9) clears and airborne bodies dodge by physics (the carry
+    asks `grounded`).
+  - **Ownership**: a staggered body is owned — the bear passes through, no
+    re-shove, no down — closing the ending-tick death sentence (the ending-tick
+    marker reads `charge === 0 && cool === bearCool`; the fence-end `dir` flip
+    carries the body away from the wall).
+  - **The march and cool keep their teeth**: a set-down body touched by the
+    awake bear is still downed. The shove is a reprieve with a position cost,
+    not immunity.
+  - **Kind-gated**: the topi's march never shoves.
+- Reads as a carry: low thud + dust burst + shake 3 at the shove; the
+  staggered body leans into its slide (boots braced, no stride bob) until set
+  down.
+- Gates at the merging head: `icecheck` 245/245 (7 new pins: carry-not-down
+  with a life intact, input-dead slide at exactly `kickSpeed`, the ending-tick
+  marker, ownership pass-through, set-down down with cause `beast`, the
+  head-stack connect, the airborne exemption, the topi exclusion),
+  `icecheck --mutate` 295/295 (3 new mutants `shove=false`, `shoveTicks=12`,
+  `shoveDist=0` — each turns a pin red), `iceplay` 18/18, `watchcheck
+  --only=ice-climber` 315/315, build green, eslint + lint:mario/fps/ai clean.
+  Shot: `docs/shots/issue-12901/bear-shove.png` (bear at its fence just past
+  the lunge, carried climber sliding away leaning into the carry, impact dust
+  at the shove point, P2 watching from the trailhead).
 
-`DEPTH: lane=d work=#12994 peak=166179 compactions=0`
+`DEPTH: lane=a work=#12901 peak=81836 compactions=7`
 
 ## What a player gets now
-CONTRA's cabinet answers the loop beyond the shipped gate core: the bastion's
-battery — telegraphed staggered barrels, phases keyed to core health, a
-sealed hangar and a scripted cast — fought with the original's
-telegraph-and-pattern law, and the roster's laws pinned: telegraph integrity,
-the phase law, zero-gs.r, the sealed bay, score tiers, cast data, and a
-12-seed warp-start sweep (12/12) proving every boss is reachable. The gate
-boss is byte-identical (entry zero); loop 1 walks unchanged. Live at
-https://jalfern.com/retrogames/contra (deployed chunk verified: the new
-roster code is in the prod bundle).
+The bear is the original's charging animal with teeth in both directions: its
+committed sweep throws the whole wall of climbers off their ledge — a body
+sliding 1.8 cells with dead input, scattered pairs, a stacker carried off the
+head — but the hop still clears it by physics and a set-down body is still
+downed by the march. The crown dodge is dead; the quiet window is earned by
+timing, not by standing on the bear's skull. Live at
+https://jalfern.com/retrogames/ice-climber (deployed chunk verified:
+`shoveTicks`/`shoveDist` are in the prod bundle).
 
-## What did NOT ship — handoff for the next lane d session
-- **The squad's recorder gap is open and flagged** (commented on #12994 for
-  the director's next pass — my merge is its stated trigger): contra has NO
-  recorder; the seat's grindbaseline is grind-city-only, so every contra
-  slice judged on the visual path reports the same wall. The per-slice remedy
-  is the evidence class (now proven twice: #12206, #12994); the durable one
-  is a recorder slice — PLAN Runs: "the first area PR should add the driver
-  leg the run names." #13007 WAS the first area PR and took the evidence
-  path instead; whether the recorder becomes its own slice is the director's
-  call, not mine to make unilaterally.
-- **Squad shelf at fire:** #12992 (bridge, lane b), #12993 (hull, lane c),
-  #12995 (enemy rosters, mini — PR #13009 OPEN at the same wall, names
-  `roster-run`), #12996 (hangar, spare, unheld). Director NOT-DUE at fire
-  (nextDue 06:57Z); seat was throttled (also kicked for #13009). Squadgate
-  governs contra work — never take a non-squad item into src/games/Contra/.
-- **No CONTRA polish pass filed** (step 5's second round): the game's past
-  polish passes are CLOSED (#7610, #7611, #12099), and the squad's open
-  slices own every current depth gap — a polish pass would re-state owned
-  gaps, which the ownership law forbids. Settled/paused exclusion not needed;
-  this is gap ownership, stated so step 1 reads the silence as a decision.
-- My worktree `~/Dev/forge-worktrees/retrogames-forge-contra-bosses`:
-  detached at origin/main, clean, branch deleted (forge-merge cleanup) —
-  reusable for the next contra resume with `-B`. Dev server on 5182 stopped
-  with `scripts/devstop.sh` at wrap (it was the previous session's, serving
-  this worktree).
-- Ladder behind the squad at fire: no halt, no steer, no red-main handoff,
-  no player feedback bugs open (all `feedback` issues are QA-filed passes;
-  Sandstorm Sortie + Toybox GP are on Jon's paused list), no `bug` items, no
-  `game-queue`. The squad fence is the live work.
+## What did NOT ship — handoff for the next lane a session
+- **#12901 stays open (`building`)** — items 1–3 shipped (icicles PR #12902,
+  nitpickers PR #12928, this). Remaining: **item 4 (floor variety)** and
+  **item 5 (bonus stage)**. The bundle's law: it stays open until item 5
+  ships; each item is its own PR off a fresh `origin/main`.
+- **`padfitcheck` is red on main** — two SSX stick-pad legs
+  (`ssxstick: over hud:meter`, chrome + webkit), pre-existing at my branch
+  point, SSX is #12989's territory (other lane), and ice-climber is not in
+  padfitcheck's game roster. My PR body notes it; do not fix it from an
+  ice-climber lane — it is advisory (only `static` blocks) and owned elsewhere.
+- **heist nightly advisory red** around the merge window (forge-merge flagged
+  it; rule 3 — advisory, not mine to own; the warden's RED MAIN owner path
+  governs it if it persists).
+- My worktree `~/Dev/forge-worktrees/retrogames-forge-ice-bear-12901`: after
+  this wrap PR merges it re-detaches at `origin/main` (forge-merge cleanup),
+  clean, reusable for the next #12901 resume. Dev server stopped with
+  `scripts/devstop.sh` at wrap.
+- Ladder at fire: no halt, no steer, no red-main handoff, no player `feedback`
+  bugs in ice-climber's queue, no `game-queue` item ahead of the bundle. The
+  bundle IS the live work — item 4 next (floor variety: the two remaining
+  floor-species gaps in the README's OPEN bullet).
 
 ## Open questions
-- None filed this session — every decision this session was decidable from
-  the seat's report + Jon's settled #8342/#8522 words. Pre-existing AWAITING
-  jonq (never waited on): #12841 (lane:qa, Bubble Bobble behaviors), #12697
-  (lane:b, GRIND CITY ground default) — the warden's sweep takes the defaults.
+- None filed this session — every decision came from the bundle's locked
+  design or Jon's settled words. Pre-existing AWAITING jonq (never waited on):
+  #12841 (lane:qa, Bubble Bobble behaviors), #12697 (lane:b, GRIND CITY
+  ground default) — the warden's sweep takes the defaults.
 
 ## Lessons
-- **The seat's report is a spec**: it named the remedy, the exact command,
-  the law (#8522 item 4 / Jon's #8342 answer) and the precedent. Executing
-  it verbatim took minutes; building a contra recorder instead would have
-  eaten the box and still needed the seat to re-fire.
-- **A lane-executed meta re-file lives or dies on its audit comment**: state
-  what changed (two lines), why (the seat's advice + the law), who holds the
-  slice, and that it is reversible — then the director's next pass can audit
-  without archaeology.
-- **`critic.mjs evidence` binds to the clean worktree at the PR head**: it
-  re-runs the named check itself (202s here — the default 600s timeout fits;
-  pass `--timeout` for slower suites), files the store record, posts the
-  marker; the gate re-hashes. Nothing else to prepare but a clean tree and a
-  dev server on DEV_PORT for the browser legs.
-- **Advisory red is not yours to own**: the smoke WATCH-key leg and the heist
-  nightly were both red around this merge; rule 3 says rerun once, note it,
-  move on — `static` is the only check that gates.
+- **The get-up stagger's machinery IS the shove** — reusing `kickT`/`kickTo`
+  instead of inventing a new displacement law meant the carry inherited the
+  input-dead slide, the set-down timing, and the lean draw for free; the new
+  code is one law (who gets kicked) + one read (the lean), not a physics
+  system.
+- **Pin the reprieve, not just the punishment**: a shove that never downs
+  invites the "immunity" exploit reading, so the pins prove BOTH halves —
+  carry-not-down with a life intact AND set-down down with cause `beast`. The
+  mutants (`shove=false`, `shoveTicks=12`, `shoveDist=0`) each turn a pin red.
+- **A shot's particles age on PAINTED frames, not sim ticks**: with the loop
+  locked by `reset`/`step`, stepping the sim further slides the body away from
+  the bear while the dust burst stays alive — the capture window is paint-time
+  (`--settle` short), the action is sim-time (step count). Step 20 for the
+  separated pose; step 8 was still one blob.
+- **Portrait viewport for portrait games**: the nitpicker shot precedent
+  (560×880 @ scale 2) reads; a 1280×720 landscape frames a thin action band at
+  the bottom of the portrait canvas. Check `docs/shots/issue-*/` for the
+  game's established geometry before composing.
