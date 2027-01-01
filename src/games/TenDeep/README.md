@@ -397,16 +397,18 @@ npm run dev && npm run tendeepplay   # headless Chrome, real key events,
   handlers in `index.jsx · handleEvents`, the house voice, the sim already
   emitting all three. tendeepcheck carries three source pins (#1708) — kill
   a handler and the deeps go silent again, red (10351/10351).
-- **AT PHONE LANDSCAPE THE STAGE COLLAPSES TO A STAMP** (scout round 2,
-  #12866 — logged, not built; shell-adjacent): at 844x390 the letterbox
-  reserves the pad band and the stage letterboxes to a ~235x170 strip — the
-  HUD strip wraps one word per line (`DEEP 1 / — RAT / CELLAR / ARROWS /
-  walk ·`), the party cards are an unreadable sliver, and the attract marquee
-  paints huge over the black beside it. The WATCHING banner's promise ("ANY
-  INPUT TAKES OVER") does not honour a tap in the open band — measured: two
-  open-band taps left `watching` true and the solver demo running inside the
-  play screen; only the TAKE button takes over. Portrait (390x844) is clean:
-  tap-to-start, one-tile D-pad walk, A=USE / B=DESCEND chips all land. The
-  fix is the shell's viewport law (vpadSize / stage scaling), not this game's
-  code — filed here because a player rotating the phone meets it first on this
-  title.
+- ~~AT PHONE LANDSCAPE THE STAGE COLLAPSES TO A STAMP~~ **CLOSED by #12961**
+  (scout round 2, #12866; re-verified leg by leg on a second glass,
+  2027-01-01): the shell's band law owns the stage box now — the wrapper
+  carries VirtualControls' published `--vcpad-h` (#8920) as bottom padding and
+  `resize()` scales against the content box, a ResizeObserver re-running it
+  when the band lands or travels (#9218 pattern). The landscape side layout
+  releases the band (#10073: 0px over a real dead centre), so at 844x390 the
+  stage is 446x390 (was a 233x204 stamp), the clusters flank it and the party
+  strip rides inside the canvas; and the WATCHING banner's promise is honoured
+  by the pointer arm too — any play-screen tap outside the watch pill clears
+  `watching` (Tidebell's pattern), the pill itself still toggling both ways.
+  Re-verification: 844x390 touch (band publishes 0px, stage 446x390, pill
+  seats/unseats, two open-band taps take the solver back), 390x844 portrait
+  in play (212px band reserved, stage 390x341 above it), 1280x720 desktop
+  (stage fits with breathing room, a key starts play), zero page errors.
