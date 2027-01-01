@@ -307,6 +307,30 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#13191, forge slot b 2027-01-01 — scout round 33's own find
+   and fix): a watcher's lap was banked as the player's best.** The title's
+   Y (#9186; the twin's #9192) seats the certified prover into a LIVE race,
+   and the record gate keyed off `who === 'COMET'` + `live` alone — the seat
+   drives the COMET kart, so the seat's lap passed both halves. A player who
+   only ever watched (the title's Y, or the phone's ▶ WATCH tap) banked the
+   prover's lap into `arcade.cometHD.bestLap` and the top-3, it survived
+   reload, the title then advertised `BEST 0:26.08` for a player who never
+   touched the controls, the in-race delta chip chased that ghost against
+   every future real lap, and no reset path existed anywhere in the shell.
+   Proven by play on a fresh profile: Y only, one seated lap, reload — the
+   title read BEST under the selector. Fixed in both twins: the gate now also
+   asks `!st.plan` — the seat drives, the player does not, the record stays
+   theirs (a mid-race takeover returns the wheel and the record resumes).
+   Proof: the `cometdrifthdcheck` seat-lap leg (seat via Y, the prover
+   completes a lap, the record stays empty; the non-vacuous half asserts the
+   lap event exists so the gate cannot pass by silence) and
+   `--mutate-seatlap`, which drops the `!st.plan` half and reddens it. The
+   #7894 ledger leg no longer rides the seat either — it drives the certified
+   brain through the game's own key path (dispatched keydowns, the
+   VirtualControls law), so a hand-driven race is what it banks. Left open on
+   purpose: a pre-fix polluted mark persists — there was never a reset path,
+   and adding one is UI scope, not this gate.
+
 - **CLOSED (#12690, forge slot c 2026-12-30 — scout round 31's own find
    and fix): the lake bed raced under the wrong weather.** The selector's
    fourth circuit declares `palette: 'heat'` (track.js), the 2D twin carries
