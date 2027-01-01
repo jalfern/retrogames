@@ -493,12 +493,17 @@ const SpyHunterGame = () => {
             const firstRow = Math.floor((scr - rowOff) / 44)
             for (let k = 0; k * 44 - rowOff < H + 44; k++) {
                 const ry = k * 44 - rowOff
-                ctx.fillStyle = texHash(firstRow + k, 83) < 0.5 ? '#4a4a53' : '#3e3e47'
+                const light = texHash(firstRow + k, 83) < 0.5
+                // charcoal family widened to a ~18-value spread (#13017): the
+                // old ~12 spread left the zones invisible once the continuous
+                // seams were broken up, and the road read as one flat field.
+                // #13017: the widened step alone carries the zone read — the old
+                // 1px dark seam + light catch under it were the horizontal scan
+                // lines of the tile grid (pixel probe: rows every 44px sat 10-15
+                // luma under their neighbourhood). A poured patch meets its
+                // neighbour as a tone step, not a ruled line.
+                ctx.fillStyle = light ? '#4d4d56' : '#3b3b44'
                 ctx.fillRect(ROAD_L, ry, ROAD_R - ROAD_L, 44)
-                ctx.fillStyle = '#33333c'
-                ctx.fillRect(ROAD_L, ry, ROAD_R - ROAD_L, 1)
-                ctx.fillStyle = '#52525b'
-                ctx.fillRect(ROAD_L, ry + 1, ROAD_R - ROAD_L, 1)
             }
             // curb-edge shading (#10586): the asphalt falls away from the
             // curbs — a deepest 1px inner rim on each apron, so the road edge
@@ -566,14 +571,14 @@ const SpyHunterGame = () => {
             ctx.fillStyle = '#34343d'
             for (let y = -20; y < H + 20; y += 44) {
                 const ly = (y + scr) % (H + 20) - 10
-                const a = ROAD_L + 6 + Math.floor(texHash(5, Math.floor(y)) * 24)
-                const b = ROAD_L + 88 + Math.floor(texHash(9, Math.floor(y)) * 20)
-                const c = ROAD_L + 118 + Math.floor(texHash(15, Math.floor(y)) * 16)
-                ctx.fillRect(a, ly, 82 - a, 1)
-                ctx.fillRect(b, ly, 139 - b, 1)
-                ctx.fillRect(c, ly, 194 - c, 1)
-                ctx.fillRect(b, ly + 1, 1, 4)
-                ctx.fillRect(c, ly - 3, 1, 3)
+                // short broken joints, not long runs: the long horizontal seams
+                // were half of the grid that made the field read as tile.
+                for (let j = 0; j < 4; j++) {
+                    const jw = 5 + Math.floor(texHash(5 + j, Math.floor(y)) * 8)
+                    const jx = ROAD_L + 10 + j * 40 + Math.floor(texHash(21 + j, Math.floor(y)) * 26)
+                    ctx.fillRect(jx, ly, jw, 1)
+                    ctx.fillRect(jx + jw, ly + 1, 1, 3)
+                }
             }
             // wheel polish: two near-continuous tracks per lane a shade darker,
             // each with a 1px lighter shoulder — the polished bands cars leave.
@@ -584,12 +589,40 @@ const SpyHunterGame = () => {
                     const tx = lc + off
                     for (let y = -24; y < H + 24; y += 20) {
                         const ly = (y + scr) % (H + 20) - 10
-                        ctx.fillStyle = '#3b3b44'
-                        ctx.fillRect(tx, ly, 2, 18)
-                        ctx.fillStyle = '#4b4b54'
-                        ctx.fillRect(tx - 1, ly, 1, 18)
-                        ctx.fillRect(tx + 2, ly, 1, 18)
+                        // #13017: worn polish, not a lane line. The pixel probe
+                        // showed these six columns 12-17 luma under their
+                        // neighbourhood at 90% dash coverage — with the lighter
+                        // shoulder they ruled the road into a vertical grid.
+                        // Now: one neutral mid step (between the two zone tones,
+                        // so it reads on either), hash-dropped dashes of varied
+                        // length, no shoulder.
+                        if (texHash(tx, Math.floor(y)) < 0.35) continue
+                        const dashH = 8 + Math.floor(texHash(tx + 7, Math.floor(y)) * 9)
+                        ctx.fillStyle = '#44444d'
+                        ctx.fillRect(tx, ly, 2, dashH)
                     }
+                }
+            }
+            // cracks (#13017): one seeded walk per world row plus an occasional
+            // branch — the aging tell poured asphalt carries, and another break
+            // in whatever grid the seams and joints still imply.
+            ctx.fillStyle = '#2c2c34'
+            for (let k = 0; k * 44 - rowOff < H + 44; k++) {
+                const row = firstRow + k
+                const ry = k * 44 - rowOff
+                let cx = ROAD_L + 12 + Math.floor(texHash(row, 211) * (ROAD_R - ROAD_L - 24))
+                let cy = ry + 4 + Math.floor(texHash(row, 213) * 28)
+                const len = 6 + Math.floor(texHash(row, 217) * 8)
+                for (let s = 0; s < len; s++) {
+                    ctx.fillRect(cx, cy, 1, 1)
+                    cx += texHash(row, 221 + s) < 0.5 ? -1 : 1
+                    cy += 1
+                }
+                if (texHash(row, 229) < 0.35) {
+                    const bx = cx
+                    const by = ry + 2 + Math.floor(texHash(row, 231) * 24)
+                    const blen = 3 + Math.floor(texHash(row, 233) * 5)
+                    for (let s = 0; s < blen; s++) ctx.fillRect(bx + s, by + (s >> 1), 1, 1)
                 }
             }
             // repair patches: darker resurfaced rects with a 1px rim, hashed
