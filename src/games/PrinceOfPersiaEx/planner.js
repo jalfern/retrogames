@@ -15,9 +15,10 @@ const solidAt = (g, c, r) => {
     if (c < 0 || c >= g.W) return true
     if (r < 0 || r >= g.H) return false
     const v = g.level.solid[r * g.W + c]
-    // #8396: water is not a wall — the brain wades the pool; and the floor
-    // under the water is the floor the gap probes read, so the pool is never
-    // a gap either (the pool bottom law keeps bedrock under every drop)
+    // #8396: water is not a wall — and #13211: the pool is swum, not waded;
+    // either way the brain's probes read it open, and the floor under the
+    // water is the floor the gap probes read, so the pool is never a gap
+    // either (the pool bottom law keeps bedrock under every drop)
     return v !== 0 && v !== 4
 }
 
@@ -30,6 +31,12 @@ export function demoInput(d, g) {
     if (g.status !== 'play') return inp
     if (p.state === 'hang') { inp.up = true; d.jumpT = 0; return inp } // climb over what we caught
     if (p.state === 'climb') { d.jumpT = 0; return inp }
+    // #13211: the pool is crossed on the stroke — hold the heading; the
+    // watchdog and the hop are suspended (a swim is not stuck: the water
+    // carries him, and the pool's own edge is the way out — the open rim
+    // steps out, a face with a reachable rim answers the climb-out).
+    if (p.state === 'swim') { d.stuckT = 0; d.jumpT = 0; inp.right = true; return inp }
+    if (p.state === 'climbout') { d.stuckT = 0; d.jumpT = 0; return inp }
 
     // stage 2b: the duel. A live guard on our floor that has noticed us (or
     // is nearly upon us) is the wall — the brain answers with steel: close

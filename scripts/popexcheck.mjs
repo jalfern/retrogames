@@ -456,7 +456,8 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     ok('the hour kept running through the death', k.clock < clockAtDeath && k.clock > clockAtDeath - 200)
 }
 
-// ---- 5b. the pool's law: water breaks what bedrock counts (#8396) --------------------
+// ---- 5b. the pool's laws: water breaks what bedrock counts (#8396), and the
+// pools are swum, not stood in (#13211) ----------------------------------------------
 {
     // the court wears its first pool: row 8, cols 30-32 water over bedrock
     const L = LEVELS[0]
@@ -485,9 +486,20 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     ok('the pool catches a three-floor fall',
         w.status === 'play' && w.p.hp === CFG.startHP &&
         hasEv(w, 'splash', (e) => e.fall >= 3) && !hasEv(w, 'hurt') && !hasEv(w, 'die'))
-    // and the pool bottom is a floor: he jumps straight back out
-    step(w, { jump: true })
-    ok('the pool bottom is a floor — he jumps out', w.p.state === 'jump' && w.p.vy < 0)
+    // and the catch is not the end of it (#13211): the pool is swum, not
+    // stood in — the landing feeds the stroke, the prince surfaces (the
+    // float line: feet SWIM_SINK under the surface's top row, head above)
+    // and the water holds him there
+    run(w, 30, {})
+    ok('the catch surfaces the swimmer',
+        w.p.state === 'swim' && w.p.y < 9 * T - 8 && w.p.y > 8 * T && w.p.vy === 0 && w.p.onGround)
+    // the swimmer's grammar is the stroke alone: no jump out of the water
+    // (the rim answers — the climb-out below) and no blade in the water
+    // (the 1989 law: the sheathed stroke)
+    step(w, { jump: true, strike: true })
+    ok('no jump and no blade in the water',
+        w.p.state === 'swim' && w.p.vy === 0 && w.p.strikeT === 0 && w.p.onGround)
+    ok('the stroke tops out under the run', CFG.SWIM_MAX < 2.2 && CFG.SWIM_ACCEL > 0)
 
     // the law's teeth: the same three floors over dry bedrock (col 15 — the
     // section-5 column, one floor higher), kill — a check that cannot see the
@@ -505,17 +517,47 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     while (b.status === 'play' && t2++ < 120) step(b, {})
     ok('bedrock still counts the floors', b.status === 'dying' && b.p.deathReason === 'fall')
 
-    // wading is silent: walking through the pool is floor physics over the
-    // bottom — no fall math, no splash, no blood (the '+' flask at col 33 may
+    // the crossing is silent (#13211 keeps #8396's silence): the stroke
+    // carries him through on the float — no fall math, no splash, no blood,
+    // and the stroke's own cap never exceeded (the '+' flask at col 33 may
     // be drunk on the way out — a gain is not a wound)
     const d = makeGame(0)
     d.p.x = 31 * T + T / 2
     clearEv(d)
     let t3 = 0
-    while (d.p.x <= 33 * T && t3++ < 200) step(d, { right: true })
-    ok('wading is silent — the pool is floor, not fall',
-        d.p.hp >= CFG.startHP && d.status === 'play' && !hasEv(d, 'splash') && !hasEv(d, 'hurt') &&
-        d.p.x > 33 * T)
+    let sawSwim = false
+    let maxV = 0
+    while (d.p.x <= 33 * T && t3++ < 200) {
+        step(d, { right: true })
+        if (d.p.state === 'swim') sawSwim = true
+        maxV = Math.max(maxV, Math.abs(d.p.vx))
+    }
+    ok('the stroke crosses silent — the pool is water, not fall',
+        sawSwim && d.p.hp >= CFG.startHP && d.status === 'play' && !hasEv(d, 'splash') && !hasEv(d, 'hurt') &&
+        maxV <= CFG.SWIM_MAX + 0.01 && d.p.x > 33 * T)
+
+    // and the rim answers the face: swimming west into the step's flank,
+    // the climb-out hooks the rim — one arm's pull, the rise beside the
+    // column then the swing over (#8221's grammar) — and stands him on top
+    // with the landing box clear (#8262's ask)
+    const o = makeGame(0)
+    o.p.x = 31 * T + T / 2
+    o.p.y = 9 * T
+    o.p.state = 'idle'
+    o.p.onGround = true
+    step(o, {})
+    ok('the pool grounds the stroke', o.p.state === 'swim')
+    let sawBeat = false
+    let t4 = 0
+    while (t4++ < 400) {
+        step(o, { left: true })
+        if (o.p.state === 'climbout') sawBeat = true
+        if (sawBeat && o.p.state !== 'climbout' && o.p.state !== 'swim') break
+    }
+    ok('the rim answers the face — the climb-out stands him on the step',
+        sawBeat && o.p.state === 'idle' && o.p.onGround &&
+        Math.abs(o.p.y - (8 * T - 0.01)) < 0.5 &&
+        o.p.x > 28 * T && o.p.x < 30 * T && hasEv(o, 'climbout'))
 
     // the parse law: water over the void is refused loudly — the #8387
     // thin-lip law's shape (a real surface only where the bottom stands)

@@ -197,6 +197,12 @@ const PrinceOfPersiaExGame = () => {
                 if (ev.type === 'jump') audioController.playSweep(220, 520, 0.14, 'square', 0.09)
                 else if (ev.type === 'land') audioController.playNoise(0.05 + Math.min(0.08, ev.fall * 0.02), 0.05)
                 else if (ev.type === 'splash') { audioController.playNoise(0.16, 0.15); audioController.playSweep(620, 110, 0.24, 'sine', 0.09) }
+                // #13211: the pool's second law — the soft plop as the stroke
+                // takes the body (skipped when the same tick already splashed:
+                // the catch has spoken), and the wet pull as the rim's
+                // climb-out hooks in
+                else if (ev.type === 'swim' && !events.some((e) => e.type === 'splash')) { audioController.playNoise(0.07, 0.09); audioController.playSweep(380, 190, 0.14, 'sine', 0.055) }
+                else if (ev.type === 'climbout') { audioController.playNoise(0.05, 0.08); audioController.playSweep(280, 430, 0.12, 'triangle', 0.05) }
                 else if (ev.type === 'grab') audioController.playTone(340, 0.06, 'square', 0.08)
                 else if (ev.type === 'climb') audioController.playSweep(300, 460, 0.12, 'triangle', 0.07)
                 else if (ev.type === 'drop') audioController.playSweep(400, 220, 0.1, 'triangle', 0.06)
@@ -694,7 +700,17 @@ const PrinceOfPersiaExGame = () => {
 
     return (
         <div className="fixed inset-0 bg-black flex items-center justify-center p-4" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
-            <div ref={containerRef} className="relative w-full max-w-[960px] aspect-[16/9] border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black">
+            {/* the board answers the shell's height, not only its width (#13211 scout r2):
+                the width-driven 16:9 box under a hard max-w cap ran small in every wide
+                window (960x540 at 1280x720 — three quarters of the frame, black dead space
+                either side; half the width at 1920x1080) and overflowed the shell in
+                landscape phone (812x457 inside a 390px viewport, 31px clipped top and
+                bottom, the hourglass HUD row — the hour, the game's whole tension — almost
+                wholly above the viewport edge). The house --shell-h cap (the TidyBot /
+                PickRush #12007 family) ties the width to the shell height: landscape scales
+                the board to the shell, wide desktops fill it, portrait keeps its width (the
+                cap never binds there). */}
+            <div ref={containerRef} className="relative w-full aspect-[16/9] border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black" style={{ width: 'min(100%, calc((var(--shell-h) - 32px) * 16 / 9))' }}>
                 <canvas ref={canvasRef} className="block w-full h-full outline-none" tabIndex={0} />
                 {paused && <PauseOverlay game={GAMES.find((game) => game.label === 'PRINCE OF PERSIA EX')} onResume={handleResume} />}
                 {/* #1624 WATCH — the proven route is the court's own brain; the

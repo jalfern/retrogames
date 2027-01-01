@@ -106,6 +106,33 @@ const RAW_CLIPS = {
             { t: 1, p: { hipY: 0, lean: 0.04, head: 0, shL: 0.1, elL: 0.14, shR: 0.0, elR: 0.12, hipL: 0.1, knL: 0.12, hipR: -0.06, knR: 0.1 }, ease: 'out' },
         ],
     },
+    // ---- #13211: the swim and the pool's rim (the prince) -----------------------
+    // swim is the 1989 stroke, on the sim's own clock (a loop — the water
+    // holds him as long as he is in it): the arms alternate their sweep (one
+    // forward-down, one recovering back), the legs flutter at half the gait's
+    // amplitude (the water carries them), the torso leans a hair and the head
+    // rides above the surface line. climbout is the rim beat, one shot on
+    // CLIMBOUT_TICKS: hands hooked over the rim (the hang's own reach), the
+    // pull in, the swing over — the climb clip's grammar, one arm's length.
+    swim: {
+        dur: 44, loop: true,
+        keys: [
+            { t: 0, p: { hipY: 0, lean: 0.12, head: -0.06, shL: 1.1, elL: 0.35, shR: -0.7, elR: 0.55, hipL: 0.25, knL: 0.35, hipR: -0.2, knR: 0.42 } },
+            { t: 0.25, p: { hipY: 1.2, lean: 0.13, head: -0.04, shL: 0.3, elL: 0.5, shR: 0.2, elR: 0.45, hipL: 0.05, knL: 0.5, hipR: 0.05, knR: 0.25 }, ease: 'smooth' },
+            { t: 0.5, p: { hipY: 0, lean: 0.12, head: -0.06, shL: -0.7, elL: 0.6, shR: 1.1, elR: 0.35, hipL: -0.2, knL: 0.42, hipR: 0.25, knR: 0.35 }, ease: 'smooth' },
+            { t: 0.75, p: { hipY: 1.2, lean: 0.13, head: -0.04, shL: 0.2, elL: 0.45, shR: 0.3, elR: 0.5, hipL: 0.05, knL: 0.25, hipR: 0.05, knR: 0.5 }, ease: 'smooth' },
+            { t: 1, p: { hipY: 0, lean: 0.12, head: -0.06, shL: 1.1, elL: 0.35, shR: -0.7, elR: 0.55, hipL: 0.25, knL: 0.35, hipR: -0.2, knR: 0.42 } },
+        ],
+    },
+    climbout: {
+        dur: 22, loop: false,
+        keys: [
+            { t: 0, p: { hipY: 0, lean: 0.05, head: -0.06, shL: 2.65, elL: 0.18, shR: 2.8, elR: 0.14, hipL: 0.14, knL: 0.3, hipR: -0.1, knR: 0.22 } },
+            { t: 0.4, p: { hipY: -2, lean: 0.26, head: 0.08, shL: 1.3, elL: 1.2, shR: 1.45, elR: 1.25, hipL: 1.25, knL: 1.9, hipR: 1.0, knR: 1.7 }, ease: 'in' },
+            { t: 0.72, p: { hipY: -4, lean: 0.18, head: 0.03, shL: 0.7, elL: 0.9, shR: 0.8, elR: 0.9, hipL: 1.5, knL: 0.85, hipR: 0.45, knR: 1.25 }, ease: 'smooth' },
+            { t: 1, p: { hipY: 0, lean: 0.05, head: 0, shL: 0.1, elL: 0.14, shR: 0.0, elR: 0.12, hipL: 0.1, knL: 0.12, hipR: -0.06, knR: 0.1 }, ease: 'out' },
+        ],
+    },
     hurt: {
         dur: 18, loop: false,
         keys: [
@@ -332,9 +359,14 @@ function clipFor(g) {
     if (g.status === 'dying' || p.state === 'dying') return p.deathReason === 'time' ? 'dieTime' : 'dieFall'
     if (p.state === 'hang') return 'hang'
     if (p.state === 'climb') return 'climb'
+    // #13211: the rim beat and the stroke keep their own word — the swim
+    // rides the water's own clock (the float), not the gait's; the climb-out
+    // is the climb's grammar one arm's length shorter
+    if (p.state === 'climbout') return 'climbout'
     if (!p.onGround) return p.vy < -0.5 ? 'jumpRise' : 'fall'
     if (p.strikeT > 0) return 'strike'
     if (p.hurtT > 12) return 'hurt'
+    if (p.state === 'swim') return 'swim'
     if (p.block) return 'block'
     // the story pose: the flask outranks the gait (the rebuild's precedence),
     // but a swing, a stagger, the ledge and the air all keep their word first

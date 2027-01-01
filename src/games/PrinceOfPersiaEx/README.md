@@ -801,13 +801,15 @@ champion runs stand unchanged.
   ask, and `land()` gains the fall law's THIRD honest landing: bedrock
   measures the floors (two costs blood, three kills), the void kills the
   fall, **the pool catches it at ANY depth** — no bleed, no death, a
-  `{type:'splash'}` event for the art and the SFX to hang on. Wading is floor
-  physics over the pool bottom: silent, no fall math, no splash. The pool
-  bottom is a floor — he jumps straight back out.
+  `{type:'splash'}` event for the art and the SFX to hang on. Wading was the
+  first honest reading of the pool (floor physics over the bottom — silent,
+  no fall math, no splash); #13211 supersedes it — the pools are swum, not
+  stood in (Stage #13211 below). The pool bottom is still bedrock: the catch
+  lands him on it and the stroke takes the body from there.
 - `planner.js` — the brain's `solidAt` reads water open: the attract demo and
-  PROGNOSIS wade the pool (and the floor under the water is the floor the gap
-  probes read, so the pool is never a gap either — the brain's twelve-court
-  route wins at full health through it, pinned below).
+  PROGNOSIS cross the pool on the stroke (and the floor under the water is
+  the floor the gap probes read, so the pool is never a gap either — the
+  brain's twelve-court route wins at full health through it, pinned below).
 - `art.js` + `index.jsx` — the pool's look: a translucent body over the water
   cells (drawn OVER the actors — a wading prince reads through it), a living
   surface line (two sine terms and a sliding shimmer dash, tick arithmetic —
@@ -821,19 +823,71 @@ champion runs stand unchanged.
 - The flip's honest note: no court carries both a pool and the `u` flask, so
   water × the upside-down is unshipped territory — the pool's law is pinned
   where it lives.
-- Pins: `popexcheck` 361 → 368. The court's pool (geometry + bedrock under
-  it), water never solid, the three-floor catch at any depth (splash event,
-  full health, no hurt, no die), the pool bottom as a floor (the jump out),
-  the law's teeth (the same three floors over dry bedrock still kill), the
-  wading silence (walking out of the pool: no splash, no blood), and the
-  parse refusal (water over the void throws).
+- Pins: `popexcheck` 361 → 368 at #8396, 376 at #13211. The court's pool
+  (geometry + bedrock under it), water never solid, the three-floor catch at
+  any depth (splash event, full health, no hurt, no die), the catch surfacing
+  the swimmer (the float line, vy 0, the water holding him), the swimmer's
+  grammar (no jump and no blade in the water), the stroke's cap (under the
+  run), the stroke crossing silent (no splash, no blood, the cap never
+  exceeded), the rim answering the face (the climb-out stands him on the
+  step, the landing box clear), the law's teeth (the same three floors over
+  dry bedrock still kill), and the parse refusal (water over the void throws).
 - Fail-proven by hand: disabling the water catch reddens exactly the two
-  load-bearing pins (366/2); restoring greens 368.
+  load-bearing pins (366/2); restoring greens 368. At #13211: breaking the
+  swim arbitration reddens the five swim-law pins (371/5); restoring greens
+  376.
+
+## Stage #13211 — the pool's second law: the pools are swum, not stood in
+
+- The 1989 original (Broderbund, Jordan Mechner): water is a space the prince
+  moves THROUGH — the pools are swum at a pace under the walk, the blade stays
+  sheathed in the water, and at a rim the prince pulls himself out. #8396
+  pinned the catch; this stage is the motion. The wade dies: `waterAt` grounds
+  the stroke, and step()'s arbitration (after the dispatch, gated on a
+  sheathed blade — a swing in the air keeps its commitment) is the one door
+  in.
+- `sim.js` — the `swim` state: the float line (`waterTopRow` reads the
+  surface's top row; feet ease to `SWIM_SINK` 18 under it, head and shoulders
+  above — the surface is his floor, `onGround` true, vy never builds), the
+  stroke (`SWIM_MAX` 1.5 under the walk, `SWIM_ACCEL` 0.12, and the drag
+  `SWIM_DRAG` 0.25 that bleeds a fast entry to the stroke's pace — no instant
+  clamp, the plunk reads), and the swimmer's grammar: no jump and no blade in
+  the water (the strike and block asks both read `waterAt` off). The two ways
+  out are the pool's own: an open rim steps out (the body leaves the water,
+  gravity closes the gap, the floor math reads it soft), and a face with a
+  reachable rim answers the `climbout` — one arm's pull (`CLIMBOUT_TICKS` 22),
+  the #8221 rise-beside-then-swing-over grammar shortened to the water's
+  edge, with the #8262 drop-zone ask (`standClear`) on the landing box: a
+  climb-out onto a spike run is a death the beat would hand him.
+- `anim.js` — the `swim` clip (a loop on the water's own clock: the arms
+  alternate their sweep, the legs flutter at half the gait's amplitude, the
+  head rides above the surface line) and the `climbout` clip (one shot on
+  CLIMBOUT_TICKS: hands hooked over the rim, the pull in, the swing over).
+  `clipFor` ranks them after climb and before the gait.
+- `art.js` — the swimmer's waterline: a pulsing ring at the body's surface
+  and two wake dashes trailing the stroke, tick arithmetic like the rest of
+  the pool. The tinted water body over the actors already reads the float.
+- `planner.js` — the brain's swim branch holds the heading and suspends the
+  watchdog and the hop (a swim is not stuck: the water carries him, and the
+  pool's own edge is the way out); the climbout branch returns empty input.
+  The duelist's own floor gate (|Δy| < TILE·0.6) reads the float as another
+  floor, so a guard cannot target a swimmer — the float's honest consequence,
+  noted not changed; the guards keep wading (#8396's blocked() law).
+- `index.jsx` — the stroke's SFX: a soft plop as the stroke takes the body
+  (skipped when the same tick already splashed — the catch has spoken) and a
+  wet pull as the rim's climb-out hooks in.
+- Browser-proven (`popexswim`, scratch): the attract brain swims the pool on
+  its own route; an organic run (the pad's own input path, the Node-proven
+  brain-geometry windows) crosses the pool on the stroke and exits east at
+  full-plus-health; real keys drive the west swim, the float, the clip and
+  the rim climb-out (standing x 1428, y 383.99 on the step); the step's fall
+  lands soft and swims again; the phone pad's stick walks the prince east in
+  portrait and landscape; zero page errors throughout.
 
 ## Verify
 
 ```bash
-npm run popexcheck     # 368 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 376 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
                        # grab, spike flank and crown, solid-but-lethal), the
                        # climb-over's tuck-and-swing (staged climbs never
@@ -845,10 +899,12 @@ npm run popexcheck     # 368 pins: boots, the rules, the fall tiers, the hour,
                        # was going at full health), the thin lip is caught
                        # (the catch family on a one-tile lip, the landing and
                        # the leap-of-faith refusals binding it, the bedrock
-                       # floor edge giving no hang), the pool's law (water
+                       # floor edge giving no hang), the pool's laws (water
                        # never solid, the three-floor catch at any depth with
-                       # the bedrock contrast's teeth, the wading silence, the
-                       # water-over-void refusal), the
+                       # the bedrock contrast's teeth, the swim's float line
+                       # and sheathed grammar, the stroke crossing silent, the
+                       # rim climb-out on the step, the water-over-void
+                       # refusal), the
                        # duel (telegraph, parry, riposte, the body wall, the
                        # guard's fall, the bed duck under the clash, the
                        # post's relay — the shape of three, the closest
@@ -1065,4 +1121,56 @@ settle into the stone); restoring greens the suite.
   catch asks the drop zone, foreign stone refuses the hang, and the prince
   lands where he was already going (pinned — the issue's repro, the buried
   face, the floor-level step, a second court; the eight-court scan measures
-  zero embeds).
+  zero embeds).- **SCOUT round 2 (#13211, slot d, 2027-01-01) — played as a player: desktop
+  1280×720 real keys (attract dwell, tap-walk, held run to vx 3.6, held
+  jump, the pool fall and the wade out, the doorway flip seen under the
+  attract brain's own route (room 0 → 1 on court 0), all twelve courts
+  toured, the Guard Post duel staged and fenced — block, parry, strike), a
+  staged fatal fall under the running hour, '?' and the chrome PAUSE button;
+  the phone leg at 390×844 on trusted CDP touch (the rotate card's way out,
+  tap-to-start, stick drag to a run, the JUMP face held to airborne, the ⚔
+  face under a real 120 ms touch, the PAD·STICK cycle to the d-pad, the
+  chrome pause) and the landscape frame at 844×390. Zero pageerrors in every
+  leg. Three player-visible gaps written; the top two built the same
+  session:**
+  - **The board answers the width and ignores the shell's height — CLOSED by
+    this scout's build.** The stage was `w-full max-w-[960px] aspect-[16/9]`:
+    width-driven under a hard cap, tied to nothing vertical. Measured before:
+    960×540 at 1280×720 (three quarters of the frame, black dead space either
+    side), 960×540 at 1920×1080 (half the width), and in landscape phone
+    812×457 inside a 390 px viewport — 31 px clipped top and bottom, the
+    hourglass HUD row (the hour, the game's whole tension) almost wholly
+    above the viewport edge. The house `--shell-h` cap (the TidyBot /
+    PickRush #12007 family) now ties the width to the shell height:
+    `min(100%, calc((var(--shell-h) - 32px) * 16 / 9))`. Measured after:
+    1000×563 at 1280×720 (the full width between the rails), 1640×923 at
+    1920×1080, 636×358 at 844×390 with zero clip, and the portrait stamp
+    unchanged (the cap never binds there — the rotate card is its way out).
+  - **The phone's jump face read FIRE — CLOSED by this scout's build.**
+    faceLayout defaults the A label to FIRE, and fire lives nowhere in this
+    game: the pad's primary verb, jump (Space / ✕), was named FIRE on every
+    phone, beside the ⚔ strike face. The pad now carries `aLabel: 'JUMP'`
+    (the law the END-TURN pad in games.js already carries). Verified on the
+    phone leg: the face reads JUMP, held it lifts the prince to vy −6.90
+    airborne, and the ⚔ face strikes under a real touch (strikeT 17).
+  - **~~The prince never swims.~~ CLOSED by #13211.** Water in the 1989
+    original is a space the prince moves through — pools are swum, not stood
+    in. The `swim` state now carries it: the float line (feet SWIM_SINK 18
+    under the surface's top row, head and shoulders above), the stroke at a
+    pace under the walk with a drag that bleeds a fast entry, no jump and no
+    blade in the water (the 1989 law — the stroke is the only verb there),
+    the climb-out at a face with a reachable rim (the #8221 grammar one arm's
+    length shorter, the #8262 drop-zone ask on the landing box), and the
+    step-out at an open rim. The #8396 catch stands (a three-floor fall still
+    lands at full health and surfaces); the wade died with it. Engine notes
+    in Stage #13211 above.
+  Ruled out by play, not filed: the drink pose playing over the run (the
+  shelf's 1989 law in both PoP titles — round 1's exclusion, re-confirmed:
+  clip=drink while state=run with a flask walked over); the prince's blade
+  absent at idle (the original's poses carry the blade only in the strike /
+  block / wind-up grammar — anim.js's own law, not a gap); sunrise ending the
+  run terminal and R restarting the whole court chain (the original's rule,
+  sim.js's own comment); the doorway's both ways — the 0 → 1 flip seen in
+  play under the attract brain, the return pinned by popexcheck's crossing
+  laws; the chrome PADS button versus the in-flow PAD·STICK chip (chrome,
+  not the game's verbs).
