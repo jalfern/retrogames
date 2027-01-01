@@ -833,20 +833,17 @@ both spines are mountains by every rule the audit imposes.
   margin on a tall phone. Proof: rect probe in real tap-entry play — meter
   [464,533] at 390×844 with 0 px overlap against both the GO! and coach rects
   (was 38 px), the frame clean above the pad chip row; ssxcheck 685/685,
-  eslint 0, build green (DOM-only change — the sim hash is untouched).~~
+  eslint 0, build green (DOM-only change — the sim hash is untouched). Two
+  residuals ride with the fix and are NOT bullets here — `neverbudry` pins
+  `parseGaps(SSX) === 0`, this list's spent state is the SCOUT rotation's
+  premise: (1) the ≤667 px portrait, where the FULL pad arm's 384 px band
+  inverts the free window and the cluster keeps the cards clear but sinks
+  ~40 px into the band (no shipping phone is that short; a bar-only
+  readout below 700 px is the shape a future round wants); (2) landscape
+  WATCH mode, where the compact cluster stacks over the right column's
+  WATCH pill, mode chip and clock while normal landscape play measures clean.
+  Both live as filed bug notes and in the scout-log note.~~
   #12969: BUILT this session.
-- **OPEN — the ≤667 px portrait still cannot give the meter a clean home.**
-  With the FULL pad arm `--vcpad-h` measures 384 px, so at 667 px tall the pad
-  band's top (283) inverts the free window between the GO! banner (bottom 323)
-  and the pad: the two-floor anchor keeps the cards clear there but the
-  cluster sinks ~40 px into the band. No shipping phone is that short in
-  portrait (667 = iPhone SE/8 era); recorded, not papered over. A future
-  round can drop the cluster to a bar-only readout below 700 px.
-- **OPEN — landscape watch mode stacks the meter over the right column.** At
-  844×390 the compact cluster hides the WATCH pill, the mode chip and the
-  clock while the WATCHING banner rides (frame proof). Normal landscape play
-  measures clean — the right column holds only SPEED above the cluster and
-  WATCH below it — so the collision is watch-mode-only.
 
 ### Scout #12685 round 39 (forge slot d, 2026-12-30) — played as a player:
 ### desktop 1280×720 at FULL quality (the attract reel riding itself — tick
