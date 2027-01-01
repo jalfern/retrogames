@@ -28,7 +28,11 @@ toward the deep galleries.
   lit from the shaft, a heavy dark rim low on the body, hash-placed grain and
   a stepped facet seam (one hash per cell, so no two stones wear the same
   cut). White stone with weight on the masonry field; never a glossy sphere
-  with a specular dot (#11910).
+  with a specular dot (#11910). Revised #13033 gap 1: the planes pay for the
+  white with shadow — only the shaft-lit plane stays near-white, a mid plane
+  rides the seam, the unlit mass drops to the cave's dark grey family, and
+  the low rim is two stepped rows so the stone has a bottom and sits ON
+  something instead of floating pale over the field.
 - **What it must not look like:** DIG DUG (a flat speckled brown field — here
   every block wears its own bed and lip, so the field reads as masonry, not
   wallpaper) and CENTIPEDE (neon-on-black glow — here the only glow is the

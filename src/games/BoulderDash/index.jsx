@@ -848,32 +848,49 @@ const DashGame = () => {
                         // two boulders wear the same cut. Renderer only: sim, crush
                         // rules and levels untouched; the asleep Boulder Man stays
                         // byte-identical to a boulder and the wake tell is unchanged.
+                        // #13033 gap 1: the cut keeps the white stone's identity
+                        // but pays for it with shadow. #11910's planes all sat
+                        // near-white, so at play scale the stone read as a beach
+                        // ball — four pale spheres in the masonry field. Now the
+                        // unlit planes drop into the cave's dark grey family, the
+                        // shaft-lit plane keeps the near-white, and a heavy
+                        // two-row rim sits low on the body so the stone has a
+                        // bottom and sits ON something. Renderer only: sim, crush
+                        // rules and levels untouched; the asleep Boulder Man
+                        // stays byte-identical to a boulder.
                         const s1 = jh(x, y), s2 = jh(x + 31, y + 17)
                         ctx.save()
                         ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.clip()
-                        ctx.fillStyle = '#8a949b'; ctx.fillRect(px, py, TS, TS)
-                        ctx.fillStyle = '#c6cfd5'
+                        ctx.fillStyle = '#59646c'; ctx.fillRect(px, py, TS, TS)   // unlit mass
+                        ctx.fillStyle = '#dfe7eb'                                 // shaft-lit plane
                         ctx.beginPath()
                         ctx.moveTo(px - 1, py - 1)
-                        ctx.lineTo(px + 10 + ((s1 * 3) | 0), py - 1)
-                        ctx.lineTo(px + 5 + ((s2 * 4) | 0), py + TS + 1)
+                        ctx.lineTo(px + 9 + ((s1 * 3) | 0), py - 1)
+                        ctx.lineTo(px + 4 + ((s2 * 4) | 0), py + TS + 1)
                         ctx.lineTo(px - 1, py + TS + 1)
                         ctx.closePath(); ctx.fill()
-                        ctx.fillStyle = '#e9eef1'
+                        ctx.fillStyle = '#98a4ac'                                 // mid plane at the seam
                         ctx.beginPath()
-                        ctx.moveTo(px - 1, py - 1)
-                        ctx.lineTo(px + 5 + ((s2 * 3) | 0), py - 1)
-                        ctx.lineTo(px + 1 + ((s1 * 2) | 0), py + 6 + ((s2 * 3) | 0))
-                        ctx.lineTo(px - 1, py + 8)
+                        ctx.moveTo(px + 9 + ((s1 * 3) | 0), py - 1)
+                        ctx.lineTo(px + 12 + ((s1 * 3) | 0), py - 1)
+                        ctx.lineTo(px + 7 + ((s2 * 4) | 0), py + TS + 1)
+                        ctx.lineTo(px + 4 + ((s2 * 4) | 0), py + TS + 1)
                         ctx.closePath(); ctx.fill()
-                        ctx.fillStyle = '#5a646c'; ctx.fillRect(px - 1, py + 12, TS + 2, 4)
-                        ctx.fillStyle = '#78848c'
-                        ctx.fillRect(px + 2 + ((s1 * 9) | 0), py + 4 + ((s2 * 7) | 0), 1, 1)
-                        ctx.fillRect(px + 6 + ((s2 * 8) | 0), py + 8 + ((s1 * 5) | 0), 1, 1)
+                        // heavy dark rim low on the body — two stepped rows
+                        ctx.fillStyle = '#3a444c'; ctx.fillRect(px - 1, py + 12, TS + 2, 3)
+                        ctx.fillStyle = '#242c33'; ctx.fillRect(px - 1, py + 14, TS + 2, 2)
+                        // hash-placed grain: dark specks on the shadow side,
+                        // light specks on the lit plane
+                        ctx.fillStyle = '#8b979f'
+                        ctx.fillRect(px + 10 + ((s1 * 4) | 0), py + 5 + ((s2 * 6) | 0), 1, 1)
+                        ctx.fillRect(px + 12 + ((s2 * 3) | 0), py + 9 + ((s1 * 4) | 0), 1, 1)
+                        ctx.fillStyle = '#e9eef1'
+                        ctx.fillRect(px + 2 + ((s1 * 6) | 0), py + 3 + ((s2 * 5) | 0), 1, 1)
+                        ctx.fillRect(px + 4 + ((s2 * 5) | 0), py + 7 + ((s1 * 3) | 0), 1, 1)
                         // the body plane's edge, stepped 1px so the pixel language
                         // stays crisp — stone structure, not a face
-                        ctx.fillStyle = '#2f363c'
-                        const ex0 = px + 10 + ((s1 * 3) | 0), ex1 = px + 5 + ((s2 * 4) | 0)
+                        ctx.fillStyle = '#20272d'
+                        const ex0 = px + 9 + ((s1 * 3) | 0), ex1 = px + 4 + ((s2 * 4) | 0)
                         for (let r = 0; r < TS; r++) ctx.fillRect(Math.round(ex0 + ((ex1 - ex0) * r) / TS), py + r, 1, 1)
                         ctx.restore()
                         // #9433: the wake tell — asleep he is a boulder; awake,
