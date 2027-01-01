@@ -179,6 +179,17 @@ export const STAGES = [
     },
 ]
 
+// One numbering on every display surface (#13082, scout round 2): the HUD's
+// stage box and the clear card count the campaign's stages 1..4, while the
+// road banners used to wear the data's own names — so road 2 announced
+// "STAGE 2" beside a box reading 3 and a clear card reading "STAGE 3 CLEAR!".
+// stageLabel is the single source the box, the start banner and the clear
+// card all read: roads wear their ordinal, intermissions keep their names.
+export const stageLabel = (i) => {
+    const s = STAGES[i]
+    return s != null && s.kind == null ? `STAGE ${i + 1}` : s.name
+}
+
 // Per-loop roster deepening (#7343, the gap's first bullet): the loop ramp
 // is speed-only — later loops also bring a DENSER road. The overlay is
 // hand-authored data in the same {t,type,x} language as the base table, and
