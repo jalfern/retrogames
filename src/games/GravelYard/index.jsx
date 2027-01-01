@@ -234,7 +234,7 @@ function groundOverlay() {
     // #6308 light pool: sun through the haze on open gravel — a dithered warm
     // speckle in the pixel language (seeded, so the yard never shimmers),
     // baked into the overlay so it lands only on open cells and stays under props
-    const lightPool = (cx, cy, rx, ry, a, n) => {
+    const lightPool = (cx, cy, rx, ry, a, n, body = 1) => {
         g.save()
         // #11647 art pass: a pool is sun, so it needs a body, not just specks.
         // Three nested dither-rings lay a warm wash that steps down core-to-rim
@@ -242,9 +242,17 @@ function groundOverlay() {
         // then the speckle dither falls off with radius instead of spreading
         // area-uniform — the old uniform dither read as confetti beside the
         // bed grain. Same seeded stream, same pixel language.
-        for (const [k, al] of [[0.9, 0.10], [0.65, 0.12], [0.4, 0.14]]) {
-            g.globalAlpha = a * al
-            g.fillStyle = '#ecd198'
+        // #13159 art pass: pixel probe — the ring body sat within ~10 rgb of
+        // the washed ground, so the pools did not read at play scale and the
+        // wash carried the light alone. The body now rides a paler sun-bleach
+        // tint and a `body` multiplier so open-gravel pools lift clear of the
+        // wash; four rings step 0.14 -> 0.24 so the core composite lands near
+        // 0.5 (probe: pool centre lifts ~20 rgb over the wash, not ~5). The
+        // lane rake keeps body 0.5 so its composite stays near the pre-pass
+        // read — the sunken trackbed (#12094) holds, a narrow centre strip.
+        for (const [k, al] of [[0.9, 0.14], [0.65, 0.17], [0.4, 0.20], [0.22, 0.24]]) {
+            g.globalAlpha = a * al * body
+            g.fillStyle = '#f2e0ac'
             g.beginPath(); g.ellipse(cx, cy, rx * k, ry * k, 0, 0, Math.PI * 2); g.fill()
         }
         g.globalAlpha = a
@@ -292,12 +300,14 @@ function groundOverlay() {
     // #10397 art pass: at 1x the pools were faint speckle (speckle tints sit
     // within a hair of the ground tan), so the alphas carry now — the pools
     // read as sun-fleck on open gravel, still the same seeded dither language
-    lightPool(P(2.5), P(6.5), 44, 20, 0.62, 700)   // west of the haul lane, by the pile face
-    lightPool(P(10), P(3) + 16, 34, 20, 0.52, 500) // east of the plant, around its stands
-    lightPool(P(14), P(2), 24, 24, 0.55, 450)      // the undisturbed east corner
+    // #13159: the three open-ground pools carry a pale body pass so the sun
+    // reads at play scale; the lane pool stays near 1 to hold the sunken read
+    lightPool(P(2.5), P(6.5), 44, 20, 0.62, 700, 1.7) // west of the haul lane, by the pile face
+    lightPool(P(10), P(3) + 16, 34, 20, 0.52, 500, 1.5) // east of the plant, around its stands
+    lightPool(P(14), P(2), 24, 24, 0.55, 450, 1.6)   // the undisturbed east corner
     // #12094: rakes the trackbed's centre line now that the bed carries its own
     // value — at 0.72 across the full bed it flooded the sunken read away
-    lightPool(P(8), P(5) + 16, 60, 10, 0.45, 1400) // the haul lane, raked bright
+    lightPool(P(8), P(5) + 16, 60, 10, 0.45, 1400, 0.5) // the haul lane, raked bright
     g.fillStyle = 'rgba(52,36,22,0.15)'
     g.fillRect(P(7), P(4), 2 * TILE, TILE)
     for (let i = 0; i < 4; i++) {
@@ -1160,7 +1170,10 @@ export default function GravelYard() {
                 // stays on the ground whatever way the machine faces
                 ctx.fillStyle = 'rgba(20,10,4,0.25)'
                 ctx.beginPath(); ctx.ellipse(cx, cy + h / 2 - 2, w / 2 - 3, 3.5, 0, 0, Math.PI * 2); ctx.fill()
-                sunCast(ctx, cx - w / 2 + 5, cy + h / 2 - 5, w - 10, 18, 0.30) // #8266/#9306 sun-side shade under the tracks
+                // #13159 art pass: len 18 barely cleared the tracks, so the
+                // machines had no long east shade while the plant/trailer did —
+                // now every machine throws the same low-sun skew east
+                sunCast(ctx, cx - w / 2 + 5, cy + h / 2 - 5, w - 10, 26, 0.30) // #8266/#9306 sun-side shade under the tracks
                 ctx.save()
                 ctx.translate(cx, cy)
                 ctx.rotate(ROTS[m.face] || 0)
