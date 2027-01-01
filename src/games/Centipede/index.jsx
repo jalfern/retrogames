@@ -5,7 +5,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { attractFrame, DIM } from './attract.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
-import { CELL_SIZE, LOGICAL_W, LOGICAL_H, fieldTop, fieldBottom, START_LIVES, INVULN_TICKS, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, MAX_BULLETS, extraLifeAward, mushroomField, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, waveColumnLength, columnSeat, waveDetachedHeads, detachedSpd, munchCue, reviveGarden, REVIVE_POINTS, spiderDevours, scorpionStings, biteFlash, stingFlash, CHOMP_FRAMES, crawlClamp, crawlFloor, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from './sim.js'
+import { CELL_SIZE, LOGICAL_W, LOGICAL_H, fieldTop, fieldBottom, START_LIVES, INVULN_TICKS, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, MAX_BULLETS, extraLifeAward, mushroomField, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, waveColumnLength, columnSeat, waveDetachedHeads, detachedSpd, munchCue, reviveGarden, REVIVE_POINTS, spiderDevours, scorpionStings, biteFlash, stingFlash, CHOMP_FRAMES, crawlClamp, crawlFloor, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec, matchWinner } from './sim.js'
 
 // CENTIPEDE (#1473 batch 16) — the Feb port's score was dead, one touch was
 // instant hard-reset, cut bodies never grew heads, and the mushroom field
@@ -96,6 +96,16 @@ const CentipedeGame = () => {
         let lives = START_LIVES
         let nextExtraAt = EXTRA_LIFE_EVERY // #9554 — the 12,000-point threshold law
         let over = false
+        // #12945 — the two-player cabinet (Jon's multiplayer law: CPU default,
+        // two humans a shared-keyboard option, no second touchpad). Digit2 at
+        // the title picks 2P; any other key (and every tap) stays solo. Seats
+        // alternate on ONE keyboard: P1 until out of lives, then P2 on a fresh
+        // board; highest banked score wins, a tie crowns nobody.
+        let players = 1            // 1 = solo, 2 = alternating duel
+        let seat = 1               // whose zapper is hot right now
+        let scores = { 1: 0, 2: 0 } // banked per-seat totals (state.score is the live seat's)
+        let banner = 0             // handoff/duel-start banner ticks (0 = hidden)
+        let winner = 0             // 0 = solo/draw, 1|2 = the crowned seat
         let wave = 1              // #3631 — the speed ladder; cleared fields climb it
         let respawnAt = -1       // tick the zapper returns, -1 = alive
         let invulnUntil = 0
@@ -327,11 +337,18 @@ const CentipedeGame = () => {
         }
 
         // Fresh run: seed regenerated (?seed=N wins), score and lives reset.
-        const startRun = () => {
+        // #12945 — the players argument arms the duel: 2P opens with the
+        // PLAYER 1 banner and both seats' scoreboards zeroed.
+        const startRun = (newPlayers = 1) => {
             seed = seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000)
             rand = seedRng(seed)
             state.score = 0
             lives = START_LIVES
+            players = newPlayers === 2 ? 2 : 1
+            seat = 1
+            scores = { 1: 0, 2: 0 }
+            winner = 0
+            banner = players === 2 ? 120 : 0 // #12945 — the duel announces its opener
             nextExtraAt = EXTRA_LIFE_EVERY // #9554 — the threshold law restarts with the run
             revivedTotal = 0 // #3664
             bitesTotal = 0 // #3726
@@ -379,7 +396,9 @@ const CentipedeGame = () => {
             }
             if (pausedRef.current) return
 
-            if (over || isAttractMode) { startRun(); return }
+            // #12945 — the cabinet's mode select: 2 at the title (or the
+            // terminal) arms the alternating duel; any other key starts solo.
+            if (over || isAttractMode) { startRun(e.code === 'Digit2' ? 2 : 1); return }
             if (keys[e.code] !== undefined) keys[e.code] = true
             if (e.code === 'Space') fireBullet()
         }
@@ -438,13 +457,33 @@ const CentipedeGame = () => {
             lives--
             if (lives <= 0) {
                 lives = 0
+                // #12945 — bank THIS seat's total before anything moves it.
+                scores[seat] = state.score
+                // #12945 — the alternating law: seat 1's last life hands the
+                // garden to seat 2 (fresh lives, fresh board, banner). Seat 2's
+                // last life ends the match — the higher banked score wins, a
+                // tie crowns nobody (matchWinner, the pure sim law).
+                if (players === 2 && seat === 1) {
+                    seat = 2
+                    state.score = 0
+                    lives = START_LIVES
+                    nextExtraAt = EXTRA_LIFE_EVERY // each seat climbs the 12k ladder on its own
+                    banner = 120
+                    init() // seat 2 plays its own garden — the cabinet's turn change
+                    audioController.playSweep(330, 990, 0.18, 'square', 0.08) // the handoff chirp
+                    return
+                }
                 over = true
+                if (players === 2) winner = matchWinner(scores[1], scores[2])
                 // #12945 — the terminal banks the high score (house pattern).
                 // The compare is the guard: once banked, score > topScore is
                 // false. The attract branch above returns early — the demo's
-                // score is never the player's best.
-                if (state.score > topScore) {
-                    topScore = state.score
+                // score is never the player's best. In the duel the machine's
+                // best is the crowned seat's total (solo: seat 1's, same as
+                // before — scores[2] rests at 0).
+                const best = Math.max(scores[1], scores[2])
+                if (best > topScore) {
+                    topScore = best
                     try { localStorage.setItem('arcade.centipede.top', String(topScore)) } catch { /* private mode */ }
                 }
             } else {
@@ -478,6 +517,12 @@ const CentipedeGame = () => {
             state.fx.forEach((f) => { f.x += f.vx; f.y += f.vy; f.life-- })
             state.fx = state.fx.filter((f) => f.life > 0)
             if (over) return
+
+            // #12945 — the between-players pause: while the banner counts down
+            // the garden holds its breath (the cabinet freezes the field between
+            // turns), then the incoming seat takes the zapper. tickN still runs
+            // above, so the banner blinks and the respawn clocks stay honest.
+            if (banner > 0) { banner--; return }
 
             // Respawn: back to the bottom pad, centipede restarts on top,
             // mushrooms persist (arcade death — not a hard reset).
@@ -1753,14 +1798,40 @@ const CentipedeGame = () => {
                 // 12px lines on the right: the 224px marquee cannot carry
                 // title + HI + SCORE on one 14px line at long scores, and
                 // the title keeps its weight as the block's anchor.
+                // #12945 — in the duel the block becomes the two seatboards:
+                // P1 amber, P2 cyan, only the HOT seat burns bright (the
+                // waiting seat rests dim grey); each shows its banked total
+                // plus the live seat's running score — until the terminal,
+                // where the bank already holds the total and adding the live
+                // score again would double-count the crowned seat.
                 ctx.textAlign = 'right'
                 ctx.font = '12px monospace'
-                ctx.fillText(`SCORE ${state.score}`, state.width - 10, 14)
-                ctx.fillText(`HI ${Math.max(topScore, state.score, 0)}`, state.width - 10, 28)
+                if (players === 2) {
+                    ctx.fillStyle = seat === 1 ? '#ffe14d' : '#55555f'
+                    ctx.fillText(`P1 ${scores[1] + (seat === 1 && !over ? state.score : 0)}`, state.width - 10, 14)
+                    ctx.fillStyle = seat === 2 ? '#4fc3f7' : '#55555f'
+                    ctx.fillText(`P2 ${scores[2] + (seat === 2 && !over ? state.score : 0)}`, state.width - 10, 28)
+                } else {
+                    ctx.fillStyle = 'white'
+                    ctx.fillText(`SCORE ${state.score}`, state.width - 10, 14)
+                    ctx.fillText(`HI ${Math.max(topScore, state.score, 0)}`, state.width - 10, 28)
+                }
                 ctx.font = '14px monospace'
                 ctx.textAlign = 'left'
                 for (let i = 0; i < Math.max(0, lives - 1); i++) {
                     drawShipGlyph(12 + i * 20, state.height - 18)
+                }
+            }
+
+            // #12945 — the handoff banner: blinks at the 20-tick cadence while
+            // the garden holds its breath, in the incoming seat's color.
+            if (banner > 0 && !over) {
+                if (Math.floor(banner / 20) % 2 === 0) {
+                    ctx.fillStyle = seat === 2 ? '#4fc3f7' : '#ffe14d'
+                    ctx.font = '16px monospace'
+                    ctx.textAlign = 'center'
+                    ctx.fillText(seat === 1 ? 'PLAYER 1 — YOUR TURN' : 'PLAYER 2 — YOUR TURN', state.width / 2, state.height / 2)
+                    ctx.textAlign = 'start'
                 }
             }
 
@@ -1769,11 +1840,28 @@ const CentipedeGame = () => {
                 ctx.textAlign = 'center'
                 ctx.font = '22px monospace'
                 ctx.fillText('GAME OVER', state.width / 2, state.height / 2 - 8)
-                ctx.font = '14px monospace'
-                ctx.fillText(`FINAL SCORE ${state.score}`, state.width / 2, state.height / 2 + 14)
+                // #12945 — the duel verdict: both seats' banked totals side by
+                // side in seat colors, the crown line below (a tie reads DRAW,
+                // no color claims the win). Solo keeps its FINAL SCORE line.
+                let promptY = state.height / 2 + 36
+                if (players === 2) {
+                    ctx.font = '14px monospace'
+                    ctx.fillStyle = '#ffe14d'
+                    ctx.fillText(`P1 ${scores[1]}`, state.width / 2 - 52, state.height / 2 + 14)
+                    ctx.fillStyle = '#4fc3f7'
+                    ctx.fillText(`P2 ${scores[2]}`, state.width / 2 + 52, state.height / 2 + 14)
+                    ctx.font = '12px monospace'
+                    ctx.fillStyle = winner === 1 ? '#ffe14d' : winner === 2 ? '#4fc3f7' : '#9a9aa8'
+                    ctx.fillText(winner === 0 ? 'DRAW — NO CROWN' : `PLAYER ${winner} WINS`, state.width / 2, state.height / 2 + 34)
+                    promptY = state.height / 2 + 54
+                } else {
+                    ctx.font = '14px monospace'
+                    ctx.fillText(`FINAL SCORE ${state.score}`, state.width / 2, state.height / 2 + 14)
+                }
                 if (Math.floor(tickN / 30) % 2 === 0) {
                     ctx.font = '12px monospace'
-                    ctx.fillText('PRESS ANY KEY TO PLAY AGAIN', state.width / 2, state.height / 2 + 36)
+                    ctx.fillStyle = '#ffffff'
+                    ctx.fillText('PRESS ANY KEY TO PLAY AGAIN', state.width / 2, promptY)
                 }
             }
 
@@ -1827,11 +1915,20 @@ const CentipedeGame = () => {
         exposeGame({
             id: 'centipede',
             buttons: ['left', 'right', 'up', 'down', 'a'],
-            reset: (s) => {
+            reset: (s, p = 1) => {
                 seed = s >>> 0
                 rand = seedRng(seed)
                 state.score = 0
                 lives = START_LIVES
+                // #12945 — the contract's players argument arms the duel (the
+                // shell's Digit2 path goes through startRun; this is the bot's
+                // door). Banner arms like a human duel start: the freeze is
+                // deterministic — tickN rides, the world holds.
+                players = p === 2 ? 2 : 1
+                seat = 1
+                scores = { 1: 0, 2: 0 }
+                winner = 0
+                banner = players === 2 ? 120 : 0
                 nextExtraAt = EXTRA_LIFE_EVERY // #9554 — the threshold law restarts with the run
                 revivedTotal = 0 // #3664
                 bitesTotal = 0 // #3726
@@ -1853,6 +1950,9 @@ const CentipedeGame = () => {
             },
             state: () => ({
                 tick: tickN, score: state.score, done: over, seed: seed, lives,
+                // #12945 — the duel readout for bots: mode, hot seat, both
+                // banked totals, the crown (0 = solo/draw), banner ticks.
+                players, player: seat, scores: [scores[1], scores[2]], winner, banner,
                 segments: state.centipedes.length,
                 heads: state.centipedes.filter(c => c.head).length,
                 mushrooms: state.mushrooms.length,

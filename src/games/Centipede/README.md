@@ -363,8 +363,19 @@ on every leg. Four player-visible bullets:
   mount, banked at the terminal with the compare as the guard, never written
   from attract, never reset by a fresh run); pinned by `centipedechek`
   §#12945 high score (+ three mutants: mirror, no-bank, erase-on-restart).
-- **No two-player mode.** The original cabinet shipped alternating two-player
-  (the Wikipedia infobox lists Modes: single-player, multiplayer); ours is
-  single-seat only. Jon's multiplayer law (2026-10-11 — CPU opponent default,
-  two players a desktop keyboard option, no second on-screen touchpad) shapes
-  any build; filed here as the missing mode, not built.
+- **Two-player: alternating seats (#12945 bullet 3).** The original cabinet
+  shipped alternating two-player (the Wikipedia infobox lists Modes:
+  single-player, multiplayer) — and that alternation is the spec. Two humans
+  share one keyboard: seat 1 plays the garden out, its last life banks the
+  total and hands over (fresh lives, fresh board from the same seed, blinking
+  `PLAYER 2 — YOUR TURN` banner while the world holds); seat 2's last life ends
+  the match and the higher banked total wins — a tie crowns nobody
+  (`matchWinner`, a pure sim law pinned without a canvas). P1 amber / P2 cyan,
+  only the hot seat burns bright; the marquee block becomes the two seatboards
+  (banked total + the live seat's run, never the bank twice at the terminal).
+  `2` at attract or game-over picks the duel, any other key starts solo, taps
+  always start solo — Jon's multiplayer law (two players a desktop keyboard
+  option, no second on-screen touchpad). The QA contract's `reset(seed, 2)`
+  arms the duel for bots. Screenshots: `shots/12945-centipede-2p-*.png`
+  (handoff + terminal); the attract look is unchanged
+  (`shots/12945-centipede-attract-*.png`).
