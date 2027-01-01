@@ -895,9 +895,14 @@ const PongGame = () => {
                 ONLY while a match is alive (never on attract or over, never
                 behind the pause card). Its Escape press lands on the existing
                 play-to-quit terminal (#1473): the honest MATCH OVER card,
-                then any tap restarts. sim.js untouched — zero physics. */}
+                then any tap restarts. sim.js untouched — zero physics.
+                #13105-art — tone="phosphor": the chip wears the tube's own
+                chrome (black glass, the #ffd23f accent while held) instead of
+                sky — the declared bar allows no hue the phosphor field never
+                shows (the same opt-in the WATCH pill took in #10348). */}
             <VirtualControls
                 visible={screen === 'play' && !paused}
+                tone="phosphor"
                 thirdAction={screen === 'play' && !paused ? { label: 'QUIT', code: 'Escape' } : null}
             />
         </div>
