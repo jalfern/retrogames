@@ -1637,7 +1637,13 @@ const ArenaArcheryGame = () => {
                 no second on-screen touchpad. `2` seats the duel; WASD+F drives
                 seat two. (The pad used to ship anyway, and painted even in 1p
                 mode where seat 2 belongs to the bot — dead buttons.) */}
-            <VirtualControls visible={play && !paused} />
+            {/* #13011 stickWell — the floating stick IS the control surface
+                (it aims and moves P1, #4331) and its zone paints nothing at
+                rest; on this near-black night arena the move thumb had no
+                visible home. The opt-in floor (#11129/#11301 family, the
+                Frogger #12436 / IronKeep #12456 precedent) makes the
+                steering surface findable before the first thumb lands. */}
+            <VirtualControls visible={play && !paused} stickWell />
         </div>
     )
 }

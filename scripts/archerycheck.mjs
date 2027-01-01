@@ -20,6 +20,7 @@
 // A climb receipt is grounded-row → grounded-row (no mid-air brush-past), the
 // oracle hopGrants is held against the real moveBody, and killing the
 // climbSeek flag must turn the receipts red.
+import { readFileSync } from 'node:fs'
 import { ARENAS_COUNT, buildArena } from '../src/games/ArenaArchery/levels.js'
 import {
     CFG, makeGame, step, botInput, recordMatch, replay, stateHash, heatWarnStep,
@@ -665,6 +666,19 @@ section('TELEGRAPH — the dry spell warns 2 s and 1 s before the gate (#2385)')
     }
     ok(honestMaxDry < CFG.heatTicks - CFG.heatWarnLead,
         `telegraph in honest play: longest real dry spell ${honestMaxDry} must stay under the warn window (${CFG.heatTicks - CFG.heatWarnLead}) — no honest duel may ring the bell`)
+}
+
+// ------------------------------- the stick zone says where the thumb lands (#13011) ----
+// Scout round 2's open gap: the floating stick IS the control surface (it
+// aims and moves P1, #4331) and its zone paints nothing at rest — on this
+// near-black night arena the move thumb had no visible home (#11129/#11301
+// family). The shell floors it with the house stickWell opt-in; the pin is
+// the source-level read froggercheck (#12436) and fpscheck (#12456) use.
+section('SHELL — the stick zone is findable at rest on the night board')
+{
+    const shell = readFileSync('src/games/ArenaArchery/index.jsx', 'utf8')
+    ok(/<VirtualControls[^>]*stickWell/.test(shell),
+        'STICK-WELL: the shell floors the invisible stick zone on the night board (#13011, #11129/#11301 family)')
 }
 
 // --------------------------------------------------------------- mutants ----
