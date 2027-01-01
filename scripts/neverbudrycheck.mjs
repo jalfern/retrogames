@@ -616,12 +616,21 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // missing HIGH SCORE, no two-player mode) — open work the picker should
     // see, with both historical phantoms still declined above. Harness-only
     // calibration, no game-behaviour change (AGENTS rule 5a).
-    ok(gaps.length === 3 &&
-        /column enters ragged/.test(gaps[0]) &&
-        /HIGH SCORE/.test(gaps[1]) &&
-        /two-player/.test(gaps[2]) &&
+    // #12945 (2027-01-01): the world moved twice more — stage 1 (the column
+    // seat, `084b3ce`) and stage 2 (the marquee HI column, the same issue's
+    // next PR) each closed their own scout-r2 bullet with the notation law
+    // (`CLOSED (#12945 …)`, the prose stays as history). The three-bullet
+    // assertion above was a calibration of the state at #12904, not a law:
+    // the honest state is now exactly the one remaining scout-r2 bullet
+    // (two-player) — open work the picker should see, with every closed
+    // bullet still declined above. Harness-only calibration, no
+    // game-behaviour change (AGENTS rule 5a).
+    ok(gaps.length === 1 &&
+        /two-player/.test(gaps[0]) &&
+        !gaps.some((g) => /column enters ragged/.test(g)) &&
+        !gaps.some((g) => /HIGH SCORE/.test(g)) &&
         !gaps.some((g) => /zapper's death is heard/.test(g)),
-        '#9762+#12904: the flea re-mark AND the shot-cap closure removed the phantoms; the death bullet is closed by its own build (#12904), and the open list is exactly the three honest scout round 2 bullets — not a phantom, not empty')
+        '#9762+#12904+#12945: the phantoms stay declined, the death bullet closed by its own build (#12904) and the column/HI bullets by their own stages (#12945) — the open list is exactly the one honest remaining bullet (two-player), not a phantom, not empty')
 }
 // ---- #10035: the CLAIM-COLON form and the scout receipt -------------------
 // Two phantom sources fired lane c's 2026-12-22 fire at shipped/owned work.

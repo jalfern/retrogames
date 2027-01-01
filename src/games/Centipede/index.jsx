@@ -111,6 +111,14 @@ const CentipedeGame = () => {
         let sideHeadAt = 0              // #9567 — tick of the next emergence
         let sideHeadsBorn = 0           // #9567 — heads emerged this run (witness)
 
+        // #12945 — HIGH SCORE: the cabinet keeps the machine's best across
+        // runs; the marquee carried no HI column and a run's best evaporated
+        // with the tab. House pattern `arcade.<slug>.top` (SpaceInvaders
+        // #12594, Asteroids #9496, …): load once at mount, draw-side only —
+        // never a sim field, never the dice stream. Attract never writes.
+        let topScore = 0
+        try { topScore = Number(localStorage.getItem('arcade.centipede.top') || 0) || 0 } catch { /* private mode */ }
+
         // --- #3604 menagerie: fairness of entry + the mushroom rain --------
         // The spider enters on a side, in its roaming band (never inside the
         // zapper's own strip at spawn); the scorpion crosses the garden band,
@@ -431,6 +439,14 @@ const CentipedeGame = () => {
             if (lives <= 0) {
                 lives = 0
                 over = true
+                // #12945 — the terminal banks the high score (house pattern).
+                // The compare is the guard: once banked, score > topScore is
+                // false. The attract branch above returns early — the demo's
+                // score is never the player's best.
+                if (state.score > topScore) {
+                    topScore = state.score
+                    try { localStorage.setItem('arcade.centipede.top', String(topScore)) } catch { /* private mode */ }
+                }
             } else {
                 respawnAt = tickN + 60
             }
@@ -1730,8 +1746,18 @@ const CentipedeGame = () => {
             ctx.textAlign = 'left'
             ctx.fillText("CENTIPEDE", 10, 21)
             if (!isAttractMode) {
+                // #12945 — the cabinet's score block: SCORE live on top, HI
+                // the machine's best below (house pattern `arcade.<slug>.top`
+                // — it rides the player up only once the run passes it, and
+                // it survives the run, banked at the terminal). Two stacked
+                // 12px lines on the right: the 224px marquee cannot carry
+                // title + HI + SCORE on one 14px line at long scores, and
+                // the title keeps its weight as the block's anchor.
                 ctx.textAlign = 'right'
-                ctx.fillText(`SCORE ${state.score}`, state.width - 10, 21)
+                ctx.font = '12px monospace'
+                ctx.fillText(`SCORE ${state.score}`, state.width - 10, 14)
+                ctx.fillText(`HI ${Math.max(topScore, state.score, 0)}`, state.width - 10, 28)
+                ctx.font = '14px monospace'
                 ctx.textAlign = 'left'
                 for (let i = 0; i < Math.max(0, lives - 1); i++) {
                     drawShipGlyph(12 + i * 20, state.height - 18)

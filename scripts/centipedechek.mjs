@@ -218,6 +218,22 @@ console.log('#12945 column seat: the wave opens as one column')
         'spawnCentipede seats the column through the seat law — head and body both read headX')
 }
 
+// --------------------------------------------- #12945 high score ----
+console.log('#12945 high score: the cabinet keeps the machine\u2019s best')
+{
+    const src = readFileSync('src/games/Centipede/index.jsx', 'utf8')
+    ok(/let topScore = 0[\s\S]{0,220}localStorage\.getItem\('arcade\.centipede\.top'/.test(src),
+        'the machine best loads once at mount — house pattern arcade.<slug>.top')
+    ok(/if \(state\.score > topScore\) \{[\s\S]{0,200}localStorage\.setItem\('arcade\.centipede\.top', String\(topScore\)\)/.test(src),
+        'the terminal banks the run best — the compare is the guard')
+    ok(/if \(isAttractMode\) \{ respawnAt = tickN \+ 60; return \}[\s\S]{0,700}?if \(state\.score > topScore\)/.test(src),
+        'attract never writes — the bank sits behind the demo early-return')
+    ok(/HI \$\{Math\.max\(topScore, state\.score, 0\)\}/.test(src),
+        'the marquee carries an HI column — the best rides the live score up, never mirrors it')
+    const seeds = src.match(/topScore = 0/g) || []
+    ok(seeds.length === 1, 'topScore is seeded once at mount — no restart path can erase the machine best', `${seeds.length}`)
+}
+
 // --------------------------------------------------------- arcade scoring ----
 console.log('1981 scoring law')
 {
@@ -820,6 +836,20 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['the column enters ragged again (tail seats past the wall law)', I,
             `const headX = columnSeat(colLen, state.width)`,
             `const headX = state.width / 2`],
+        // #12945 high score — every new law must be mortal. (\${} escaped:
+        // the anchors are source text, not live interpolation.)
+        ['the HI column mirrors the live score again (no memory of the machine best)', I,
+            `HI \${Math.max(topScore, state.score, 0)}`,
+            `HI \${state.score}`],
+        ['the terminal never banks the best (it evaporates with the tab)', I,
+            `if (state.score > topScore) {`,
+            `if (state.score > topScore && false) {`],
+        ['a fresh run erases the machine best', I,
+            `            state.score = 0
+            lives = START_LIVES`,
+            `            state.score = 0
+            topScore = 0
+            lives = START_LIVES`],
         ['human start ignores ?seed (pin removed)', I,
             `seed = seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000)`,
             `seed = Math.floor(Math.random() * 1000000)`],
