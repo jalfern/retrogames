@@ -150,7 +150,11 @@ export function drawDungeon(ctx, st, t) {
         const lit = Math.max(0.3, 1 - dist / range) * grain * flick
         const base = side === 1 ? pal.wall : pal.wallLit
         // the torch pool: nearest faces catch amber, deep faces stay cool
-        const face = dist < 4 ? mix(base, TORCH, (1 - dist / 4) * 0.3 * flick) : base
+        // #12968 gap 2: the pool peaks AT the player's face — the old ramp
+        // thinned to nothing by the time a wall filled the frame, which is
+        // why the point-blank plane read unlit. Near faces get the full mix.
+        const face = dist < 2.5 ? mix(base, TORCH, (1 - dist / 2.5) * 0.5 * flick)
+            : dist < 4 ? mix(base, TORCH, (1 - dist / 4) * 0.3 * flick) : base
         const x = Math.floor(s * colW)
         const w = Math.ceil(colW) + 1
         const hI = Math.max(1, Math.round(lineH))
@@ -162,6 +166,15 @@ export function drawDungeon(ctx, st, t) {
         // mortar-dark and the bricks a few px wide); side walls keep the
         // horizontal courses, which converge smoothly at any angle.
         const brickWear = facing > 0.85 && dist < 5
+        // #12968 gap 2: POINT-BLANK masonry. Inside ~2.5 cells a square face
+        // fills the frame, and the old treatment read as one flat brown plane:
+        // the per-brick tint jitter was a few RGB units (invisible), the
+        // vertical joints were 1px, and the torch pool thinned out exactly
+        // where the wall is largest. Near square faces get the machine's
+        // close-up read — wide tone spread between bricks, a carved top/bottom
+        // edge per course, 2px joints, a full amber pool. Sloped and far faces
+        // keep the #8013/#12360 seamless treatment untouched.
+        const nearFace = facing > 0.85 && dist < 2.5
         // #5263: course count scales with the on-screen wall height so a brick
         // stays brick-sized at every range. The old fixed 3-4 courses made a
         // near wall (lineH clamps at VH*2) one or two giant smooth bands —
@@ -222,10 +235,22 @@ export function drawDungeon(ctx, st, t) {
                 // face; scale it with the same wear as the jitter so grazing
                 // walls shade smoothly instead of banding.
                 const tint = lit * (0.88 + (c / (courses + 1)) * 0.3 * wear + blockBias
-                    + (grainHash(mapX * 2 + bi, mapY + 7 * c, side + 13) - 0.5) * 0.16 * wear * detail
+                    + (grainHash(mapX * 2 + bi, mapY + 7 * c, side + 13) - 0.5) * (nearFace ? 0.34 : 0.16) * wear * detail
                     + (c & 1) * 0.08 * (1 - detail))
                 ctx.fillStyle = shade(face, tint)
                 ctx.fillRect(x, y0, w, bh)
+                // #12968 gap 2: carved course edges on near square faces — a
+                // lit chip line under the mortar gap and a settling shadow at
+                // the brick's foot. Per-column consistent (same rows for every
+                // column of the brick), so no stripe-read; together with the
+                // widened tone spread above they give the point-blank plane
+                // the hand-laid stone the original's close walls wore.
+                if (nearFace) {
+                    ctx.fillStyle = shade(face, tint * 1.22)
+                    ctx.fillRect(x, y0, w, 1)
+                    ctx.fillStyle = shade(face, tint * 0.78)
+                    ctx.fillRect(x, y0 + bh - 1, w, 1)
+                }
                 // #5513: vertical mortar joint on the one column where the brick
                 // index changes (#5263: gated by brickWear so far/grazing faces,
                 // where cells are a few px wide, stay flat — the pass-2
@@ -234,7 +259,9 @@ export function drawDungeon(ctx, st, t) {
                 prevWB[c] = bi
                 if (brickWear && pb >= 0 && pb !== bi) {
                     ctx.fillStyle = shade(face, lit * 0.42)
-                    ctx.fillRect(x, y0, 1, bh)
+                    // #12968 gap 2: a 1px joint vanishes on a face that fills
+                    // the frame; near square faces get the full 2px column.
+                    ctx.fillRect(x, y0, nearFace ? 2 : 1, bh)
                 }
             }
             colMason[s] = 1
