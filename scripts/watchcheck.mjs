@@ -522,7 +522,17 @@ const PILOTS = [
             const c = await probe()
             if (!off) {
                 const d = await pollAdvance(page, probe, g.advanced, c, g.resumeWait || 3500)
-                rep.check(`${g.id}: resumes from where the player left it`, g.advanced(c, d), g.note(c, d))
+                // #2036 family, one gate later: the run can END inside the
+                // resume window itself (nightly 53154588282, civ-v: the note
+                // reads turn 11 -> 11 — the empire won AT turn 11, the turn
+                // froze, and "no advance" read the strongest possible outcome
+                // as a failure). A win is the completion the whole chain
+                // exists to prove; name it honestly instead of failing it.
+                // A LOSS still fails — that is a real signal, not a finish.
+                const finishedWin = !!g.revive && !g.advanced(c, d) && d.end === 'win'
+                rep.check(`${g.id}: resumes from where the player left it${finishedWin ? ' (or the prover finished the route inside the window)' : ''}`,
+                    g.advanced(c, d) || finishedWin,
+                    finishedWin ? `prover finished the route (turn ${d.turn}, end ${d.end}) — completion is the strongest advance` : g.note(c, d))
             }
             await key(page, 'KeyY')                       // hand the controls back
             rep.check(`${g.id}: Y again releases the watcher`, !(await watching()))
