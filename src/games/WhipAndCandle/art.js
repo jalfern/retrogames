@@ -372,6 +372,25 @@ function archWindow(g, wx, wy, ww, wh, moon) {
     for (const [sx, sy, len] of [[wx + 4, wy + 3, 12], [wx + 9, wy + 1, 9]]) {
         for (let d = 0; d < len; d++) g.fillRect(sx + d, sy + d, 1, 2)
     }
+    // sill frost (#13104, remainder of #13091): the pane's third element. The
+    // streaks say "this is glass"; the frost says "this glass has been cold all
+    // night" — the keep's own weather gathered at the pane's coldest edge, so
+    // the pane seats against its sill instead of floating. A static band on the
+    // inner sill with crystal teeth whose heights hash off the window's own
+    // position: every pane frosts differently, none of it flickers. Same cold
+    // pale family as the Vigil's moon shafts — frost is moonlight's cousin.
+    const sillY = wy + wh
+    const frostSeed = (wx * 31 + wy * 17) % 7
+    g.fillStyle = 'rgba(159,184,216,0.20)'
+    g.fillRect(wx + 1, sillY - 2, ww - 2, 2)
+    g.fillStyle = 'rgba(207,224,238,0.30)'
+    for (let fx = wx + 1; fx < wx + ww - 1; fx += 3) {
+        const th = 1 + (((frostSeed + fx * 3) % 4) === 0 ? 1 : 0)
+        g.fillRect(fx, sillY - 2 - th, 1, th)
+    }
+    g.fillStyle = 'rgba(200,212,232,0.35)'
+    g.fillRect(wx + 1, sillY - 3, 1, 1)                    // frost climbs the jambs
+    g.fillRect(wx + ww - 2, sillY - 3, 1, 1)
     // mullion shadow: the stone bars cast a 1px shadow down-right on the
     // glass, seating them in front of the pane (#10904)
     g.fillStyle = 'rgba(4,6,14,0.5)'
