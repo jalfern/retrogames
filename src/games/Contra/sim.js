@@ -155,6 +155,14 @@ export const CFG = {
                              //   = −1 for ANY lead) — so the landing itself must
                              //   never kill. He staggers jlLand ticks (dust + up
                              //   pose), then the plain runner contact law answers.
+    // --- #12995 the runner's leap — the cabinet's closing commitment ---
+    leapCd: 260,            // base cooldown between commitments (/ k, + x-keyed jitter)
+    leapJit: 120,           // jitter window — ((s.x*37)>>>3) % leapJit (the lob idiom)
+    leapCoil: 22,           // the crouch before the commit — telegraph (rapTele class)
+    leapVx: 1.7,            // commit speed toward the seat — fixed at the coil, never steered
+    leapVy: -5.4,           // the arc (the hero's jump class — readable against the sky)
+    leapMin: 70,            // the band: close enough to matter, far enough to answer
+    leapMax: 250,           // past this he walks in — the leap is a closing move
     rapLandMin: 28,          // he never lands at his own station: past hang + this
     // --- #12994: THE BOSS ROSTER — the cabinet's boss inventory as data.
     // The gate is the family's shipped member (its constants below stay the
@@ -2001,7 +2009,7 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
     for (const s of gs.soldiers) {
         if (s.dead) continue
         if (!s.awake) {
-            if (s.x < gs.cam + W - 4 && s.y < gs.camY + H - 4) { s.awake = true; s.t = 10 + Math.floor(rnd(gs) * 25) }
+            if (s.x < gs.cam + W - 4 && s.y < gs.camY + H - 4) { s.awake = true; s.t = 10 + Math.floor(rnd(gs) * 25); s.lcd = Math.round((CFG.leapCd + ((s.x * 37) >>> 3) % CFG.leapJit) / gs.lk) }   // #12995 the leap cadence is the lob idiom — zero gs.r, the tuned stream never feels it
             continue
         }
         const tgt = aimTarget(gs, s.x)
@@ -2027,7 +2035,7 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
             s.y += CFG.rapSlide
             rapSettle(gs, s)
         }
-        if (!s.hold && tgt && Math.abs(dx) > 26 && (!s.leap || s.drop === 3)) { s.x += Math.sign(dx) * 1.1 * gs.lk; s.walkDir = Math.sign(dx) }
+        if (!s.hold && tgt && Math.abs(dx) > 26 && (!s.leap || s.drop === 3) && !s.lc) { s.x += Math.sign(dx) * 1.1 * gs.lk; s.walkDir = Math.sign(dx) }
         // #3067 THE DROP — the canopy let go of him. Phases on the soldier:
         // 0 perched (a canopy gunner the flat stream cannot answer — the
         // sniper's shelter, nothing new), 1 coil (jlCoil ticks of crouch — the
@@ -2047,6 +2055,40 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
                 if (s.y >= CFG.ground) { s.y = CFG.ground; s.vy = 0; s.hold = false; s.drop = 3; s.jlLand = CFG.jlLand; s.t = Math.min(s.t, 60); gs.ev.push({ type: 'bound', x: s.x, y: s.y, land: true }); gs.ev.push({ type: 'dust' }) }
             }
             if (s.jlLand > 0) s.jlLand -= 1
+        }
+        // #12995 THE RUNNER'S LEAP — the cabinet's jungle infantry did not only
+        // walk in: a runner in the closing band committed — crouch (the
+        // telegraph, rapTele class), then one arcing leap at the seat, fixed at
+        // the coil and never steered (the frogman's commit law verbatim — the
+        // landing column is readable the moment he commits). Runners only:
+        // canopy-born men keep their own drop (two airborne laws on one body is
+        // the collision this shelf refuses), gunners hold their posts, the wire
+        // keeps its state machine. The rifle stays silent through coil and arc
+        // (the lob-hall law's shape — the leap is the whole attack of the
+        // commit). Zero gs.r: the cadence is the lob idiom, so every tuned
+        // stream keeps its exact shape with the leaps running. The purse, the
+        // contact law and the killSoldier chokepoint answer him as a rifle
+        // runner always has — identity, +100 and all.
+        if (!s.hold && !s.rap && !s.leap && !s.dead) {
+            if (s.lc === 1) {
+                s.lcT -= 1
+                if (s.lcT <= 0) {
+                    s.lc = 2; s.lgy = s.y; s.lvy = CFG.leapVy
+                    s.lvxa = Math.sign(dx || -1) * CFG.leapVx
+                }
+            } else if (s.lc === 2) {
+                s.y += s.lvy; s.lvy += CFG.grav; s.x += s.lvxa
+                if (s.y >= s.lgy) {
+                    s.y = s.lgy; s.lc = 0
+                    s.lcd = Math.round((CFG.leapCd + ((s.x * 37) >>> 3) % CFG.leapJit) / gs.lk)
+                    gs.ev.push({ type: 'bound', x: s.x, y: s.y, land: true }); gs.ev.push({ type: 'dust' })
+                }
+            } else if (!s.lc && tgt) {
+                if (s.lcd > 0) s.lcd -= 1
+                else if (Math.abs(dx) >= CFG.leapMin && Math.abs(dx) <= CFG.leapMax && Math.abs(dy) < 8 && s.y >= CFG.ground - 1) {
+                    s.lc = 1; s.lcT = CFG.leapCoil; gs.ev.push({ type: 'coil', x: s.x, y: s.y })
+                }
+            }
         }
         s.t -= 1
         const range = s.hold ? (gs.phase === 'falls' ? 210 : 280) : 220
@@ -2072,7 +2114,8 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
         // the vertical, pinned).
         if (!s.nade && tgt && s.t <= 0 && Math.abs(dx) < range && Math.abs(dy) < range * 0.9 && inCamX && inCamY &&
             (!s.rap || (s.rap === 2 && Math.abs(dx) >= CFG.rapGate)) &&
-            (!s.leap || s.drop === 3 || Math.abs(dx) >= CFG.jlGate)) {
+            (!s.leap || s.drop === 3 || Math.abs(dx) >= CFG.jlGate) &&
+            !s.lc) {   // #12995 the leap is the commit's whole attack — silent through coil and arc
             const a = Math.atan2(dy, dx)
             const sp = s.hold ? (gs.phase === 'falls' ? 1.8 : CFG.eBulletSpeed) : CFG.eBulletSpeed
             gs.eb.push({ x: s.x + Math.cos(a) * 8, y: s.y - 12 + Math.sin(a) * 8, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp })
@@ -2744,7 +2787,7 @@ export function stateHash (gs) {
     put(ORDER_FORM_C[gs.orderForm] ?? 1); put(ORDER_AIM_C[gs.orderAim] ?? 0); put(gs.holdX || 0)
     for (const b of gs.pb) { put(b.x); put(b.y); put(b.vx); put(b.vy); put(KCODE[b.k] || 0); put(b.hits ? b.hits.length : 0); put(b.o || 0) }
     for (const b of gs.eb) { put(b.x); put(b.y); put(b.vx); put(b.vy); put(b.gr ? 1 : 0) }
-    for (const s of gs.soldiers) { put(s.awake ? 1 : 0); put(s.dead ? 1 : 0); put(s.x); put(s.y); put(s.t); put(s.walk); put(s.nade ? 1 : 0); put(s.hp); put(s.rap || 0); put(s.shots || 0); put(s.hangT || 0); put(s.rap === 3 ? s.vy : 0); put(s.leap ? 1 : 0); put(s.leap ? (s.drop || 0) : 0); put(s.leap ? s.vy : 0); put(s.leap ? (s.jlLand || 0) : 0) }   // #3064 who's on a rope, how many rounds he's spent, his patience and the speed of a cut fall are sim truth; #3067 and which canopy man has committed to the drop, and how fast he's falling
+    for (const s of gs.soldiers) { put(s.awake ? 1 : 0); put(s.dead ? 1 : 0); put(s.x); put(s.y); put(s.t); put(s.walk); put(s.nade ? 1 : 0); put(s.hp); put(s.rap || 0); put(s.shots || 0); put(s.hangT || 0); put(s.rap === 3 ? s.vy : 0); put(s.leap ? 1 : 0); put(s.leap ? (s.drop || 0) : 0); put(s.leap ? s.vy : 0); put(s.leap ? (s.jlLand || 0) : 0); put(s.lcd || 0); put(s.lc || 0); put(s.lcT || 0); put(s.lgy || 0); put(s.lvy || 0); put(s.lvxa || 0) }   // #12995 the runner's leap is sim truth too — a replay that let a committed arc diverge silently must diverge loudly   // #3064 who's on a rope, how many rounds he's spent, his patience and the speed of a cut fall are sim truth; #3067 and which canopy man has committed to the drop, and how fast he's falling
     for (const sn of gs.snipers) { put(sn.awake ? 1 : 0); put(sn.dead ? 1 : 0); put(sn.x); put(sn.y); put(sn.t); put(sn.aim); put(sn.pi); put(sn.relocT) }   // #2905 which perch, and the shift mid-leg, are sim truth
     for (const t of gs.turrets) { put(t.dead ? 1 : 0); put(t.hp); put(t.aim); put(t.t) }
     for (const br of gs.barrels) put(br.gone ? 1 : 0)

@@ -1557,3 +1557,42 @@ lane. Every soldier in this port was grounded. The canopy gives him back:
   member. (3) The hull's finale boss is NOT this entry: the #2885 cascade
   fiction already calls the gate's core "the heart", so the hull finale rides
   the roster table when lane c builds the hull area (#12993's slice).
+
+## #12995 The runner's leap — the jungle's closing commitment
+
+The squad's enemy-roster slice measured the cabinet's soldier band first: the
+seven named types (rifle soldiers, turrets, TNT, tree-line snipers, grenade
+soldiers, gorge rappellers, hangar gunships) all ship with their tables and
+laws. What the measurement found missing was a *law*, not a type — the 1987
+cabinet's jungle infantry did not only walk in. A runner that closed on the
+seat **committed**: crouch, then one arcing leap. That law now ships, on the
+#3064/#3067 pattern (own lane, zero `gs.r`, fairness is geometry):
+
+- **Runners only.** `!s.hold && !s.rap && !s.leap` — gunners hold their posts,
+  the wire keeps its state machine, and canopy-born men keep their drop (two
+  airborne laws on one body is the collision this shelf refuses). The purse,
+  the contact law and the `killSoldier` chokepoint answer a leaping runner as a
+  rifle runner always has — identity, +100 and all.
+- **The cadence is the lob idiom.** `lcd` wakes at
+  `round((leapCd + ((s.x*37)>>>3) % leapJit) / k)` — x-keyed arithmetic, zero
+  `gs.r`, so every tuned stream and every rng-driven law keeps its exact shape
+  with the leaps running (pinned: the twelve-seed bank and the hash twins).
+- **The band is the fairness.** `leapMin` 70 / `leapMax` 250 — close enough to
+  matter, far enough to answer; `|dy| < 8` keeps him on the seat's own level.
+  The coil (`leapCoil` 22, the `rapTele` class) is the telegraph; the arc is
+  fixed at the commit and never steered (`leapVx`/`leapVy`, the frogman's
+  commit law verbatim — the landing column is readable the moment he commits).
+- **The commit is silent.** No round from a man in coil or arc (the lob-hall
+  law's shape — the leap is the whole attack of the commitment). The rifle
+  stays silent through `s.lc`; the fire gate carries `!s.lc`.
+- **The leap rides the hash.** `lcd`/`lc`/`lcT`/`lgy`/`lvy`/`lvxa` ride
+  `stateHash` — a replay that let a committed arc diverge silently diverges
+  loudly (the #3067 twin law, the lane's).
+- **The look.** The coil squash + glint-blink and the committed arc lean ride
+  the same transform-before-draw idiom as the bough drop — zero new art kit,
+  one shared body (docs/ART.md: original and code-drawn, nothing borrowed).
+- **Provable.** Five sim legs (ceremony order, arc geometry, silent commit,
+  seed determinism, hash twin) and one named mutant: `leap-blind` (the runners
+  stop committing — the cabinet's closing leap becomes only paint). The
+  FIRE/LASER pierce lineup disarms the leap (`lcd: 1e9`) — that law is about
+  the gun's pierce, and a committing runner moves out of the flame's lane.
