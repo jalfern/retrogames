@@ -29,6 +29,20 @@ const SIM_MS = 1000 / 60
 const URL_TOUCH = typeof window !== 'undefined' && /[?&]touch=1/.test(window.location.search)
 const TOUCH = typeof window !== 'undefined' && (URL_TOUCH
     || (window.matchMedia?.('(pointer: coarse)')?.matches === true || 'ontouchstart' in window))
+// #13065 scout r2: the vine-tip glint mirrors the sim's own grab law verbatim
+// (sim.js seatStep: an AIRBORNE seat within CFG.vineGrabHW / vineGrabVH of the
+// swinging tip catches it). A draw-only read of the same box — the sim, the
+// grab and the hash never see the pixel; the glint is the affordance the
+// dotted strand never gave (the tip says "the box is here" while it is here).
+const vineGlint = (gs, i) => {
+    const tp = vineTip(gs, i)
+    for (const h of [gs.p, gs.p2]) {
+        if (h.out || h.dead || h.onGround) continue
+        if (Math.abs(h.x - tp.x) <= CFG.vineGrabHW && Math.abs(h.y - 14 - tp.y) <= CFG.vineGrabVH) return true
+    }
+    return false
+}
+
 const MESSAGES_KEYBOARD = [
     'THE JUNGLE RUNS NORTH TO THE FALLS',
     'CAPSULES CARRY THE WHEEL — S M F L B',
@@ -897,7 +911,7 @@ export default function ContraGame () {
                 // #2885: the gorge's carriers sway over the climb
                 for (const v of gs.vines) {
                     const rv = gs.p.vine === v.i ? gs.p.y - 22 : (gs.p2.vine === v.i ? gs.p2.y - 22 : null)
-                    drawVine(ctx, v, vineTheta(gs, v.i), rv)
+                    drawVine(ctx, v, vineTheta(gs, v.i), rv, vineGlint(gs, v.i))
                 }
             }
             for (const br of gs.barrels) if (!br.gone) {
@@ -1583,7 +1597,7 @@ export default function ContraGame () {
                         t0: gs.bridge.t0, blown: gs.bridge.dead.filter(Boolean).length,
                         tele: gs.bridge.t0 >= 0 ? gs.bridge.dead.findIndex((d, i) => !d && gs.bridge.t0 + CFG.bridgeFuse + i * CFG.bridgeCadence - gs.tick <= CFG.bridgeTele) : -1,
                     },
-                    vine: { p: gs.p.vine, q: gs.p2.vine, tips: gs.vines.map((v) => { const tp = vineTip(gs, v.i); return { x: +tp.x.toFixed(1), y: +tp.y.toFixed(1) } }) },
+                    vine: { p: gs.p.vine, q: gs.p2.vine, tips: gs.vines.map((v) => { const tp = vineTip(gs, v.i); return { x: +tp.x.toFixed(1), y: +tp.y.toFixed(1) } }), glint: gs.vines.some((v) => vineGlint(gs, v.i)) },   // #13065 the glint is observable
                     snipersAlive: gs.snipers.filter((s) => !s.dead).length, nades: gs.eb.filter((b) => b.gr).length,
                     ally: { x: +gs.p2.x.toFixed(2), y: +gs.p2.y.toFixed(2), onGround: gs.p2.onGround, weapon: gs.p2.weapon, out: gs.p2.out, human: gs.p2.human, dead: gs.p2.dead, enter: gs.p2.enterT, idle: gs.p2.idle, padClaim: gs.p2.padClaim },
                     call: { form: gs.orderForm, aim: gs.orderAim, holdX: +gs.holdX.toFixed(1), banner: callFx ? { t: callFx.t, text: callFx.text, ok: callFx.ok } : null, armed: voiceCtl.on, hint: hintFx ? { t: hintFx.t } : null, demo: demoCallFx ? { t: demoCallFx.t, text: demoCallFx.text } : null, demoShout },   // #3000 the shout channel is observable; #3018 the demo shout rides the same probe
