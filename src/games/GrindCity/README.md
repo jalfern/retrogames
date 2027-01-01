@@ -17899,8 +17899,10 @@ PUMP held and the A face tapped), the attract legs; zero pageerrors on every
 leg — read against THPS (PS1, 1999), the bar this cabinet declares, and the
 ART.md rules):
 
-- **MEASURED, FIX BLOCKED BY SETTLED LAW (#12654): the flat-ground ollie
-  shouts BIG AIR +400.** `sim.js`'s air pay is apex-only (`bigAir(airTop -
+- ~~**MEASURED, FIX BLOCKED BY SETTLED LAW (#12654): the flat-ground ollie
+  shouts BIG AIR +400.**~~ #12672: the air word now needs the board over
+  something — flat-to-flat pays and shouts nothing (ed42f14; the pay stays per
+  Jon's #12656-C answer). `sim.js`'s air pay is apex-only (`bigAir(airTop -
   launchY)`, BIG_RISE 1.30, no landing context): a pumped ollie on flat
   concrete (launch 0.14, land 0, rise 1.41) cashes a Big Air tier, shouts the
   callout and banks through the chain — in play the desktop leg stacked seven
