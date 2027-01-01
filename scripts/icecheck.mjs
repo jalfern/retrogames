@@ -277,6 +277,112 @@ section('BEASTS (#9465: the animal owns the floor row)')
     ok(c.jumps >= 1, 'the crossing never jumped — the policy walked through the animal')
     ok(!c.down, 'the timed hop still ate the beast — the rise of 2.1 does not clear 1.0')
 }
+
+// ------------------------------------------- the swooping nitpickers ----
+section('THE NITPICKERS (#12901: the sine-swoop — a clock you read, never a coin flip)')
+{
+    // Placement: M0 teaches nothing in the air (the teach-mountain stays
+    // clean); CONDOR PASS flies a single-file pair in phase — the offset
+    // (0.8) is what breaks the mirror pair's wall, where one bird always
+    // sat inside the landing reach; THE STACK flies one bird a quarter-cycle
+    // out so its dive never rhymes with the pass above.
+    const l0 = buildLevel(0), l1 = buildLevel(1), l2 = buildLevel(2)
+    ok(!(l0.nitpickers || []).length, 'FIRST FROST grew a nitpicker — the teach mountain must stay clean')
+    ok(l1.nitpickers.length === 2 && l1.nitpickers[0].phase === l1.nitpickers[1].phase,
+        'CONDOR PASS pair is not in phase — the layering IS the formation')
+    ok(Math.abs(Math.abs(l1.nitpickers[0].x - l1.nitpickers[1].x) - 0.8) < 1e-9,
+        `CONDOR PASS pair offset is not the single-file 0.8 (${Math.abs(l1.nitpickers[0].x - l1.nitpickers[1].x)})`)
+    ok(l2.nitpickers.length === 1 && Math.abs(l2.nitpickers[0].phase - Math.PI / 2) < 1e-9,
+        'THE STACK nitpicker is missing or not a quarter-cycle out')
+
+    const g = sim.makeGame(l1)
+    ok(g.nitpickers.length === 2, 'makeGame did not birth the nitpickers')
+    // The law is pure in t: y lives inside the amp band, and it never rests.
+    let inBand = true
+    for (let t = 0; t < 400; t++) {
+        sim.step(g, { a: {}, b: {} })
+        for (const b of g.nitpickers)
+            if (b.y < b.baseY - b.amp - 1e-9 || b.y > b.baseY + b.amp + 1e-9) inBand = false
+    }
+    ok(inBand, 'a nitpicker left its amp band — the law is no longer pure in t')
+    // The hash sees the bird: a clone that ignored g.nitpickers would fork the world.
+    const h0 = sim.stateHash(g)
+    const c2 = sim.cloneGame(g)
+    c2.nitpickers[0].y += 0.5
+    ok(sim.stateHash(c2) !== h0, 'stateHash is blind to nitpickers — the replay can fork silently')
+    ok(c2.nitpickers !== g.nitpickers && c2.nitpickers[0] !== g.nitpickers[0],
+        'cloneGame aliased the nitpickers — the clone is not a world of its own')
+    // The cry: the in-phase pair answers together — the formation's signature.
+    // One cry per bird per period, at the apex's commit: the top of the
+    // 320-tick sine is t=240, and the bird leaves its highest point a few
+    // ticks later — the cry is the read before the bite, never before the top.
+    const g2 = sim.makeGame(l1)
+    let cries = 0
+    const cryAt = []
+    for (let t = 0; t < 320; t++) {
+        sim.step(g2, { a: {}, b: {} })
+        for (const ev of g2.events) if (ev.type === 'nitpick') { cries++; cryAt.push(t) }
+    }
+    ok(cries === 2, `the in-phase pair cried ${cries} time(s) in one period — the clock must speak once per swoop, per bird`)
+    ok(cryAt.length === 2 && cryAt[0] === cryAt[1],
+        `the two cries did not land on one tick (${cryAt}) — the layering broke`)
+    ok(cryAt[0] > 240 && cryAt[0] < 275,
+        `the cry landed at t=${cryAt[0]} — not at the apex's commit (just past the top of a 320-tick sine)`)
+}
+{
+    // The hit law, pinned at both ends: the DIP side kills the walker
+    // (the bird's body reaches into the standing span), the APEX side kills
+    // the jumper (the hovering body reaches into the hop arc). One rule,
+    // two readings — the sine is the whole tell. The rig, not the rule: the
+    // bear's band overlaps the patrol, so the geometry pins clear it — the
+    // bear's own law has its own section.
+    const dipSetup = (g) => {
+        const b = g.nitpickers[0]
+        b.t = b.period * 0.25 - 1                   // next step lands t=80: sin=+1, the dip's low end
+        g.beasts = []                               // the band is the swooper's scene here
+        g.climbers[0].x = b.x                       // over the walker
+        g.climbers[1].x = 1.5                       // out of the revive touch
+    }
+    const dip = () => {
+        const g = sim.makeGame(buildLevel(1))
+        dipSetup(g)
+        sim.step(g, { a: {}, b: {} })
+        return g.climbers[0].down && g.events.some(ev => ev.type === 'down' && ev.cause === 'nitpicker')
+    }
+    ok(dip(), 'the dip side no longer kills the walker — the body no longer reaches the standing span')
+    const hover = () => {
+        const g = sim.makeGame(buildLevel(1))
+        const b = g.nitpickers[0]
+        b.t = b.period * 0.75 - 1                   // next step lands t=240: sin=-1, the apex
+        const c = g.climbers[0]
+        c.x = b.x
+        c.y = b.baseY - b.amp + sim.CFG.h - 0.1     // the body spanned the bird at its post-step apex
+        c.vy = -0.05; c.grounded = false; c.climbing = false
+        g.beasts = []
+        g.climbers[1].x = 1.5
+        sim.step(g, { a: { u: 1 }, b: {} })
+        return c.down && g.events.some(ev => ev.type === 'down' && ev.cause === 'nitpicker')
+    }
+    ok(hover(), 'the apex side no longer kills the jumper — the hovering body lost the hop arc')
+    // The shield holds for the nitpicker too: the invulnerability after a
+    // revive is the mountain's mercy, not a bear-band privilege.
+    const shielded = () => {
+        const g = sim.makeGame(buildLevel(1))
+        dipSetup(g)
+        g.climbers[0].invuln = 60
+        sim.step(g, { a: {}, b: {} })
+        return !g.climbers[0].down
+    }
+    ok(shielded(), 'invulnerability did not shield the climber from the nitpicker — the mercy has a hole')
+    // One life, honestly spent: the down is a life, not a slap.
+    {
+        const g = sim.makeGame(buildLevel(1))
+        dipSetup(g)
+        const lives0 = g.lives
+        sim.step(g, { a: {}, b: {} })
+        ok(g.lives === lives0 - 1, `the nitpicker down did not cost a life (${lives0} → ${g.lives})`)
+    }
+}
 // ------------------------------------------------- the trailhead pair ----
 section('THE TRAILHEAD PAIR (#12825: two bodies side by side, like the original)')
 {
@@ -367,6 +473,11 @@ section('THE CEILING ANSWERS (#12901: falling icicles — deep-gap bundle item 1
     // the body lives, the spike takes the floor, no life is spent.
     const g = sim.makeGame(buildLevel(1))
     for (const e of g.beasts) e.stun = 1e9
+    // …and the swooper, same isolation as the band: the exit walk steps WEST,
+    // straight through the nitpicker patrol (max x 5.2, reach ~5.95). The two
+    // laws are proven apart — the dive in its own section, the composed world
+    // by the planner gate below — so this block proves the spike alone.
+    g.nitpickers.length = 0
     const c = g.climbers[0]
     c.x = 5.2; c.y = 32; c.grounded = true
     let told = false, out = false
@@ -800,6 +911,12 @@ section('THE GET-UP KICK (#9983: the mountain gives them room)')
     // gets up inside the reach is set down outside it, and it survives the
     // invulnerability expiry with the bear awake and patrolling.
     const g = sim.makeGame(buildLevel(1))          // CONDOR PASS — the bear
+    // The rig, not the rule: this scene tests the BEAR's kick. The nitpickers
+    // (#12901) now share the band — a walk-in is intercepted by the dive
+    // before the bear ever commits, and the idle partner's revive touch
+    // collapses the scene inside one step. The same normalization the bear's
+    // own position gets below; the nitpicker's law has its own pins.
+    g.nitpickers = []
     g.climbers[0].x = 2.5
     let downAt = -1
     for (let t = 0; t < 120 && downAt < 0; t++) {
@@ -841,6 +958,11 @@ section('THE GET-UP KICK (#9983: the mountain gives them room)')
     // The side law: a body EAST of the beast is set down EAST — past the
     // fence's reach, the same clear-ground rule as the west line.
     const g = sim.makeGame(buildLevel(1))
+    // The rig, not the rule: the kick's east line (5.7) sits inside the
+    // nitpickers' patrol reach — an idle pair there is dipped by the clock,
+    // which is honest behavior but not what this scene tests. Same
+    // normalization as the west rig above.
+    g.nitpickers = []
     const e = g.beasts[0]
     e.x = 3.4; e.dir = 1; e.stun = 0; e.tell = 0; e.charge = 0; e.cool = 0
     g.climbers[0].x = 5.2; g.climbers[0].y = 32; g.climbers[0].down = true; g.climbers[0].downT = 0
@@ -1048,6 +1170,18 @@ if (MUT) {
             for (const ev of g.events) if (ev.type === 'down' && ev.who === 0) downs++
         }
         return downs === 0
+    })
+    // #12901: the swoopers must be load-bearing for their own pin — silence
+    // the switch and the dip-side down loses its accident (the clock is a ghost)
+    tryMut('nitpickers=false (the swoop is a ghost)', { nitpickers: false }, () => {
+        const g = sim.makeGame(buildLevel(1))
+        const b = g.nitpickers[0]
+        b.t = b.period * 0.25 - 1                   // next step lands t=80: the dip's low end
+        g.beasts = []
+        g.climbers[0].x = b.x
+        g.climbers[1].x = 1.5
+        sim.step(g, { a: {}, b: {} })
+        return g.events.some(ev => ev.type === 'down' && ev.cause === 'nitpicker')
     })
     // #9993: the penetration law must be load-bearing for its own pin — silence
     // it and the hug-move check loses its freedom (the old rule clamps every
