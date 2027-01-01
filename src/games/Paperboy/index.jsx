@@ -410,6 +410,7 @@ const PaperboyGame = () => {
                 else if (e.type === 'scare') audioController.playSweep(900, 500, 0.14, 'sawtooth', 0.05)
                 else if (e.type === 'lunge') audioController.playTone(220, 0.08, 'sawtooth', 0.03)
                 else if (e.type === 'roll') audioController.playSweep(520, 240, 0.14, 'triangle', 0.04) // #12827 gap 1: the skateboarder's commit tell — a descending whoosh, dogs never make this sound
+                else if (e.type === 'tire') audioController.playSweep(150, 55, 0.3, 'sawtooth', 0.05) // #12827: the tire's commit tell — a LOW descending rumble, something rolling down the street AT you; no other hazard makes this sound
                 // #12724 the course's own events — the route never emits these
                 // types and the course never emits deliver/miss/crash, so the
                 // branches above stay untouched.
@@ -923,6 +924,11 @@ const PaperboyGame = () => {
                 const dy = r.s - gs.s
                 if (dy <= LOOK && dy > -20 && !r.gone) props.push({ kind: 'rider', dy, x: r.x, side: r.side })
             }
+            for (const t of gs.tires) {                          // #12827: the rolling tire — only a committed one is on the street
+                if (t.tC === null || t.gone) continue
+                const dy = t.s - gs.s
+                if (dy <= LOOK && dy > -20) props.push({ kind: 'tire', dy, x: t.x })
+            }
             for (const b of gs.bundles) {                       // #12763: the route's paper resupply
                 const dy = b.s - gs.s
                 if (dy <= LOOK && dy > -20 && !b.got) props.push({ kind: 'bundle', dy, x: b.x })
@@ -1282,6 +1288,29 @@ const PaperboyGame = () => {
                 ctx.fillStyle = '#b03a30'                        // cap, bill toward the sweep
                 ctx.fillRect(rx - 3 * k, ry - 17.8 * k, 6 * k, 1.8 * k)
                 ctx.fillRect(rx + (dir > 0 ? 3 : -5.4) * k, ry - 17 * k, 2.4 * k, 1 * k)
+            } else if (p.kind === 'tire') {
+                // #12827: a rolling tire coming DOWN the street at the boy —
+                // the one hazard that moves along the street, not across it.
+                // Our own art (docs/ART.md): rects only, the same pixel
+                // language as the cart and the crate, at the same proj()
+                // scale. A stepped dark silhouette is the read at distance
+                // (on IRON HILL's night asphalt); the bright hub and the
+                // tread notches catching light are the tell up close.
+                const [tx, ty, k] = proj(p.x, p.dy)
+                shadow(tx, ty + 0.5 * k, 8 * k, 2.2 * k)
+                ctx.fillStyle = '#141821'                        // the tire body, stepped round
+                ctx.fillRect(tx - 7 * k, ty - 4 * k, 14 * k, 4.4 * k)
+                ctx.fillRect(tx - 6 * k, ty - 9 * k, 12 * k, 5 * k)
+                ctx.fillRect(tx - 4.5 * k, ty - 12 * k, 9 * k, 3 * k)
+                ctx.fillStyle = '#3a4150'                        // tread notches catching light
+                ctx.fillRect(tx - 5.6 * k, ty - 11.4 * k, 2 * k, 1.4 * k)
+                ctx.fillRect(tx + 3.6 * k, ty - 11.4 * k, 2 * k, 1.4 * k)
+                ctx.fillRect(tx - 6.6 * k, ty - 6.6 * k, 2 * k, 1.4 * k)
+                ctx.fillRect(tx + 4.6 * k, ty - 6.6 * k, 2 * k, 1.4 * k)
+                ctx.fillStyle = '#c9c2ae'                        // the hub — the bright read
+                ctx.fillRect(tx - 2.2 * k, ty - 8.6 * k, 4.4 * k, 4.4 * k)
+                ctx.fillStyle = '#20242c'                        // axle, dead center
+                ctx.fillRect(tx - 0.9 * k, ty - 7.3 * k, 1.8 * k, 1.8 * k)
             } else if (p.kind === 'bundle') {
                 // the route's paper resupply (#12763): a tied stack of papers
                 // standing on the walk between doorways — cream sheets in the
@@ -1552,6 +1581,14 @@ const PaperboyGame = () => {
                 const rx = Math.round(X(r.s))
                 ctx.fillStyle = '#20242c'; ctx.fillRect(rx - 2, 81, 5, 1)   // deck
                 ctx.fillStyle = '#e8c170'; ctx.fillRect(rx - 1, 77, 3, 3)   // the kid's bright shirt
+            }
+            // tire anchors on the asphalt (#12827) — same strip, the tire's own
+            // glyph: a dark round body with the bright hub, like the street art
+            for (const t of m.tires) {
+                const tx = Math.round(X(t.s))
+                ctx.fillStyle = '#141821'; ctx.fillRect(tx - 2, 78, 5, 5)   // the tire body
+                ctx.fillStyle = '#c9c2ae'; ctx.fillRect(tx - 1, 79, 3, 3)   // the hub
+                ctx.fillStyle = '#20242c'; ctx.fillRect(tx, 80, 1, 1)       // the axle
             }
             // distance ticks + the START label under the strip
             ctx.font = 'bold 6px monospace'
@@ -1997,6 +2034,7 @@ const PaperboyGame = () => {
                     flights: gs.flights.map((f) => ({ x: +f.x.toFixed(1), s: +f.s.toFixed(1), fwd: !!f.fwd })),
                     dogs: gs.dogs.map((d) => ({ s0: d.s0, x: +d.x.toFixed(1), gone: d.gone })),
                     riders: gs.riders.map((r) => ({ s: r.s, side: r.side, tC: r.tC, x: +r.x.toFixed(1), gone: r.gone })), // #12827 gap 1
+                    tires: gs.tires.map((t) => ({ s0: t.s0, x: t.x, tC: t.tC, s: +t.s.toFixed(2), gone: t.gone })), // #12827: the tire's live s — proofs pin the roll
                     carts: gs.crossings.flatMap((c) => c.launched.filter((t0) => t0 <= gs.tick).map((t0) => ({ s: c.s, x: +(c.from * (84 - (gs.tick - t0) * CFG.carSpd)).toFixed(1) }))),
                     boy: (() => { const [bx, by0, bk] = proj(gs.x, 0); const by = cg ? by0 - cg.y * bk : by0; return { bx: +bx.toFixed(1), by: Math.round(by) } })(), // #12724: the boy rides the air on the course
                     evLog: evLog.slice(-100),
@@ -2029,6 +2067,7 @@ const PaperboyGame = () => {
                     if (opts.quiet) for (const c of gs.crossings) { c.launched.length = 0; c.nextL = gs.tick + 100000 }
                     if (opts.dogsOff) for (const d of gs.dogs) if (!d.gone && opts.dogsOff.includes(d.s0)) { d.gone = true; d.vx = 0 }
                     if (opts.ridersOff) for (const r of gs.riders) if (!r.gone && opts.ridersOff.includes(r.s)) r.gone = true // #12827 gap 1
+                    if (opts.tiresOff) for (const t of gs.tires) if (!t.gone && opts.tiresOff.includes(t.s0)) t.gone = true // #12827
                     evLog.length = 0
                     return true
                 },

@@ -15,6 +15,11 @@
 //   riders:    {s, side} — #12827 gap 1: a kid on a skateboard rolls off the
 //              kerb when your s comes within CFG.riderLead, sweeps across at
 //              riderSpd and is gone past the far kerb. Dodge-only.
+//   tires:     {s, x} — #12827 hazard roster: a loose tire rolling TOWARD the
+//              boy down his own lane — the one hazard that attacks ALONG the
+//              street instead of across it. It spawns ahead of its anchor,
+//              commits when your s nears, and rolls back down the road; steer
+//              out of its lane and it passes harmlessly.
 //   crossings: {s, P, ph, from} — a cart enters the road every P ticks (phase
 //              ph, measured in ticks; at mid pedal that is a house length)
 //              from side ±1, sweeping across.
@@ -99,6 +104,13 @@ export const STAGES = [
             { s0: 3930, side: 1 }, { s0: 4950, side: -1 },
         ],
         riders: [{ s: 2800, side: -1 }], // #12827 gap 1
+        // A loose tire from the hill above, rolling down the left lane. Its
+        // lane clears every other anchor on the street: crates at x=-6 (4100,
+        // 12px away — cosmetic, a tire never touches a crate) and x=22 (4700,
+        // 40px), the rider's sweep at 2800, dogs 3930/4950, crossings 3800/
+        // 5000, houses 4440/4630. One tire on the street (the roster rule:
+        // same-family anchors sit >=100 apart — trivially true with one).
+        tires: [{ s: 4500, x: -18 }],
         crossings: [
             { s: 1400, P: 135, ph: 95, from: -1 },
             { s: 2600, P: 125, ph: 60, from: 1 },

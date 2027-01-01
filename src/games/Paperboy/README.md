@@ -323,8 +323,25 @@ player would miss in the first two minutes:
   is locked by the audit row: ≥60px from houses and crates, ≥80px from dogs,
   crossings and bundles, no door window of its OWN side inside the trigger —
   MAPLE s=2540 (left), RADISH s=3220 (right), IRON HILL s=2800 (left).
-  Still open: cars/breakdancers/tires/mowers from the original's list, and
-  the doorstep juice audit (#12827 gap 3).
+  Still open: cars/breakdancers/mowers from the original's list.
+- ~~The rolling tire~~ SHIPPED (#12827): the original's one hazard that moves
+  ALONG the street toward the boy — every family before it crosses or stands.
+  `tires: [{ s, x }]` in levels.js (IRON HILL s=4500, x=-18, the only tire):
+  the s-trigger commits the roll (`tireLead` px before the anchor), the tire
+  enters the world `tireAhead` px PAST the anchor and rolls back down the
+  street at `tireSpd` px/tick, the `tire` event is the close-range tell (a low
+  descending sawtooth rumble — distinct from the rider's `roll` and the dog's
+  lunge), and it is GONE once it has rolled `tireTail` past the anchor. Dodge-
+  only like the rider: a forward paper does not stop it, and a dormant tire
+  (never committed) is not on the road — the collision guards on `tC`. The
+  planner blocks the union of the commit tick and the tick before (the sim's
+  accumulated `s` can cross the lead a tick late — the rider's law), only
+  while the tire is within `tireS + pad` of the boy, and the route map draws
+  it on the asphalt strip. `tireRoll: false` keeps the hill's tire inert — it
+  never enters the world, and the mutant dies for the roll. The audit row
+  locks the placement: fully on the road, run-out both ways, ≥60px from
+  houses and crates, ≥80px from dogs, crossings and bundles. Still open: the
+  rest of the original's list — cars, breakdancers, mowers, drunkards, tornado.
 - ~~One target per house — the original accepts a paper at the mailbox OR the
   doorstep, the mailbox worth more (MobyGames: "delivering to a mailbox is
   worth more than landing a paper on a porch"). Ours has a single door-window
