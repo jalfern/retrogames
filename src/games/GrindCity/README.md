@@ -18597,3 +18597,35 @@ CI-wired); noted, not touched.
   brand. The slab was the jacket in sunlight at ~40 px, not missing geometry.
 - **found: 0** — nothing player-visible is furthest from Jon's words (#7803),
   the frozen reference set, or this list. The rotation moves on.
+
+
+## SCOUT ROUND 26 — found 0 (lane d SQUADSCOUT, 2027-01-01)
+
+- **Played as a player:** cold attract on desktop 1280x720 (the demo tick
+  advances, tour cam), the lobby picker by real keys (ArrowDown x2 seats
+  STAGE 19/20 · THE BATHS LINE; the FIRST LINE? coach card reads PUMP ✓ PUSH ✓
+  FLY ✓), a drop-in on Space, a 60 s ridden CAMPUS line (mean 9.88 m/s, zero
+  stall samples, 8200 banked) and a 48 s straight-line ride (mean 7.93, 11 air
+  ticks); the phone leg 390x844 on trusted touch — tap a card, tap RUN, the
+  pad's PUMP + OLLIE faces with their glyphs and the stick zone all read; zero
+  pageerrors on every leg.
+- **The chase lens got the probe it never had:** two frames read as the lens
+  clipping into the skater mid-trick, so the live camera-to-rig distance was
+  sampled 60x across a 30 s trick ride: min 3.59 m, median 4.25 m, zero samples
+  under 3 m. The close frames were transient cam beats, not a clip — the axis
+  stays closed.
+- **Held against the frozen five-clip set at steady state:** the mid-ground
+  wears (NOODLES/METAL/SHOES/CAFE signage, trees, planters, lamp standards),
+  standers sit at the line at readable size, the skyline stands behind, the
+  skater and his board are in frame, trick words bank through the chain
+  (+394 x2 1-TRICK LINE) and the SPECIAL / HOT-WARM chips ride — the reference
+  qualities are present, not furthest.
+- **Ruled out, not filed:** board smallness (#12804 closed — inherent at ~40 px),
+  the ground monochrome (#12697 is Jon's open question with a deadline — the
+  squad does not pre-empt it), look/crowd axes (rounds 22-25 closed), feel and
+  stalls (`gcstall` + rounds 23-25), levels (Jon froze them 2026-12-25),
+  reachability (#10839), phone controls (#7803 item 4 + fc71ad1), the standees'
+  idle pose (round 21 — LAW 2 refuses to manufacture), and the zero grinds on
+  my own line (round 17's artifact: an open-loop line that never seeks steel).
+- **found: 0** — nothing player-visible is furthest from Jon's words (#7803),
+  the frozen reference set, or this list. No slice filed; the rotation moves on.
