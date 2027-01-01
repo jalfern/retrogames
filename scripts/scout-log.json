@@ -147,9 +147,9 @@
     ]
   },
   "DoubleDragon": {
-    "last": "2026-12-30T21:49:01Z",
-    "found": 1,
-    "note": "scout (SCOUT DOUBLE DRAGON round 45, slot a, #12682): played as a player - desktop 1280x720 real keys (attract, movie, stage-1 waves 0-5, stage 2, stage 3 start; score 10000, 2 lives) and phone 390x844 trusted CDP touch (tap seats+raises pad, held right-arm dpad walk x 24->206, two-finger walk+punch -> billyState=punch); zero pageerrors on every leg. Two gaps vs the 1987 arcade, one big one small. BIG - stage 1's billboard fight is single-plane: the arcade's climbable ladder / two-level fight (bat Williams climbs after you) has no counterpart; recorded OPEN in the Honest-gaps bullets, build owned by #12691 (engine-level: layer state, climb input, AI that answers the climb - split per #10816, not half-built this session). SMALL - the cabinet's go-cue (flashing pointing hand at the screen edge while a wave is down and the next waits) was missing; built this session: drawGoCue in art.js blinks at the street's right edge at fighter height on the sim's own wave window; pixel-proven (blink brightness delta 78.4, no cue at waveIdx 0, zero pageerrors); ddragoncheck 658/658, build green, eslint clean. STRUCK - built this session (#12682).",
+    "last": "2027-01-01T00:06:05Z",
+    "found": 0,
+    "note": "scout (SCOUT DOUBLE DRAGON round 46, slot d, #12943): played as a player — desktop 1280x720 real keys (attract, movie, stage-1 walked and cleared on fists at 7100 with 3 lives, stages 2-4 warp-assisted, all four closers paid: foreman, vance telegraph, willy magazine burst x3, Marian freed at the ropes) and phone 390x844 trusted CDP touch (pad rects, held-dpad walk x 24->155, two-finger walk+punch, single-tap punch, wave fight at 500); a no-input poll then watched the payoff chain run itself — cheer, clear banner, THE END card (\"BUT WALNUTS STREET RUNS ON / ANY KEY OR TAP SKIPS\"), loopRun reopening Walnuts with the score carried; zero pageerrors on every leg. Found: 0 — the stage-open empty-street frame is the spawn-inv flicker over the opening hop (the movie-skip tap leaking one tick into play is the arcade held-button law, and the paint probe shows the seat drawn from +2s), and the wood climb stands: ddragoncheck leg A steps the sim from x=566/y=164 with up held (grab, ride, step off at lift 44) while browser legs proved a held up carries y from the 169 walk line into the grab window — every failed browser climb was a harness artifact, each explained by its own trace (teleport past a wave trigger clamped to the locked frame edge x 566->315 at camX 0->3; abobo warp sets camLock without a frame target, same clamp; solo fight-walk swarmed at wave 0; tap budget). The ending reading -1 at round-45 speed was the driver clock reading inside the 100-tick cheer.",
     "issues": [
       "#12139",
       "#11922",
@@ -186,7 +186,8 @@
       "#11122",
       "#11171",
       "#11645",
-      "#12029"
+      "#12029",
+      "#12943"
     ]
   },
   "Emberwood": {
