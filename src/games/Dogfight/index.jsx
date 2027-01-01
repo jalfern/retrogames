@@ -735,21 +735,48 @@ function buildBiplane(faction, keep) {
     // leftover arc read as a soft dark half-disc smudge under the belly — an
     // artifact, not a prop. Hole at the spinner, soft band at mid radius,
     // alpha to zero before the rim: no boundary left to read as a coin.
+    // #12948 gap 1: at #12936's strength the wash died against the dawn floor
+    // (peak alpha 0.6*0.18 = 0.11) and nothing moved inside it, so at chase
+    // distance the nose read prop-less. The band is stronger now (peak
+    // 0.8*0.26 = 0.21, rim still zero — no coin edge returns) and a swirl
+    // layer of three soft arc streaks turns below the strobe floor, so the
+    // eye locks motion instead of a static smudge.
     const blurTex = keep(texFrom(128, 128, (x, w) => {
         const g = x.createRadialGradient(w / 2, w / 2, w * 0.1, w / 2, w / 2, w * 0.5)
         g.addColorStop(0, 'rgba(36,28,18,0)')
-        g.addColorStop(0.45, 'rgba(36,28,18,0.6)')
-        g.addColorStop(0.78, 'rgba(36,28,18,0.32)')
+        g.addColorStop(0.45, 'rgba(36,28,18,0.8)')
+        g.addColorStop(0.78, 'rgba(36,28,18,0.42)')
         g.addColorStop(1, 'rgba(36,28,18,0)')
         x.fillStyle = g
         x.fillRect(0, 0, w, w)
     }))
+    // Two-pass arc strokes (wide faint + narrow brighter, round caps): the
+    // streaks have soft edges, so turning them never aliases into spokes.
+    const swirlTex = keep(texFrom(128, 128, (x, w) => {
+        for (const [lw, al] of [[0.11, 0.2], [0.05, 0.42]]) {
+            x.strokeStyle = `rgba(36,28,18,${al})`
+            x.lineWidth = w * lw
+            x.lineCap = 'round'
+            for (let i = 0; i < 3; i++) {
+                const a0 = (i * Math.PI * 2) / 3
+                x.beginPath()
+                x.arc(w / 2, w / 2, w * 0.32, a0 - 0.55, a0 + 0.55)
+                x.stroke()
+            }
+        }
+    }))
+    const blurGeo = new THREE.CircleGeometry(1.28, 26)
     const blur = new THREE.Mesh(
-        new THREE.CircleGeometry(1.28, 26),
-        new THREE.MeshBasicMaterial({ map: blurTex, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }),
+        blurGeo,
+        new THREE.MeshBasicMaterial({ map: blurTex, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false }),
     )
     blur.position.set(0, 0.05, 2.38)
-    g.add(fus, nose, coaming, glass, screen, helmet, wing(1.15, 1), wing(-0.5, 0.92), tail, rudder, firewall, prop, spinner, blur)
+    const swirl = new THREE.Mesh(
+        blurGeo,
+        new THREE.MeshBasicMaterial({ map: swirlTex, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }),
+    )
+    swirl.position.set(0, 0.05, 2.4)
+    g.add(fus, nose, coaming, glass, screen, helmet, wing(1.15, 1), wing(-0.5, 0.92), tail, rudder, firewall, prop, spinner, blur, swirl)
     for (const sx of [2.6, 1.3, -1.3, -2.6]) {
         const strut = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.7, 0.1), mat(wood, { shin: 14, emi: 0.3 }))
         strut.position.set(sx, 0.35, 0.2)
@@ -773,6 +800,7 @@ function buildBiplane(faction, keep) {
     band.position.set(0, 0.02, -1.1)
     g.add(band)
     g.userData.prop = prop
+    g.userData.swirl = swirl
     return g
 }
 
@@ -1259,6 +1287,10 @@ const DogfightGame = () => {
             mesh.rotation.order = 'YXZ'
             mesh.rotation.set(-p.pitch, p.yaw, -p.roll)
             mesh.userData.prop.rotation.z += p.throttle * 1.2 + 0.4
+            // The wash swirl turns with the throttle, capped under the strobe
+            // floor (0.09 rad/frame full = ~16°/frame apparent over the three
+            // streaks): motion the eye reads as turning, never as spokes (#12948).
+            mesh.userData.swirl.rotation.z += 0.04 + p.throttle * 0.05
         }
 
         const frame = (ts) => {
