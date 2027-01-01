@@ -238,7 +238,7 @@ function drivePatrol(i, opts = {}) {
     const g = newGame(i)
     if (opts.belt) g.p.belt = g.p.total = opts.belt
     if (opts.alt) g.p.y = opts.alt
-    let ledBreaks = 0, nans = 0, maxHeat = 0, pilotJam = false
+    let ledBreaks = 0, nans = 0, maxHeat = 0, pilotJam = false, reattacks = 0
     const cap = g.clock * 30 + 60
     while (!g.end && g.tick < cap) {
         const inp = pilotInput(g)
@@ -248,16 +248,17 @@ function drivePatrol(i, opts = {}) {
         if (!finiteOk(g)) nans++
         maxHeat = Math.max(maxHeat, g.p.heat)
         if (g.events.some((e) => e.type === 'jam' && e.who === g.p.id)) pilotJam = true
+        for (const e of g.events) if (e.type === 'reattack') reattacks++
         g.events.length = 0
     }
-    return { g, ledBreaks, nans, maxHeat, pilotJam }
+    return { g, ledBreaks, nans, maxHeat, pilotJam, reattacks }
 }
 
 const receipts = {}
 for (let i = 0; i < MISSION_COUNT; i++) {
     section(`PATROL ${i} — ${buildMission(i).name}: the autopilot IS the attract demo, and it wins`)
     const t0 = Date.now()
-    const { g, ledBreaks, nans, maxHeat, pilotJam } = drivePatrol(i)
+    const { g, ledBreaks, nans, maxHeat, pilotJam, reattacks } = drivePatrol(i)
     ok(g.end === 'win', `patrol ${i}: the autopilot did not WIN: end=${g.end} why="${g.why}" at tick ${g.tick}`)
     ok(g.tick < g.clock * 30, `patrol ${i}: the fuel died first (${g.tick} ticks) — a timed-out demo is a tie nobody asked for`)
     ok(g.foes.every((f) => !f.alive && f.hp <= 0), `patrol ${i}: a bandit survived the witness`)
@@ -271,6 +272,7 @@ for (let i = 0; i < MISSION_COUNT; i++) {
     ok(nans === 0, `patrol ${i}: ${nans} NaN ticks`)
     const foeShots = g.foes.reduce((s, f) => s + f.fired, 0)
     ok(foeShots > 0, `patrol ${i}: the bandits never fired once — a sky with no return fire is a shooting gallery (a NaN belt once made exactly this, quietly)`)
+    ok(reattacks === 0, `patrol ${i}: the re-attack fired against the WITNESS — a pilot who is shooting has not missed the merge; the trigger reads the gun and must be structurally silent here`)
 
     // determinism, three ways
     const g2 = replay(i, g.cmds.map((c) => ({ ...c })), { maxTicks: g.tick + 2 })
@@ -290,12 +292,41 @@ for (let i = 0; i < MISSION_COUNT; i++) {
     const sl = drivePatrol(i, { belt: base - 20, alt: buildMission(i).player.y - 40 })
     ok(sl.g.end === 'win', `patrol ${i}: SLACK FAILED — belt ${base - 20}, alt −40 m ends ${sl.g.end} "${sl.g.why}" (used ${sl.g.p.fired}, hp ${sl.g.p.hp}); a perfect-solver win is not a human-winning design`)
     ok(sl.g.p.hp > 0, `patrol ${i}: the slack pilot won by dying too`)
+    ok(sl.reattacks === 0, `patrol ${i}: the re-attack fired against the SLACK witness — the slack pilot still fires at the merge, so the trigger must stay silent`)
     for (const cut of [30, 45]) {
         const slB = drivePatrol(i, { belt: base - cut })
         ok(slB.g.end === 'win', `patrol ${i}: belt ${base - cut} ended ${slB.g.end} "${slB.g.why}"`)
+        ok(slB.reattacks === 0, `patrol ${i}: the re-attack fired against the belt−${cut} witness`)
     }
     ok(Date.now() - t0 < 5000, `patrol ${i}: ${Date.now() - t0} ms — this audit must stay a second, not a minute`)
     receipts[i] = { ticks: g.tick, rounds: g.p.fired, missed: g.p.missed, hp: g.p.hp, maxHeat: +maxHeat.toFixed(3), foeShots, slackTicks: sl.g.tick, slackHp: sl.g.p.hp, ms: Date.now() - t0 }}
+
+// ------------------------------------------------- second fight, for the pilot who MISSED ----
+section('SECOND FIGHT — a silent pilot who misses the merge gets a committed re-attack (#13186)')
+for (let i = 0; i < MISSION_COUNT; i++) {
+    // the evader: the audit autopilot's own flight law, trigger discipline
+    // removed — it chases, it breaks when threatened, it NEVER fires. That is
+    // the shape of "missed the merge": the bandits settle into the long-range
+    // hold and the sky goes quiet. The contract this section grades is
+    // COMMIT + PRESS: the lead commits a run, the run penetrates inside the
+    // envelope, and the flight re-arms. Conversion to hits is the defender's
+    // job — a pilot who REACTS to the committed attacker recreates the merge;
+    // this witness does not, and that is the point of the witness.
+    const g = newGame(i)
+    let reattacks = 0, firstAt = -1, minRange = 1e9
+    const cap = g.clock * 30 + 60
+    while (!g.end && g.tick < cap) {
+        step(g, { ...pilotInput(g), fire: false })
+        for (const e of g.events) if (e.type === 'reattack') { reattacks++; if (firstAt < 0) firstAt = g.tick }
+        const runner = g.foes.find((f) => f.alive && f.attack > 0)
+        if (runner && firstAt >= 0) minRange = Math.min(minRange, Math.hypot(g.p.x - runner.x, g.p.y - runner.y, g.p.z - runner.z))
+        g.events.length = 0
+    }
+    ok(g.p.fired === 0, `patrol ${i}: the evader fired — this witness is not the missed-merge shape`)
+    ok(reattacks >= 1, `patrol ${i}: the silent hold stayed SILENT — a pilot who never fired got no second fight (end=${g.end} at tick ${g.tick})`)
+    ok(firstAt >= 0 && firstAt < g.clock * 30, `patrol ${i}: the re-attack came at tick ${firstAt} — past the mission clock it is decoration, not a second fight`)
+    ok(minRange < 220, `patrol ${i}: the committed run held its distance (closest ${minRange === 1e9 ? 'never' : minRange.toFixed(0) + ' m'} to the pilot) — a commit that never penetrates the tightest envelope is a stunt flight`)
+}
 
 // --------------------------------------------------------------------- heat ----
 section('HEAT — sustained fire reddens the Vickers; spray buys misses, and receipts dry up')

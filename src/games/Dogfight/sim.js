@@ -67,6 +67,26 @@ export const CFG = {
     // tail (the warning light reads the same numbers the autopilot flies by).
     tailRange: 220,
     tailDot: -0.3,
+    // the second fight (#13186): a missed merge settles into a hold — the
+    // lead sits beyond his own gun envelope and the trailing phase goes
+    // silent. Measured: NO physical state tells a missed merge from a fight
+    // in progress — the lead's terminal speed (74 m/s), altitude, hold length
+    // and standoff-debt are identical between the audit autopilot and a pilot
+    // running quiet. The one honest signal is the pilot's OWN gun: fire, and
+    // you are in the fight and the lead works you; stay silent on standoff
+    // after contact, and you have missed the merge. So the patrol presses the
+    // SILENT pilot — `met` arms on first contact (flight-level: the lead
+    // rotates, the missed merge belongs to the patrol), the hold counts only
+    // while the pilot has fired NOTHING and sits beyond reattackRange inside
+    // the box, and at reattackHold the current lead commits a run of
+    // reattackRun ticks: full throttle, his own envelope kept, fired inside
+    // the SAME honest gate.
+    // The audit and every slack win fire at the merge, so the trigger is
+    // structurally silent for them. The fence still bends the run. Events-only
+    // tell ('reattack'); stateHash never sees the counters.
+    reattackRange: 340,   // m — beyond the lead's own envelope (300/220)
+    reattackHold: 150,    // ticks of SILENT hold (5 s) before he commits
+    reattackRun: 540,     // ticks of committed run (18 s) per commit
     // test-only switches so the harness can prove each muscle is load-bearing
     stallOn: true,
     bulletGravity: true,
@@ -149,6 +169,10 @@ export function newGame(missionIdx = 0) {
         heat: 0, jamT: 0, hotShots: 0,
         skill: src.skill ?? 0, slot: src.slot ?? 0,
         hits: 0, missed: 0, fired: 0,
+        // the second fight (#13186, read by banditInput only): `attack`
+        // counts down a committed run. The merge/hold bookkeeping is
+        // FLIGHT-LEVEL on g (the lead rotates), see newGame below.
+        attack: 0,
     })
     const g = {
         name: m.name, clock: m.clock, arena: m.arena, minAlt: m.minAlt,
@@ -158,6 +182,13 @@ export function newGame(missionIdx = 0) {
         tick: 0, end: null, why: '', events: [], cmds: [],
         // the last-thirty-seconds call fires once per threshold (#11230)
         fuel30: false, fuel10: false,
+        // the second fight's flight-level bookkeeping (#13186): `met` arms on
+        // first contact inside the lead's gun envelope, `hold` counts the
+        // ticks of SILENT long-range standoff. Flight-level, not per-bandit:
+        // the lead ROTATES (measured: the closest bandit changes 26-39 times
+        // in a silent standoff), and a missed merge belongs to the patrol.
+        // stateHash mixes a fixed field list — none of these ever enter it.
+        met: false, hold: 0,
     }
     return g
 }
@@ -361,13 +392,86 @@ function stepBullets(g) {
 // Scripted energy pursuit: bank toward the bearing, pull only when the nose
 // is roughly on, fire only inside an honest gate, respect the stall (a bandit
 // that stalls is a bandit the harness could defeat by flying in a circle).
+// And the SECOND FIGHT (#13186): a missed merge settles into a long-range
+// hold — the lead does NOT hold silent. The missed merge is read off the
+// PILOT's gun, because no physical state separates it from a fight in
+// progress (measured: the lead flies 74 m/s terminal at the same altitude,
+// with the same hold and the same standoff-debt, whether the pilot is the
+// audit autopilot or running quiet). Once the patrol has had contact and the
+// pilot has fired NOTHING and the lead holds beyond his own gun envelope for
+// reattackHold ticks (player still inside the patrol box: a pilot who has
+// left the box has left the fight, and the fence law already answers him), he
+// commits a run of reattackRun ticks — full throttle, his own envelope kept
+// even if the swarm reforms around him, fired inside the SAME honest gate. The audit and every slack win fire at the merge, so
+// the trigger is structurally silent for them; the fence still bends the run.
+// Events-only tell ('reattack'); stateHash never sees the counters.
 function banditInput(g, e) {
     if (!e.alive || !g.p.alive) return null
-    const dx = g.p.x - e.x, dy = g.p.y - e.y, dz = g.p.z - e.z
-    const hd = Math.hypot(dx, dz)
-    const range = Math.hypot(dx, dy, dz)
+    // Circus doctrine: ONE bandit — the closest — is the lead and works the
+    // player at gun range. The wingmen fly the chase too (the swarm is the
+    // shape of the fight) but hold their fire to a desperate self-defence
+    // range. Three guns firing simultaneously is not a dogfight, it is an
+    // execution, and no honest autopilot wins an execution.
+    let lead = g.foes[0]
+    let ld = 1e18
+    for (const f of g.foes) {
+        if (!f.alive) continue
+        const d = (f.x - g.p.x) ** 2 + (f.y - g.p.y) ** 2 + (f.z - g.p.z) ** 2
+        if (d < ld) { ld = d; lead = f }
+    }
+    // A committed attacker keeps his OWN envelope even when the swarm reforms
+    // around him and he is no longer the closest — the run is a commitment,
+    // not a formation slot (measured: the run bandit was not-lead 64% of the
+    // run, and at wingman range 140 the second fight could never land).
+    const gunRange = (e === lead || e.attack > 0) ? (e.skill > 0 ? 300 : 220) : 140
+
+    const dx0 = g.p.x - e.x, dy0 = g.p.y - e.y, dz0 = g.p.z - e.z
+    const range = Math.hypot(dx0, dy0, dz0)
+
+    // the second fight's bookkeeping — BEFORE the honesty branches, so a
+    // committed run keeps its clock even while the gear recovers from a stall.
+    // FLIGHT-LEVEL, not per-plane: the lead ROTATES (measured: the closest
+    // bandit changes 26-39 times in a silent standoff), and a missed merge
+    // belongs to the patrol, not to whichever plane happens to be closest
+    // this tick. The missed merge is read off the PILOT's gun: once he has
+    // fired he is in the fight and the lead works him; a pilot who had
+    // contact and then went silent on standoff has missed the merge, and the
+    // patrol commits a run to bring the fight back. No physical state
+    // separates the two (the lead flies 74 m/s terminal in every one), so
+    // the gun is the signal.
+    if (e.attack > 0) e.attack--                    // this run's clock, per plane
+    if (e === lead) {
+        if (range < gunRange) g.met = true          // contact: the merge happened
+        const running = g.foes.some((f) => f.alive && f.attack > 0)
+        if (!running && g.met && g.p.fired === 0 && range > CFG.reattackRange &&
+            Math.hypot(g.p.x - g.arena.cx, g.p.z - g.arena.cz) < g.arena.r) {
+            // the hold: the pilot has fired NOTHING, and he sits beyond the
+            // envelope with the fight still inside the box
+            if (++g.hold >= CFG.reattackHold) {
+                e.attack = CFG.reattackRun          // the current lead commits the run
+                g.hold = 0
+                g.met = false                       // re-arm: the next run needs a second contact
+                g.events.push({ type: 'reattack', who: e.id })
+            }
+        } else {
+            g.hold = 0
+        }
+    }
+
+    // the aim vector: the BODY — in the run as in the approach. The pipper's
+    // receipt solve is graded at gun-range geometry by the LEAD audit pin,
+    // but walked over a 3-4 s round flight from 400 m standoff it lands
+    // 150-200 m ahead and the chase limit-cycles; and even INSIDE the
+    // envelope it does not convert against a defender who keeps breaking
+    // (measured: gate-pass 0 on both patrols with either aim law — ω =
+    // g·tanφ/v gives the BREAKING defender the tighter circle, so the run's
+    // value is the COMMITMENT, not a new aiming law). The run keeps the
+    // approach's steering — the same law that already produces return fire
+    // at the merge — and its own envelope. The range and closing gates read
+    // the body: honest envelope, honest rounds.
+    const dx = dx0, dy = dy0, dz = dz0
     const bearing = wrap(Math.atan2(dx, dz) - e.yaw)
-    const pitchErr = Math.atan2(dy, hd || 1) - e.pitch
+    const pitchErr = Math.atan2(dy, Math.hypot(dx, dz) || 1) - e.pitch
     const gain = e.skill > 0 ? 1.7 : 1.15
 
     // energy + deck honesty FIRST. A bandit that porpoises into a hillside is
@@ -382,8 +486,8 @@ function banditInput(g, e) {
     } else {
         // roll works the bearing, pitch works the elevation — BOTH axes, all
         // the time. A bandit that zeroes pitch while banked is a bandit who
-        // never brings his gun to the merge, and a sky with no return fire
-        // is a shooting gallery, not a patrol.
+        // never brings his gun to the merge, and a sky with no return fire is
+        // a shooting gallery, not a patrol.
         // PD, not P: pitch and bank both INTEGRATE their command, so a pure
         // P aim limit-cycles across the gate forever and the merge is
         // gun-free theatre. The D is the aircraft's own last-tick attitude.
@@ -395,23 +499,15 @@ function banditInput(g, e) {
         pitch = clamp(pitchErr * 1.6 - pitchD * 6, -0.5, 0.5)
     }
     if (e.v < CFG.stall + 20) pitch = Math.min(pitch, 0)
-    // Circus doctrine: ONE bandit — the closest — is the lead and works the
-    // player at gun range. The wingmen fly the chase too (the swarm is the
-    // shape of the fight) but hold their fire to a desperate self-defence
-    // range. Three guns firing simultaneously is not a dogfight, it is an
-    // execution, and no honest autopilot wins an execution.
-    let lead = g.foes[0]
-    let ld = 1e18
-    for (const f of g.foes) {
-        if (!f.alive) continue
-        const d = (f.x - g.p.x) ** 2 + (f.y - g.p.y) ** 2 + (f.z - g.p.z) ** 2
-        if (d < ld) { ld = d; lead = f }
-    }
-    const gunRange = e === lead ? (e.skill > 0 ? 300 : 220) : 140
-    const closing = dx * Math.sin(e.yaw) + dz * Math.cos(e.yaw) > 0
+    const closing = dx0 * Math.sin(e.yaw) + dz0 * Math.cos(e.yaw) > 0
     const fire = Math.abs(bearing) < (e.skill > 0 ? 0.05 : 0.07) && Math.abs(pitchErr) < 0.06 &&
         range < gunRange && closing && e.v > 50 && e.belt > 0
-    const throttle = e.v < 66 ? 1 : 0.88
+    // a committed run flies the altitude it has: full throttle, no cruise.
+    // (Energy-management cornering was measured and refused: cutting the
+    // throttle to buy the tighter circle — ω = turn·g·tanφ/v — deepened no
+    // penetration and landed no round; the defender's break turn resets the
+    // geometry either way. Full throttle it is.)
+    const throttle = e.attack > 0 ? 1 : (e.v < 66 ? 1 : 0.88)
     return { roll, pitch, throttle, fire }
 }
 
