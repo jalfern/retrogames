@@ -87,7 +87,21 @@ const OK = (scrId, c, rl) => {
 // first CI bite because full-smoke sat behind static failures since #3136).
 // The probe maps sim→canvas here; the sim contract (px/py in world px) is
 // untouched, so this calibrates the sensor, not the game.
+// #13181: drawLink now paints the back of the head on the up-facing view
+// (hair, no skin), so the probe must catch Link where a face exists.
+// faceView() turns him to the camera first: sim.js sets s.dir from held
+// input before any collision check, so the turn lands even against a wall,
+// and the few px the tap moves are harmless — the box follows his live sim
+// coords and the walk checks grade arrival before this runs.
+const faceView = async () => {
+    if (await page.evaluate(() => window.__zeldaTest.game().dir) !== 'up') return
+    await page.keyboard.down('ArrowDown')
+    await page.waitForTimeout(60)
+    await page.keyboard.up('ArrowDown')
+    await page.waitForTimeout(60)
+}
 const faceAt = async (tries = 20) => {
+    await faceView()
     for (let k = 0; k < tries; k++) {
         const n = await page.evaluate((hud) => {
             const c = document.querySelector('canvas')
