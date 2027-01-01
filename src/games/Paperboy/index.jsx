@@ -429,6 +429,15 @@ const PaperboyGame = () => {
                     if (e.close) { audioController.playTone(392, 0.16, 'square', 0.06); audioController.playTone(311, 0.16, 'square', 0.05) }
                     else audioController.playTone(392, 0.1, 'square', 0.035)
                 }
+                else if (e.type === 'drunk') {
+                    // #12827 family six: the drunkard's commit tell — a slurred
+                    // mumble, the only sound he makes. Two low descending tones,
+                    // the voice going loose on the way down; no other hazard
+                    // sounds like it. The s-trigger IS the distance guarantee —
+                    // the mumble only ever fires near the boy's street.
+                    audioController.playTone(196, 0.12, 'sawtooth', 0.03)
+                    audioController.playTone(147, 0.14, 'sawtooth', 0.025)
+                }
                 // #12724 the course's own events — the route never emits these
                 // types and the course never emits deliver/miss/crash, so the
                 // branches above stay untouched.
@@ -957,6 +966,11 @@ const PaperboyGame = () => {
                 const dy = c.s - gs.s
                 if (dy <= LOOK && dy > -20) props.push({ kind: 'car', dy, x: c.x })
             }
+            for (const d of gs.drunks) {                              // #12827 family six: the drunkard — only a committed one is on the street
+                if (d.gone || d.tC === null) continue
+                const dy = d.s - gs.s
+                if (dy <= LOOK && dy > -20) props.push({ kind: 'drunk', dy, x: d.x, tick: gs.tick })
+            }
             for (const b of gs.bundles) {                       // #12763: the route's paper resupply
                 const dy = b.s - gs.s
                 if (dy <= LOOK && dy > -20 && !b.got) props.push({ kind: 'bundle', dy, x: b.x })
@@ -1383,6 +1397,24 @@ const PaperboyGame = () => {
                 ctx.fillStyle = '#3a4150'                        // grille between the lights, bumper under them
                 ctx.fillRect(cx - 3.8 * k, cy - 3.9 * k, 7.6 * k, 1.8 * k)
                 ctx.fillRect(cx - 10 * k, cy - 1.7 * k, 20 * k, 1.7 * k)
+            } else if (p.kind === 'drunk') {
+                // #12827 family six: the drunkard — the pedestrian mid-stagger,
+                // the only hazard that walks the street on his own clock. Our own
+                // art (docs/ART.md): rects only, the same pixel language as the
+                // rider. The read is the SWAY — a shirted figure leaning off his
+                // feet, arms out, a bottle in one hand. The wobble below is
+                // RENDER-ONLY; the sim's stagger (walk / pause) is the law.
+                const [gx, gy, gk] = proj(p.x, p.dy)
+                const sway = Math.sin(p.tick * 0.3) * 1.5 * gk
+                shadow(gx + sway, gy + 0.5 * gk, 5 * gk, 2 * gk)
+                ctx.fillStyle = '#4a5568'                        // trousers, planted under the lean
+                ctx.fillRect(gx - 2 * gk + sway * 0.5, gy - 5 * gk, 4 * gk, 5 * gk)
+                ctx.fillStyle = '#7a9e7a'                        // the shirt — a green he never stands straight in
+                ctx.fillRect(gx - 2.4 * gk + sway, gy - 12 * gk, 4.8 * gk, 7 * gk)
+                ctx.fillStyle = '#d9a066'                        // head, lolling with the sway
+                ctx.fillRect(gx - 1.8 * gk + sway, gy - 15.4 * gk, 3.6 * gk, 3.4 * gk)
+                ctx.fillStyle = '#c9c2ae'                        // the bottle — the tell, out from his body
+                ctx.fillRect(gx + 2.6 * gk + sway, gy - 9.5 * gk, 1.6 * gk, 3 * gk)
             } else if (p.kind === 'bundle') {
                 // the route's paper resupply (#12763): a tied stack of papers
                 // standing on the walk between doorways — cream sheets in the
@@ -1681,6 +1713,15 @@ const PaperboyGame = () => {
                 const mx = Math.round(X(ca.s))
                 ctx.fillStyle = '#f5e9c8'; ctx.fillRect(mx - 2, 77, 5, 3)   // the body
                 ctx.fillStyle = '#20242c'; ctx.fillRect(mx - 1, 78, 1, 1); ctx.fillRect(mx + 1, 78, 1, 1)   // the headlights
+            }
+            // drunkard anchors on the kerb (#12827 family six) — same strip, the
+            // drunkard's own glyph: the kerb side he starts on as a small tick,
+            // the figure as a swaying shirted dot above the line
+            for (const dr of m.drunks) {
+                const mx = Math.round(X(dr.s))
+                const kx = dr.from > 0 ? 4 : -4
+                ctx.fillStyle = 'rgba(122,158,122,0.6)'; ctx.fillRect(mx + kx - 1, 79, 2, 1)   // the kerb he starts on
+                ctx.fillStyle = '#7a9e7a'; ctx.fillRect(mx - 1, 76, 3, 3)   // the figure
             }
             // distance ticks + the START label under the strip
             ctx.font = 'bold 6px monospace'
@@ -2129,6 +2170,7 @@ const PaperboyGame = () => {
                     tires: gs.tires.map((t) => ({ s0: t.s0, x: t.x, tC: t.tC, s: +t.s.toFixed(2), gone: t.gone })), // #12827: the tire's live s — proofs pin the roll
                     mowers: gs.mowers.map((m) => ({ s: m.s, x0: m.x0, x1: m.x1, x: +mowerX(m, gs.tick).toFixed(2) })), // #12827 family four: the machine's live x — the same closed form the sim reads
                     cars: gs.cars.map((c) => ({ s0: c.s0, x: c.x, tC: c.tC, s: +c.s.toFixed(2), horned: c.horned, gone: c.gone })), // #12827 family five: the car's live s — proofs pin the drive
+                    drunks: gs.drunks.map((d) => ({ s: d.s, from: d.from, tC: d.tC, x: +d.x.toFixed(2), gone: d.gone })), // #12827 family six: the drunkard's live stagger — proofs pin the walk
                     carts: gs.crossings.flatMap((c) => c.launched.filter((t0) => t0 <= gs.tick).map((t0) => ({ s: c.s, x: +(c.from * (84 - (gs.tick - t0) * CFG.carSpd)).toFixed(1) }))),
                     boy: (() => { const [bx, by0, bk] = proj(gs.x, 0); const by = cg ? by0 - cg.y * bk : by0; return { bx: +bx.toFixed(1), by: Math.round(by) } })(), // #12724: the boy rides the air on the course
                     evLog: evLog.slice(-100),

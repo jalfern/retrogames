@@ -31,6 +31,12 @@
 //              (the second, louder horn is the close-range tell). Dodge-only:
 //              the car never turns toward the kerb, and the kerb is the one
 //              place a car can't be.
+//   drunks:    {s, from} — #12827 family six: a DRUNKARD on his kerb. The
+//              s-trigger commits him drunkLead px BEFORE the anchor (the tell
+//              — a slurred mumble); from then he stagger-walks across the
+//              street — walk drunkWalk ticks at drunkSpd, stop drunkPause,
+//              repeat — until he is past the far kerb and gone. from is the
+//              kerb side he starts on (+1 right, -1 left). Dodge-only.
 //   crossings: {s, P, ph, from} — a cart enters the road every P ticks (phase
 //              ph, measured in ticks; at mid pedal that is a house length)
 //              from side ±1, sweeping across.
@@ -75,6 +81,10 @@ export const STAGES = [
         // window — the meet happens ~4590, long past), mower 3790, rider
         // 2540, dog 2950, bundle 4360.
         cars: [{ s: 4550, x: 20 }],
+        // #12827 family six: MAPLE's drunkard starts on the LEFT kerb and
+        // staggers right — anchor clears houses, crate 4400, crossing 3200,
+        // mower 3790, rider 2540, dog 2950, bundle 4360, car 4550.
+        drunks: [{ s: 4160, from: -1 }],
         crossings: [
             { s: 1600, P: 150, ph: 100, from: -1 },
             { s: 3200, P: 135, ph: 75, from: 1 },
@@ -112,6 +122,10 @@ export const STAGES = [
         // world run 4880..5330 starts past the cart's active window),
         // bundle 4650, rider 3220, mower 1400.
         cars: [{ s: 5000, x: -20 }],
+        // #12827 family six: RADISH's drunkard starts on the RIGHT kerb and
+        // staggers left — anchor clears houses 4200, crate 5150, dog 4450,
+        // crossings 4800/2100, bundle 4650, rider 3220, mower 1400, car 5000.
+        drunks: [{ s: 2500, from: 1 }],
         crossings: [
             { s: 1200, P: 140, ph: 84, from: -1 },
             { s: 2100, P: 130, ph: 65, from: 1 },
@@ -157,6 +171,11 @@ export const STAGES = [
         // starts past it), dog 4950, crossing 5000, bundle 5105, tire 4500,
         // rider 2800, mower 2090. Night asphalt: the headlights are the read.
         cars: [{ s: 5550, x: 18 }],
+        // #12827 family six: IRON HILL's drunkard starts on the LEFT kerb and
+        // staggers right — anchor clears houses 4440, crate 5300, dog 4950,
+        // crossings 5000/3800, bundle 5105, tire 4500, rider 2800, mower 2090,
+        // car 5550. Night asphalt: the mumble is the read, the shirt the tell.
+        drunks: [{ s: 3200, from: -1 }],
         crossings: [
             { s: 1400, P: 135, ph: 95, from: -1 },
             { s: 2600, P: 125, ph: 60, from: 1 },

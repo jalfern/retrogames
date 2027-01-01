@@ -21,7 +21,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { CFG, XMAX, PEDAL, PAPERSPD, makeGame, makeCourse, step, stateHash, cartAt, sweepBlock, mowerX, houseList } from '../src/games/Paperboy/sim.js'
+import { CFG, XMAX, PEDAL, PAPERSPD, makeGame, makeCourse, step, stateHash, cartAt, sweepBlock, mowerX, drunkX, houseList } from '../src/games/Paperboy/sim.js'
 import { STAGES, COURSE, STREETS, DAYS, WEEK } from '../src/games/Paperboy/levels.js'
 import { makeCoursePolicy, COURSE_PLAN } from '../src/games/Paperboy/witness.js'
 import { solveGame, solveStage } from '../src/games/Paperboy/planner.js'
@@ -232,6 +232,46 @@ section('ROUTE AUDIT')
             }
             for (const o of st.cars ?? []) {
                 if (o !== c) ok(Math.abs(o.s - c.s) >= 100, `stage ${i}: cars at s=${c.s} and s=${o.s} share the street too closely (need >= 100)`)
+            }
+        }
+        // drunks (#12827 family six): the drunkard's anchor needs a run-out too
+        // — the trigger window (drunkLead) opens BEFORE the anchor, so the
+        // floor carries the lead — his kerb start (from * 60) must sit on the
+        // road, and the family spacing laws are the tire's: >= 80 vs every
+        // other hazard, >= 100 vs another drunkard sharing the street
+        for (const dr of st.drunks ?? []) {
+            ok(dr.s >= 400 + CFG.drunkLead && dr.s <= st.len - 200, `stage ${i}: drunkard at s=${dr.s} has no run-out on the street`)
+            ok(Math.abs(dr.from * 60) < XMAX, `stage ${i}: drunkard kerb start x=${dr.from * 60} is off the road`)
+            ok(dr.from === 1 || dr.from === -1, `stage ${i}: drunkard from=${dr.from} is not a kerb side (+1 right, -1 left)`)
+            for (const h of hs) {
+                ok(Math.abs(h.s - dr.s) >= 80, `stage ${i}: drunkard at s=${dr.s} is ${Math.abs(h.s - dr.s)}px from house s=${h.s} (need >= 80)`)
+            }
+            for (const w of st.crates) {
+                ok(Math.abs(w.s - dr.s) >= 80, `stage ${i}: drunkard at s=${dr.s} is ${Math.abs(w.s - dr.s)}px from crate s=${w.s} (need >= 80)`)
+            }
+            for (const dg of st.dogs) {
+                ok(Math.abs(dg.s0 - dr.s) >= 80, `stage ${i}: drunkard at s=${dr.s} is ${Math.abs(dg.s0 - dr.s)}px from dog s=${dg.s0} (need >= 80)`)
+            }
+            for (const x of st.crossings) {
+                ok(Math.abs(x.s - dr.s) >= 80, `stage ${i}: drunkard at s=${dr.s} is ${Math.abs(x.s - dr.s)}px from crossing s=${x.s} (need >= 80)`)
+            }
+            for (const b of st.bundles) {
+                ok(Math.abs(b.s - dr.s) >= 80, `stage ${i}: drunkard at s=${dr.s} is ${Math.abs(b.s - dr.s)}px from bundle s=${b.s} (need >= 80)`)
+            }
+            for (const r of st.riders ?? []) {
+                ok(Math.abs(r.s - dr.s) >= 80, `stage ${i}: drunkard at s=${dr.s} is ${Math.abs(r.s - dr.s)}px from rider s=${r.s} (need >= 80)`)
+            }
+            for (const t of st.tires ?? []) {
+                ok(Math.abs(t.s - dr.s) >= 80, `stage ${i}: drunkard at s=${dr.s} is ${Math.abs(t.s - dr.s)}px from tire s=${t.s} (need >= 80)`)
+            }
+            for (const m of st.mowers ?? []) {
+                ok(Math.abs(m.s - dr.s) >= 80, `stage ${i}: drunkard at s=${dr.s} is ${Math.abs(m.s - dr.s)}px from mower s=${m.s} (need >= 80)`)
+            }
+            for (const c of st.cars ?? []) {
+                ok(Math.abs(c.s - dr.s) >= 80, `stage ${i}: drunkard at s=${dr.s} is ${Math.abs(c.s - dr.s)}px from car s=${c.s} (need >= 80)`)
+            }
+            for (const o of st.drunks ?? []) {
+                if (o !== dr) ok(Math.abs(o.s - dr.s) >= 100, `stage ${i}: drunkards at s=${dr.s} and s=${o.s} share the street too closely (need >= 100)`)
             }
         }
         // crossings: a sweep is 2*84/carSpd ticks; the gap between carts must be
@@ -511,6 +551,71 @@ section('ENGINE PINS')
         const cr = ev3.find((e) => e.type === 'crash' && e.what === 'car')
         ok(!!cr && g3.lives < CFG.lives,
             `parked in the car's lane at x=${c.x} and nothing happened (lives=${g3.lives}) — the drive is a decoration`)
+    }
+    // 6f. THE DRUNKARD (#12827 family six): the pedestrian with the stagger —
+    //     the only hazard that walks the street on his own clock. The laws
+    //     pinned here: the s-trigger has an edge (dormant outside the window —
+    //     no commit, no walk, nothing to render, nothing to hit), the closed
+    //     form drunkX agrees with the tick loop slot for slot (the commit tick
+    //     itself being walk slot 1 — the planner rides the same form), the
+    //     stagger's walk/pause cadence is the witnessable rule (the sway you
+    //     SEE is render-only), the far kerb takes him, and a boy parked in his
+    //     path pays a life.
+    {
+        const d = STAGES[0].drunks[0]                  // MAPLE: from=-1, left kerb to right
+        // the edge: 4px outside the lead, the drunkard stays on his kerb —
+        // the dormant law: tC stays null, x stays on the kerb, no mumble
+        const g = makeGame(0)
+        g.s = d.s - CFG.drunkLead - 4
+        g.x = 0
+        g.inv = 0
+        run(g, {}, 1)
+        ok(g.drunks[0].tC === null && g.drunks[0].x === d.from * 60,
+            `a drunkard 4px outside the lead staggered anyway (tC=${g.drunks[0].tC}, x=${g.drunks[0].x}) — the trigger has no edge`)
+        // the commit: 2px further, inside the lead — tC IS the commit tick,
+        // the commit tick is walk slot 1, and the mumble fires exactly once,
+        // on his anchor (the s-trigger IS the distance guarantee)
+        const ev = run(g, {}, 1)
+        const dr = g.drunks[0]
+        const mumbles = ev.filter((e) => e.type === 'drunk')
+        ok(dr.tC === g.tick && Math.abs(dr.x - drunkX(dr, 1)) < 1e-9,
+            `the commit tick was not walk slot 1 (tC=${dr.tC}, tick=${g.tick}, x=${dr.x.toFixed(3)}, drunkX=${drunkX(dr, 1).toFixed(3)}) — the form and the loop disagree at the origin`)
+        ok(mumbles.length === 1 && mumbles[0].s === d.s,
+            `the commit mumble fired ${mumbles.length} times (want exactly 1, on the anchor) — the tell is lying about distance`)
+        // the cadence + the closed form over two full stagger cycles: drunkWalk
+        // walk slots, drunkPause frozen slots, repeat — and EVERY tick the
+        // tick loop's x equals drunkX's closed form (the planner routes around
+        // that form, so the two can never drift)
+        let moved = 0
+        let froze = 0
+        let agreed = true
+        let lastX = dr.x
+        for (let i = 0; i < 2 * (CFG.drunkWalk + CFG.drunkPause) && !dr.gone; i++) {
+            run(g, {})
+            if (dr.x !== lastX) moved++
+            else froze++
+            if (Math.abs(dr.x - drunkX(dr, g.tick - dr.tC + 1)) > 1e-9) agreed = false
+            lastX = dr.x
+        }
+        ok(moved === 2 * CFG.drunkWalk && froze === 2 * CFG.drunkPause,
+            `two stagger cycles gave ${moved} walk + ${froze} pause slots (want ${2 * CFG.drunkWalk}/${2 * CFG.drunkPause}) — the stagger is not the law`)
+        ok(agreed, 'drunkX and the tick loop disagreed somewhere in the cycles — the planner routes around a drunkard the sim does not walk')
+        // the far kerb takes him: gone, and gone PAST the kerb — he never parks
+        while (!dr.gone && !g.end) run(g, {})
+        ok(dr.gone && -d.from * dr.x >= 60,
+            `the drunkard ${dr.gone ? `went gone at x=${dr.x.toFixed(1)}` : 'never went gone'} — he parks like a dog, and #12827 says he does not`)
+        // the collision leg: committed and parked in his path, the stagger
+        // takes a life — dodge-only like every other street hazard
+        const g2 = makeGame(0)
+        g2.s = d.s - CFG.drunkLead - 4
+        g2.x = 0
+        g2.inv = 0
+        drive(g2, d.s - 10, {})                        // ride into the window: he commits
+        g2.x = g2.drunks[0].x                         // stand in his lane
+        const ev2 = driveCollect(g2, d.s + 10, {})
+        const cr = ev2.find((e) => e.type === 'crash' && e.what === 'drunk')
+        ok(!!cr && g2.lives < CFG.lives,
+            `parked in the drunkard's path and nothing happened (lives=${g2.lives}) — the stagger is a decoration`)
     }
     // 7. THE CRASH LEDGER: a crash costs a life, kills the streak, freezes the
     //    scroll (stun) and hops the boy off the hazard.
@@ -918,6 +1023,8 @@ section('THE ROUTE MAP (#12807) — the day\'s plan, read from the ride\'s own d
             `day ${d}: the map's mowers are the route's (${m.mowers.length})`)
         ok(m.cars.length === (st.cars ?? []).length && m.cars.every((c, i) => c.s === st.cars[i].s && c.x === st.cars[i].x),
             `day ${d}: the map's cars are the route's (${m.cars.length})`)
+        ok(m.drunks.length === (st.drunks ?? []).length && m.drunks.every((d2, i) => d2.s === st.drunks[i].s && d2.from === st.drunks[i].from),
+            `day ${d}: the map's drunkards are the route's (${m.drunks.length})`)
         ok(m.crates.length === st.crates.length && m.crates.every((c, i) => c.s === st.crates[i].s && c.x === st.crates[i].x),
             `day ${d}: the map's wrecks are the route's (${m.crates.length})`)
         ok(m.weekDays === CFG.weekDays, `day ${d}: the map carries the week's own length`)
@@ -1645,6 +1752,18 @@ if (MUT) {
         g.inv = 0
         drive(g, c.s + 160, {})
         return g.lives < CFG.lives
+    })
+    // 22. #12827 family six: the drunkard stops staggering — with drunkWander
+    //     off he never commits even INSIDE the s-window, so the collision
+    //     guard's tC read keeps him scenery (the dormant law IS that guard)
+    mut('drunkWander=false (the kerb keeps its drunkard)', { drunkWander: false }, () => {
+        const d = STAGES[0].drunks[0]
+        const g = makeGame(0)
+        g.s = d.s - CFG.drunkLead - 5
+        g.x = 0
+        g.inv = 99999
+        drive(g, d.s + 60, {})
+        return g.drunks[0].tC !== null
     })
 }
 

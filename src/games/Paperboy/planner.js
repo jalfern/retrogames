@@ -12,7 +12,7 @@
 // scripts are replayed through the real step() by papercheck; a planner that
 // lies about geometry cannot survive that witness.
 
-import { CFG, G, XMAX, PEDAL, cartAt, sweepBlock, mowerX, houseList, makeGame, step } from './sim.js'
+import { CFG, G, XMAX, PEDAL, cartAt, sweepBlock, mowerX, drunkX, houseList, makeGame, step } from './sim.js'
 import { STAGES, WEEK } from './levels.js'
 
 const N = Math.round((2 * XMAX) / G) + 1     // 161 slots, -64..64 step 0.8
@@ -98,6 +98,30 @@ function blocksAt(stage, v, t, t0, pad) {
             if (cs < car.s - CFG.autoTail) continue           // driven past its tail: gone
             if (Math.abs(cs - s) >= CFG.autoS + pad) continue
             out.push([car.x - CFG.autoHit - pad, car.x + CFG.autoHit + pad])
+        }
+    }
+    // the drunkard (#12827 family six): the same s-trigger law as the tire and
+    // the car — he commits drunkLead BEFORE the anchor, and from then on he
+    // stagger-walks across the street on his own clock (walk drunkWalk ticks
+    // at drunkSpd, stop drunkPause, repeat) until the far kerb takes him. The
+    // DP closes the lane only on the ticks where his s and the boy's s are
+    // within drunkS of each other, at his stagger x — the SAME closed form
+    // drunkX gives the sim (the commit tick itself being walk slot 1), so the
+    // form and the tick loop cannot disagree and the proven run routes around
+    // the stagger.
+    for (const d of stage.drunks ?? []) {
+        if (!CFG.drunkWander) continue                          // inert: never commits
+        const dC = Math.ceil((d.s - CFG.drunkLead) / v)
+        // Same float-late-commit law as the tire above: the sim's g.s
+        // accumulates in floats, so the commit can land a tick LATER — block
+        // the union of both commit ticks, never early.
+        const k = t - dC
+        for (const kk of [k, k - 1]) {
+            if (kk < 0) continue
+            const xd = drunkX(d, kk + 1)                       // slot 1 = the commit tick
+            if (Math.abs(xd) >= 60) continue                   // past the far kerb: gone
+            if (Math.abs(d.s - s) >= CFG.drunkS + pad) continue
+            out.push([xd - CFG.drunkHit - pad, xd + CFG.drunkHit + pad])
         }
     }
     // the lawn mower (#12827 family four): the hazard with NO trigger — its x
