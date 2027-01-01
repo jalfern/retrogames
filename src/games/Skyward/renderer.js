@@ -29,6 +29,69 @@ function softSprite(inner = 'rgba(255,255,255,0.95)') {
     return t
 }
 
+// ── cumulus billboards (#13215 rung-7 pass): the old single radial-gradient
+// puff read as lens smudges in every sky frame — one soft blob carries no
+// cloud structure. These canvases build a cumulus silhouette from overlapping
+// lobes with solid cores and a thin feather (lobes read as lobes, not one
+// gradient), cut a flat base, then shade INSIDE the silhouette (source-atop):
+// white crown, blue-grey underside. Four deterministic variants; the caller
+// picks by position so neighbours never repeat. Art only — the sim never sees
+// a sprite.
+function cumulusSprite(variant) {
+    const W = 256, H = 136
+    const c = document.createElement('canvas')
+    c.width = W; c.height = H
+    const x = c.getContext('2d')
+    const hash = (n) => ((Math.sin((n + variant * 37.7) * 127.1) * 43758.5453) % 1 + 1) % 1
+    const base = H * 0.80
+    const lobes = []
+    for (let i = 0; i < 5; i++) {
+        const t = i / 4
+        lobes.push({ cx: W * (0.16 + 0.68 * t) + (hash(i) - 0.5) * 14, cy: base - H * 0.10 - hash(i + 9) * H * 0.05, r: H * (0.16 + hash(i + 3) * 0.07) })
+    }
+    for (let i = 0; i < 3; i++) {
+        lobes.push({ cx: W * (0.3 + 0.2 * i) + (hash(i + 21) - 0.5) * 18, cy: base - H * (0.26 + hash(i + 25) * 0.10), r: H * (0.20 + hash(i + 29) * 0.09) })
+    }
+    lobes.push({ cx: W * 0.52 + (hash(31) - 0.5) * 12, cy: base - H * (0.42 + hash(33) * 0.08), r: H * (0.17 + hash(35) * 0.07) })
+    for (const l of lobes) {
+        const g = x.createRadialGradient(l.cx, l.cy, l.r * 0.55, l.cx, l.cy, l.r)
+        g.addColorStop(0, 'rgba(255,255,255,1)')
+        g.addColorStop(0.8, 'rgba(255,255,255,0.95)')
+        g.addColorStop(1, 'rgba(255,255,255,0)')
+        x.fillStyle = g
+        x.beginPath(); x.arc(l.cx, l.cy, l.r, 0, Math.PI * 2); x.fill()
+    }
+    // flat base: a soft cut under the base line, the cumulus signature
+    x.globalCompositeOperation = 'destination-out'
+    const cut = x.createLinearGradient(0, base - 4, 0, base + 6)
+    cut.addColorStop(0, 'rgba(0,0,0,0)')
+    cut.addColorStop(1, 'rgba(0,0,0,1)')
+    x.fillStyle = cut
+    x.fillRect(0, base - 4, W, H - base + 4)
+    // shade + crown inside the silhouette only
+    x.globalCompositeOperation = 'source-atop'
+    const sh = x.createLinearGradient(0, H * 0.30, 0, base)
+    sh.addColorStop(0, 'rgba(255,255,255,0)')
+    sh.addColorStop(0.55, 'rgba(196,208,224,0.35)')
+    sh.addColorStop(1, 'rgba(148,164,186,0.75)')
+    x.fillStyle = sh
+    x.fillRect(0, 0, W, H)
+    const cr = x.createLinearGradient(0, 0, 0, H * 0.45)
+    cr.addColorStop(0, 'rgba(255,252,244,0.9)')
+    cr.addColorStop(1, 'rgba(255,255,255,0)')
+    x.fillStyle = cr
+    x.fillRect(0, 0, W, H)
+    x.globalCompositeOperation = 'source-over'
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    return t
+}
+let cumulusVariants = null
+function cumulusSprites() {
+    if (!cumulusVariants) cumulusVariants = [0, 1, 2, 3].map(cumulusSprite)
+    return cumulusVariants
+}
+
 function labelSprite(text, color = '#ffffff') {
     const c = document.createElement('canvas')
     c.width = 320
@@ -590,10 +653,11 @@ void main(){
     }
 
     // ── clouds: cumuli over the thermals + scattered fair-weather puffs ─────
-    const puff = softSprite()
     const clouds = []
     const addCloud = (x, y, z, s, tint) => {
-        const m = new THREE.SpriteMaterial({ map: puff, transparent: true, opacity: 0.9, depthWrite: false, color: tint })
+        const vs = cumulusSprites()
+        const map = vs[Math.abs(Math.round(x * 7 + z * 13)) % vs.length]
+        const m = new THREE.SpriteMaterial({ map, transparent: true, opacity: 0.9, depthWrite: false, color: tint })
         const sp = new THREE.Sprite(m)
         sp.position.set(x, y, z)
         sp.scale.set(s, s * 0.52, 1)
