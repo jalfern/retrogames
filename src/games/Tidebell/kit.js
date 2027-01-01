@@ -5,6 +5,7 @@ import * as THREE from 'three'
 export const G = { // uniforms every material shares
     uTime: { value: 0 }, uHero: { value: new THREE.Vector3() }, uToCam: { value: new THREE.Vector3(0, 1, 0) }, uSea: { value: 0 }, uWet: { value: 0 },
     uBell: { value: new THREE.Vector4(0, 0, 0, 99) }, uPeek: { value: 1 }, uGlow: { value: 1 }, uRim: { value: new THREE.Color(1, 0.8, 0.6) }, uCloud: { value: 1 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+    uHeroScr: { value: new THREE.Vector3(0, 0, 0.2) }, uAspect: { value: 1 }, // hero in NDC x,y + screen radius (#13223 gap 3)
 }
 const C = new THREE.Color()
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), N3 = new THREE.Matrix3()
@@ -79,9 +80,15 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i
 float fb(vec2 p){return vn(p)*.55+vn(p*2.13+7.1)*.3+vn(p*4.31+3.7)*.15;}
 float bayer(vec2 p){ivec2 q=ivec2(p)&3;int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);return (float(m[q.y*4+q.x])+.5)/16.;}
 `
+// #13223 gap 3: the peek dither used to stipple everything inside a 2.1-unit world-space
+// cylinder around the hero->camera ray, so a chest or crate standing near the hero read as a
+// yellow checkerboard even where it never covered the hero. The cylinder is now gated by a
+// screen-space disc: only fragments that actually overlap the hero on screen are dithered.
 export const PEEK = `
   { vec3 pv=vWp-uHero-vec3(0.,.5,0.); float al=dot(pv,uToCam); float pp=length(pv-uToCam*al);
-    if(uPeek>.5&&al>.5&&vWp.y>uHero.y+.45){ float k=smoothstep(2.1,1.15,pp)*smoothstep(.5,.9,al); if(k*1.02>bayer(gl_FragCoord.xy)) discard; } }
+    if(uPeek>.5&&al>.5&&vWp.y>uHero.y+.45){ float k=smoothstep(2.1,1.15,pp)*smoothstep(.5,.9,al);
+      vec2 hd=(vScr-uHeroScr.xy)*vec2(uAspect,1.); k*=1.-smoothstep(uHeroScr.z*.7,uHeroScr.z*1.6,length(hd));
+      if(k*1.02>bayer(gl_FragCoord.xy)) discard; } }
 `
 export const BELLRING = `
   { float bd=distance(vWp.xz,uBell.xy); float w=uBell.w*15.; float b=exp(-pow((bd-w)*.9,2.))*exp(-uBell.w*.9); totalEmissiveRadiance+=vec3(1.,.82,.5)*b*.55; }
@@ -96,7 +103,7 @@ export function clay(o = {}) {
     const sway = !!o.sway, peek = o.peek !== false
     m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, G, u)
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aux;varying vec2 vAux;varying vec3 vWp;uniform float uTime;uniform vec3 uHero;')
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aux;varying vec2 vAux;varying vec3 vWp;varying vec2 vScr;uniform float uTime;uniform vec3 uHero;')
             .replace('#include <begin_vertex>', `#include <begin_vertex>
               vAux=aux;
               ${sway ? `{ mat4 im=modelMatrix;
@@ -111,8 +118,8 @@ export function clay(o = {}) {
               #ifdef USE_INSTANCING
               q=instanceMatrix*q;
               #endif
-              vWp=(modelMatrix*q).xyz; }`)
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAux;varying vec3 vWp;uniform float uTime,uFlash,uFade,uPeek,uGlow,uSea,uCloud;uniform vec3 uHero,uToCam,uRim,uTint;uniform vec4 uBell;' + NOISE + CLOUD)
+              vWp=(modelMatrix*q).xyz; vScr=gl_Position.xy/max(gl_Position.w,.001); }`)
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAux;varying vec3 vWp;varying vec2 vScr;uniform float uTime,uFlash,uFade,uPeek,uGlow,uSea,uCloud,uAspect;uniform vec3 uHero,uToCam,uRim,uTint,uHeroScr;uniform vec4 uBell;' + NOISE + CLOUD)
             .replace('#include <color_fragment>', `#include <color_fragment>
               ${peek ? PEEK : ''}
               if(uFade>0.&&uFade>bayer(gl_FragCoord.xy)) discard;

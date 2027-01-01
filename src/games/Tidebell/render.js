@@ -55,8 +55,8 @@ function groundMat(tMat, w, h, inside) {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 })
     m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, G, { tMat: { value: tMat }, uSize: { value: new THREE.Vector2(w, h) }, uIn: { value: inside ? 1 : 0 } })
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 inf;varying vec3 vInf;varying vec3 vWp;varying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvInf=inf;vWp=position;vWn=normal;')
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vInf,vWp,vWn;uniform float uTime,uPeek,uSea,uWet,uCloud;uniform vec3 uHero,uToCam;uniform vec4 uBell;float gBump;float gWet;float gRough;' + NOISE + CLOUD + GROUND)
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 inf;varying vec3 vInf;varying vec3 vWp;varying vec3 vWn;varying vec2 vScr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvInf=inf;vWp=position;vWn=normal;').replace('#include <project_vertex>', '#include <project_vertex>\nvScr=gl_Position.xy/max(gl_Position.w,.001);')
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vInf,vWp,vWn;varying vec2 vScr;uniform float uTime,uPeek,uSea,uWet,uCloud,uAspect;uniform vec3 uHero,uToCam,uHeroScr;uniform vec4 uBell;float gBump;float gWet;float gRough;' + NOISE + CLOUD + GROUND)
             .replace('#include <color_fragment>', `
               ${PEEK.replace('.45', '(uIn>.5?.45:1.3)')}
               vec2 p=vWp.xz; float side=smoothstep(.75,.45,vWn.y)*smoothstep(1.3,2.,vInf.y);
@@ -212,7 +212,21 @@ export function createRenderer(canvas, o = {}) {
             const T4 = [[-1, -1], [0, -1], [-1, 0], [0, 0]], hs = T4.map(([i, j]) => g.at(cx + i, cy + j)); let sx = 0, sy = 0
             for (let k = 0; k < 4; k++) { let odd = 0, same = 0; for (let j = 0; j < 4; j++) if (j !== k) { if (abs(hs[k] - hs[j]) > 1) odd++; for (let m = 0; m < 4; m++) if (m !== k && m > j && abs(hs[m] - hs[j]) <= 1) same++ } if (odd === 3 && same >= 2) { sx = (T4[k][0] + 0.5) * 0.52; sy = (T4[k][1] + 0.5) * 0.52 } }
             const am = g.M[g.i(cx, cy)] === MAT.PATH || g.M[g.i(cx - 1, cy - 1)] === MAT.PATH ? 0.12 : 0.42
-            return [sx + (noise(cx * 1.7, cy * 1.7, 5) - 0.5) * am, sy + (noise(cx * 1.7, cy * 1.7, 6) - 0.5) * am] }
+            let jx = sx + (noise(cx * 1.7, cy * 1.7, 5) - 0.5) * am, jy = sy + (noise(cx * 1.7, cy * 1.7, 6) - 0.5) * am
+            // #13223 gap 2: a corner that straddles the ebb waterline (one tile dry at 2+,
+            // one wet at 1-) gets an extra bite — pulled toward the water plus noise — so the
+            // shore reads as eroded coastline instead of a polyline of tile boundaries. The
+            // value is a pure function of the corner coords, so every tile sharing the corner
+            // displaces it identically and the mesh stays watertight; baked at build time
+            // against the nominal ebb sea, the same sea the shore is judged by at rest.
+            let dry = 0, wet = 0, wx = 0, wy = 0
+            for (let k = 0; k < 4; k++) { const [i, j] = T4[k]; if (!g.in(cx + i, cy + j)) { dry = 0; break } const h = hs[k]; if (h >= 2) dry++; else if (h <= 1) { wet++; wx += i + 0.5; wy += j + 0.5 } }
+            if (dry && wet) {
+                wx /= wet; wy /= wet; const l = hypot(wx, wy) || 1, pull = 0.22 + (noise(cx * 2.1 + 13, cy * 2.1, 7) - 0.5) * 0.2
+                jx += wx / l * pull + (noise(cx * 3.1 + 29, cy * 3.1, 11) - 0.5) * 0.34
+                jy += wy / l * pull + (noise(cx * 3.1 + 41, cy * 3.1, 12) - 0.5) * 0.34
+            }
+            return [jx, jy] }
         // which way is downhill at a corner: makes a staircase of tiles shade like one curved cliff
         const away = (cx, cy, dx, dy) => { let ax = dx * 0.6, ay = dy * 0.6; for (let j = -2; j < 2; j++) for (let i = -2; i < 2; i++) { const h = min(14, g.in(cx + i, cy + j) ? g.at(cx + i, cy + j) : 0), w = 1 / (1 + abs(i + 0.5) + abs(j + 0.5)); ax -= (i + 0.5) * h * w * 0.4; ay -= (j + 0.5) * h * w * 0.4 } const l = hypot(ax, ay) || 1; ax /= l; ay /= l; return ax * dx + ay * dy < 0.15 ? [dx, dy] : [ax, ay] }
         const chunk = 14
@@ -382,7 +396,7 @@ export function createRenderer(canvas, o = {}) {
     }
 
     // ---------------------------------------------------------------- a frame
-    const cd = new THREE.Vector3(), lastSea = { v: 0 }
+    const cd = new THREE.Vector3(), tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), lastSea = { v: 0 }
     function sync(s, dt, view = {}) {
         if (!world || world.id !== s.map) build(s.map, s)
         T += dt; G.uTime.value = T
@@ -452,6 +466,9 @@ export function createRenderer(canvas, o = {}) {
         shake = max(shake * (1 - dt * 7), s.shake * 0.5); const q = shake * 0.22
         cam.position.copy(focus).addScaledVector(cd, world.D); cam.position.x += sin(T * 61) * q; cam.position.y += sin(T * 73) * q; if (port) focus.y -= 1.2
         cam.lookAt(focus.x + sin(T * 67) * q * 0.5, focus.y, focus.z); cam.updateMatrixWorld(); G.uToCam.value.copy(cd); wu.uEye.value.copy(cam.position)
+        // #13223 gap 3: the hero's on-screen disc — PEEK only dithers where the hero actually covers
+        tmpA.set(h.x, hy, h.y).project(cam); tmpB.set(h.x, hy + 1.6, h.y).project(cam)
+        G.uHeroScr.value.set((tmpA.x + tmpB.x) / 2, (tmpA.y + tmpB.y) / 2, max(0.1, abs(tmpB.y - tmpA.y) * 0.65)); G.uAspect.value = cam.aspect
         const sd = G.uSunDir.value.set(-0.45, 0.4, 0.62).normalize(); const sn = 30 / 2048 * 4, fx = Math.round(focus.x / sn) * sn, fz = Math.round(focus.z / sn) * sn; sun.position.set(fx + sd.x * 30, focus.y + sd.y * 30, fz + sd.z * 30); sun.target.position.set(fx, focus.y, fz)
         hurt = max(0, hurt - dt * 2.2); fade = min(1, fade + dt * 1.8); grey = lerp(grey, s.deadT > 0 ? 1 : 0, min(1, dt * 3))
         // hold the frame rate by giving up pixels, slowly
