@@ -19,7 +19,7 @@ import { containMap } from '../../utils/fitCanvas'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { NODES, AGE_LIST, viewSpots } from './nodes.js'
 import { gearRows, AGE_KEYS, agesFound } from './gears.js'
-import { freshState, dispatch, runSolver, solveScript, watchResume, RIDE, WHEEL_POINTS, WHEEL_RINGS, WHEEL_NOTCH, spectatorViews, portraitViews, carriedItems } from './state.js'
+import { freshState, dispatch, runSolver, solveScript, watchResume, RIDE, WHEEL_POINTS, WHEEL_RINGS, WHEEL_NOTCH, spectatorViews, portraitViews, carriedItems, cardKeyPress } from './state.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, NO_GUIDE, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import { notebookSeed, storeSeed, loadSeed } from './codes.js'
@@ -611,11 +611,16 @@ const MystGame = () => {
         const card = document.querySelector('.myst-panel')
         const controls = card ? Array.from(card.querySelectorAll('button')) : []
         const at = controls.indexOf(document.activeElement)
-        if (e.code === 'Space' || e.key === 'Enter') {
-          if (at >= 0) return // the focused button activates itself
-          doAction({ t: gs.bookOpen ? 'closeBook' : 'closePanel' })
-          return
-        }
+        // #13229 — the press law is pure (cardKeyPress): a synthetic Space/Enter
+        // on a focused control presses it BY HAND — the pad rides synthetic
+        // KeyboardEvents and no browser runs activation behavior on an untrusted
+        // event, so "the focused button activates itself" was a dead key on the
+        // phone (and a focus trap: A could not even close while focused). A
+        // trusted key keeps the browser's own activation — never both.
+        const press = cardKeyPress({ code: e.code, key: e.key, isTrusted: e.isTrusted, focusedIndex: at })
+        if (press === 'press') { controls[at].click(); return }
+        if (press === 'close') { doAction({ t: gs.bookOpen ? 'closeBook' : 'closePanel' }); return }
+        if (press === 'native') return // the focused button activates itself
         if (controls.length && (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
           e.preventDefault()
           const dir = e.code === 'ArrowLeft' || e.code === 'ArrowUp' ? -1 : 1
