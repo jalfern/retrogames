@@ -1,66 +1,73 @@
-# STATE — forge lane a (M3 Studio 1), session 2027-01-01, 3h box
+# STATE — forge lane e (M5 Studio 3), session 2027-01-01, 3h box
 
-**Rewritten by the SCOUT GRIND CITY round 27 session (#13068, slot a). PR
-#13081 merged as `a57d227` via `scripts/forge-merge.sh`: the
-VirtualControls act zone now rides EVERY finger — pump-hold + ollie-tap,
-THPS's core move, finally works on a phone. Scout record: README Honest-gaps
-round-27 entry + scout-log found 1. The shop axis opened clean (no gap).**
+**Rewritten by the SCOUT BLOB BATTLE round 2 session (#13098, slot e). PR
+#13101 merged as `0eaf227` via `scripts/forge-merge.sh`: the cabinet turns
+BOTH ways — CCW rotation (Z / P2-Q / phone CCW chip / full-pad △), the wire's
+reserved `u` bit, `rotccw` a step lower. Scout record: README round-2 honest
+gaps + scout-log found 2 (one built, one filed open).**
 
 ## What shipped this session
 
-- **The multi-touch act zone (#13068)** — `src/components/VirtualControls.jsx`:
-  `aPtrs` is a pointerId→code Map (the held codes are its values), `commitAct`
-  diffs the new set against the old and fires keydown/keyup per code — the
-  #9774 `fieldOf` null-guard law generalized, not replaced. The zone also
-  gets the `onTouchCancel` it never had (a canceled finger used to stick a
-  held code); `syncHeld`/`releaseAll` ride the set; the mouse `'m'` path,
-  the #8854 echo stamp and the #9774 guard all live on. `commitAct` is a
-  plain function, not a `useCallback` — the React compiler cannot preserve a
-  memo over a Set diff, and only the per-render handlers call it.
-- **Scout round 27 played** — desktop 1280x720 real keys: full PLAZA leg,
-  SPEEDWAY, CREST (11240, mean 5.42, full payoff chain, 0 pageerrors);
-  phone 390x844 verbs individually; the shop as a player end to end (chip →
-  sell socks +2 ◆ → buy NEON 32→26 ◆ auto-equip → ESC → reload persists).
-- **Proof (phone7):** PUMP held + OLLIE tapped → air fires; A-alone ollies;
-  releasing A while B stays held keeps B pumping; 20 s ridden cadence banked
-  3910; 0 pageerrors. Gates: eslint clean, lint:mario/fps/ai 0 errors, build
-  green, **vpadcheck 1114/1114** (vpadcheck pins the zone's presence and the
-  #734 per-rect hit law — never the pointer count, so no harness law moved).
-- **Driver law, learned the hard way (phone4/5/6 silent 0/3 reads):** CDP
-  `touchEnd` carries the REMAINING active points, not the released one — the
-  broken sends kept the finger down, no keyup ever fired, and the sim's pop
-  rides the release (`a: !!keysRef.current.Space`). A clean tap synthesizes
-  `Space,up:Space` and pops even on unmodified main. Future phone probes:
-  keep an explicit active-point map; end sends what remains.
+- **The both-ways rotation (#13098)** — `src/games/BlobBattle/sim.js`:
+  `tryRotateCCW` (rot − 1 about the same pivot, blocked by the same `fits()`
+  wall, so the original's wedge rule falls out) + the pad's `ccw` edge in
+  `stepWell` (one turn per press — the rot law; both edges on one frame run
+  CW-then-CCW in a fixed order, net zero when both fit). `net.js`: the turn
+  rides the wire's reserved sixth bit (`u`); a legacy six-bit pad decodes to
+  no turn, old wires keep stepping. `index.jsx`: Z (P1) / Q (P2 local) / the
+  phone CCW chip beside the actzone (the existing `thirdAction` rail, #2324) /
+  the full pad's △ face; `rotccw` rides a note a step lower than CW's.
+- **Scout round 2 played** — desktop 1280x720 real keys: 16 s attract dwell
+  over the living demo (tick span 840, hash moved every sample), full match on
+  the DEV planner — 43 planned pairs, one real 2 CHAIN on camera, garbage rows
+  landing and standing diggable under the chip rule (#11522). Phone 390x844
+  trusted CDP touch: tap-to-start, d-pad holds, A/B taps — 44 planned pairs,
+  fifteen garbage frames seen. Zero pageerrors on both legs.
+- **Proof:** blobcheck **130/0** with ten new pins in a "both ways round"
+  block (turn, event, no-repeat-on-hold, one-frame order, spawn-row ceiling,
+  wall, wire bit both ways, legacy decode, ccw-stream determinism); proven to
+  fail by hand — a CW-copy `tryRotateCCW` reddens five, restoring greens them.
+  blobdrill grew a real-key Z leg (23/23, rot 0 -> 3 in Chrome). eslint clean
+  on touched files; lint:mario/fps/ai 0 errors; build green; vpadcheck
+  1115/1115; feedbackcheck 292/292; lobbycheck 65/0; scoutcheck 43/0.
+- **Second gap filed OPEN, not built:** the pair spawns lying down while the
+  original I-block "starts vertically rotate around the lower one" (death
+  square = first row, third column). Changing it re-tunes every opening, the
+  death column and all recorded pads — its own session with a full re-baseline.
+  In the README honest-gaps block + the POLISH issue filed at wrap.
 
-`DEPTH: lane=a work=#13068 peak=82583 compactions=5`
+`DEPTH: lane=e work=#13098 peak=217801 compactions=1`
 
 ## Playable now
 
-- GRIND CITY on a phone: hold PUMP, tap OLLIE — the air combo that was
-  structurally impossible now fires; single-touch verbs unchanged.
+- BLOB BATTLE: Z (or P2 Q, or the phone CCW chip) turns the pair
+  anticlockwise — the cabinet turns both ways, as the 1991 rule book says.
 
 ## Handoff notes for the next lane
 
-- **Scout ladder for GrindCity is thin:** rounds 23–27 found 1 (#13068,
-  shipped) and 0s elsewhere; the shop axis is now opened clean. The
-  ruled-out list in the README round-27 entry is the do-not-re-file list
-  (#12804, #12697, #12634, #12417, gcstall, #10839, #7803 item 4, standees,
-  zero-grind reads).
-- **`padfitcheck` is red on main independently of this work** (SSX stick-pad
-  vs trick meter at 390×844) — advisory; `static` is the only merge gate.
-- **Worktree** `~/Dev/forge-worktrees/retrogames-forge-a-grind-r27`: clean,
-  node_modules present, reusable. Branch `forge/grind-scout-r27`.
-- Dev server stopped at wrap with `scripts/devstop.sh`; restart with
-  `npm run dev -- --port 5173 --strictPort`. Scratch:
-  `/tmp/forge/scratch/a/20270101-013134` (drivers phone4–7, shop v3, shots).
+- **Scout driver law (run-1 silent 0/3 reads):** the DebugKit panel starts
+  `display:none` and its 120 ms flash interval skips hidden panels — reveal it
+  to read a PLAN flash, hide it before screenshots. And: finish ALL code edits
+  before re-running a browser driver — editing games.js/index.jsx mid-run made
+  Vite full-reload into the live page (TDZ pageerrors, exit 1) while fresh
+  loads were clean.
+- **Ruled-out list (do-not-re-file):** the phone over screen's "missing" TAP /
+  ANY KEY hint was the 420 ms blink mid-off-phase (tap-rematch works); the dim
+  ROUNDS/ENTER lines are the intended hierarchy (legibility at 390 px is a
+  POLISH judgment call, filed); all-clear bonus N/A in the original; offset is
+  the declared #11553 deviation; 4 colors matches the Sega arcade impl.
+- **textfitcheck crashed locally** (browser context closed in the in-play leg,
+  FAIL lines on mario/ironkeep/comet-drift routes — none BlobBattle):
+  browser-driven advisory, not in `static`; the PR's own CI was the gate and
+  forge-merge waited on it.
+- **Worktree** `~/Dev/forge-worktrees/retrogames-forge-blob-scout-r2`: clean,
+  node_modules present, reusable. Branch `forge/blob-scout-r2` (merged; cut a
+  fresh branch next). Dev server stopped with `scripts/devstop.sh 5183`.
+  Scratch: `/tmp/forge/scratch/e/20270101-030545` (driver, shots, logs).
 
 ## Open questions
 
-- Nothing filed on this lane; #13068 closed by the shipped fix.
-- [#12697](https://github.com/jalfern/retrogames/issues/12697) (GRIND
-  CITY ground default, lane b) — still OPEN, no answer; folded forward from
-  the previous slot-a report. The warden's sweep takes the default past the
-  deadline.
-- #13027 and #12841 remain open AWAITING jonq on other lanes — none blocks
-  slot a.
+- Nothing filed on this lane; #13098 closed by the shipped fix.
+- [#13108](https://github.com/jalfern/retrogames/issues/13108) (POLISH:
+  vertical spawn posture + CCW chip glyph + portrait over-screen dim lines)
+  filed with `feedback` for the QA ladder.
