@@ -21,7 +21,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { CFG, XMAX, PEDAL, PAPERSPD, makeGame, makeCourse, step, stateHash, cartAt, sweepBlock, houseList } from '../src/games/Paperboy/sim.js'
+import { CFG, XMAX, PEDAL, PAPERSPD, makeGame, makeCourse, step, stateHash, cartAt, sweepBlock, mowerX, houseList } from '../src/games/Paperboy/sim.js'
 import { STAGES, COURSE, STREETS, DAYS, WEEK } from '../src/games/Paperboy/levels.js'
 import { makeCoursePolicy, COURSE_PLAN } from '../src/games/Paperboy/witness.js'
 import { solveGame, solveStage } from '../src/games/Paperboy/planner.js'
@@ -164,6 +164,38 @@ section('ROUTE AUDIT')
             }
             for (const o of st.tires) {
                 if (o !== t) ok(Math.abs(o.s - t.s) >= 100, `stage ${i}: tires at s=${t.s} and s=${o.s} share the street too closely (need >= 100)`)
+            }
+        }
+        // mowers (#12827 family four): the band is fully on the road (its ends
+        // inside the kerbs — the machine's hitbox reaches mowerHit past them),
+        // the anchor sits on a clean stretch, and the family-spacing laws
+        // match the tire's
+        for (const m of st.mowers ?? []) {
+            ok(m.s >= 400 && m.s <= st.len - 200, `stage ${i}: mower anchor at s=${m.s} has no run-out on the street`)
+            ok(m.x0 >= -60 && m.x1 <= 60 && m.x1 - m.x0 > 0, `stage ${i}: mower band [${m.x0}, ${m.x1}] is not fully on the road`)
+            for (const h of hs) {
+                ok(Math.abs(h.s - m.s) >= 60, `stage ${i}: mower at s=${m.s} is ${Math.abs(h.s - m.s)}px from house s=${h.s} (need >= 60)`)
+            }
+            for (const c of st.crates) {
+                ok(Math.abs(c.s - m.s) >= 60, `stage ${i}: mower at s=${m.s} is ${Math.abs(c.s - m.s)}px from crate s=${c.s} (need >= 60)`)
+            }
+            for (const d of st.dogs) {
+                ok(Math.abs(d.s0 - m.s) >= 80, `stage ${i}: mower at s=${m.s} is ${Math.abs(d.s0 - m.s)}px from dog s=${d.s0} (need >= 80)`)
+            }
+            for (const c of st.crossings) {
+                ok(Math.abs(c.s - m.s) >= 80, `stage ${i}: mower at s=${m.s} is ${Math.abs(c.s - m.s)}px from crossing s=${c.s} (need >= 80)`)
+            }
+            for (const b of st.bundles) {
+                ok(Math.abs(b.s - m.s) >= 80, `stage ${i}: mower at s=${m.s} is ${Math.abs(b.s - m.s)}px from bundle s=${b.s} (need >= 80)`)
+            }
+            for (const r of st.riders ?? []) {
+                ok(Math.abs(r.s - m.s) >= 80, `stage ${i}: mower at s=${m.s} is ${Math.abs(r.s - m.s)}px from rider s=${r.s} (need >= 80)`)
+            }
+            for (const t of st.tires ?? []) {
+                ok(Math.abs(t.s - m.s) >= 80, `stage ${i}: mower at s=${m.s} is ${Math.abs(t.s - m.s)}px from tire s=${t.s} (need >= 80)`)
+            }
+            for (const o of st.mowers ?? []) {
+                if (o !== m) ok(Math.abs(o.s - m.s) >= 100, `stage ${i}: mowers at s=${m.s} and s=${o.s} share the street too closely (need >= 100)`)
             }
         }
         // crossings: a sweep is 2*84/carSpd ticks; the gap between carts must be
@@ -339,6 +371,59 @@ section('ENGINE PINS')
         const cr = ev3.find((e) => e.type === 'crash' && e.what === 'tire')
         ok(!!cr && g3.lives < CFG.lives,
             `parked in the tire's lane at x=${t.x} and nothing happened (lives=${g3.lives}) — the roll is a decoration`)
+    }
+    // 6d. THE LAWN MOWER (#12827 family four): the hazard with NO trigger —
+    //     every family before it waits on the boy's s (the dog's lunge, the
+    //     rider's commit, the tire's roll); the mower mows its band on its own
+    //     clock from tick 0. Three legs: the machine runs with nobody near and
+    //     still turns at the kerb (the 'engine' tell fires on the band
+    //     reversal alone), a boy crawling through the band at the machine's own
+    //     x pays exactly what the closed form says, and a boy outside the
+    //     band's reach pedals past free.
+    {
+        const m = STAGES[0].mowers[0]
+        // leg 1 — PURE TIMELINE: the boy crawls at s=0, far short of the
+        // anchor; over one full band period the machine must reverse at both
+        // kerb ends (two 'engine' events) and touch nothing. A trigger-driven
+        // hazard makes ZERO of these events with the boy this far away.
+        const span = m.x1 - m.x0
+        const period = Math.ceil((2 * span) / CFG.mowerSpd) + 2
+        const g1 = makeGame(0)
+        const ev1 = run(g1, { pedal: 0 }, period)
+        const eng = ev1.filter((e) => e.type === 'engine')
+        ok(eng.length >= 2,
+            `the mower ran ${period} ticks with the boy far away and turned ${eng.length} time(s) — it is trigger-driven after all, and #12827 says it is not`)
+        ok(eng.every((e) => e.s === m.s), "the mower's 'engine' tell is not its own anchor")
+        ok(!ev1.some((e) => e.type === 'crash'),
+            `the boy crawling at s <= ${Math.round(period * PEDAL[0])} was hit by a mower anchored at s=${m.s} — the band reached outside itself`)
+        // the machine really walks its band: mid-period it is off the start,
+        // and it never leaves [x0, x1]
+        const xm = mowerX(m, Math.floor(period / 2))
+        ok(xm !== mowerX(m, 0) && xm >= m.x0 && xm <= m.x1,
+            `the mower never left its band (x=${xm}) — the patrol is a lie`)
+        // leg 2 — THE PAY: the boy crawls through the anchor's window (pedal
+        // 0: the window is open on ticks 27..39) with his lane set to the
+        // machine's x at the crossing tick — the closed form and the collision
+        // agree to the pixel, and the pay is a life.
+        const g2 = makeGame(0)
+        g2.s = m.s - 40
+        g2.x = mowerX(m, 34)
+        g2.inv = 0
+        const ev2 = driveCollect(g2, m.s + 40, { pedal: 0 })
+        const cr2 = ev2.find((e) => e.type === 'crash' && e.what === 'mower')
+        ok(!!cr2 && g2.lives < CFG.lives,
+            `crawled through the mower's band at its own x and nothing happened (lives=${g2.lives}) — the patrol is a decoration`)
+        // leg 3 — THE DODGE: the same crawl, the boy's lane OUTSIDE the band's
+        // reach (the deck ends at x1, its hitbox at x1 + mowerHit) — the
+        // machine passes him by, and the clean stretch pays nothing else.
+        const g3 = makeGame(0)
+        g3.s = m.s - 40
+        g3.x = m.x1 + CFG.mowerHit + 8
+        g3.inv = 0
+        const ev3 = driveCollect(g3, m.s + 40, { pedal: 0 })
+        ok(!ev3.some((e) => e.type === 'crash'),
+            `a boy outside the band paid a life at the mower's anchor (${ev3.filter((e) => e.type === 'crash').map((e) => e.what).join(',') || 'nothing'}) — the band owns more road than it mows`)
+        ok(g3.lives === CFG.lives, 'the dodge leg lost a life somewhere else on the clean stretch')
     }
     // 7. THE CRASH LEDGER: a crash costs a life, kills the streak, freezes the
     //    scroll (stun) and hops the boy off the hazard.
@@ -742,6 +827,8 @@ section('THE ROUTE MAP (#12807) — the day\'s plan, read from the ride\'s own d
             `day ${d}: the map's skateboarders are the route's (${m.riders.length})`)
         ok(m.tires.length === (st.tires ?? []).length && m.tires.every((t, i) => t.s === st.tires[i].s && t.x === st.tires[i].x),
             `day ${d}: the map's tires are the route's (${m.tires.length})`)
+        ok(m.mowers.length === (st.mowers ?? []).length && m.mowers.every((m2, i) => m2.s === st.mowers[i].s && m2.x0 === st.mowers[i].x0 && m2.x1 === st.mowers[i].x1),
+            `day ${d}: the map's mowers are the route's (${m.mowers.length})`)
         ok(m.crates.length === st.crates.length && m.crates.every((c, i) => c.s === st.crates[i].s && c.x === st.crates[i].x),
             `day ${d}: the map's wrecks are the route's (${m.crates.length})`)
         ok(m.weekDays === CFG.weekDays, `day ${d}: the map carries the week's own length`)
@@ -1442,6 +1529,19 @@ if (MUT) {
         g.x = t.x
         g.inv = 0
         drive(g, t.s + 160, {})
+        return g.lives < CFG.lives
+    })
+
+    // 20. #12827 family four: the mower stops mowing — with mowerMow off the
+    //     band is inert scenery (no events, no collision), so a boy crawling
+    //     through the machine's own lane pays nothing
+    mut('mowerMow=false (the street keeps its mower)', { mowerMow: false }, () => {
+        const m = STAGES[0].mowers[0]
+        const g = makeGame(0)
+        g.s = m.s - 40
+        g.x = mowerX(m, 34)
+        g.inv = 0
+        drive(g, m.s + 40, { pedal: 0 })
         return g.lives < CFG.lives
     })
 }

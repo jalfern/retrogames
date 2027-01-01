@@ -16,7 +16,7 @@ import { GAMES } from '../../config/games'
 import { audioController, MUSIC } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
-import { W, H, CFG, PEDAL, G, makeGame, makeCourse, step, stateHash, houseList } from './sim.js'
+import { W, H, CFG, PEDAL, G, makeGame, makeCourse, step, stateHash, houseList, mowerX } from './sim.js'
 import { STAGES, COURSE, PALETTES, STREETS, DAYS, WEEK } from './levels.js'
 import { solveGame } from './planner.js'
 import { routeMapFor } from './routeMap.js'
@@ -411,6 +411,14 @@ const PaperboyGame = () => {
                 else if (e.type === 'lunge') audioController.playTone(220, 0.08, 'sawtooth', 0.03)
                 else if (e.type === 'roll') audioController.playSweep(520, 240, 0.14, 'triangle', 0.04) // #12827 gap 1: the skateboarder's commit tell — a descending whoosh, dogs never make this sound
                 else if (e.type === 'tire') audioController.playSweep(150, 55, 0.3, 'sawtooth', 0.05) // #12827: the tire's commit tell — a LOW descending rumble, something rolling down the street AT you; no other hazard makes this sound
+                else if (e.type === 'engine') {
+                    // #12827 family four: the mower's band reversal — the machine
+                    // turned at the kerb end of its band. No trigger means no
+                    // distance guarantee (the event fires street-wide), so the
+                    // tell is distance-filtered here: a short low engine cough,
+                    // only audible near its street. No other hazard makes this.
+                    if (Math.abs(e.s - gs.s) < 720) audioController.playSweep(130, 75, 0.16, 'square', 0.045)
+                }
                 // #12724 the course's own events — the route never emits these
                 // types and the course never emits deliver/miss/crash, so the
                 // branches above stay untouched.
@@ -929,6 +937,11 @@ const PaperboyGame = () => {
                 const dy = t.s - gs.s
                 if (dy <= LOOK && dy > -20) props.push({ kind: 'tire', dy, x: t.x })
             }
+            for (const m of gs.mowers) {                         // #12827 family four: the lawn mower — always out there, mid-band on its own clock
+                if (!CFG.mowerMow) continue
+                const dy = m.s - gs.s
+                if (dy <= LOOK && dy > -20) props.push({ kind: 'mower', dy, x: mowerX(m, gs.tick) })
+            }
             for (const b of gs.bundles) {                       // #12763: the route's paper resupply
                 const dy = b.s - gs.s
                 if (dy <= LOOK && dy > -20 && !b.got) props.push({ kind: 'bundle', dy, x: b.x })
@@ -1311,6 +1324,28 @@ const PaperboyGame = () => {
                 ctx.fillRect(tx - 2.2 * k, ty - 8.6 * k, 4.4 * k, 4.4 * k)
                 ctx.fillStyle = '#20242c'                        // axle, dead center
                 ctx.fillRect(tx - 0.9 * k, ty - 7.3 * k, 1.8 * k, 1.8 * k)
+            } else if (p.kind === 'mower') {
+                // #12827 family four: the lawn mower walking its lateral band —
+                // the machine that mows whether or not the boy is there. Our
+                // own art (docs/ART.md): rects only, the same pixel language as
+                // the tire at the same proj() scale. The bright deck housing is
+                // the read at distance (the same bright read the tire's hub
+                // makes); the dark engine block and the exhaust stack are the
+                // tell up close. The blade skirt sits darkest under the deck —
+                // that's the part that reaches the kerb.
+                const [mx, my, k] = proj(p.x, p.dy)
+                shadow(mx, my + 0.5 * k, 8 * k, 2.2 * k)
+                ctx.fillStyle = '#141821'                        // blade skirt + wheels, darkest
+                ctx.fillRect(mx - 8 * k, my - 2.6 * k, 16 * k, 2.6 * k)
+                ctx.fillStyle = '#d8542f'                        // the deck — the bright read at distance
+                ctx.fillRect(mx - 7 * k, my - 7 * k, 14 * k, 4.4 * k)
+                ctx.fillStyle = '#f0e6cf'                        // deck stripe catching light
+                ctx.fillRect(mx - 7 * k, my - 6.2 * k, 14 * k, 1.2 * k)
+                ctx.fillStyle = '#20242c'                        // the engine block — the close tell
+                ctx.fillRect(mx - 3.4 * k, my - 11 * k, 6.8 * k, 4 * k)
+                ctx.fillStyle = '#3a4150'                        // exhaust stack + handlebar crossbar
+                ctx.fillRect(mx + 1.4 * k, my - 13.4 * k, 1.8 * k, 2.6 * k)
+                ctx.fillRect(mx - 5 * k, my - 12.2 * k, 10 * k, 1.2 * k)
             } else if (p.kind === 'bundle') {
                 // the route's paper resupply (#12763): a tied stack of papers
                 // standing on the walk between doorways — cream sheets in the
@@ -1589,6 +1624,16 @@ const PaperboyGame = () => {
                 ctx.fillStyle = '#141821'; ctx.fillRect(tx - 2, 78, 5, 5)   // the tire body
                 ctx.fillStyle = '#c9c2ae'; ctx.fillRect(tx - 1, 79, 3, 3)   // the hub
                 ctx.fillStyle = '#20242c'; ctx.fillRect(tx, 80, 1, 1)       // the axle
+            }
+            // mower bands on the asphalt (#12827 family four) — same strip, the
+            // machine's own glyph: the band it walks as a thin bright line, the
+            // machine itself as its bright deck on the line
+            for (const mw of m.mowers) {
+                const bx0 = Math.round(X(mw.x0)); const bx1 = Math.round(X(mw.x1))
+                ctx.fillStyle = 'rgba(216,84,47,0.5)'; ctx.fillRect(bx0, 79, bx1 - bx0, 1)   // the band
+                const mx = Math.round(X(mw.s))
+                ctx.fillStyle = '#d8542f'; ctx.fillRect(mx - 2, 77, 5, 3)   // the deck
+                ctx.fillStyle = '#20242c'; ctx.fillRect(mx - 1, 76, 3, 1)   // the engine block
             }
             // distance ticks + the START label under the strip
             ctx.font = 'bold 6px monospace'
@@ -2035,6 +2080,7 @@ const PaperboyGame = () => {
                     dogs: gs.dogs.map((d) => ({ s0: d.s0, x: +d.x.toFixed(1), gone: d.gone })),
                     riders: gs.riders.map((r) => ({ s: r.s, side: r.side, tC: r.tC, x: +r.x.toFixed(1), gone: r.gone })), // #12827 gap 1
                     tires: gs.tires.map((t) => ({ s0: t.s0, x: t.x, tC: t.tC, s: +t.s.toFixed(2), gone: t.gone })), // #12827: the tire's live s — proofs pin the roll
+                    mowers: gs.mowers.map((m) => ({ s: m.s, x0: m.x0, x1: m.x1, x: +mowerX(m, gs.tick).toFixed(2) })), // #12827 family four: the machine's live x — the same closed form the sim reads
                     carts: gs.crossings.flatMap((c) => c.launched.filter((t0) => t0 <= gs.tick).map((t0) => ({ s: c.s, x: +(c.from * (84 - (gs.tick - t0) * CFG.carSpd)).toFixed(1) }))),
                     boy: (() => { const [bx, by0, bk] = proj(gs.x, 0); const by = cg ? by0 - cg.y * bk : by0; return { bx: +bx.toFixed(1), by: Math.round(by) } })(), // #12724: the boy rides the air on the course
                     evLog: evLog.slice(-100),

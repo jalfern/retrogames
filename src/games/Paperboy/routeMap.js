@@ -41,6 +41,7 @@ export function routeMapFor(day) {
         dogs: st.dogs.map((d) => ({ s0: d.s0, side: d.side })),
         riders: (st.riders ?? []).map((r) => ({ s: r.s, side: r.side })), // #12827 gap 1: the map reads the same trigger list the sim rides
         tires: (st.tires ?? []).map((t) => ({ s: t.s, x: t.x })), // #12827: the tire's anchor — the map reads the same trigger list the sim rides
+        mowers: (st.mowers ?? []).map((m) => ({ s: m.s, x0: m.x0, x1: m.x1 })), // #12827 family four: the mower's band — the map reads the same patrol list the sim rides
         weekDays: CFG.weekDays,
     }
 }
