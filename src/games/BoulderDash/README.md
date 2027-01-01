@@ -14,7 +14,11 @@ toward the deep galleries.
 - **The one thing that gets real care:** the cut-block lattice — the dark
   bed / lit lip pair on every interior soil edge, each seam hash-irregular
   (weight, 1px offset, occasional worn gap) so the joints read hand-cut
-  (#11910). It is the cave's silhouette.
+  (#11910). It is the cave's silhouette. Revised #13030: the pair now
+  carries weight at play scale (lip 0.30-0.60, bed 0.44-0.78, a third of
+  joints 2px) and each block's base sits a half-step off its neighbours —
+  three close shades of the base, one per cell by hash — so the masses read
+  apart and the field reads as masonry, not wallpaper, at a glance.
 - **The cave's side of the same language:** grain that reads at 1x — hash-
   placed chips, bedding slivers and pebbles-with-bed in the cave's own dark
   warm tone — and walls whose bed, wobble and lit chips hash once per joint,
