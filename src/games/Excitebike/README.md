@@ -161,12 +161,20 @@ faster heat.
 
 ## Honest gaps
 
-- **OPEN — SCOUT ROUND 2 (slot d, #13089): the over screen announced
-  FIRST PLACE! on every finish.** The headline spoke `end.win` — "the clock
-  was beaten" — not the placing: the desktop leg's own sixth-place run ended
-  on a green FIRST PLACE! directly above its own "finished 6th" line, so the
-  one celebration the race ever showed was wrong on five finishes in six.
-  Player-visible readability: the result screen misreports the result.
+- **CLOSED by #13089 (2027-01-01):** SCOUT ROUND 2 (slot d)'s top gap —
+  **the over screen announced FIRST PLACE! on every finish.** The headline
+  spoke `end.win` — "the clock was beaten" — not the placing: the desktop
+  leg's own sixth-place run ended on a green FIRST PLACE! directly above its
+  own "finished 6th" line, so the one celebration the race ever showed was
+  wrong on five finishes in six. Landed: `overPlace` (index.jsx) is the one
+  law — green FIRST PLACE! earned by rank 1 alone (and by a finished solo
+  run, whose verdict line carries the truth), the podium in yellow wearing
+  its ordinal, the rest of the field in plain type, the clock still owning
+  red; the sub-line, the HALL OF FAME and the solo verdict are untouched.
+  Proven by excitecheck's OVER PLACE block (+6: the law exists, the old lie
+  is gone, green is rank-gated, the ordinals ride, the DOM hook holds) and
+  exciteplay's two rigged finishes (rank 1 → green FIRST PLACE!; rank 6 →
+  "6TH PLACE", no green) — driven live by the scout leg that found it.
 - **OPEN — SCOUT ROUND 2: the original's second menu entry has no seat.**
   Excitebike's NES menu lists 1 PLAYER, 2 PLAYER and the track editor; this
   port's M-fork covers the solo run (A, #11216) and the five-rival league

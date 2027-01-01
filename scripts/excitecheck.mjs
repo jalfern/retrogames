@@ -2153,6 +2153,24 @@ section('VOCAB (#11316): WALL, FIRE and SLICK — the bay speaks nine obstacles'
         'the bay ghosts lost the new kinds — WALL must ghost as its silhouette, FIRE/SLICK as bands')
 }
 
+// ------------------------------------------------- over-screen placement ----
+section('OVER PLACE (the headline speaks the placing, not the clock — #13089 scout r2)')
+{
+    const sx = readFileSync(new URL('../src/games/Excitebike/index.jsx', import.meta.url), 'utf8')
+
+    // the law exists, and the old lie is gone: the headline used to read
+    // `end.win` — "the clock was beaten" — so a sixth-place run ended on a
+    // green FIRST PLACE! above its own "finished 6th".
+    ok(/const overPlace = \(end\) =>/.test(sx), 'the over screen lost its placement law — the headline is back to reading end.win')
+    ok(!/end\.win \? \(end\.solo \? 'RUN COMPLETE!' : 'FIRST PLACE!'\)/.test(sx), 'the old headline came back: FIRST PLACE! on every finish, placing or not')
+    // green is earned: rank 1 alone (and a finished solo run, whose verdict
+    // line carries the truth); the podium yellow; the rest plain type.
+    ok(/end\.rank === 1\) return \{ text: 'FIRST PLACE!', cls: 'text-green-300' \}/.test(sx), 'green FIRST PLACE! is no longer gated on rank 1 — the lie is back')
+    ok(/end\.rank <= 3\) return \{ text: `\$\{end\.rank\}\$\{ORD\[end\.rank - 1\]\.toUpperCase\(\)\} PLACE`, cls: 'text-yellow-300' \}/.test(sx), 'the podium stopped wearing its ordinal in yellow')
+    ok(/\(ORD\[end\.rank - 1\] \|\| 'th'\)\.toUpperCase\(\)\} PLACE`/.test(sx), 'the rest of the field stopped reading its own ordinal')
+    ok(/data-over-place/.test(sx), 'the headline lost its DOM hook — the placing law cannot be graded from the page')
+}
+
 console.log(`\nexcitecheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
 fails.forEach((f) => console.log(`  FAIL  ${f}`))
 process.exit(fails.length ? 1 : 0)
