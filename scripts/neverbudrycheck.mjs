@@ -633,12 +633,26 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // (two-player) — open work the picker should see, with every closed
     // bullet still declined above. Harness-only calibration, no
     // game-behaviour change (AGENTS rule 5a).
-    ok(gaps.length === 1 &&
-        /two-player/.test(gaps[0]) &&
+    // #13051 (2027-01-01): the world moved once more. The two-player bullet
+    // was a RECEIPT, not open work — #12945's duel shipped (the issue closed
+    // 2027-01-01, `matchWinner` live in sim.js) — but the bullet carried no
+    // closure marker, so parseGaps read it as open and the picker phantom-
+    // kicked `CENTIPEDE 0` against shipped work (the #3672/#3813 family in
+    // its newest shape). Scout round 3 (slot c) re-marked it `CLOSED
+    // (#12945)` per the notation law and found the one honest remaining
+    // divergence — the pinned entry direction — which this same PR builds and
+    // closes (`Fixed this session (#13051)`). The one-bullet assertion above
+    // was a calibration of the state at #12945, not a law: the honest state
+    // is now an empty open list — every scout bullet closed by its own build,
+    // every phantom still declined below. Harness-only calibration, no
+    // game-behaviour change (AGENTS rule 5a).
+    ok(gaps.length === 0 &&
+        !gaps.some((g) => /two-player/.test(g)) &&
         !gaps.some((g) => /column enters ragged/.test(g)) &&
         !gaps.some((g) => /HIGH SCORE/.test(g)) &&
-        !gaps.some((g) => /zapper's death is heard/.test(g)),
-        '#9762+#12904+#12945: the phantoms stay declined, the death bullet closed by its own build (#12904) and the column/HI bullets by their own stages (#12945) — the open list is exactly the one honest remaining bullet (two-player), not a phantom, not empty')
+        !gaps.some((g) => /zapper's death is heard/.test(g)) &&
+        !gaps.some((g) => /entry was pinned/.test(g)),
+        '#9762+#12904+#12945+#13051: the phantoms stay declined, the death bullet closed by its own build (#12904), the column/HI bullets by their own stages (#12945), the two-player receipt by its own shipment (#12945) and the entry bullet by its own build (#13051) — the open list is empty, not a phantom, not stale')
 }
 // ---- #10035: the CLAIM-COLON form and the scout receipt -------------------
 // Two phantom sources fired lane c's 2026-12-22 fire at shipped/owned work.
