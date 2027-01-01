@@ -170,8 +170,10 @@ faster heat.
   (b) `ENGINE HOT` pulsed on screen in every race, hot or not: `animate-pulse`
   is a CSS animation and out-shouts the inline `opacity: 0` `syncHud` writes
   (measured inline 0 / computed 0.40), so a cold engine cried ENGINE HOT on
-  desktop and phone alike; `syncHud` now gates `visibility` (no animation
-  touches it) and the pulse keeps its juice when the engine boils. Proven by
+  desktop and phone alike; the pulse now rides an INNER span under the
+  opacity gate `syncHud` writes (Polarity #10796's law — a running CSS
+  animation out-shouts an inline style, so gate the wrapper, pulse the
+  child) and keeps its juice when the engine boils. Proven by
   exciteplay's four scout r2 checks (demo toast lit → seated inside its window
   → countdown clean; hidden cold, visible hot) — 181/181.
 - **OPEN (scout round 3, #13257):** the shared `▶ WATCH` attract pill (wrapper

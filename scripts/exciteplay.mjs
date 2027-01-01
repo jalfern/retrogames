@@ -1437,16 +1437,16 @@ r.check('the start-gate lifts (countdown reaches GO)', ready, `count=${(await pr
             p.screen === 'play' && p.score === 0 && (!t || !/BIG AIR|BOOST|FLYBY|BUMP|RUB|\+\d+/.test(t.txt)),
             `score=${p.score} toast=${t ? JSON.stringify(t) : 'none'}`)
     }
-    // ENGINE HOT: a cold engine hides the warning even though pulse keeps animating
+    // ENGINE HOT: the wrapper's opacity gate hides the pulse on a cold engine
+    // (Polarity #10796's law: gate the wrapper, pulse the child)
     const hw = () => scout.evaluate(() => {
-        const el = [...document.querySelectorAll('span')].find((s) => s.textContent === 'ENGINE HOT')
-        if (!el) return null
-        const cs = getComputedStyle(el)
-        return { vis: cs.visibility, anim: cs.animationName, op: cs.opacity }
+        const inner = [...document.querySelectorAll('span')].filter((s) => s.children.length === 0 && s.textContent === 'ENGINE HOT').pop()
+        if (!inner) return null
+        return { wrapOp: getComputedStyle(inner.parentElement).opacity, anim: getComputedStyle(inner).animationName }
     })
     let h = await hw()
-    r.check('scout r2: ENGINE HOT is hidden on a cold engine (visibility beats the pulse)',
-        !!h && h.vis === 'hidden' && h.anim === 'pulse', JSON.stringify(h))
+    r.check('scout r2: ENGINE HOT is hidden on a cold engine (the wrapper gate beats the pulse)',
+        !!h && parseFloat(h.wrapOp) < 0.05 && h.anim === 'pulse', JSON.stringify(h))
     // and it returns when the engine really boils (gate up first: the heat
     // ledger rides the rider update; heat seeded ABOVE boil because the cool
     // line runs before the boil check and exactly 100 cools under it in one tick)
@@ -1455,7 +1455,7 @@ r.check('the start-gate lifts (countdown reaches GO)', ready, `count=${(await pr
     await wait(200)
     h = await hw()
     const hp = await sp()
-    r.check('scout r2: ENGINE HOT shows when the engine is hot', hp.hot === true && !!h && h.vis === 'visible',
+    r.check('scout r2: ENGINE HOT shows when the engine is hot', hp.hot === true && !!h && parseFloat(h.wrapOp) > 0.95,
         JSON.stringify({ hot: hp.hot, ...h }))
     await scout.close()
 }
