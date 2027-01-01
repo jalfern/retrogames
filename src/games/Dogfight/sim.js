@@ -383,7 +383,35 @@ function banditInput(g, e) {
     return { roll, pitch, throttle, fire }
 }
 
-// ------------------------------------------------------------------- the pilot ----
+// ------------------------------------------------------------------- the lead ----
+// The RECEIPT-HONEST intercept: the point ahead of a moving target where a
+// round fired NOW arrives — the target's velocity walked over the round's own
+// flight time (muzzle PLUS the shooter's 0.4v share, the same add predictHit
+// simulates and the spawned bullet actually carries), iterated twice, gravity
+// drop included. The gunsight pip draws it and the LEAD audit pin grades it:
+// nose on the pip, the integrator must agree. NOTE (#13106): the pilot's
+// POLICY aim below deliberately keeps its own over-leading solve — the
+// patrols' whole balance, winnable-by-human included, is tuned around it,
+// and the slack-Circus win rides that quirk (measured: flipping the pilot
+// onto this solve re-flips the knife-edge — the slack pilot fires 2 rounds,
+// hits 2, then circles for 79 s while wingmen pick it apart). Unifying the
+// two solves is a balance session of its own, not a patch; see the README's
+// Honest-gaps.
+export function leadPoint(me, tgt) {
+    const vmuz = CFG.muzzle + 0.4 * me.v
+    let tx = tgt.x, ty = tgt.y, tz = tgt.z
+    const tvx = Math.sin(tgt.yaw) * Math.cos(tgt.pitch) * tgt.v
+    const tvy = Math.sin(tgt.pitch) * tgt.v
+    const tvz = Math.cos(tgt.yaw) * Math.cos(tgt.pitch) * tgt.v
+    for (let pass = 0; pass < 2; pass++) {
+        const t = Math.hypot(tx - me.x, ty - me.y, tz - me.z) / vmuz
+        tx = tgt.x + tvx * t
+        ty = tgt.y + tvy * t + 0.5 * G * t * t
+        tz = tgt.z + tvz * t
+    }
+    return { x: tx, y: ty, z: tz }
+}
+
 // One policy drives the attract demo AND the harness: keep the energy
 // budget honest (never stall, never find the deck), solve the lead, and
 // fire ONLY what the real bullet integrator says will arrive. The slack
@@ -402,7 +430,10 @@ export function pilotInput(g) {
     const range = Math.sqrt(bd)
 
     // lead: iterate the shot on the bullet's OWN measured flight time —
-    // one fixed lead walked itself out of every pass against a turning foe
+    // one fixed lead walked itself out of every pass against a turning foe.
+    // The POLICY aim: muzzle velocity alone, which over-leads the round's
+    // true speed (muzzle + 0.4v) on purpose — the balance is tuned around
+    // it; see leadPoint's note before touching either solve.
     let tx = tgt.x, ty = tgt.y, tz = tgt.z
     const tvx = Math.sin(tgt.yaw) * Math.cos(tgt.pitch) * tgt.v
     const tvy = Math.sin(tgt.pitch) * tgt.v
