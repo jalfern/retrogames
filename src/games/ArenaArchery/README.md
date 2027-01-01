@@ -281,13 +281,16 @@ danger. Probe `fx: { ash, homes, warnNotes, dryFx, warnStep }` receipts.
   with the stone and the replay hashes never see it (draw-only, same law as
   #2565's flush seating). `juice.falls` is the receipt; `archeryplay` grades
   one fall per graded kill.
-- **The phone stick has no resting affordance on this near-black board**
+- ~~**The phone stick has no resting affordance on this near-black board**
   (scout round 2, #12982): at 390×844 at rest the floating stick's zone is
   invisible — between the 253 px letterbox and the pad row there is ~200 px of
   pure black and nothing says where the move thumb lands; the "PAD · STICK"
   pill names the mode, not the zone. Same family as #11129/#11301 (Frogger
-  took `stickWell` on its shell for exactly this read on a night board).
-  Open — the fix is one prop plus a rest-state shot.
+  took `stickWell` on its shell for exactly this read on a night board).~~
+  **CLOSED by #13011**: the shell passes the house `stickWell` opt-in — the
+  dark radial (#894's own, via #11129/#11301) floors the stick zone at the
+  thumb's rest anchor on the night board — and archerycheck pins it (the
+  froggercheck #12436 pattern); the rest-state shot rides the PR.
 - **A ground rotation says the same thing twice at once** (scout round 2,
   #12982): the feedback toast (`NEXT GROUND: KNOCKBACK — FIRST TO 3`) and the
   stage card (`NEXT GROUND / KNOCKBACK / FIRST TO 3`) paint simultaneously for
