@@ -380,7 +380,14 @@ void main() {
   vec3 base = mix(uDeep, uShallow, clamp(vH * 0.42 + mix(0.66, 0.50, 1.0 - uStorm), 0.0, 1.0));
   base = mix(base, vec3(0.13, 0.20, 0.24), uStorm * 0.55); // storm flattens the jewel tones
   vec3 sky = mix(uFogCol, vec3(0.62, 0.78, 0.92), clamp(n.y, 0.0, 1.0));
-  vec3 col = mix(base, sky, fres * 0.72);
+  // #12921 couch split — the sky mix is the biggest per-eye tone lever: the
+  // two chase cams sit at different poses over the same bay, so the same far
+  // water reads pale teal in one eye (grazing fres → sky) and deep blue in
+  // the other (base) — the seam cut the bay like weather, not like a split
+  // screen (the open bullet). In couch the mix steps back toward the shared
+  // jewel base, so both eye passes read ONE liquid; the horizon still blends
+  // through fog (untouched below). uCouch=0 is byte-identical (mix t=0).
+  vec3 col = mix(base, sky, fres * 0.72 * mix(1.0, 0.22, uCouch));
   // #5133 — sunlit water: a broad diffuse lobe on the analytic normal, so
   // swells get lit and shaded faces and the sea the hull rides catches the
   // sun instead of sitting in flat albedo. Storm keeps its bruise.
@@ -420,7 +427,12 @@ void main() {
   vec2 azS = normalize(vec2(uSun.x, uSun.z) + vec2(1e-4));
   vec2 azV = normalize(vec2(-v.x, -v.z) + vec2(1e-4));
   float azK = smoothstep(0.35, 0.85, dot(azV, azS));
-  col += uSunCol * (spec * (mix(0.22, 0.08, 1.0 - uStorm) + 1.70 * sparkle) + sheen * mix(0.30, 0.18, 1.0 - uStorm)) * (1.0 - uStorm * 0.8) * mix(1.0, azK, 1.0 - uStorm);
+  // #12921 couch split — spec/sheen are half-vector terms: hv = normalize(v +
+  // uSun) shifts with each eye's view, so the glitter path lands on different
+  // facets per eye and the two halves of the split screen sparkle disagree.
+  // In couch the whole glitter add steps back toward the shared read; the
+  // sparkle gate, azimuth mask and storm attenuation stay exactly as they are.
+  col += uSunCol * (spec * (mix(0.22, 0.08, 1.0 - uStorm) + 1.70 * sparkle) + sheen * mix(0.30, 0.18, 1.0 - uStorm)) * (1.0 - uStorm * 0.8) * mix(1.0, azK, 1.0 - uStorm) * mix(1.0, 0.30, uCouch);
   // #11905 gap 2 — THE CREST-RING BREAKER + WINDWARD LEAN. The crest band and
   // the teal glow under it are pure vH iso-contours: a perfect ring wrapping
   // every plane-wave crest line, and the broad breakers (#8470's 110 m cells,
@@ -559,6 +571,12 @@ void main() {
   // tilts facets toward the viewer everywhere — the 0.6 power lifts mid
   // angles while grazing angles still go to the full mirror.
   float reflW = clamp(pow(reflF, 0.6) * uReflStr * (1.0 - clamp(foam + beatFoam, 0.0, 1.0) * 0.85), 0.0, 1.0);
+  // #12921 couch split — the mirror weight rides the same grazing-view lever
+  // as the sky mix (reflF is 1 − dot(n,v), and the two chase cams sit at
+  // different poses over the same bay), so the couch gets the same step back
+  // toward the shared read: one bay, one liquid. The foam-occlusion factor
+  // above is untouched — white water still occludes the mirror (rung 9).
+  reflW *= mix(1.0, 0.22, uCouch);
   col = mix(col, refl, reflW);
   col = mix(col, uFoam, clamp(foam + beatFoam, 0.0, 1.0) * tw);
   // beach caustics (#3218): water toward the headlands reads shallow — a slow
