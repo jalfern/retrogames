@@ -1855,7 +1855,7 @@ section('ATTRACT DESIGN (viewer seats + rotation — the marquee flies your gara
     // finish(true) wrote the BOT's score into excitebike.board, then the
     // marquee froze on the over screen until a key was touched.
     ok(/vsc === 'attract' \|\| vsc === 'tracks'/.test(sx), 'the viewer-seat guard left doSim — bot scores would land on the player’s leaderboard again')
-    ok(sx.indexOf("vsc === 'attract'") < sx.indexOf("else finish(gs.end === 'win')"), 'the viewer guard no longer sits BEFORE finish() — a demo end could submit before the seat law sees it')
+    ok(sx.indexOf("vsc === 'attract'") < sx.indexOf("else finish(gs.end === 'win' || gs.end === 'duel')"), 'the viewer guard no longer sits BEFORE finish() — a demo end could submit before the seat law sees it')
     ok(/demoSeq = \(demoSeq \+ 1\) % seats\.length/.test(sx), 'tickDemo stopped rotating the attract seat — saved designs are back to never entering the demo')
     ok(/if \(idx === 0\) return provenRun\(\)/.test(sx), 'MOTOCROSS stopped riding the memoized proven run — the zero-custom demo lost its byte-honesty')
     ok(/plan\(\{ track: idx, laps: 1 \}\)/.test(sx), 'attract seats no longer lazy-plan designs through the proven autopilot — the demo would fly scripts the engine never rolled')

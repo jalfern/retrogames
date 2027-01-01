@@ -175,16 +175,27 @@ faster heat.
   is gone, green is rank-gated, the ordinals ride, the DOM hook holds) and
   exciteplay's two rigged finishes (rank 1 → green FIRST PLACE!; rank 6 →
   "6TH PLACE", no green) — driven live by the scout leg that found it.
-- **OPEN — SCOUT ROUND 2: the original's second menu entry has no seat.**
-  Excitebike's NES menu lists 1 PLAYER, 2 PLAYER and the track editor; this
-  port's M-fork covers the solo run (A, #11216) and the five-rival league
-  (B), and EDIT covers the third — but two humans cannot ride together: no
-  second seat exists on the keyboard anywhere in the game. Jon's shape for
-  multiplayer makes it a desktop option (a P2 key set on P1's board — Joust's
-  W/A/S/D + F precedent — and the original's red-vs-blue duel bikes; never a
-  second touchpad). The contact laws already carry two riders on one line
-  (pack, rub, bump); what is missing is the seat, the splash row and the
-  finish verdict for it.
+- **CLOSED by #13139 (2027-01-01):** SCOUT ROUND 2 — **the original's second
+  menu entry has no seat.** Excitebike's NES menu lists 1 PLAYER, 2 PLAYER and
+  the track editor; this port's M-fork covered the solo run (A, #11216) and the
+  five-rival league (B), and EDIT covers the third — but two humans cannot ride
+  together: no second seat exists on the keyboard anywhere in the game. Jon's
+  shape for multiplayer makes it a desktop option (a P2 key set on P1's board —
+  Joust's W/A/S/D + F precedent — and the original's red-vs-blue duel bikes;
+  never a second touchpad). Landed: the desktop M cycle is now three-way
+  (A → B → 2P → A) and seats a human-driven rival body inside `g.rivals`
+  (`human: true`, blue, named P2) — the contact laws (wreck, bump, jolt, rub)
+  read it for free, and the pure duel fields no AI rivals. P2 rides `W` gas /
+  `S` brake / `F` jump / `A` lane-out / `D` lane-near under the player's own
+  laws verbatim (gas is the air nose-up lean, the wipeout slides and settles
+  the nose, remount at 1.6); the start lanes stagger by 8px of NES depth so
+  the gate never mints a free rub; the HUD pod reads DUEL and the finish is a
+  duel verdict (RED WINS! / BLUE WINS! / DEAD HEAT) with no board write. The
+  single-rider path is untouched (stateHash is player-fields-only; test rides
+  never seat 2P). Proven by excitecheck (547/547), exciteplay (177/177) and a
+  19-check live 2P browser ride — cycle, seat, both bikes riding, blue pixels,
+  F jump, A steer, S brake falling behind P1, P1 untouched, 0 pageerrors — plus
+  a seat-parity probe: mirror-jam input crashes both sheets identically (13 = 13).
 - **CLOSED by #11216 (2026-12-25):** SCOUT ROUND 1 (slot e)'s top gap —
   **SELECTION A — the solo run**. The original's first-listed mode (Excitebike,
   Nintendo, 1984) rides the course ALONE: two solo laps against the clock with
