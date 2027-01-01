@@ -6151,3 +6151,25 @@ Ruled out this round so round 33 does not re-hunt them:
 - **The pop vocabulary, the over card, the attract demo, the gate-cue chip
   and the landscape reseat**: all healthy at both phone sizes and desktop
   (27 pop writes on the phone leg, 0 pageerrors everywhere).
+
+## Honest gaps — scout round 35, slot d (#13055, 2027-01-01)
+
+- **The bay's boost strips paid a burst no player could see** (#11452's own
+  law, never drawn): the course lays one pad per gate gap — "the course lays
+  boost strips on the water", WR64's fidelity law — and every race pays them
+  into the sprint meter, but the water wore no mark: the burst arrived from
+  nowhere a player could see, aim at or plan a line for, and the PAD_CD
+  re-arm was invisible too. **BUILT same session (#13055):** each armed strip
+  is now a foam band riding the swell at the pad's own arc point, square to
+  the course tangent — additive foam-white, a slow shimmer while armed, a
+  one-shot flash on the touch, then a fifth of its light while the pad
+  re-arms; storm rain dims it with the bay. Draw-only, the #2565 flush-
+  seating law: the pads, their timers and the hash never see the mesh; the
+  DEV `padView` hook is the receipt a future pin measures.
+- Ruled out by play, not filed: pack visibility (a 24-sample census over a
+  sunny lap put a rival within 60 m in 40/48 samples — the late-lap scatter
+  is the fixed-pace AI by design, #11108); the rider pick (ink-and-name by
+  design, #10115/#10141); the storm leg (rain, squall toast, swell and the
+  strike wash all read); the phone pad (labeled faces + the SPRINT/AIR
+  legend); the desktop start ceremony (pad + legend + bar fade a few seconds
+  in — the same frame main wears, measured side by side).
