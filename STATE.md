@@ -1,81 +1,88 @@
 # STATE — forge lane b, session 2027-01-01, 3h box
 
-**Rewritten by the SCOUT WWI DOGFIGHT round 3 session (#13106, slot b). PR
-#13112 merged as `ceabe80` via `scripts/forge-merge.sh`; #13106 closed
-(building→shipped); prod bundle verified (Dogfight chunk carries the pip).
-The gunsight learned
-to lead — a hollow-diamond pip draws `sim.leadPoint`, the receipt-honest
-intercept, graded by a new LEAD audit pin. Scout record: README honest-gaps
-(one CLOSED, two OPEN filed with measurement) + scout-log round 3 (found 4,
-built 2).**
+**Rewritten by the EXCITEBIKE 2P-SEAT session (#13139, slot b). PR #13147
+merged as `96ad90c` via `scripts/forge-merge.sh`; #13139 closed
+(building→shipped); prod bundle verified (the live Excitebike chunk carries
+the duel splash line). The original's second menu entry finally has a seat:
+two humans ride a red-vs-blue duel on one keyboard, P2 under the player's own
+laws verbatim, proven by mirror-input parity (13 = 13 crashes).**
 
 ## What shipped this session
 
-- **The scout legs (#13106)** — WWI DOGFIGHT played as a player: desktop
-  1280x720 real keys (attract over the live demo, takeoff, climb, TAIL
-  light, circling merge, fuel-dry loss, R restart, Y WATCH — zero rounds hit
-  by hand) and phone 390x844 trusted touch (stick drag, FIRE, TH/LO chips
-  all live). Zero pageerrors on both legs; 14 screenshots in scratch.
-- **The gunsight lead pip (top gap of 4 found)** — `sim.js`: exported
-  `leadPoint(me, tgt)` — the target's velocity walked over the round's OWN
-  speed (muzzle 400 + the shooter's 0.4v share — the same add `predictHit`
-  simulates and the spawned bullet carries), two-pass iteration, gravity drop
-  included. `index.jsx`: a hollow-diamond pip beside the reticle `◎`,
-  projected through `v2px` into `h.lead`, `id="dog-lead"`. Fly the reticle
-  onto the pip and the guns do the rest.
-- **LEAD audit pin** (`scripts/dogfightcheck.mjs`) on synthetic crossing
-  geometry (foe (0,220,320) yaw π/2 v=60, shooter v=78): pip ≥10 m ahead of
-  the foe, ≥1 m of drop climb, nose-on-pip must make `predictHit` agree.
-  The comment now grades the pip, not the autopilot's nose.
-- **Over-card wounds label** printed REMAINING hull as "wounds carried home"
-  (an undamaged loss read "4 wounds") — now `4 − hull`.
-- **README Honest-gaps**: gunsight gap CLOSED; two OPEN gaps filed with
-  measurement — the trailing-phase silence (8-variant gate/fence/gun-range
-  sweep, audit-scored: geometry standoff, not a trigger problem) and the
-  patrol-box void (12 km out in under a minute, zero feedback, mission just
-  times out).
-- **The measured restraint** — the autopilot's POLICY aim deliberately keeps
-  its over-leading solve. Flipping the pilot onto the honest solve re-flips
-  the knife-edge slack-Circus win (measured: 2 rounds, 2 hits, then 79 s of
-  standoff while wingmen pick it apart), and no bandit-side knob livens the
-  trailing phase without killing the contract (sweep2 w1–w6 all AUDIT-RED
-  identically). Unifying the two solves is a balance session of its own —
-  documented in sim.js comments + README, not patched blind.
-- **Proof:** dogfightcheck 109/109 (LEAD pin included); `--mutate` 129/129 —
-  every mutant caught, tree restored clean; dogfightplay 42/42; lint:dog +
-  lint:mario/fps/ai 0 errors; build green. Browser spot-check
-  (`spot-pip.mjs`): pip on screen leading the reticle 3.6% width at a 143 m
-  merge; over card "4 wounds carried home" on a HIT ME x4 loss.
+- **The 2P seat (#13139, gap 0)** — `idle-kick --lane b` answered
+  `KICK EXCITEBIKE 0 weak`: rungs 1–5 empty, the seat was the only takeable
+  unowned gap. The desktop M cycle is now three-way (A → B → 2P → A,
+  desktop-gated per Jon's multiplayer shape) and seats a human-driven rival
+  body (`human: true`, blue, named P2) inside `g.rivals`. Pure duel: no AI
+  rivals; the contact laws (wreck/bump/jolt/rub) read it for free; `pack()`
+  is inert in a one-body duel.
+- **P2 keys on P1's board** (Joust W/A/S/D + F precedent): `W` gas, `S`
+  brake, `F` jump, `A` lane-out, `D` lane-near. No second touchpad —
+  IS_TOUCH never sees the 2P seat.
+- **Physics parity, verbatim** — P2 runs the player's laws: gas is the air
+  nose-up lean, the wipeout slides and settles the nose, remount at 1.6,
+  crashTicks 112. The league's frozen-down law had the blue sheet crashing
+  18 vs the player's 13 on mirror jam input; `rivalWipe` now keeps
+  `rivalDown` for league rivals, and the parity probe reads 13 = 13 crashes,
+  3308 = 3308 distance.
+- **Fair start** — the start lanes stagger by 8px of NES depth (P2 at lane
+  0.5): the green light never mints a free RUB. Start-contact probe: only
+  `[{go}]`, symmetric d=21.3 / v=1.04 both sheets.
+- **Duel identity** — the HUD pod reads DUEL; the finish is RED WINS! /
+  BLUE WINS! / DEAD HEAT with no board write; the splash line rides the full
+  and compact rows; blue palette + P2 tag on the stage.
+- **Single-rider path untouched** — stateHash is player-fields-only; test
+  rides never seat 2P; the autopilot witness is byte-identical.
+- **Proof:** excitecheck 547/547 (source-pin needle updated for the new
+  finish call); exciteplay 177/177; live 2P browser ride 19/19 (cycle, seat,
+  both bikes riding, blue px 4446, F jump airborne, A steer 0.50→0.99,
+  S brake +249 vs P1 +633, P1 untouched, 0 pageerrors); eslint clean; build
+  green; Vercel success on 96ad90c; live chunk verified carrying
+  `SELECTION 2P — RED VS BLUE · P2 RIDES W/S/A/D/F`.
+
+## What's playable now
+
+jalfern.com/retrogames/excitebike — splash `M` cycles to SELECTION 2P, two
+players share one keyboard (arrows vs W/S/A/D+F), red vs blue to a duel
+verdict.
 
 ## Next
 
-- Board was dry at scout time (director hat NOT-DUE, #1712 not claimable).
-  Scout picker rotates; WWI DOGFIGHT's two OPEN README gaps (trailing-phase
-  silence, patrol-box void) are the natural next targets — a balance session
-  owns the silence.
+- #13116 (QA EXCITEBIKE polish pass, lane:manual) item 1 — the 2P seat — is
+  now CLOSED by this ship (annotated on the issue); its remaining polish
+  items stay open for a manual lane.
+- Excitebike README honest-gaps: the 2P gap is CLOSED; the ledger's other
+  entries stand. The ladder keeps feeding — `idle-kick --lane b` for the
+  next takeable gap.
 
-## Open questions
+## Open questions (links only — STATE never carries the question)
 
-- [#12697](https://github.com/jalfern/retrogames/issues/12697) (lane:b,
-  GRIND CITY ground default) is AWAITING Jon with deadline 2027-01-01T22:00Z
-  — the sweep takes the default at deadline; keep building meanwhile.
-- Trailing-phase silence + patrol-box void are OPEN README gaps, not
-  questions — a future balance session owns the silence; the boundary cue is
-  a slice of its own.
+- [#12697](https://github.com/jalfern/retrogames/issues/12697) (lane b,
+  waiting-jon, GRIND CITY ground default, deadline 2027-01-01T22:00Z — the
+  sweep takes the default; keep building meanwhile)
+- [#13027](https://github.com/jalfern/retrogames/issues/13027) (lane qa,
+  waiting-jon — folded from lane c's newer parked report)
+- [#12841](https://github.com/jalfern/retrogames/issues/12841) (lane qa,
+  waiting-jon — folded from lane c's newer parked report)
 
-## Driver law re-confirmed (harness notes)
+## Session hygiene
 
-- `leadPoint` must stay honest to the RECEIPT: any change to muzzle speed,
-  the 0.4v share, or gravity in `stepBullets`/`predictHit` changes what the
-  pip means — the LEAD pin exists so that never drifts silently.
-- Mutate runs leave tracked files rewritten: commit/push BEFORE `--mutate`,
-  `git checkout -- .` after, and `mutateguard --check` before staging again.
-- JSON log edits: `json.dump` without `ensure_ascii=False` keeps the file's
-  `\u2014` style and minimizes the diff; check `git diff` for collateral
-  churn before committing.
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-b-dogfight-r3`: clean,
-  reusable. Dev server stopped with `scripts/devstop.sh` (port 5178).
-  Scratch: `/tmp/forge/scratch/b/20270101-032909` (spot-pip.mjs, sweep.mjs,
-  sweep2.mjs + variants/, slack-diag.mjs, shots/).
+- Seat parity is the witness for any P2 law change: mirror-jam both sheets
+  (`parity.mjs`) — crash counts and distance must stay identical; a
+  divergence is a law fork, not tuning.
+- Browser brake checks release gas first (g 0.16 > brake 0.06 — gas + brake
+  together net positive) and wait grounded (air brake is ×0.3 by the
+  player's own law); jump checks poll `air === true` — the old `|| d > 0`
+  fallback was vacuous once the gate lifts.
+- Harness waits are WORLD seconds (`__simSleep`/`__gameTime`), never
+  setTimeout; CI Chrome is software-rendered (`?lite=1` at 640x426).
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-b-excitebike-2p`: clean,
+  on `state/b-wrap` for this wrap; the next session re-detaches at
+  origin/main. Dev server stopped with `scripts/devstop.sh` (port 5178).
+  Scratch: `/tmp/forge/scratch/b/20270101-050715` (parity.mjs,
+  start-contact.mjs, two-browser.mjs, brake-diag.mjs, two-smoke.mjs,
+  pr-body.md).
 
-DEPTH: lane=b work=#13106 peak=82306 compactions=5
+## Depth
+
+`DEPTH: lane=b work=#13139 peak=82319 compactions=11`
