@@ -738,6 +738,8 @@ function drawTorches(ctx, g, camX, opts) {
     const fury = royal && throneFury(g)
     const g0 = royal ? '255,214,120' : '255,176,74'
     const g1 = royal ? '255,190,90' : '255,140,50'
+    // #13047: the hot core as an rgb triplet for the halo wrap (PAL holds hex)
+    const gc = royal ? '255,236,180' : '255,232,160'
     const dim = fury ? 0.55 : 1
     for (let i = 0; i < g.level.torches.length; i++) {
         const t = g.level.torches[i]
@@ -751,14 +753,24 @@ function drawTorches(ctx, g, camX, opts) {
         ctx.moveTo(x - 7, y - 2); ctx.lineTo(x + 7, y - 2); ctx.lineTo(x + 4, y + 5); ctx.lineTo(x - 4, y + 5)
         ctx.closePath(); ctx.fill()
         // light pool first (under the flame, over the stone)
-        const R = opts.lite ? 70 : 105
+        // #13047: the pool has to own the frame — the old alphas (0.30/0.12)
+        // read as a sticker halo on near-black stone at play scale, and the
+        // look page's "torch pools the trembling light" never landed. The
+        // core now burns hot enough to tint the sconce wall, and a small
+        // hot halo wraps the flame so the torch reads as a light source.
+        const R = opts.lite ? 90 : 130
         const glow = ctx.createRadialGradient(x, y - 8, 4, x, y - 8, R)
         const breathe = 0.86 + 0.14 * Math.sin(g.tick * (fury ? 0.026 : 0.05) + i * 1.7)
-        glow.addColorStop(0, `rgba(${g0},${(0.30 * breathe * dim).toFixed(3)})`)
-        glow.addColorStop(0.5, `rgba(${g1},${(0.12 * breathe * dim).toFixed(3)})`)
+        glow.addColorStop(0, `rgba(${g0},${(0.50 * breathe * dim).toFixed(3)})`)
+        glow.addColorStop(0.5, `rgba(${g1},${(0.26 * breathe * dim).toFixed(3)})`)
         glow.addColorStop(1, `rgba(${g1},0)`)
         ctx.fillStyle = glow
         ctx.fillRect(x - R, y - 8 - R, R * 2, R * 2)
+        const halo = ctx.createRadialGradient(x, y - 10, 1, x, y - 10, 26)
+        halo.addColorStop(0, `rgba(${gc},${(0.42 * breathe * dim).toFixed(3)})`)
+        halo.addColorStop(1, `rgba(${gc},0)`)
+        ctx.fillStyle = halo
+        ctx.fillRect(x - 26, y - 36, 52, 52)
         // #12025: the pool lands. The halo above stops at the flame, so the
         // great face and the floor stayed flat navy at play scale and the
         // court read unlit (ART.md bar 3 — texture, not flat fills; the look
@@ -767,22 +779,22 @@ function drawTorches(ctx, g, camX, opts) {
         // pool on the floor line under the torch so the light lands where the
         // prince walks.
         const fy = (g.H - 1) * T
-        const R2 = opts.lite ? R * 1.6 : R * 2.1
+        const R2 = opts.lite ? R * 1.7 : R * 2.4
         const wash = ctx.createRadialGradient(x, y - 8, 6, x, y - 8, R2)
-        wash.addColorStop(0, `rgba(${g0},${(0.10 * breathe * dim).toFixed(3)})`)
-        wash.addColorStop(0.55, `rgba(${g1},${(0.045 * breathe * dim).toFixed(3)})`)
+        wash.addColorStop(0, `rgba(${g0},${(0.20 * breathe * dim).toFixed(3)})`)
+        wash.addColorStop(0.55, `rgba(${g1},${(0.10 * breathe * dim).toFixed(3)})`)
         wash.addColorStop(1, `rgba(${g1},0)`)
         ctx.fillStyle = wash
         ctx.fillRect(x - R2, y - 8 - R2, R2 * 2, R2 * 2)
         if (!opts.lite && fy - y > T) {
-            const pool = ctx.createRadialGradient(x, fy, 2, x, fy, T * 2.6)
-            pool.addColorStop(0, `rgba(${g0},${(0.13 * breathe * dim).toFixed(3)})`)
-            pool.addColorStop(0.6, `rgba(${g1},${(0.05 * breathe * dim).toFixed(3)})`)
+            const pool = ctx.createRadialGradient(x, fy, 2, x, fy, T * 3.2)
+            pool.addColorStop(0, `rgba(${g0},${(0.30 * breathe * dim).toFixed(3)})`)
+            pool.addColorStop(0.6, `rgba(${g1},${(0.12 * breathe * dim).toFixed(3)})`)
             pool.addColorStop(1, `rgba(${g1},0)`)
             ctx.fillStyle = pool
-            ctx.fillRect(x - T * 2.6, fy - T * 2.6, T * 5.2, T * 5.2)
+            ctx.fillRect(x - T * 3.2, fy - T * 3.2, T * 6.4, T * 6.4)
         }
-        flame(ctx, x, y - 4, royal ? 1.25 : 1.15, g.tick, i)
+        flame(ctx, x, y - 4, royal ? 1.5 : 1.4, g.tick, i)
         // sparks rise and fade — deterministic; embers under the fury
         if (!opts.lite) {
             const span = fury ? 84 : 60
