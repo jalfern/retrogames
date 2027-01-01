@@ -1564,6 +1564,71 @@ export function drawGunship (ctx, sh, tick) {
     ctx.restore()
 }
 
+// #13123 THE GORGE POD — the cabinet's winged sensor drone over the climb
+// (clip `waterfall-gorge-climb`: red winged pods over every shelf gap). Konami's
+// air-sensor language at gorge scale: a red armour pod (lit spine, deep keel),
+// a slate sensor eye under the nose, and two wings that flap on a tick phase —
+// the bound pattern's own motion. The TELEGRAPH is the pod's whole vocabulary
+// before a round: the eye and spine blink hot (the shelf's warning family, the
+// hangar's glow law) for the glow window, so every round announces itself.
+// Damage reads at phone scale: scorch at one round gone. Every flicker is
+// tick-phased — zero rng in the art, like the courier and the hull.
+export function drawDrone (ctx, dr, tick) {
+    ctx.save(); ctx.translate(Math.round(dr.x), Math.round(dr.y))
+    const flap = Math.sin(tick * 0.5 + dr.n) > 0 ? 1 : -1   // wing beat, tick phase
+    // wings: slate slabs, leading edge riding the beat above/below the hull
+    ctx.fillStyle = '#39424e'
+    ctx.fillRect(-11, -3 - flap * 3, 7, 3)
+    ctx.fillRect(4, -3 + flap * 3, 7, 3)
+    ctx.fillStyle = '#2b313c'
+    ctx.fillRect(-11, -1 - flap * 3, 7, 1)
+    ctx.fillRect(4, -1 + flap * 3, 7, 1)
+    // pod hull: red armour slab, lit spine, deep keel, nose block toward the
+    // flight direction (the pod flies vx-signed; the nose leads)
+    const lead = dr.vx >= 0 ? 1 : -1
+    ctx.fillStyle = '#a03428'
+    ctx.fillRect(-8, -4, 16, 8)
+    ctx.fillStyle = '#c65440'
+    ctx.fillRect(-8, -4, 16, 2)
+    ctx.fillStyle = '#5e1f18'
+    ctx.fillRect(-8, 3, 16, 2)
+    ctx.fillStyle = '#7d2a20'
+    ctx.fillRect(lead > 0 ? 8 : -11, -2, 3, 5)
+    // plating seam + rivets (texture, not a flat fill — ART.md bar 3)
+    ctx.fillStyle = '#5e1f18'
+    ctx.fillRect(-2, -4, 1, 8)
+    ctx.fillStyle = '#e08a70'
+    ctx.fillRect(-6, -3, 1, 1); ctx.fillRect(2, -3, 1, 1)
+    // sensor eye under the nose — dark socket, bright pupil; the TELEGRAPH
+    // blinks the socket hot for the whole glow window (dr.tele), the round
+    // never born on screen (the hangar's glow law, in the pod's own register)
+    ctx.fillStyle = '#20242c'
+    ctx.fillRect(lead > 0 ? 3 : -6, 0, 4, 4)
+    const hot = dr.tele > 0 && Math.floor(tick / 3) % 2 === 0
+    ctx.fillStyle = hot ? '#ffe9d2' : '#ff3b30'
+    ctx.fillRect(lead > 0 ? 4 : -5, 1, 2, 2)
+    if (hot) {
+        ctx.fillStyle = '#ff8c1a'
+        ctx.fillRect(lead > 0 ? 2 : -7, 0, 6, 1)
+        ctx.fillRect(lead > 0 ? 2 : -7, 4, 6, 1)
+    }
+    // wounded stage: scorch where the rounds landed (one round gone)
+    if (dr.hp <= 1) {
+        ctx.fillStyle = '#171c26'
+        ctx.fillRect(-5, -1, 3, 2); ctx.fillRect(1, 1, 2, 2)
+        ctx.fillStyle = '#8a5a3a'
+        ctx.fillRect(-5, -2, 2, 1)
+    }
+    // hit flash — the pod whitens for its 4 ticks (the guns' law)
+    if (dr.flash > 0) {
+        ctx.globalAlpha = 0.65
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(-11, -6, 22, 12)
+        ctx.globalAlpha = 1
+    }
+    ctx.restore()
+}
+
 export function drawCapsule (ctx, c, tick) {
     const recoil = c.recoil || 0   // #2852: jettison snap (freshly-cut pod only)
     const puff = c.puff || 0       // #2852: sand kick on touchdown

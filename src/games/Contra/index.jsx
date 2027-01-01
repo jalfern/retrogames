@@ -18,7 +18,7 @@ import { askVoiceConsent, acquireListenBadge } from '../../utils/voiceCapture'
 import { startSpeechListen, speechSupported } from '../../utils/speechListen'
 import { W, H, CFG, BRIDGE, PLATFORMS, JL_SHELVES, FALLS_LEDGES, makeGame, step, autopilot, stateHash, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, vineTheta, vineTip, loopK, arcadeLoop, LOOP_FX, loopVoice, bedFor, liftStep, applyCall, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, contPhase, contBeat, hallAdd, hallRead, whoOk, namePhase, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_HOLD, BOARD_HOLD } from './sim.js'
 import { parseCall, intentKey, intentLabel } from './voicecalls.js'
-import { drawBackground, drawFringe, drawGround, drawBridge, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawBastionStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, drawHullBackdrop, drawHullWorld, POP_T, seatTagState, outNotice } from './art.js'
+import { drawBackground, drawFringe, drawGround, drawBridge, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawBastionStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, drawHullBackdrop, drawHullWorld, drawDrone, POP_T, seatTagState, outNotice } from './art.js'
 
 const SIM_MS = 1000 / 60
 
@@ -256,6 +256,12 @@ const sfx = {
     hangar: () => { audioController.playNoise(0.35, 0.02); for (let i = 0; i < 5; i++) audioController.playTone(58 + i * 3, 0.05, 'square', 0.045, i * 0.07); audioController.playSweep(70, 120, 0.4, 'sawtooth', 0.03) },
     lift: () => { audioController.playSweep(120, 320, 0.28, 'sawtooth', 0.05); audioController.playSweep(80, 200, 0.3, 'triangle', 0.04) },
     gsfire: () => { audioController.playSweep(380, 120, 0.13, 'square', 0.055); audioController.playNoise(0.06, 0.035) },
+    // #13123 the gorge pod speaks: a light rotor chop on entry, two hot blips
+    // on the glow window (the telegraph never born on screen), a thin pop on
+    // the round — the hangar's language at pod scale
+    droneIn: () => { audioController.playSweep(90, 180, 0.22, 'triangle', 0.03); audioController.playNoise(0.12, 0.015) },
+    drTele: () => { audioController.playTone(880, 0.04, 'square', 0.028); audioController.playTone(880, 0.04, 'square', 0.028, 0.09) },
+    droneFire: () => { audioController.playSweep(420, 160, 0.1, 'square', 0.04); audioController.playNoise(0.04, 0.022) },
     // #12994 the bastion speaks: the battery's report is the cannon's heavier
     // cousin (a wall gun, not a housing gun — pitched below it), and the phase
     // change is a low rising growl — the wall bleeding faster, heard before
@@ -945,6 +951,9 @@ export default function ContraGame () {
             for (const cr of gs.carriers) if (!cr.dead) drawCarrier(ctx, cr, gs.tick)
             // #2917: the gate's gunships patrol the arena sky above the fortress
             if (gs.boss) for (const sh of gs.gunships) drawGunship(ctx, sh, gs.tick)
+            // #13123: the gorge's air war — winged pods cross the climb above
+            // the shelf line, their glow window blinking before every round
+            for (const dr of gs.drones) if (!dr.dead) drawDrone(ctx, dr, gs.tick)
             if (gs.capsule) drawCapsule(ctx, gs.capsule, gs.tick)
             if (gs.bcap) drawCapsule(ctx, { ...gs.bcap, kind: 'barrier' }, gs.tick)   // #3060 the fifth letter, in cyan
             for (const c of gs.vc) drawCapsule(ctx, c, gs.tick)
