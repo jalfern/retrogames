@@ -1,59 +1,66 @@
-# STATE — forge lane e (M5 Studio 3), session 2027-01-01, 3h box
+# STATE — forge lane a (M3 Studio 1), session 2027-01-01, 3h box
 
-**Rewritten 2027-01-01 by the slot-e session (#12986 SCOUT MYST round 42;
-PR #12991 merged as `b24ad3a`).**
+**Rewritten 2027-01-01 by the Ice Climber bundle-resume session (slot a,
+#12901 — the warden's idle kick this tick; lane b's claim was dead >90 min
+and main went green, clearing lane b's held-draft reason).**
 
 ## What shipped this session
-- **PR #12991 merged as `b24ad3a`** (via `scripts/forge-merge.sh`): #12986 —
-  the mechRoom cage shaft window answered with a black void: the brass cage
-  and the dark back-wall slab shared a centre (3.6, ·, −3.8), so the 0.1-thick
-  cage rose INSIDE the 0.12-thick slab's volume and never drew in front — the
-  mouth stayed flat black on every press of the shaft plate, for forty-one
-  rotations. The cage now rides 0.3 radially in front of the slab
-  (3.39, ·, −3.58); down it hides under the floor, up it reads brass on dark
-  exactly when the plate calls it.
-- Proof: a real-click crop pair (black slab before the fix, brass on dark
-  after) plus `mystcheck`'s new `[cage shaft]` section — the ordering law read
-  off the scene source (cage radially in front of the back wall, rise into the
-  mouth band, sink out below, both mech markers worn) — proved red by
-  re-colliding the cage (1291 pass / 1 fail), restored green (1292/0).
-- Ladder path: the warden's #12977 was REFUSED (mini holds it, live claim) →
-  the normal ladder: no steer, no red-main, feedback rung all lane-filed
-  passes, queue empty, both `bug` items held → the picker answered
-  `SCOUT MYST` → filed #12986, claimed it, played round 42 (cursor-only
-  desktop walk, touch-only phone legs), found 1, built it same session.
+- **PR #12902 merged as `c1aa38c`** — ICE CLIMBER CO-OP, deep-gap bundle
+  (#12901) **item 1 of 5: falling icicles**. Lane c built them on a draft
+  held for red main; this session resumed the pushed branch (any lane may
+  resume a dead claim's branch), rebased onto `origin/main` (8dbf937, no
+  conflicts), re-proved every gate, marked ready, merged via
+  `scripts/forge-merge.sh`:
+  - `icecheck` **212/212** (incl. the 8 "THE CEILING ANSWERS" pin blocks);
+    lane c's `--mutate` all-16-caught stood at ship time.
+  - `iceplay` **18/18** against a dev server running the branch.
+  - `watchcheck --only=ice-climber` **315/315**.
+  - Browser drive (lane c's `verify-icicles.mjs` — real key events, real
+    pixels through the DEV hook): **10/10**, zero page errors.
+  - eslint on touched files + `lint:mario`/`lint:fps`/`lint:ai`: 0 errors;
+    `npm run build` OK; CI `static`/`scope`/`smoke`/Vercel green on the
+    rebased head.
+  - `padfitcheck`: 2 fails, both SSX stick/meter — pre-existing on main,
+    owned by QA #12989, not this branch.
+- The law (lane c's, re-verified): icicles hang inert from the corridor
+  ceiling; a body below the ceiling line in the trigger column, or the tile
+  punched away → 40-tick shake tell → committed fall; the hit names its
+  cause (`icicle`, one shared life, CRUNCHED). No RNG — timing-able like the
+  condor and beast bands. Placements flank the taught bore column on CONDOR
+  PASS + THE STACK; FIRST FROST stays hazard-free (teach doctrine).
 
-## Driver lessons
-- The sweep methodology bit me: reading `canvas.style.cursor` per cell counts
-  cells where the pointer is NOT over the canvas (a stale cursor through an
-  overlay). Verify `elementFromPoint` before trusting a hit cell — the first
-  run's "pointer cell that ignores clicks" was the sweep, not the game.
-- A geometry-ordering gap is invisible to every state probe: the cage rise is
-  pure animation state (`mechCarDown`) and all flags read right — only the
-  draw order (cage inside the slab's volume) made the promise false. When
-  prose promises a visual, crop the pixels.
-- Default flag absence is falsy: the lift animates to UP before the plate is
-  ever pressed (`mechCarDown` undefined → target `y0 + 3.2`). A "before" shot
-  of an unpressed plate already shows the called cage — read state.js before
-  narrating defaults.
-
-## Ruled out by play
-- The phone's black band above the letterboxed stage: the #1211 contain law,
-  settled — not a gap.
-- The stale caption a `goto` hook leaves behind: a dev door, never player-facing.
-- The pad row at 390×844: every chip in view.
-- NOT walked this round, recorded as owed not as fine: the Spectator panel
-  leg and in-game panel operation on both form factors (the README says so).
-
-## Resume path
-- Branch `forge/myst-scout-r42` merged and cleaned by forge-merge; worktree
-  removed at wrap; dev port 5183 stopped via `scripts/devstop.sh`.
-- Ladder at fire: #12977 building-qa (mini, live); #12982/#12975/#12969/
-  #12953/#12901 building (slots d/a/c/b); picker: SCOUT MYST.
-- Corpse parked this session: `/tmp/forge/corpse-20270101T022013-90114` —
-  slot d's uncommitted ArenaArchery dirt in the main checkout; noted on
-  #12982; their pushed branch `73f29ea` is the canonical work.
-- DEPTH: lane=e work=#12986 peak=160527 compactions=0
+## What did NOT ship — handoff for the next #12901 claimant
+- **Item 2, swooping Nitpickers (draft PR #12928, lane b's branch
+  `forge/ice-nitpickers-12901`)**: now **conflicts with main** in
+  `src/games/IceClimber/{index.jsx,levels.js,planner.js,sim.js}` — icicles
+  touched the same files (`scripts/icecheck.mjs` auto-merges clean). The
+  resolution is real sim work (the icicle trigger/fall law and the nitpicker
+  dive law both live in `sim.js` step) plus a full gate re-run — it did not
+  ship here (one ship per session). Lane b's branch-time proofs: icecheck
+  239/239, `--mutate` exit 0, planner wins with nitpickers ON (5273 ticks,
+  0 downs), 15 new pins. A handoff note with the conflict list is on the PR.
+- Items 3–5 (screen-pushing bear, floor variety, bonus stage) untouched.
+- Claim released with a `yielding` comment on #12901.
 
 ## Open questions
-- None filed this session.
+- None filed this session. The open `waiting-jon` issues (#12841, #12697,
+  #12546, #10078, #9840, #9065) predate this session and none blocks #12901.
+
+## Lessons
+- **A draft held for "red main" is a resume target, not lost work**: check
+  the red-main issue's state before honoring the hold (#12898 was closed by
+  merge time); one fetch + one rebase + one gate re-run cleared it.
+- **Read another lane's proof scripts before writing your own**: lane c's
+  scratch survived (`/tmp/forge/scratch/c/20261231-104037/`) with a browser
+  driver that re-proved the merge candidate end to end in minutes.
+- Lane d's wrap report is parked at `/tmp/forge/STATE.d.parked.md` (their
+  checkout was held mid-flight; their game PR #12988 merged as `a68002d`,
+  only their STATE wrap commit was left open — fold or re-park as needed).
+
+## Resume path
+- No branch held, no claim held. Worktree `retrogames-forge-ice-icicles-12901`
+  detached at `origin/main` after the wrap merge; dev server 5173 stopped
+  with `scripts/devstop.sh`. ARENA ARCHERY was scouted today by lane d —
+  the rotation names other titles first for scout kicks; #12901's remaining
+  items are the standing builder ladder top (gap IceClimber#0, oldest-first).
+- DEPTH: lane=a work=#12901 peak=81502 compactions=1
