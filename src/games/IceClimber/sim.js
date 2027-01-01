@@ -108,6 +108,9 @@ export const CFG = {
     bearCharge: 40,            // ticks of sweep; the fence caps it, so a waiting body is never reached
     bearCool: 150,             // ticks of calm after a sweep before the next commit
     bearSpd: 0.11,             // sweep speed — the march is 0.025, so the sweep reads as a sweep
+    shove: true,               // #12901 the bear's sweep CARRIES: displacement, not death
+    shoveTicks: 24,            // ticks of carried stagger — input dead until set down
+    shoveDist: 1.8,            // cells the carry throws the body (the band is 1.1 wide)
     icicle: true,              // #12901 the ceiling answers: falling icicles over the corridor
     icicleShake: 40,           // ticks of shake before the release — the player's 0.66 s read
     icicleTrig: 0.6,           // half-width of the trigger column under a hanging icicle
@@ -577,10 +580,35 @@ function stepClimber(g, c, inp, partner) {
         if (CFG.beast) {
             for (const e of g.beasts) {
                 if (e.stun > 0) continue   // a sleeping beast cannot down anyone
-                if (Math.abs(c.x - e.x) < CFG.hw + e.hw &&
-                    c.y > e.y - e.h && c.y - CFG.h < e.y) {
+                if (Math.abs(c.x - e.x) >= CFG.hw + e.hw) continue
+                // #12901 the bear's committed SWEEP carries instead of downing:
+                // the animal's violence is displacement. The sweep is e.charge
+                // > 0 plus the tick it ends (both exits stamp cool at
+                // bearCool). Its reach is the band's, extended 0.6 above the
+                // top so a head-stack's feet (30.5) connect — the hop apex
+                // (29.9) still clears it. A staggered body is OWNED: the bear
+                // passes through, no re-shove, no down — the carry owns the
+                // feet exactly like the get-up kick's does. A fresh grounded
+                // body is CARRIED: kickT/kickTo reuse the stagger machinery.
+                // ALL overlapping bodies are shoved — the sweep scatters the
+                // wall, the pair is split, the stacker is carried off the
+                // head. The march — and the cool after the sweep — still
+                // downs a set-down body on touch: the shove is a reprieve
+                // with a position cost, not immunity.
+                const sweep = CFG.shove && e.kind === 'bear' &&
+                    (e.charge > 0 || (e.charge === 0 && e.cool === CFG.bearCool))
+                const level = c.y > e.y - e.h && c.y - CFG.h < e.y
+                if (level && !sweep) {
+                    if (CFG.shove && c.kickT > 0) continue   // owned — the carry owns the feet
                     goDown(g, c, 'beast')
                     return
+                }
+                if (!sweep) continue
+                if (c.kickT > 0) continue                     // owned — the bear passes through
+                if (c.grounded && c.y > e.y - e.h - 0.6 && c.y - CFG.h < e.y) {
+                    c.kickT = CFG.shoveTicks
+                    c.kickTo = c.x + e.dir * CFG.shoveDist
+                    ev.push({ type: 'shove', who: c.id, x: c.x, y: c.y, dir: e.dir })
                 }
             }
         }

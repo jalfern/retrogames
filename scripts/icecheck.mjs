@@ -846,7 +846,11 @@ section('DETERMINISM (the attract demo IS a replay of this solve)')
         ok(!stirred, `idle spawn: the bear charged a climber that never walked (tell ${g.beasts[0].tell}, charge ${g.beasts[0].charge})`)
     }
     {
-        // grounded prey inside the reach: the tell, then a fence-capped sweep that downs
+        // grounded prey inside the reach: the tell, then a fence-capped sweep.
+        // The body standing IN the band is downed by the march law on the way
+        // in (standing in the reach is death even while the bear crouches —
+        // the tell is a read, not a pass); what the sweep owes this rig is the
+        // fence cap: the lunge dies at the fence, never past it.
         const g = sim.makeGame(buildLevel(1))
         const e = g.beasts[0]
         g.climbers[0].x = 4.3; g.climbers[0].y = sim.H - 2; g.climbers[0].grounded = true
@@ -863,7 +867,140 @@ section('DETERMINISM (the attract demo IS a replay of this solve)')
         ok(tellAt >= 0, 'grounded prey inside the reach: the bear never told')
         ok(chargeSeen > 3, `the tell never became a sweep (${chargeSeen} charge ticks — a 1-cell fence caps the lunge near 9)`)
         ok(capped, 'the sweep left its fence — a waiting body outside the band was reached')
-        ok(downAt >= 0, 'the sweep never downed the prey it committed to')
+        ok(downAt >= 0, 'a body standing in the band was never downed — the march law lost its teeth')
+    }
+    // ---- #12901 item 3: the sweep CARRIES. The old law downed on the sweep's
+    // touch, and the degenerate read was the head-stack: stand a body above the
+    // band and the sweep could not reach it. The bear's violence is now
+    // displacement — a committed sweep shoves every overlapping grounded body
+    // off its feet (kickT/kickTo, the get-up stagger's own machinery), the
+    // extended reach catches the stacker's crown, and the body lands wherever
+    // the momentum leaves it. The march and the cool keep their teeth: a
+    // SET-DOWN body touched by an awake bear is still downed.
+    {
+        // the sweep shoves, not downs: a grounded body caught mid-charge is
+        // carried, never downed by the touch — and the carry answers no input
+        const g = sim.makeGame(buildLevel(1))
+        g.nitpickers = []   // rig, not rule: the dive shares the band; its law has its own pins
+        const e = g.beasts[0]
+        e.x = 3.9; e.dir = 1; e.stun = 0; e.tell = 0; e.charge = 40; e.cool = 0
+        g.climbers[0].x = 4.3; g.climbers[0].y = sim.H - 2; g.climbers[0].grounded = true
+        let shoveAt = -1, kickToAtShove = null, xAtShove = null, xNext = null, downed = false
+        for (let t = 0; t < 60; t++) {
+            sim.step(g, { a: { r: 1 }, b: {} })   // input PRESSED — the carry must answer nothing
+            const sh = g.events.find(ev => ev.type === 'shove' && ev.who === 0)
+            if (shoveAt < 0 && sh) { shoveAt = t; kickToAtShove = g.climbers[0].kickTo; xAtShove = g.climbers[0].x }
+            else if (shoveAt >= 0 && xNext == null) xNext = g.climbers[0].x
+            if (g.climbers[0].down) downed = true
+        }
+        ok(shoveAt >= 0, 'the committed sweep never shoved the grounded body it caught — the carry is not wired')
+        ok(!downed, 'the sweep DOWNS the body it caught — the shove regressed to death')
+        ok(g.lives === sim.CFG.lives, `a carried body must not cost a life: lives=${g.lives}`)
+        ok(kickToAtShove != null && kickToAtShove > xAtShove + 1.0,
+            `the shove did not throw the body away from the bear (kickTo ${kickToAtShove} vs x ${xAtShove})`)
+        // input dead: the carry slides at exactly kickSpeed even with r held —
+        // a live input would add the 0.062 walk on top of the 0.09 slide
+        ok(Math.abs((xNext - xAtShove) - sim.CFG.kickSpeed) < 1e-6,
+            `the carried body answered input mid-slide (${xNext - xAtShove} vs kickSpeed ${sim.CFG.kickSpeed}) — the stagger is not input-dead`)
+    }
+    {
+        // ownership, the death-sentence flaw closed: a body shoved on the
+        // sweep's ENDING tick still overlaps the bear on the next cool tick.
+        // The old cool-touch law would down it there — a shove with a delay
+        // on the kill. kickT > 0 owns the feet until the body is set down:
+        // the bear passes through, no re-shove, no down.
+        const g = sim.makeGame(buildLevel(1))
+        g.nitpickers = []
+        const e = g.beasts[0]
+        e.x = e.min; e.dir = -1; e.stun = 0; e.tell = 0; e.charge = 1; e.cool = 0
+        g.climbers[0].x = 4.1; g.climbers[0].y = sim.H - 2; g.climbers[0].grounded = true
+        sim.step(g, { a: {}, b: {} })   // the ending tick: fence clamps, cool stamps, dir flips
+        ok(e.charge === 0 && e.cool === sim.CFG.bearCool && e.dir === 1,
+            'the fence-end tick did not stamp cool and flip dir — the ending-tick marker has nothing to read')
+        const sh = g.events.find(ev => ev.type === 'shove' && ev.who === 0)
+        ok(sh && sh.dir === 1, 'the ending tick did not carry the body — the marker (charge 0, cool bearCool) is not read')
+        ok(g.climbers[0].kickTo > 4.1, 'the ending-tick carry threw the body INTO the fence — the dir flip did not steer it')
+        let shoves = 0, downed = false
+        for (let t = 0; t < 40; t++) {
+            sim.step(g, { a: { r: 1 }, b: {} })
+            shoves += g.events.filter(ev => ev.type === 'shove' && ev.who === 0).length
+            if (g.climbers[0].down) downed = true
+        }
+        ok(shoves === 0, `the owned body was re-shoved ${shoves} times — the stagger window is not ownership`)
+        ok(!downed, 'the bear downed a body it owned on the cool tick after its own sweep — the death sentence is back')
+    }
+    {
+        // the reprieve is not immunity: ride the carry out on its own clock,
+        // then the awake bear's touch on the SET-DOWN body still downs —
+        // the shove bought position, never safety
+        const g = sim.makeGame(buildLevel(1))
+        g.nitpickers = []
+        const e = g.beasts[0]
+        e.x = 3.9; e.dir = 1; e.stun = 0; e.tell = 0; e.charge = 40; e.cool = 0
+        g.climbers[0].x = 4.3; g.climbers[0].y = sim.H - 2; g.climbers[0].grounded = true
+        for (let t = 0; t < 40 && g.climbers[0].kickT > 0; t++) sim.step(g, { a: {}, b: {} })
+        ok(g.climbers[0].kickT === 0 && !g.climbers[0].down, 'the carry never set the body down alive')
+        // walk back into the band under live input — the bear is in cool (it
+        // cannot commit, cannot move), so the march law's touch is the only
+        // law there is: the set-down body downs
+        for (let t = 0; t < 60 && !g.climbers[0].down; t++) sim.step(g, { a: { l: 1 }, b: {} })
+        ok(g.climbers[0].down, 'a body set down by the carry, walked back into the awake bear, was not downed — the reprieve became immunity')
+        ok(g.events.some(ev => ev.type === 'down' && ev.cause === 'beast'), 'the set-down down did not name the beast')
+    }
+    {
+        // the head-stack no longer dodges: feet at 30.5 (a partner's crown,
+        // 32 - CFG.h) sit ABOVE the strict band (30.65) and the sweep's
+        // extended reach (30.05) catches them. The rig is honest: a real
+        // partner under the stacker — the shoulder law re-grounds the crown
+        // every tick, and the pair is scattered together (both bodies shoved).
+        const g = sim.makeGame(buildLevel(2))
+        g.nitpickers = []
+        const e = g.beasts[0]
+        e.x = 4.2; e.dir = 1; e.stun = 0; e.tell = 0; e.charge = 40; e.cool = 0
+        g.climbers[0].x = 4.0; g.climbers[0].y = sim.H - 2; g.climbers[0].grounded = true
+        g.climbers[1].x = 4.2; g.climbers[1].y = sim.H - 2 - sim.CFG.h
+        g.climbers[1].grounded = true; g.climbers[1].onPartner = true
+        let shoved = false, partnerShoved = false
+        for (let t = 0; t < 30 && !shoved; t++) {
+            sim.step(g, { a: {}, b: {} })
+            if (g.events.some(ev => ev.type === 'shove' && ev.who === 1)) shoved = true
+            if (g.events.some(ev => ev.type === 'shove' && ev.who === 0)) partnerShoved = true
+        }
+        ok(shoved, 'a head-stacked body (feet 30.5) dodged the sweep — the extended reach is not wired')
+        ok(partnerShoved, 'the sweep carried the stacker but left the partner standing — the scatter is not the pair\'s')
+    }
+    {
+        // airborne dodges by physics: the shove asks c.grounded, so a body
+        // crossing the reach zone IN THE AIR is untouchable — the hop is not
+        // swallowed. This body sits at 30.3, inside the extended zone
+        // (30.05-30.65) but airborne: drop the grounded requirement and it
+        // is carried on tick 1. (The hop apex, 29.9, clears the zone twice
+        // over: above the reach AND in the air.)
+        const g = sim.makeGame(buildLevel(2))
+        g.nitpickers = []
+        const e = g.beasts[0]
+        e.x = 4.2; e.dir = 1; e.stun = 0; e.tell = 0; e.charge = 40; e.cool = 0
+        g.climbers[0].x = 4.2; g.climbers[0].y = 30.3; g.climbers[0].grounded = false
+        g.climbers[1].x = 2.0
+        let shoved = false, downed = false
+        for (let t = 0; t < 8; t++) {
+            sim.step(g, { a: {}, b: {} })
+            if (g.events.some(ev => ev.type === 'shove')) shoved = true
+            if (g.climbers[0].down) downed = true
+        }
+        ok(!shoved && !downed, 'an airborne body crossing the sweep zone was touched — the hop is not physics-dodged')
+    }
+    {
+        // the carry is the BEAR's alone: the topi's march never shoves, even
+        // in a rigged charge the commit law could never produce
+        const g = sim.makeGame(buildLevel(0))
+        g.nitpickers = []
+        const e = g.beasts[0]
+        e.charge = 40; e.dir = 1; e.stun = 0
+        g.climbers[0].x = e.x + 0.3; g.climbers[0].y = sim.H - 2; g.climbers[0].grounded = true
+        sim.step(g, { a: {}, b: {} })
+        ok(g.climbers[0].down && !g.events.some(ev => ev.type === 'shove'),
+            'the topi shoved — the carry is not the bear\'s alone')
     }
     {
         // airborne prey is not prey: a proven hop passes over the sweep
@@ -1088,6 +1225,40 @@ if (MUT) {
         for (let t = 0; t < 240; t++) { sim.step(g); if (e.tell > 0 || e.charge > 0) swept = true }
         return swept
     })
+    // #12901 item 3: the carry must be load-bearing for its own pins — each
+    // switch off shortens the violence back to the old death, and the audit
+    // must lose the accident with it
+    tryMut('shove=false (the sweep reverts to death)', { shove: false }, () => {
+        const g = sim.makeGame(buildLevel(1))
+        g.nitpickers = []
+        const e = g.beasts[0]
+        e.x = 3.9; e.dir = 1; e.stun = 0; e.tell = 0; e.charge = 40; e.cool = 0
+        g.climbers[0].x = 4.3; g.climbers[0].y = sim.H - 2; g.climbers[0].grounded = true
+        let shoved = false
+        for (let t = 0; t < 30 && !g.climbers[0].down; t++) {
+            sim.step(g, { a: {}, b: {} })
+            if (g.events.some(ev => ev.type === 'shove')) shoved = true
+        }
+        return shoved && !g.climbers[0].down
+    })
+    tryMut('shoveTicks=12 (the carry is half as long)', { shoveTicks: 12 }, () => {
+        const g = sim.makeGame(buildLevel(1))
+        g.nitpickers = []
+        const e = g.beasts[0]
+        e.x = 3.9; e.dir = 1; e.stun = 0; e.tell = 0; e.charge = 40; e.cool = 0
+        g.climbers[0].x = 4.3; g.climbers[0].y = sim.H - 2; g.climbers[0].grounded = true
+        for (let t = 0; t < 13; t++) sim.step(g, { a: {}, b: {} })
+        return g.climbers[0].kickT > 0
+    })
+    tryMut('shoveDist=0 (the carry goes nowhere)', { shoveDist: 0 }, () => {
+        const g = sim.makeGame(buildLevel(1))
+        g.nitpickers = []
+        const e = g.beasts[0]
+        e.x = 3.9; e.dir = 1; e.stun = 0; e.tell = 0; e.charge = 40; e.cool = 0
+        g.climbers[0].x = 4.3; g.climbers[0].y = sim.H - 2; g.climbers[0].grounded = true
+        for (let t = 0; t < 30; t++) sim.step(g, { a: {}, b: {} })
+        return g.climbers[0].x > 5.3
+    })
     tryMut('climb=0 (no upward hold)', { climb: 0 }, () => plan(sim.makeGame(buildLevel(0))).ok)
     tryMut('jumpV=0 (no jumps at all)', { jumpV: 0 }, () => plan(sim.makeGame(buildLevel(2))).ok)
     tryMut('moveRight=false (P1 key path dead)', { moveRight: false }, () => plan(sim.makeGame(buildLevel(0))).ok)
@@ -1250,7 +1421,13 @@ section('motion (rule 2)')
     ok(/for \(const c of gs\.climbers\)/.test(loop), 'the climber paint loop exists')
     ok(/const ANIM = Math\.floor\(gs\.tick \/ 6\) % 2/.test(loop), 'sprite pose rides a deterministic tick-driven 2-frame phase')
     ok(!/Math\.random/.test(loop), 'the sprite loop is deterministic — frame goldens can pin it')
-    ok(/const striding = c\.grounded && lp != null && Math\.abs\(c\.x - lp\.x\) > 0\.0005/.test(loop), 'stride detects motion against the last frame (walk pose is live)')
+    ok(/const striding = !carried && c\.grounded && lp != null && Math\.abs\(c\.x - lp\.x\) > 0\.0005/.test(loop), 'stride detects motion against the last frame (walk pose is live)')
+    // #12901: the carried body leans into its slide — a staggered body that
+    // still played the stride read as running in place, and the carry was a
+    // slide with a gait. The lean is the read: boots braced, no bob, tilt
+    // toward kickTo until the body is set down.
+    ok(/const carried = c\.kickT > 0/.test(loop) && /ctx\.rotate\(Math\.sign\(c\.kickTo - c\.x\) \* 0\.18\)/.test(loop),
+        'the carried body leans into its slide (#12901 — the stagger reads as a carry, not a run)')
     ok(/hoisting/.test(loop) && /rising/.test(loop) && /flailing/.test(loop), 'hoist, tuck and flail poses exist — climb, jump and fall all animate')
 }
 
@@ -1299,7 +1476,7 @@ if (MUT) {
             'ctx.fillRect(-2 + (Math.floor(gs.tick / 4) % 2 ? 3 : -3), -26, 4, 5)',
             'ctx.fillRect(-2 + (Math.random() > 0.5 ? 3 : -3), -26, 4, 5)'],
         ['the stride pose is dead (walk looks like stand)', jsxPath, jsxOrig,
-            'const striding = c.grounded && lp != null', 'const striding = false && c.grounded && lp != null'],
+            'const striding = !carried && c.grounded && lp != null', 'const striding = false && !carried && c.grounded && lp != null'],
     ]
     for (const [name, path, orig, from, to] of motionMutants) {
         if (!orig.includes(from)) { ok(false, `motion mutant anchor: ${name}`); continue }

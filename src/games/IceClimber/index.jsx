@@ -268,6 +268,11 @@ const IceGame = () => {
                 // feet — the stagger itself is the read; the revive toast owns
                 // the moment, so the kick speaks in motion and sound only.
                 else if (e.type === 'kick') { audioController.playNoise(0.05, 0.05); audioController.playTone(180, 0.07, 'triangle', 0.05); burst((e.x + 0.5) * CELL, (e.y + 0.8) * CELL, 4, '#cfeaff') }
+                // #12901 the bear's shove answers with a low thud and a burst of
+                // snow at the carried body — the lean IS the read, so the shove
+                // speaks in sound and motion only. No toast: the toasts belong
+                // to deaths and prizes, and a shove is neither.
+                else if (e.type === 'shove') { audioController.playNoise(0.07, 0.08); audioController.playTone(120, 0.12, 'triangle', 0.07); burst((e.x + 0.5) * CELL, (e.y + 0.8) * CELL, 6, '#cfeaff'); shake = 3 }
                 else if (e.type === 'respawn') { audioController.playSweep(300, 640, 0.3, 'triangle', 0.06); say('BACK ON THE FLOOR!') }
                 else if (e.type === 'carrot') {
                     audioController.playSweep(620, 1560, 0.45, 'square', 0.09)
@@ -1124,7 +1129,14 @@ const IceGame = () => {
                     continue
                 }
                 const lp = lastX[c.id]
-                const striding = c.grounded && lp != null && Math.abs(c.x - lp.x) > 0.0005
+                // #12901 the carry lean: a body whose feet the mountain owns —
+                // the bear's shove, or the get-up kick's mercy — leans into its
+                // slide, boots braced flat, no stride bob, until it is set
+                // down. The lean IS the read: this body is not running, it is
+                // being carried. Draw-only: the sim's stagger law is untouched.
+                const carried = c.kickT > 0
+                if (carried) ctx.rotate(Math.sign(c.kickTo - c.x) * 0.18)
+                const striding = !carried && c.grounded && lp != null && Math.abs(c.x - lp.x) > 0.0005
                 const hoisting = c.climbing
                 const rising = !c.grounded && !hoisting && c.vy < -0.02
                 const flailing = !c.grounded && !hoisting && c.vy >= 0.02
