@@ -24,6 +24,13 @@
 //              lateral band [x0, x1] on its street. No trigger, no commit —
 //              the machine mows whether or not the boy is there, ping-ponging
 //              across the band at mowerSpd. Pure timeline.
+//   cars:      {s, x} — #12827 family five: an oncoming CAR, the fastest thing
+//              on the roster. The s-trigger commits the drive autoLead px
+//              BEFORE the anchor (the horn — first stage); it spawns autoAhead
+//              px past the anchor and comes back down the street at autoSpd
+//              (the second, louder horn is the close-range tell). Dodge-only:
+//              the car never turns toward the kerb, and the kerb is the one
+//              place a car can't be.
 //   crossings: {s, P, ph, from} — a cart enters the road every P ticks (phase
 //              ph, measured in ticks; at mid pedal that is a house length)
 //              from side ±1, sweeping across.
@@ -61,6 +68,13 @@ export const STAGES = [
         // houses 3660/3860, crates 3500/4400, dogs 2950, crossings 3200/4800,
         // bundles 3360/4360, the rider at 2540.
         mowers: [{ s: 3790, x0: -50, x1: 14 }],
+        // #12827 family five: MAPLE's car comes down the RIGHT lane — the
+        // mower owns the left two-thirds, so the two hazards never share a
+        // lane. Anchor clears houses 4460/4660, crate 4400, crossing 4800
+        // (the car's world run 4430..4880 never overlaps the cart's active
+        // window — the meet happens ~4590, long past), mower 3790, rider
+        // 2540, dog 2950, bundle 4360.
+        cars: [{ s: 4550, x: 20 }],
         crossings: [
             { s: 1600, P: 150, ph: 100, from: -1 },
             { s: 3200, P: 135, ph: 75, from: 1 },
@@ -92,6 +106,12 @@ export const STAGES = [
         // 700/1800, crossings 1200/2100, bundles 1050/2310, the rider at
         // 3220.
         mowers: [{ s: 1400, x0: 14, x1: 56 }],
+        // #12827 family five: RADISH's car comes down the LEFT lane — the
+        // mower owns the right half, the centre line stays with it. Anchor
+        // clears houses 4200, crate 5150, dog 4450, crossing 4800 (the car's
+        // world run 4880..5330 starts past the cart's active window),
+        // bundle 4650, rider 3220, mower 1400.
+        cars: [{ s: 5000, x: -20 }],
         crossings: [
             { s: 1200, P: 140, ph: 84, from: -1 },
             { s: 2100, P: 130, ph: 65, from: 1 },
@@ -131,6 +151,12 @@ export const STAGES = [
         // houses 1970/2160, crates 1800/2500, dogs 1900/3050, the rider at
         // 2800, crossings 1400/2600, bundle 2255, the tire at 4500.
         mowers: [{ s: 2090, x0: -50, x1: 10 }],
+        // #12827 family five: IRON HILL's car comes down the RIGHT lane —
+        // the mower owns the left-centre, the tire the left lane. Anchor
+        // clears houses 4440, crate 5300 (the car's world run 5430..5880
+        // starts past it), dog 4950, crossing 5000, bundle 5105, tire 4500,
+        // rider 2800, mower 2090. Night asphalt: the headlights are the read.
+        cars: [{ s: 5550, x: 18 }],
         crossings: [
             { s: 1400, P: 135, ph: 95, from: -1 },
             { s: 2600, P: 125, ph: 60, from: 1 },

@@ -82,6 +82,21 @@ export const CFG = {
     tireS: 8,                              // |tireS - s| hit window along the street
     tireHit: 10,                           // |tireX - x| hitbox across the street
     tireTail: 120,                         // gone once it rolls this far past the anchor
+    // #12827 hazard roster family five — the oncoming CAR: the fastest thing
+    // on the roster, coming straight at the boy down his own lane. Same
+    // s-anchor law as the tire (levels.js `cars`): the horn commits the drive
+    // autoLead px BEFORE the anchor, the car spawns autoAhead px past it and
+    // drives back down the street at autoSpd. autoS/autoHit are the hit
+    // window along/across the street, autoTail how far past the anchor it is
+    // gone. The horn is TWO-STAGE — the close-range horn fires once the car
+    // is within 90px. The keys are `auto*` because carSpd/carAhead already
+    // belong to the cart family — never reuse those.
+    autoLead: 150,                         // the horn commits this far before the anchor
+    autoAhead: 330,                        // the car enters the world this far past the anchor
+    autoSpd: 3.4,                          // px/tick down the street (s decreases)
+    autoS: 9,                              // |car s - boy s| hit window along the street
+    autoHit: 12,                           // |car x - boy x| hitbox across the street
+    autoTail: 120,                         // gone once it drives this far past the anchor
     // #12827 hazard roster family four — the LAWN MOWER: the machine that mows
     // whether or not the boy is there. One per street, anchoring a lateral band
     // [x0, x1] (levels.js `mowers`): the machine ping-pongs across the band at
@@ -119,6 +134,7 @@ export const CFG = {
     riderRoll: true,                       // skateboarders actually roll off the kerb (#12827 gap 1)
     tireRoll: true,                        // tires actually roll down the street (#12827)
     mowerMow: true,                        // mowers actually patrol their band (#12827 family four)
+    autoDrive: true,                       // cars actually drive down the street (#12827 family five)
     carSweep: true,                        // the road behind a cart's front is closed
     crashReset: true,                      // a crash resets the streak
     subEcon: true,                        // want-houses convert to subscribers and throw money
@@ -176,6 +192,9 @@ export function stateHash(g) {
     // the tire's s MOVES (it rolls toward the boy), so it is hashed with the
     // same toFixed(2) discipline as the flights and bills
     for (const t of g.tires) s += `|T${t.s0},${t.x},${t.tC ?? -1},${t.s.toFixed(2)},${t.gone ? 1 : 0}`
+    // the car's s MOVES (it drives toward the boy), so it is hashed with the
+    // same toFixed(2) discipline as the tire's
+    for (const c of g.cars) s += `|C${c.s0},${c.x},${c.tC ?? -1},${c.s.toFixed(2)},${c.gone ? 1 : 0}`
     // the mower's x MOVES on its own clock (it mows whether or not the boy is
     // there), so it is hashed with the same toFixed(2) discipline — the band's
     // own endpoints ride along so the machine's identity is in the hash too
@@ -205,6 +224,9 @@ function loadStage(g, i) {
     // the tire wakes at its anchor-relative spawn (tireAhead past the anchor)
     // and only ROLLS once committed — dormant, it is not on the road at all
     g.tires = (st.tires ?? []).map((t) => ({ s0: t.s, x: t.x, s: t.s + CFG.tireAhead, tC: null, gone: false }))
+    // #12827 family five: the car spawns autoAhead past its anchor and only
+    // DRIVES once the horn commits — dormant, it is not on the road at all
+    g.cars = (st.cars ?? []).map((c) => ({ s0: c.s, x: c.x, s: c.s + CFG.autoAhead, tC: null, horned: false, gone: false }))
     // #12827 family four: the mowers patrol from tick 0 — no spawn, no
     // trigger, the machine is mid-band wherever the week's clock has it
     g.mowers = (st.mowers ?? []).map((m) => ({ ...m }))
@@ -230,7 +252,7 @@ export function makeGame(stageIdx = 0, mult = 1, day = stageIdx) {
         stun: 0, inv: 0,
         type: 'route', y: 0, vy: 0, timeLeft: 0,
         end: null, win: false,
-        houses: [], crates: [], dogs: [], riders: [], tires: [], mowers: [], crossings: [], flights: [], bills: [],
+        houses: [], crates: [], dogs: [], riders: [], tires: [], mowers: [], cars: [], crossings: [], flights: [], bills: [],
         bundles: [],
         targets: [], ramps: [], barriers: [],
         cmds: [], events: [],
@@ -375,6 +397,31 @@ export function step(g, inp = {}) {
         } else {
             t.s -= CFG.tireSpd
             if (t.s < t.s0 - CFG.tireTail) t.gone = true
+        }
+    }
+
+    // #12827 family five — the oncoming car: the fastest hazard on the roster.
+    // Same s-trigger law as the tire: the commit horn fires autoLead before the
+    // anchor, the car enters the world autoAhead px past it and drives back
+    // down the street at autoSpd. The horn is TWO-STAGE — the commit horn
+    // (soft) at the trigger, the close-range horn (loud and lower) once the
+    // car is within 90px, latched by `horned`. With autoDrive off it never
+    // enters the world at all: inert scenery, nothing to render, nothing to
+    // hit (the collision guards on tC).
+    for (const c of g.cars) {
+        if (c.gone) continue
+        if (c.tC === null) {
+            if (CFG.autoDrive && g.s >= c.s0 - CFG.autoLead && g.s < c.s0 + 30) {
+                c.tC = g.tick
+                push(g, { type: 'carhorn', s: c.s0, x: c.x, close: false })
+            }
+        } else {
+            c.s -= CFG.autoSpd
+            if (!c.horned && c.s - g.s < 90) {
+                c.horned = true
+                push(g, { type: 'carhorn', s: c.s0, x: c.x, close: true })
+            }
+            if (c.s < c.s0 - CFG.autoTail) c.gone = true
         }
     }
 
@@ -595,6 +642,12 @@ export function step(g, inp = {}) {
         if (t.gone || t.tC === null) continue
         if (Math.abs(t.s - g.s) < CFG.tireS && Math.abs(t.x - g.x) < CFG.tireHit) { crash(g, 'tire'); break }
     }
+    // the oncoming car (#12827 family five) — only a COMMITTED car is on the
+    // road; a dormant one (autoDrive off, or not yet triggered) is not in the world
+    for (const c of g.cars) {
+        if (c.gone || c.tC === null) continue
+        if (Math.abs(c.s - g.s) < CFG.autoS && Math.abs(c.x - g.x) < CFG.autoHit) { crash(g, 'car'); break }
+    }
     // the lawn mowers (#12827 family four) — pure timeline: the machine is
     // where mowerX says it is, in its band, whether or not the boy is near.
     // The hit window is the anchor's s ± mowerS and the machine's mowerHit.
@@ -661,7 +714,7 @@ export function makeCourse(mult = 1) {
         stun: 0, inv: 0,
         y: 0, vy: 0, timeLeft: COURSE.time,
         end: null, win: false,
-        houses: [], crates: [], dogs: [], riders: [], tires: [], mowers: [], crossings: [], flights: [], bills: [],
+        houses: [], crates: [], dogs: [], riders: [], tires: [], mowers: [], cars: [], crossings: [], flights: [], bills: [],
         bundles: [],
         targets: COURSE.targets.map((t) => ({ ...t, hit: false })),
         ramps: COURSE.ramps.map((r) => ({ ...r, used: false })),
