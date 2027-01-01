@@ -1779,6 +1779,7 @@ bridge gives the stage its last piece of theatre:
   fires section by section behind the runner, who crosses dry — zero page
   errors. The baseline is untouched: seed 1's autopilot stream (falls at
   1058) is byte-identical before and after the bridge.
+
 ## #12996 The hangar bay — the place behind the door
 
 #2917 gave the gate its air layer: the hangar grinds open, a hull drops out,
