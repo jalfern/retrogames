@@ -432,14 +432,20 @@ Five player-visible gaps; three were built the same session.
   overflow is never silent. zeldacheck §24 pins the cap value, both
   overflow orders, the per-tick invariant across the full gift route, and
   the thinner slack gift.
-- **The floating stick draws nothing at rest on the dark board.** The phone
+- ~~**The floating stick draws nothing at rest on the dark board.** The phone
   pad band is pure black under the canvas and the stick zone paints no ring
   or floor until a thumb lands (#11129/#11301 family; Frogger #12436 floored
   its night board with `stickWell`). On Zelda the "PAD · STICK" pill names
   the mode but the zone itself is invisible — a new phone player has no
-  affordance that dragging the left half walks. Parked: the well floor is a
-  look change on this game's own canvas-bottom band (#4250 art pass), and it
-  wants its own visual pass, not a scout bullet's drive-by.
+  affordance that dragging the left half walks.~~ — **CLOSED (#13132):** the
+  well floors the stick zone at the thumb's rest anchor in the BOARD's own
+  greens — a dark-grass well (the family's dark-well law, so the white ring
+  and knob stay findable on any palette) with a hard 2px `GRASS` ring and NES
+  hard edges, no arcade cyan and no soft glow. `VirtualControls` gained an
+  optional `stickWellStyle` floor override (default = the family cyan,
+  byte-identical for every other game); Zelda passes its own look. The drag
+  law is unchanged: zeldacheck 296/296, and the probe reads the well at rest
+  at (34,577) 128x128 on a 390x844 phone leg.
 
 Ruled out by play, not filed: the shop's refused trade (the cool beat and
 the closed counter), the recorder's warpfail and its warp, the push-block

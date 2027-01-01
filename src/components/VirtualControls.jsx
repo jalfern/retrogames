@@ -54,6 +54,16 @@ const AGlyph = ({ verb, s }) => {
 // direction. Below this a touch is a tap (tap-to-start keeps its own meaning).
 const SWIPE_MIN = 24
 
+// #13132: the family well floor's colors, in one place. The law (#11129/#11301,
+// refined by #7444): the well is DARK so the white ring and knob stay findable
+// on any palette. A game may answer with its OWN look for the floor via
+// `stickWellStyle` (Zelda's board-green well, #13132) — the geometry and the
+// dark-well law stay; the skin is the game's. Default null = the family cyan,
+// byte-identical for every other game on the shelf.
+const WELL_BG = 'radial-gradient(circle, rgba(8,20,38,0.72) 0%, rgba(8,20,38,0.35) 70%, transparent 100%)'
+const WELL_BORDER = '1px solid rgba(103,232,249,0.35)'
+const WELL_SHADOW = 'inset 0 0 18px rgba(103,232,249,0.12), 0 4px 14px rgba(0,0,0,0.5)'
+
 // #10101: hideActions — the game's own pad can carry the action verbs itself.
 // The stick arm's law (#8803): the game-side pad replaces the VC bar, and its
 // chips ride the SAME codes the actzone would emit (#3108 code identity), so
@@ -61,7 +71,7 @@ const SWIPE_MIN = 24
 // swallows its taps (SSX #10021 moved the chip row into the actzone's lane and
 // buried GRAB/FLIP/INV under it). A game whose pad owns the verbs passes
 // hideActions; every other game keeps the actzone exactly as before.
-const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, sixthAction = null, hideActions = false, visible = true, diag = false, skin = null, latchedHeld = null, stickWell = false, chipTop = false, idleGhost = false, tone = 'arcade' }) => {
+const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, sixthAction = null, hideActions = false, visible = true, diag = false, skin = null, latchedHeld = null, stickWell = false, stickWellStyle = null, chipTop = false, idleGhost = false, tone = 'arcade' }) => {
     const [held, setHeld] = useState(() => new Set())
     const [diagKeysState, setDiagKeysState] = useState(() => new Set())
 
@@ -1429,9 +1439,10 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             data-stick-well="1"
             className="absolute inset-0 rounded-full pointer-events-none"
             style={{
-                background: 'radial-gradient(circle, rgba(8,20,38,0.72) 0%, rgba(8,20,38,0.35) 70%, transparent 100%)',
-                border: '1px solid rgba(103,232,249,0.35)',
-                boxShadow: 'inset 0 0 18px rgba(103,232,249,0.12), 0 4px 14px rgba(0,0,0,0.5)',
+                background: WELL_BG,
+                border: WELL_BORDER,
+                boxShadow: WELL_SHADOW,
+                ...(stickWellStyle || {}),
             }}
         />
     ) : null
@@ -1576,9 +1587,10 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     style={{
                         left: '50%', top: '76%', transform: 'translate(-50%, -50%)',
                         width: 128, height: 128,
-                        background: 'radial-gradient(circle, rgba(8,20,38,0.72) 0%, rgba(8,20,38,0.35) 70%, transparent 100%)',
-                        border: '1px solid rgba(103,232,249,0.35)',
-                        boxShadow: 'inset 0 0 18px rgba(103,232,249,0.12), 0 4px 14px rgba(0,0,0,0.5)',
+                        background: WELL_BG,
+                        border: WELL_BORDER,
+                        boxShadow: WELL_SHADOW,
+                        ...(stickWellStyle || {}),
                     }}
                 />
             ) : null}

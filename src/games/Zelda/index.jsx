@@ -1243,7 +1243,13 @@ export default function Zelda() {
                     <AttractWatchButton />
                 </div>
             )}
-            <VirtualControls visible={screen === 'play' && !paused} secondAction={{ label: 'BOMB', code: 'KeyB' }} thirdAction={{ label: 'ARROW', code: 'KeyC' }} fourthAction={{ label: 'CANDLE', code: 'KeyV' }} fifthAction={{ label: 'REC', code: 'KeyR' }} sixthAction={{ label: 'BOOM', code: 'KeyG' }} /> {/* #11245: the bow's face button — C fires an arrow (rupee per shot); #11245: the candle — V throws the one flame per screen; #11245: the recorder — R plays the whirlwind song (face UP to warp) */}
+            {/* #13132: the stick zone was invisible at rest on the black band —
+                the well floors the thumb's rest anchor in the BOARD's own
+                greens (GRASS #60b050 ring, dark-grass well so the white ring
+                and knob stay findable, the family's law) with NES hard edges,
+                no arcade cyan and no soft glow. Look only; the drag law is
+                unchanged. */}
+            <VirtualControls visible={screen === 'play' && !paused} stickWell stickWellStyle={{ background: 'radial-gradient(circle, rgba(14,36,14,0.92) 0%, rgba(24,56,24,0.55) 62%, rgba(24,56,24,0) 100%)', border: '2px solid rgba(96,176,80,0.45)', boxShadow: 'inset 0 0 0 2px rgba(0,0,0,0.5), 0 2px 0 rgba(0,0,0,0.45)' }} secondAction={{ label: 'BOMB', code: 'KeyB' }} thirdAction={{ label: 'ARROW', code: 'KeyC' }} fourthAction={{ label: 'CANDLE', code: 'KeyV' }} fifthAction={{ label: 'REC', code: 'KeyR' }} sixthAction={{ label: 'BOOM', code: 'KeyG' }} /> {/* #11245: the bow's face button — C fires an arrow (rupee per shot); #11245: the candle — V throws the one flame per screen; #11245: the recorder — R plays the whirlwind song (face UP to warp) */}
             {paused && <PauseOverlay game={GAMES.find((x) => x.label === 'ZELDA')} onResume={() => { pausedRef.current = false; setPaused(false) }} />}
         </div>
     )
