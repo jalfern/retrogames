@@ -3079,8 +3079,25 @@ const SSXGame = () => {
     // action at 844x390). Compact lifts the meter into the right column
     // under SPEED — the same stack language portrait (#7778) uses — and
     // leaves the portrait and desktop anchors untouched.
+    // #12969 scout r40: the portrait anchor's fixed 16rem sat IN the centre
+    // card band — the GO! banner (top 34%, ~96px tall) and the warmup
+    // instructor card (bandBottom+8, up to ~120px on the 11rem cap) both
+    // reached down into it, and the meter bar painted across their middle
+    // line on every phone run (measured: GO! X meter 173x38 at 390x844).
+    // The meter now takes the LATER of the two floors: the centre band's
+    // bottom edge + 4px (never paint a card) and the pad band's top + 4px
+    // (--vcpad-h, so every pad arm is honoured; the band's top margin is
+    // dead space, which is where the cluster lands on a tall phone). On a
+    // <=667px portrait the FULL pad band inverts the free window and the
+    // cluster can have neither cleanly — recorded as a residual in the
+    // game's README, not papered over here.
     const meterAnchor = TOUCH && tallPhone
-        ? { cls: 'left-1/2 -translate-x-1/2', style: { top: 'calc(16rem + var(--sat, 0px))' } }
+        ? {
+            cls: 'left-1/2 -translate-x-1/2',
+            style: {
+                top: 'max(calc(34% + 6rem + 0.25rem + var(--sat, 0px)), calc(100% - var(--vcpad-h, 15rem) + 0.25rem))',
+            },
+        }
         : compact
             ? { cls: '', style: { top: 'calc(7.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' } }
             // #9022: 2P pulls the meter into P1's half — the screen's center
