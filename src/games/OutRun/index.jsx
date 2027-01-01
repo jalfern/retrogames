@@ -19,6 +19,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { SEG_LEN, ROAD_W, CAM_H, CAM_DEPTH, DRAW, SCENES, asphaltGrain } from './road.js'
 import { makeGame, step, stateHash, KMH, HIGH_TOP, LOW_TOP, W, H } from './sim.js'
+import { engineVoice, ENGINE_MAX_GAIN } from './engineVoice.js'
 import { attractFrame, DIM } from './attract.js'
 import { plan, decideTick } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
@@ -65,6 +66,7 @@ const OutRunGame = () => {
     // used to eat the key and the run started unwatched, or not at all on touch.
     const watchPendingRef = useRef(false)
     const watchLaneRef = useRef(1) // the planner's committed-lane memory, live
+    const engOnRef = useRef(false) // #13222: is the sustained engine voice live?
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const hud = useRef({})
     const setHud = (k) => (el) => { hud.current[k] = el }
@@ -92,6 +94,7 @@ const OutRunGame = () => {
         const held = new Set()
         const evLog = []
         let gearEdge = false
+        let lastInp = { gas: 0, brake: 0 } // #13222: the last pedals, for the engine voice
 
         /* #13222: toasts QUEUE instead of overwrite. The checkpoint tick fires
            three say()s at once (stage name, CHECKPOINT +Ns, LEFT/RIGHT route
@@ -135,6 +138,7 @@ const OutRunGame = () => {
 
         const doSim = (inp) => {
             if (!inp.gear) inp.gear = gearRef.current
+            lastInp = inp // #13222: the engine voice reads the pedals off this
             step(gs, inp)
             handleEvents(gs.events.splice(0))
             if (gs.end) finish(gs.win)
@@ -543,9 +547,29 @@ const OutRunGame = () => {
         const frame = (now) => {
             raf = requestAnimationFrame(frame)
             const dt = Math.min(now - last, 250); last = now
-            if (pausedRef.current) return
+            if (pausedRef.current) {
+                // #13222: a pause is an engine that idles down to nothing — the
+                // sustained voice stops with the world (the early return skips the
+                // drive below, so the stop has to happen here).
+                if (engOnRef.current) { audioController.stopLoopEngine(); engOnRef.current = false }
+                return
+            }
             acc += dt
             while (acc >= SIM_MS) { doFrameSim(); acc -= SIM_MS }
+            // #13222: the sustained engine voice — the cabinet's revving howl that
+            // climbs with speed and drops on the overrun. It rides the rich loop
+            // engine (#3300, two detuned saws behind a load-opened lowpass); the
+            // numbers are pure in engineVoice.js so outruncheck pins the law
+            // without a browser. Attract / count / radio / over: the engine is off.
+            if (screenRef.current === 'play') {
+                const eng = engineVoice(gs.gear, gs.speed, lastInp.gas, lastInp.brake, gs.offroad, gs.tick / 60)
+                audioController.startLoopEngine(eng.freq, ENGINE_MAX_GAIN)
+                audioController.setLoopEngine(eng.freq, eng.gain, eng.cut, eng.cents)
+                engOnRef.current = true
+            } else if (engOnRef.current) {
+                audioController.stopLoopEngine()
+                engOnRef.current = false
+            }
             // smooth the visual lean toward the current steer/curve
             const steerVis = (held.has('ArrowRight') ? 1 : 0) - (held.has('ArrowLeft') ? 1 : 0)
             lean += ((steerVis + gs.stage.segs[Math.min(gs.stage.segCount - 1, Math.floor(gs.position / SEG_LEN))].curve * 0.12) - lean) * 0.15
@@ -617,6 +641,7 @@ const OutRunGame = () => {
                 release: (codes) => { for (const c of codes) held.delete(c) },
                 gear: () => { gearRef.current = gearRef.current ? 0 : 1 },
                 watching: () => watchingRef.current, // #1637 watchcheck: is the autopilot driving?
+                engineLive: () => !!audioController._engine, // #13222: is the sustained engine voice up?
                 setGear: (g) => { gearRef.current = g ? 1 : 0 },
                 start: () => goPlay(),
                 radio: (i) => { radioRef.current = i ? Math.min(2, Math.max(0, i)) : 0 },
@@ -663,6 +688,7 @@ const OutRunGame = () => {
             window.removeEventListener('keydown', onKeyDown)
             window.removeEventListener('keyup', onKeyUp)
             audioController.stopMusic()
+            audioController.stopLoopEngine() // #13222: leave no engine idling behind
             if (import.meta.env.DEV) { unmountDbg(); delete window.__outrunTest }
         }
     }, [setMode])

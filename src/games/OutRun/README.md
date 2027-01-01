@@ -63,14 +63,21 @@ roadside object that flips the car; the fork at the end of every stage over a
 
 ## Honest gaps (scout round 2 — #13222, 2027-01-01)
 
-- **No engine sound at all.** The 1986 cabinet's signature is the revving
-  engine — a sustained howl that climbs with speed and drops on the overrun.
-  This build is silent at 300 km/h: radio music and one-shot SFX only. The
-  top gap for the next round — it needs a sustained voice in AudioController
-  (today: one-shot playTone/playSweep/playNoise) driven by speed and gear.
+- **CLOSED (#13222, this branch): the engine voice.** The 1986 cabinet's
+  signature — a sustained revving howl that climbs with speed and drops on the
+  overrun — now rides AudioController's rich loop engine (#3300: two detuned
+  saws behind a load-opened lowpass, the bed Skyward and EraHop use). The law
+  is pure in `engineVoice.js` (one band per gear: LOW a tight high-revving
+  howl, HIGH a deep long-legged pull; the in-gear speed ratio is the one axis;
+  coast ≈ 0.62 / brake ≈ 0.42 drop the note; offroad bogs it; a combustion
+  churn wobble keeps it off a pure tone) so `outruncheck` pins the whole
+  contract in Node — no browser, and no non-finite value can reach an
+  AudioParam. The voice is play-only and dies on pause, on the over, and on
+  unmount.
 - Traffic is a fixed pace per stage, not drafting or rubber-banding.
-- No rev-limiter / engine-brake feel beyond the two gears; no tyre-squeal or
-  crash SFX variety (one flip + one bog sound).
+- Engine-brake / overrun feel now exists (the note drops on lift-off and on
+  the brake); still no rev-limiter cut past the two gears, and no tyre-squeal
+  or crash SFX variety (one flip + one bog sound).
 - The fork is a wide median, not the cabinet's literal signpost gantry.
 - No bonus-time-per-rev; the arcade pays a bit more nuance to the score.
 - **CLOSED (#5968): "no hair-flap frames" was stale.** art.js ships the
