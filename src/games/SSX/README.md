@@ -869,7 +869,27 @@ both spines are mountains by every rule the audit imposes.
   Both live as filed bug notes and in the scout-log note.~~
   #12969: BUILT this session. #12989 residual 1: BUILT by QA gpu3090
   (2026-12-31, the entry above) — bar-only readout below 700 px portrait;
-  residual 2 (landscape WATCH) still rides.
+  residual 2 (landscape WATCH): BUILT by QA studio (2027-01-01, entry below).
+
+### QA studio (#12989 residual 2, 2027-01-01) — BUILT: landscape WATCH moves
+### the meter cluster to the left column, bar-only. The measured collision:
+### while the prover rides the HEAT band yields under the WATCHING badge, and
+### that yielded row (score · mode · rank/clock) lands on the right column's
+### cluster slot — rect probe at 844×390 in real watch play: meter
+### [576,124 256×69] × rank/clock [573,127 60×21], 57×21 px of overlap;
+### normal landscape, 390×844 and 1280×720 all measure 0 overlaps, so the
+### law is watch-mode-only. In watch at compact height the cluster now takes
+### the left strip under the badge (top 7.25rem + --sat, left 0.75rem + --sal)
+### in residual 1's bar-only readout — caption + OVER!! retire, the bar and
+### its full-meter blink stay — narrowed to w-40 (x12–172) so the yielded
+### band row's SCORE chip (measured left edge x211) clears it by 39 px. Two
+### players keep the right column: the split-line anchor owns watch there.
+### Proof: rect probe 844×390 watch ×2 runs, 0 overlaps in all five
+### geometries (watch, normal, portrait, desktop, watch repeat); ssxcheck
+### 692/692 (three new pins + the residual-1 conditional pin re-homed to
+### `barOnly`), eslint 0 errors, build green (DOM-only change — sim hash
+### untouched). Frame: watch ride at 844×390, left bar clear of the badge
+### and the yielded row.
 
 ### Scout round 40 parallel leg (forge slot e, 2027-01-01, never-dry kick —
 ### no issue filed) — played as a player alongside the #12969 leg above: a

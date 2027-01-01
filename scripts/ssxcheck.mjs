@@ -900,6 +900,29 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         /now - mt\.fadeAt > 800/.test(jsx) &&
         /h\.meterTeach\.style\.display = 'none'/.test(jsx))
 }
+{ // #12989 residual 2 unit: landscape WATCH must not stack the meter cluster
+  // on the yielded HEAT band. While the prover rides at compact height the
+  // band yields under the WATCHING badge, and that yielded row (score · mode
+  // · rank/clock) landed exactly on the right column's cluster slot —
+  // measured 844x390: meter [576,124 256x69] X rank/clock [573,127 60x21].
+  // Normal landscape, portrait and desktop measure clean, so the collision is
+  // watch-mode-only: in watch at compact height the cluster now takes the
+  // left column as a bar-only readout (caption + OVER!! retire, the blink
+  // stays on the bar's flash layer — residual 1's language), narrowed to
+  // w-40 so the yielded band row's SCORE chip (measured left edge x211)
+  // clears it. Chrome-only: the sim never sees it.
+    const jsx = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#12989 residual 2: watch at compact height takes the left column, bar-only',
+        jsx.includes('const barOnly = tinyPortrait || (compact && watching && !twoP)') &&
+        jsx.includes(': compact && watching && !twoP') &&
+        jsx.includes("top: 'calc(7.25rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))'") &&
+        jsx.includes('{barOnly ? ('))
+    ok('#12989 residual 2: the watch-left bar narrows to w-40 — the yielded band row measures x211',
+        jsx.includes("const meterW = compact && watching && !twoP ? 'w-40' : 'w-64'") &&
+        jsx.includes('className={`absolute ${meterW} ${meterAnchor.cls}`}'))
+    ok('#12989 residual 2: the right-column compact anchor is untouched outside watch',
+        jsx.includes("top: 'calc(7.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))'"))
+}
 { // #10430 unit: couch 2P gives seat 2 its own trick-meter plate — the right
   // half's strip already mirrored score/rank/speed from rider 1's book, but
   // the meter, the readout the whole OVER economy lives on, had no seat-2
@@ -933,8 +956,8 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         (jsx.match(/\(orientation: portrait\) and \(max-height: 700px\)/g) || []).length === 2 &&
         /const \[tinyPortrait, setTinyPortrait\] = useState/.test(jsx) &&
         /const on = \(e\) => setTinyPortrait\(e\.matches\)/.test(jsx))
-    ok('#12989 the cluster is conditional — tinyPortrait swaps in the bar-only readout, full plate stays in the else',
-        /tinyPortrait \? \([\s\S]*?setHud\('meterBar'\)/.test(jsx) &&
+    ok('#12989 the cluster is conditional — barOnly swaps in the bar-only readout, full plate stays in the else',
+        /barOnly \? \([\s\S]*?setHud\('meterBar'\)/.test(jsx) &&
         jsx.includes("setHud('meterTeach')") &&
         jsx.includes("setHud('meterFull')") &&
         (jsx.match(/setHud\('meterBar'\)/g) || []).length === 1)

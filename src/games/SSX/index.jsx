@@ -3112,6 +3112,24 @@ const SSXGame = () => {
     // <=667px portrait the FULL pad band inverts the free window and the
     // cluster can have neither cleanly — recorded as a residual in the
     // game's README, not papered over here.
+    // #12989 residual 2 — landscape WATCH: while the prover rides, the HEAT
+    // band yields under the WATCHING badge, and that yielded row (score ·
+    // mode · rank/clock) drops into the right column's meter slot — the
+    // cluster plate measured painting over the rank/clock chip at 844x390
+    // (meter [576,124 256x69] X rank [573,127 60x21], lane scratch
+    // /tmp/forge/scratch/studio/20261231-220046/watchrects.mjs). Normal
+    // landscape measures clean — the right column holds SPEED above the
+    // cluster — so the collision is watch-mode-only. In watch at compact
+    // height the cluster takes the left column, in the same bar-only
+    // readout residual 1 shipped: caption + OVER!! rows retire, the bar and
+    // its blink stay. The left strip under the badge is the one window where
+    // nothing yields, no card rides down and no pad reaches (measured: badge
+    // bottom 108, heat chip left edge 299, PUNCH row top 205).
+    const barOnly = tinyPortrait || (compact && watching && !twoP)
+    // w-40 for the watch-left bar: the yielded band row's left edge measures
+    // x211 at 844x390 (SCORE chip), so a w-64 bar (x12-268) clipped it by
+    // 57px; x12-172 clears it by 39px. Residual 1's portrait bar keeps w-64.
+    const meterW = compact && watching && !twoP ? 'w-40' : 'w-64'
     const meterAnchor = TOUCH && tallPhone
         ? {
             cls: 'left-1/2 -translate-x-1/2',
@@ -3119,7 +3137,9 @@ const SSXGame = () => {
                 top: 'max(calc(34% + 6rem + 0.25rem + var(--sat, 0px)), calc(100% - var(--vcpad-h, 15rem) + 0.25rem))',
             },
         }
-        : compact
+        : compact && watching && !twoP
+            ? { cls: '', style: { top: 'calc(7.25rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' } }
+            : compact
             ? { cls: '', style: { top: 'calc(7.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' } }
             // #9022: 2P pulls the meter into P1's half — the screen's center
             // is the split line, where a centered bar is half-read by each.
@@ -3286,13 +3306,16 @@ const SSXGame = () => {
                     there, so the meter rides below the WATCH pill instead.
                     #8002 item 3: compact landscape lifts it into the right
                     column under SPEED — the bottom band is pad + rider there. */}
-                <div data-hud="meter" className={`absolute w-64 ${meterAnchor.cls}`} style={meterAnchor.style}>
-                    {tinyPortrait ? (
+                <div data-hud="meter" className={`absolute ${meterW} ${meterAnchor.cls}`} style={meterAnchor.style}>
+                    {barOnly ? (
                         /* #12989 residual 1: ≤700px portrait — the FULL pad arm's
                             band starts at 283px on a 667px-tall viewport and the
                             caption + OVER!! rows sank the bar onto the pad chip
                             row. Those rows retire; the bar alone reads the meter,
-                            with its full-meter blink on its own flash layer. */
+                            with its full-meter blink on its own flash layer.
+                            #12989 residual 2: landscape WATCH rides the same
+                            readout in the left column — the yielded band row owns
+                            the right column there while the prover rides. */
                         <div className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden relative">
                             <div ref={setHud('meterFill')} className="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: '0%' }} />
                             <div ref={setHud('meterBar')} className="absolute inset-0 bg-yellow-300/70" style={{ opacity: 0 }} />
