@@ -63,7 +63,7 @@ const ok = (cond, name, detail = '') => {
     else { fails++; console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`) }
 }
 
-const { GW, GW_BIG, BIG_ROOMS, GH, CW, CELL, HUD_H, CH, EXITS, exitsOf, TOTAL_ROOMS, genRoom, START, startColOf, roomGw, isBonus, ENEMIES, WEAPONS, PRIZE_PTS, PRIZE_MIX, POWER_PTS, POWER_MIX, FAST_FEET_TICKS, SHIELD_TICKS } = await import('../src/games/SmashTV/levels.js')
+const { GW, GW_BIG, BIG_ROOMS, GH, CW, CELL, HUD_H, CH, EXITS, exitsOf, TOTAL_ROOMS, genRoom, START, startColOf, roomGw, isBonus, ENEMIES, WEAPONS, PRIZE_PTS, PRIZE_MIX, POWER_PTS, POWER_MIX, FAST_FEET_TICKS, SHIELD_TICKS, BLADE_N, BLADE_HITS, BLADE_R, BLADE_CUT_R, BLADE_SPIN } = await import('../src/games/SmashTV/levels.js')
 const { wallCell, NEON_TOP, CHROME, borderRivet } = await import('../src/games/SmashTV/walls.js')
 const { playerFrame, GUN, LAYERS, PLAYER_FRAMES, CARRIAGE, POSE, STOCK, SPREAD_FLOOR, gunPose } = await import('../src/games/SmashTV/sprite.js')
 const { ENEMY_FRAMES, TELEGRAPH, CHARGERS, CHARGE, OUTLINE, enemyFrame, bossMouth, BOSS_MOUTH_FLAP, ADD_TELEGRAPH, BOSS_DEATH_T } = await import('../src/games/SmashTV/enemies.js')
@@ -1300,10 +1300,16 @@ console.log('pilot')
     // ids moved again with the rooms entered — seed 1 in room 7: +8, seed 2 in
     // room 5: +6 (re-measured 2026-12-27: seed 1 heavy#889, seed 2 heavy#331;
     // ticks and answers unchanged — the route is byte-identical, seed 2's line
-    // still pays exactly 62970).
+    // still pays exactly 62970). The blades crate (#13238 scout r2) adds one
+    // crate to each bonus board: seed 2's line only shifts ids again (+1:
+    // heavy#332, tick 1775 still inside its window), but seed 1's approach
+    // re-laid — the duel now drives ~3445-3460 and the window is short, so the
+    // pin sits mid-verified-run at 3450 on heavy#892 (re-measured through the
+    // gate's own path 2027-01-01, slot c scout r2: 3445/3450/3460 drive,
+    // 3370 and 3500 do not).
     {
         const { q8: q8d, los: losd } = await import('../src/games/SmashTV/sim.js')
-        for (const [seed, T, tid] of [[1, 3420, 889], [2, 1775, 331]]) {
+        for (const [seed, T, tid] of [[1, 3450, 892], [2, 1775, 332]]) {
             const gs = S.makeGame(seed)
             while (!gs.end && gs.tick < T) { S.step(gs, S.decide(gs)); gs.events.length = 0 }
             const p = gs.player
@@ -1859,6 +1865,76 @@ console.log('entry-zoom')
 }
 
 // ------------------------------------------------------------- mutants ----
+// ---- #13238 scout r2: the manual's NINJA BLADES ----------------------------
+// The manual's pick-up table carried an orbiting cutter ring and the port's
+// floor never modelled it. These gates pin the ring: where it lives, what it
+// pays, what it cuts, how it wears, and that death strips it with the rest.
+{
+    // 1. both bonus boards carry exactly one blades crate, deterministic per
+    //    seed — and combat boards never carry it (#2032's law: the specials
+    //    live on the loot floors, where a stray shot cannot equip a route)
+    let bad = 0, det = true, combatClean = true
+    for (const seed of [0, 1, 2, 3]) {
+        for (const idx of [3, 6]) {
+            const a = genRoom(seed, idx).crates.filter((c) => c.weapon === 'blades').length
+            const b = genRoom(seed, idx).crates.filter((c) => c.weapon === 'blades').length
+            if (a !== 1 || b !== 1) bad++
+            if (a !== b) det = false
+        }
+        for (const idx of [0, 1, 2, 4, 5, 7, 8]) {
+            if (genRoom(seed, idx).crates.some((c) => c.weapon === 'blades')) combatClean = false
+        }
+    }
+    ok(bad === 0 && det, 'the bonus boards carry the blades crate, once, deterministic', `bad=${bad} det=${det}`)
+    ok(combatClean, 'combat boards never carry the blades crate')
+
+    // 2. the grab: five cutters, the table's 5010, and the gun untouched
+    let sim = await fresh()
+    let gs = sim.makeGame(2)
+    const q = gs.players[0]
+    const w0 = q.weapon, s0 = gs.score
+    gs.items.push({ id: 9001, t: 'weapon', w: 'blades', x: q.x, y: q.y })
+    sim.step(gs, { mx: 0, my: 0, fire: false, bomb: false })
+    ok(!!q.blades && q.blades.n === BLADE_N && q.blades.hits.every((h) => h === BLADE_HITS),
+        'the grab rings five cutters', JSON.stringify(q.blades))
+    ok(q.weapon === w0 && gs.score === s0 + POWER_PTS, 'the ring rides on top of the gun and pays 5010', `weapon ${w0} score ${s0}->${gs.score}`)
+
+    // 3. the ring cuts: a droid parked on the orbit loses a hp to the blade
+    //    that reaches it, and that blade wears one cut per touch
+    sim = await fresh()
+    gs = sim.makeGame(2)
+    const q2 = gs.players[0]
+    q2.blades = { n: BLADE_N, hits: Array(BLADE_N).fill(BLADE_HITS), ang: 0 }
+    gs.enemies.length = 0
+    gs.roomData.spawns = []
+    const e0 = { id: 9002, kind: 'heavy', x: q2.x + BLADE_R, y: q2.y, hp: 5, chg: 0, dx: 0, dy: 0, cd: 1e9 }
+    gs.enemies.push(e0)
+    const hp0 = e0.hp
+    sim.step(gs, { mx: 0, my: 0, fire: false, bomb: false })
+    ok(e0.hp === hp0 - 1, 'a blade parked on the orbit cuts the droid', `hp ${hp0}->${e0.hp}`)
+    ok(q2.blades.hits.some((h) => h === BLADE_HITS - 1), 'the cutting blade wears one cut')
+    for (let i = 0; i < 4 && e0.hp > 0; i++) sim.step(gs, { mx: 0, my: 0, fire: false, bomb: false })
+    ok(q2.blades.hits.filter((h) => h > 0).length < BLADE_N, 'worn blades leave the ring', `live=${q2.blades.hits.filter((h) => h > 0).length}`)
+
+    // 4. death strips the ring (#11680's law rides along)
+    sim = await fresh()
+    gs = sim.makeGame(2)
+    const q3 = gs.players[0]
+    q3.blades = { n: BLADE_N, hits: Array(BLADE_N).fill(BLADE_HITS), ang: 0 }
+    q3.deadT = 1
+    sim.step(gs, { mx: 0, my: 0, fire: false, bomb: false })
+    ok(q3.blades === null, 'death strips the cutter ring')
+
+    // 5. the ring is pure sim: same seed twice, same digest
+    const runBlades = () => {
+        const g = sim.makeGame(5)
+        g.players[0].blades = { n: BLADE_N, hits: Array(BLADE_N).fill(BLADE_HITS), ang: 0 }
+        for (let i = 0; i < 60; i++) sim.step(g, { mx: 1, my: 0, fire: i % 12 === 0, bomb: false })
+        return sim.stateHash(g)
+    }
+    ok(runBlades() === runBlades(), 'the ring is deterministic — same seed, same digest')
+}
+
 if (process.argv.includes('--mutate')) {
     console.log('mutants (must die)')
     const SIM = 'src/games/SmashTV/sim.js'

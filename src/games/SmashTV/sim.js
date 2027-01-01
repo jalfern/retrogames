@@ -24,6 +24,7 @@ import {
     GW, GH, CELL, HUD_H, CW, CH, EXITS, exitsOf, ENEMIES, WEAPONS,
     TOTAL_ROOMS, genRoom, isBonus, isBoss, START, startColOf, roomGw, lcg, PRIZE_PTS,
     POWER_PTS, FAST_FEET_TICKS, FAST_FEET_MULT, SHIELD_TICKS,
+    BLADE_N, BLADE_HITS, BLADE_R, BLADE_CUT_R, BLADE_SPIN,
 } from './levels.js'
 import { TELEGRAPH, BOSS_DEATH_T } from './enemies.js'
 import { MURMUR_TICKS, ALERT_RADIUS, ALERT_CD } from './audio.js'
@@ -129,7 +130,7 @@ export { los }
 // byte-identical while both seats share one shape.
 function makeSeat(x, y, invuln, seed) {
     return {
-        x, y, aim: [0, -1], fireT: 0, deadT: 0, invuln, walk: 0, fastT: 0,
+        x, y, aim: [0, -1], fireT: 0, deadT: 0, invuln, walk: 0, fastT: 0, blades: null,
         score: 0, lives: CFG.lives, upTo: CFG.extraLife, weapon: 'twin', out: false, seed,
     }
 }
@@ -666,6 +667,32 @@ function shootCivilians(gs) {
 }
 
 // ---------------------------------------------------------------- items ----
+// #13238: the manual's ninja blades — a ring of cutters orbiting the seat.
+// Each live blade cuts the first enemy it touches this tick (one cut per blade
+// per tick) and flies off after BLADE_HITS cuts. The angle rides the tick, so
+// the ring is pure sim: same seed, same ring, byte-identical.
+function updateBlades(gs) {
+    for (let pi = 0; pi < gs.players.length; pi++) {
+        const q = gs.players[pi]
+        if (!q.blades || q.deadT > 0 || q.out) continue
+        q.blades.ang = (q.blades.ang + BLADE_SPIN) % (Math.PI * 2)
+        for (let i = 0; i < q.blades.n; i++) {
+            if (q.blades.hits[i] <= 0) continue
+            const a = q.blades.ang + (i * Math.PI * 2) / q.blades.n
+            const bx = q.x + Math.cos(a) * BLADE_R
+            const by = q.y + Math.sin(a) * BLADE_R
+            for (const e of gs.enemies.slice()) {
+                if (dist(bx, by, e.x, e.y) < BLADE_CUT_R) {
+                    damageEnemy(gs, e, 1, 'blades', pi)
+                    q.blades.hits[i] -= 1
+                    if (q.blades.hits[i] === 0) gs.events.push({ type: 'bladepop', x: bx, y: by })
+                    break
+                }
+            }
+        }
+    }
+}
+
 function updateItems(gs) {
     for (const it of gs.items) {
         if (it.taken) continue
@@ -673,7 +700,18 @@ function updateItems(gs) {
             const q = gs.players[i]
             if (q.deadT > 0 || q.out || dist(it.x, it.y, q.x, q.y) > 10) continue
             it.taken = true
-            if (it.t === 'weapon') { q.weapon = it.w; gs.events.push({ type: 'pickup', t: 'weapon', w: it.w, pi: i }) }
+            if (it.t === 'weapon') {
+                if (it.w === 'blades') {
+                    // #13238: the manual's ninja blades — an orbiting cutter ring
+                    // that rides on top of the gun and wears one blade per three
+                    // cuts. Re-grabbing refreshes the ring; it never eats the shot.
+                    q.blades = { n: BLADE_N, hits: Array(BLADE_N).fill(BLADE_HITS), ang: 0 }
+                    addScore(gs, POWER_PTS, { kind: 'power', v: 'blades' }, i)
+                    gs.events.push({ type: 'pickup', t: 'blades', x: it.x, y: it.y, pi: i })
+                } else {
+                    q.weapon = it.w; gs.events.push({ type: 'pickup', t: 'weapon', w: it.w, pi: i })
+                }
+            }
             else if (it.t === 'energy') { gs.energy = CFG.maxEnergy; gs.events.push({ type: 'pickup', t: 'energy', pi: i }) }
             else if (it.t === 'prize') { addScore(gs, PRIZE_PTS, { kind: 'prize', v: it.v }, i); gs.events.push({ type: 'pickup', t: 'prize', v: it.v, x: it.x, y: it.y, pi: i }) }
             else if (it.t === 'power') {
@@ -809,6 +847,7 @@ export function step(gs, inp = {}, inp2 = null) {
                 p.x = landX(gs, cy(START.r), p); p.y = cy(START.r)
                 p.invuln = 0 // #2491: respawn lands unshielded — the arcade gives none
                 p.fastT = 0 // #11680: death strips the quick-steps burst too
+                p.blades = null // #13238: the cutter ring dies with the seat
                 gs.energy = CFG.maxEnergy
                 gs.events.push({ type: 'respawn', ...respawnBeat(gs, p) }) // #2507 item 2: the beat rides the event
             }
@@ -829,6 +868,7 @@ export function step(gs, inp = {}, inp2 = null) {
                     q.x = landX(gs, cy(START.r), q); q.y = cy(START.r)
                     q.invuln = 0 // #2491: respawn lands unshielded — the arcade gives none
                     q.fastT = 0 // #11680: death strips the quick-steps burst too
+                    q.blades = null // #13238: the cutter ring dies with the seat
                     if (i === 0) gs.energy = CFG.maxEnergy
                     gs.events.push({ type: 'respawn', pi: i, ...respawnBeat(gs, q) }) // #2507 item 2: the beat rides the event
                 }
@@ -881,6 +921,7 @@ export function step(gs, inp = {}, inp2 = null) {
     if (gs.end) return gs
     if (!co && gs.players[0].deadT > 0) return gs
     updateBullets(gs)
+    updateBlades(gs)
     updateItems(gs)
     checkClear(gs)
     checkExit(gs)
@@ -921,6 +962,10 @@ export function stateHash(gs) {
         ...gs.civilians.map((v) => `${v.id}${v.x.toFixed(2)},${v.y.toFixed(2)}`),
         ...gs.grenades.map((g) => `${g.id}${g.t}`),
     ]
+    // #13238: the cutter ring enters the digest only while a seat wears it, so
+    // every pre-blades hash stays byte-identical.
+    if (gs.player.blades) parts.push('B1', gs.player.blades.hits.join(''), gs.player.blades.ang.toFixed(2))
+    if (gs.players[1] && gs.players[1].blades) parts.push('B2', gs.players[1].blades.hits.join(''), gs.players[1].blades.ang.toFixed(2))
     // co-op (#496): the partner's own bank and body enter the digest; a seat 2
     // that never exists adds nothing, so every single-player hash is untouched.
     if (gs.players.length > 1) {

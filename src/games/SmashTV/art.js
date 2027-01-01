@@ -240,7 +240,7 @@ function crate(weapon, f) {
     px(g, 2, 3, 12, 10, 'rgba(93,200,255,0.25)')
     px(g, 1, 13, 14, 1, '#2b5a7a')
     px(g, 1, 2, 1, 12, '#5dc8ff'); px(g, 14, 2, 1, 12, '#2b5a7a')
-    const cols = { spread: '#ffd23f', laser: '#ff4f4f', gun: '#8fff9f', homing: '#ffb04f', flame: '#ff8a3f' }
+    const cols = { spread: '#ffd23f', laser: '#ff4f4f', gun: '#8fff9f', homing: '#ffb04f', flame: '#ff8a3f', blades: '#c8d8e8' }
     px(g, 4, 7, 8, 2, cols[weapon] || '#8d99b5')
     px(g, 10, 5, 2, 2, cols[weapon] || '#8d99b5')
     if (weapon === 'homing') px(g, 3, 5, 2, 2, '#ffe9cf') // warhead tip in the glass
@@ -260,6 +260,11 @@ function icon(weapon) {
     if (weapon === 'gun') { px(g, 0, 5, 3, 3, '#4a5568') }
     if (weapon === 'homing') { px(g, 9, 2, 3, 4, '#4a5568'); px(g, 10, 3, 2, 2, '#ffe9cf') } // launch tube + warhead
     if (weapon === 'flame') { px(g, 9, 3, 1, 2, '#4a5568'); px(g, 10, 2, 2, 1, '#ffd23f'); px(g, 10, 5, 2, 1, '#ffd23f') } // nozzle + licks
+    if (weapon === 'blades') {
+        // the manual's icon: a triangle of three cutters
+        px(g, 5, 1, 2, 2, '#c8d8e8'); px(g, 2, 5, 2, 2, '#c8d8e8'); px(g, 8, 5, 2, 2, '#c8d8e8')
+        px(g, 5, 1, 2, 1, '#e8f7ff'); px(g, 2, 5, 2, 1, '#e8f7ff'); px(g, 8, 5, 2, 1, '#e8f7ff')
+    }
     return c
 }
 
@@ -287,7 +292,7 @@ export function buildSprites() {
         SP[`civ${i}0`] = civ(0, t)
         SP[`civ${i}1`] = civ(1, t)
     })
-    for (const w of ['twin', 'gun', 'spread', 'laser', 'homing', 'flame']) SP[`icon_${w}`] = icon(w)
+    for (const w of ['twin', 'gun', 'spread', 'laser', 'homing', 'flame', 'blades']) SP[`icon_${w}`] = icon(w)
     return SP
 }
 

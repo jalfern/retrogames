@@ -89,6 +89,16 @@ export const FAST_FEET_TICKS = 360 // six seconds of quick steps
 export const FAST_FEET_MULT = 1.5
 export const SHIELD_TICKS = 300 // five seconds of mercy the floor earned
 
+// #13238 scout r2 — the manual's NINJA BLADES: five cutters orbit the seat and
+// wipe out what they touch; each blade survives BLADE_HITS cuts and then flies
+// off. The ring rides ON TOP of the gun, the manual's own class for power-ups
+// ("can be used simultaneously with all weapons") — it never replaces the shot.
+export const BLADE_N = 5
+export const BLADE_HITS = 3
+export const BLADE_R = 13 // orbit radius, px
+export const BLADE_CUT_R = 9 // blade-to-enemy cut radius, px
+export const BLADE_SPIN = 0.11 // rad per tick
+
 const ROSTERS = [
     ['walkcam', 'walkcam', 'walkcam', 'walkcam', 'runner', 'runner'],
     ['walkcam', 'walkcam', 'runner', 'runner', 'runner', 'turret', 'turret'],
@@ -175,6 +185,10 @@ export function genRoom(seed, idx) {
         // you go and get, room-specific, deterministic pick on a free cell.
         const [bc, br] = pick()
         room.crates.push({ c: bc, r: br, weapon: idx === 3 ? 'homing' : 'flame' })
+        // #13238 scout r2: the manual's ninja blades share the bonus boards'
+        // honest home with the specials — loot you go and get (#2032's law).
+        const [xc, xr] = pick()
+        room.crates.push({ c: xc, r: xr, weapon: 'blades' })
         // the bonus boards are the show's loot floors: five prizes among the
         // civilians — the greed test under the clock.
         for (let s = 0; s < 5; s++) {
