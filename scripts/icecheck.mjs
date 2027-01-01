@@ -1000,6 +1000,205 @@ section('DETERMINISM (the attract demo IS a replay of this solve)')
     ok(w.end !== 'win', 'THE STACK was cleared with the carrot hop not taken — the stack was theatre')
 }
 
+// --------------------------------------------------- the bonus field ---- (#12901 item 5)
+section('BONUS FIELD (#12901 item 5: the interstitial — a prize, not a fight)')
+{
+    // the rig: a run mid-flight, dropped into the field the way the shell's
+    // clear gate drops it (the planner never sees this — see the honesty pin)
+    const field = () => {
+        const g = sim.makeGame(buildLevel(0))
+        g.timeLeft = 1234              // the mountain's clock, to be proven frozen
+        sim.startBonus(g)
+        return g
+    }
+
+    // ---- the drop itself: the field's own law
+    {
+        const g = field()
+        ok(g.bonus && g.bonus.t === sim.BONUS.time, 'startBonus opens the round on the full clock')
+        ok(g.end === null, 'startBonus re-opens the run (the gate had set end=clear)')
+        ok(g.bonusPlayed[0] === true, 'the field is marked played for this mountain')
+        ok(g.events.some(e => e.type === 'bonusStart'), 'the drop announces itself')
+        let floorLaw = true
+        for (let x = 0; x < sim.W; x++) {
+            const inHole = sim.BONUS.holes.some(([hx]) => x === hx || x === hx + 1)
+            for (let y = 32; y < sim.H; y++) {
+                const t = g.grid[y * sim.W + x]
+                if (inHole ? t !== sim.EMPTY : t !== sim.ROCK) { floorLaw = false; break }
+            }
+        }
+        ok(floorLaw, 'the field floor: snow everywhere except the two-column holes')
+        for (const c of g.climbers)
+            ok(g.grid[Math.floor(c.y) * sim.W + Math.floor(c.x)] === sim.ROCK,
+                `the trailhead is solid ground under P${c.id + 1} — the round is enterable, not a lottery`)
+        ok(g.birds.length === 0 && g.beasts.length === 0 && g.icicles.length === 0 &&
+            g.nitpickers.length === 0 && g.slabs.length === 0 && !g.hammer && !g.carrot && !g.steal,
+            'the field clears every mountain threat')
+        ok(!g.hammerTaken && g.hammerWho === -1 && g.hammerT === 0 && g.swingT === 0,
+            'a carried hammer goes with the mountain — no stale carry pose over nothing')
+    }
+
+    // ---- the mountain's clock is FROZEN while the field runs
+    {
+        const g = field()
+        g.timeLeft = 5                 // one breath from the dead end
+        for (let t = 0; t < 120; t++) sim.step(g, {})
+        ok(g.timeLeft === 5 && g.end !== 'dead',
+            `the stage clock ticked during the field (timeLeft ${g.timeLeft}, end ${g.end}) — the bonus branch must run before it`)
+        ok(g.bonus && g.bonus.t === sim.BONUS.time - 120, 'the field runs its own clock')
+    }
+
+    // ---- determinism: two fields, one script, one hash — and the clone sees it
+    {
+        const script = []
+        for (let t = 0; t < 300; t++)
+            script.push({ a: { r: t % 60 < 30 ? 1 : 0, j: t % 97 === 0 ? 1 : 0 }, b: { l: t % 40 < 20 ? 1 : 0 } })
+        const g1 = field(), g2 = field()
+        let h1 = null, h2 = null
+        for (let t = 0; t < script.length; t++) {
+            sim.step(g1, script[t]); sim.step(g2, script[t])
+            if (t === 149) { h1 = sim.stateHash(g1); h2 = sim.stateHash(g2) }
+        }
+        ok(h1 === h2, `two fields with one script diverged — the bonus is not a pure function (${h1} vs ${h2})`)
+        // the clone sees the field, and the hash sees the field: a fresh rig,
+        // so the taken-bit flip cannot be masked by a vegetable the script ate
+        const g3 = field()
+        const cl = sim.cloneGame(g3)
+        ok(sim.stateHash(cl) === sim.stateHash(g3), 'cloneGame dropped the field — the clone would fork the round')
+        cl.bonus.veg[0].taken = true
+        ok(sim.stateHash(cl) !== sim.stateHash(g3), 'the hash ignores a taken vegetable — determinism could not catch a field desync')
+    }
+
+    // ---- the vegetables: the mountain's grab band, scattered; points by kind
+    for (const [kind, pts] of Object.entries(sim.BONUS.points)) {
+        const g = field()
+        g.veg = kind
+        const v = g.bonus.veg[0]
+        Object.assign(g.climbers[0], { x: v.x + 0.5, y: v.y + 1, vy: 0, grounded: true })
+        const score0 = g.score
+        sim.step(g, {})
+        const e = g.events.find(ev => ev.type === 'bonusVeg')
+        ok(e && e.veg === kind && e.pts === pts, `${kind} in the field pays ${pts} (event: ${e ? `${e.veg}/${e.pts}` : 'none'})`)
+        ok(g.score === score0 + pts, `the score took the ${kind} points`)
+        ok(g.bonus.veg[0].taken, 'the taken vegetable is gone from the scatter')
+    }
+    {
+        // the first CORN of the round buys a climber back — once per round
+        const g = field()
+        g.veg = 'CORN'
+        const lives0 = g.lives
+        Object.assign(g.climbers[0], { x: g.bonus.veg[0].x + 0.5, y: 32, vy: 0, grounded: true })
+        sim.step(g, {})
+        ok(g.lives === lives0 + 1 && g.bonus.corn, 'the first CORN of the round buys a climber back')
+        Object.assign(g.climbers[0], { x: g.bonus.veg[1].x + 0.5, y: 32, vy: 0, grounded: true })
+        sim.step(g, {})
+        ok(g.lives === lives0 + 1, 'a second CORN paid no second life — the 1UP is once per round')
+        ok(g.bonus.veg[1].taken, 'the second corn was still taken (points, not nothing)')
+    }
+
+    // ---- the claw: a RISING head in the band takes the prize — 10x, round ends
+    {
+        const g = field()
+        g.veg = 'CARROT'
+        const c = g.climbers[0], cd = g.bonus.condor
+        c.x = cd.x; c.y = sim.BONUS.clawY + sim.CFG.h   // the head rides the band
+        c.vy = -0.1; c.grounded = false                  // rising
+        const score0 = g.score
+        sim.step(g, {})
+        const e = g.events.find(ev => ev.type === 'bonusClaw')
+        const prize = sim.BONUS.points.CARROT * sim.BONUS.clawMult
+        ok(e && e.pts === prize, `the claw pays 10x the vegetable (event pts: ${e ? e.pts : 'none'})`)
+        ok(g.score === score0 + prize, 'the score took the claw prize')
+        ok(!g.bonus && g.end === 'clear' && g.events.some(ev => ev.type === 'bonusEnd' && ev.way === 'claw'),
+            'the claw grab ENDS the round — the field closes on the prize')
+    }
+    {
+        // the rise law, isolated: the same body in the same band, FALLING,
+        // collects nothing — a fall falls OUT, it does not take
+        const g = field()
+        const c = g.climbers[0]
+        c.x = g.bonus.condor.x; c.y = sim.BONUS.clawY + sim.CFG.h
+        c.vy = 0.1; c.grounded = false
+        g.bonus.condor.x = c.x
+        sim.step(g, {})
+        ok(!g.events.some(ev => ev.type === 'bonusClaw'), 'a falling body grabbed on the way down — the rise law is broken')
+        ok(g.bonus, 'the round is still running (no claw on the fall)')
+    }
+    {
+        // a body planted on the snow NEVER reaches: the band lives where the
+        // jump apex exists, nowhere else — standing under the condor is not a grab
+        const g = field()
+        const c = g.climbers[0]
+        Object.assign(c, { x: 11.5, y: 32, vy: 0, grounded: true })
+        g.bonus.condor.x = 11.5
+        sim.step(g, {})
+        ok(!g.events.some(ev => ev.type === 'bonusClaw'), 'a grounded body under the condor grabbed — the band must stay out of reach of the planted')
+        ok(g.bonus, 'the round is still running (standing is not a grab)')
+    }
+
+    // ---- the holes: out for the round, NO life spent
+    {
+        const g = field()
+        const c = g.climbers[0]
+        Object.assign(c, { x: 4.5, y: 31, vy: 0.2, grounded: false })   // over hole columns 4/5
+        const lives0 = g.lives
+        for (let t = 0; t < 200 && !g.bonus.out[0]; t++) sim.step(g, {})
+        ok(g.bonus && g.bonus.out[0], 'P1 fell through the hole and is OUT for the round')
+        ok(g.lives === lives0, `the fall-out cost NO life (lives ${lives0} -> ${g.lives}) — the field is a prize, not a fight`)
+        ok(g.events.some(ev => ev.type === 'bonusOut' && ev.who === 0), 'the fall-out announced itself')
+        // and when BOTH are out, the field closes
+        Object.assign(g.climbers[1], { x: 9.5, y: 31, vy: 0.2, grounded: false })  // over 9/10
+        for (let t = 0; t < 200 && g.bonus; t++) sim.step(g, {})
+        ok(!g.bonus && g.end === 'clear' && g.events.some(ev => ev.type === 'bonusEnd' && ev.way === 'out'),
+            'both bodies out closed the field')
+    }
+
+    // ---- the round's own endings: the clock and the warn
+    {
+        const g = field()
+        g.bonus.t = sim.BONUS.warnAt + 1
+        sim.step(g, {})
+        ok(g.events.some(ev => ev.type === 'bonusWarn'), 'the last ten seconds announced themselves')
+    }
+    {
+        const g = field()
+        g.bonus.t = 3
+        for (let t = 0; t < 3; t++) sim.step(g, {})
+        ok(!g.bonus && g.end === 'clear', 'the clock closed the field (bonus nulled, end=clear)')
+        const e = g.events.find(ev => ev.type === 'bonusEnd')
+        ok(e && e.way === 'time', `the field closed on TIME (way=${e ? e.way : 'none'})`)
+    }
+
+    // ---- the condor: fenced patrol on a fixed clock
+    {
+        const g = field()
+        let minX = 99, maxX = -99, flipped = false
+        const dir0 = g.bonus.condor.dir
+        for (let t = 0; t < 600 && g.bonus; t++) {
+            sim.step(g, {})
+            const cd = g.bonus.condor
+            minX = Math.min(minX, cd.x); maxX = Math.max(maxX, cd.x)
+            if (cd.dir !== dir0) flipped = true
+        }
+        ok(minX >= 1.4 - 1e-9 && maxX <= sim.W - 1.4 + 1e-9,
+            `the condor patrolled outside its fence (${minX.toFixed(2)}..${maxX.toFixed(2)})`)
+        ok(flipped, 'the condor never flipped — the fixed clock is broken')
+    }
+
+    // ---- honesty: the planner never sees the field. A PROGNOSIS mid-bonus is
+    // an honest decline (plan() catches everything) or a consistent dry-run —
+    // never a crash, never a script the shell could not replay.
+    {
+        const g = field()
+        for (let t = 0; t < 30; t++) sim.step(g, {})
+        let threw = null, p = null
+        try { p = plan(sim.cloneGame(g)) } catch (e) { threw = e }
+        ok(!threw, `plan() threw on a field state: ${threw && threw.message}`)
+        ok(p && (p.ok === false || Array.isArray(p.script)),
+            'plan() answered the field honestly (a decline, or a script)')
+    }
+}
+
 // --------------------------------------------------------------- mutations ------
 {
     // The bear (#9962 scout round 2): the original's charging animal on the

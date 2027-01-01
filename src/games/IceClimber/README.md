@@ -479,8 +479,51 @@ plus phone portrait 390×844 and landscape 844×390 with trusted CDP touch
   the fences, the geometry, the carry, jump-off, up-through + drop-through,
   boarding, dismount, motion + dwell and clone isolation, and four mutants
   (`slabs=false`, mover-off, fence-breach, geometry-breach).
-- **OPEN (deep, unscheduled).** The bundle's last one — the bonus stage —
-  the three-mountain bar keeps it at rung 7+, not this round.
+- **SHIPPED (#12901 item 5, this PR).** The bundle's last one — the bonus
+  stage. The original's interstitial, on the original's laws: 2400-tick
+  clock, vegetables scattered in three zones between two two-column holes,
+  the peak's own kind per round (300/500/600 points), the first CORN a 1UP,
+  the condor's claw grab 10× and closes the round, a fall through a hole
+  costs NO life (the vegetables still count), no enemies, no hammer, no
+  unused-time bonus. The planner never sees the field — the shell drops it
+  between `step` and `handleEvents` on the clear gate, so watch replays and
+  PROGNOSIS stay honest (a mid-bonus plan is a decline or a consistent
+  dry-run, never a fork). `icecheck` carries the field pins (drop law,
+  frozen stage clock, determinism + clone blindness, the grab band's rise
+  law, points + the once-per-round 1UP, both holes and the clock endings,
+  the condor's fence, planner honesty); `iceplay` walks the real keys out
+  through the holes to the win.
+
+## The bonus field (#12901 item 5)
+
+The field is a prize, not a fight. Everything about it follows the
+original's rules and the mountain's own physics:
+
+- **Drop.** The clear gate sets `end='clear'`; the shell's `doSim` opens
+  the field before `handleEvents` runs, so `bonusStart` is consumed the
+  same pass. The trailhead (columns 2/3) is solid by the field's own floor
+  law — every mountain's clear is enterable, never a lottery. No
+  vegetable sits in a spawn grab band (the scatter starts at column 0/1,
+  clear of the trailhead's reach), or the round would pay out on tick 1.
+- **Clock.** The field runs its own 2400-tick clock; the mountain's
+  `timeLeft` is frozen (the bonus branch sits before the stage clock in
+  `step`). The last ten seconds warn once.
+- **Bodies.** The mountain's physics, flat: walk, jump, the stack. A body
+  that is not grounded and reaches the clamp row is through the floor —
+  out for the round, NO life spent. Both out closes the field.
+- **The claw.** A RISING head in the band under the condor takes the
+  prize — 10× the vegetable, and the round ENDS on the grab. The rise law
+  is the same one the mountain's carrot hop teaches: a fall falls OUT, it
+  does not collect. A body planted on the snow never reaches — the band
+  lives where the jump apex (and the stack rider's hop) exists.
+- **The condor.** A fixed-clock flipper on a fenced patrol
+  (x ∈ [1.4, W−1.4]), outside `g.birds` — the contact law never touches
+  it. Its talons draw over an apex body.
+- **Honesty.** The planner never sees the field. `nextMountain` resets the
+  climbers and the grid but not the bonus fields — `endBonus` nulls
+  `g.bonus`, and `bonusPlayed` survives per run, so a mountain's field
+  plays exactly once. Attract's `tickDemo` calls `step` directly and
+  skips the gate; watch replays are excluded by `watchingRef`.
 
 ## Silhouettes & the walk band (#10111, QA gpu3090, 2026-12-22)
 

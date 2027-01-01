@@ -136,6 +136,33 @@ export const CFG = {
     moveLeft: true, moveRight: true,
 }
 
+// #12901 item 5 — the bonus stage's own laws: the original's vegetable field
+// between the peaks. A flat snowfield with two holes, the peak's vegetable
+// scattered for the taking, and a condor whose claw pays 10x to a body in
+// motion that reaches it. The round runs its own 2400-tick clock (40 s); the
+// mountain's clock is frozen for it — the branch in step() runs BEFORE the
+// stage clock, so timeLeft never ticks down in the field.
+export const BONUS = {
+    time: 2400,               // ticks of round (40 s — the original's bonus clock)
+    warnAt: 600,              // the last 10 s announce themselves
+    clawY: 28.7,              // the claw tip's altitude. The solo jump apex (head
+                              // ≈28.4) and the stack rider's hop off the partner's
+                              // head (≈28.85 on the jump tick) are both in band;
+                              // a body planted on the snow (head 30.5) never is.
+    clawBandY: 0.5,
+    clawBandX: 0.6,
+    condorY: 27.6,            // the body rides 1.1 above the claw tip
+    condorSpd: 0.055,         // slower than the walk (0.062) — a tracking body can keep under it
+    flipEvery: 96,            // the fixed flip clock (1.6 s); an edge turn resets it
+    holes: [[4, 5], [9, 10]], // two-column gaps — never at the spawn columns
+    // the scatter: three zones between the holes, the peak's own kind. The
+    // trailhead (columns 2/3, spawn x 2.35/2.9) keeps its own clearance — no
+    // vegetable sits in a spawn grab band, or the round would pay out on tick 1.
+    vegX: [0, 1, 6, 7, 12, 13],
+    points: { CARROT: 300, CORN: 500, EGGPLANT: 600 },
+    clawMult: 10,             // the claw pays 10x the vegetable — and ends the round
+}
+
 const idx = (x, y) => y * W + x
 
 // A ground beast: 1.0 tall (a full jump's rise of 2.1 clears it), patrol box
@@ -254,6 +281,13 @@ export function stateHash(g) {
     s += `|v${g.vegTally || 0}`
     s += '|' + (g.steal ? `s${g.steal.who},${g.steal.tx.toFixed(3)},${g.steal.t}` : '-')
     s += `|t${g.timeLeft ?? -1}`
+    // #12901 item 5: the field is observable too — a clone that ignored the
+    // bonus state would fork the round silently.
+    if (g.bonus) {
+        const B = g.bonus
+        s += `|B${B.t},${B.condor.x.toFixed(3)},${B.condor.dir},${B.condor.flipT},${B.out[0] ? 1 : 0}${B.out[1] ? 1 : 0},${B.corn ? 1 : 0}`
+        for (const v of B.veg) s += `|${v.taken ? 1 : 0}`
+    } else s += '|B-'
     for (let i = 0; i < g.grid.length; i++) s += String.fromCharCode(48 + g.grid[i])
     return hash(s)
 }
@@ -271,6 +305,15 @@ export function cloneGame(g) {
         carrot: g.carrot ? [...g.carrot] : null,
         hammer: g.hammer ? [...g.hammer] : null,
         steal: g.steal ? { ...g.steal } : null,
+        // #12901 item 5: the spread copies primitives; the field's mutable
+        // body is copied by hand or the clone forks the round.
+        bonus: g.bonus ? {
+            ...g.bonus,
+            condor: { ...g.bonus.condor },
+            veg: g.bonus.veg.map(v => ({ ...v })),
+            out: [...g.bonus.out],
+        } : null,
+        bonusPlayed: { ...g.bonusPlayed },
         events: [],
     }
 }
@@ -726,6 +769,13 @@ export function step(g, inputs = { a: {}, b: {} }) {
     if (g.end) return g
     g.tick++
 
+    // #12901 item 5 — the bonus field: the shell inserts the round at the
+    // clear gate (never the planner, never the watch replay, never the
+    // attract demo — both of those drive step() with their own contracts).
+    // The branch sits BEFORE the stage clock on purpose: the mountain's
+    // clock is frozen for the round and the field runs its own 2400 ticks.
+    if (g.bonus) return stepBonus(g, inputs)
+
     // ---- the stage clock (#9940): the original's timer forces the climb —
     // idle is not a strategy. Zero spends the run and the blizzard closes the
     // pass; the shell leans the snow in as the countdown nears its end.
@@ -976,6 +1026,123 @@ export function step(g, inputs = { a: {}, b: {} }) {
     return g
 }
 
+// ------------------------------------------------------------- the field ----
+// #12901 item 5 — the bonus stage: the original's vegetable field between the
+// peaks. The shell owns the insertion (the clear gate in doSim); the sim owns
+// the round. Laws, from the original: vegetables of the peak's own kind are
+// worth 300/500/600 and the first CORN of the round buys a climber back; the
+// condor flips on a fixed clock and its claw pays 10x to a body in motion —
+// airborne, or hopping off the partner's head — whose head is in the band,
+// and the grab ENDS the round; the round also ends on its 2400-tick clock or
+// when both bodies are out. A fall through a hole costs NO life: the body is
+// out for the round, the vegetables it already took still count. No enemies,
+// no hammer, no bonus for unused time.
+export function startBonus(g) {
+    // the field: open sky over a two-row snow floor, two two-column holes —
+    // never at the spawn columns, so the round is enterable, not a lottery
+    g.grid.fill(EMPTY)
+    for (let x = 0; x < W; x++)
+        for (let y = 32; y < H; y++) g.grid[idx(x, y)] = ROCK
+    for (const [hx] of BONUS.holes)
+        for (let y = 32; y < H; y++) { g.grid[idx(hx, y)] = EMPTY; g.grid[idx(hx + 1, y)] = EMPTY }
+    // the threats are gone: the field is a prize, not a fight
+    g.birds = []; g.beasts = []; g.icicles = []; g.nitpickers = []; g.slabs = []
+    g.hammer = null; g.carrot = null; g.steal = null
+    // a carried hammer goes with the mountain — the field has none, and a
+    // stale hammerWho would draw the carry pose over nothing
+    g.hammerTaken = false; g.hammerWho = -1; g.hammerT = 0; g.swingT = 0
+    // the climbers: set down on solid ground at the field's own trailhead —
+    // columns 2/3 are solid by the field's law, never a hole's
+    g.climbers.forEach((c, i) => Object.assign(c, {
+        x: 2.5 + SPAWN_DX[i], y: H - 2, vy: 0, grounded: false, climbing: false,
+        punchT: 0, down: false, downT: 0, invuln: 0, onPartner: false, onSlab: -1, jumps: 0, prevJ: false,
+    }))
+    g.bonus = {
+        t: BONUS.time,
+        condor: { x: 7.5, y: BONUS.condorY, dir: 1, flipT: 0 },
+        veg: BONUS.vegX.map(vx => ({ x: vx, y: 31, taken: false })),
+        out: [false, false],
+        corn: false,
+    }
+    g.bonusPlayed[g.level] = true
+    g.end = null
+    g.events.push({ type: 'bonusStart', veg: g.veg })
+    return g
+}
+
+function endBonus(g, way) {
+    g.events.push({ type: 'bonusEnd', way })
+    g.bonus = null
+    g.end = 'clear'
+}
+
+function stepBonus(g, inputs) {
+    const B = g.bonus
+    const ev = g.events
+    // the round's own clock — the mountain's is frozen (this branch runs
+    // before the stage clock in step(), so timeLeft is never touched here)
+    B.t--
+    if (B.t === BONUS.warnAt) ev.push({ type: 'bonusWarn' })
+    if (B.t <= 0) { endBonus(g, 'time'); return g }
+    // the condor: a fixed-clock flipper; the claw rides 1.1 below the body
+    const cd = B.condor
+    cd.flipT++
+    if (cd.flipT >= BONUS.flipEvery) { cd.flipT = 0; cd.dir *= -1 }
+    cd.x += cd.dir * BONUS.condorSpd
+    if (cd.x < 1.4) { cd.x = 1.4; cd.dir = 1; cd.flipT = 0 }
+    else if (cd.x > W - 1.4) { cd.x = W - 1.4; cd.dir = -1; cd.flipT = 0 }
+    // the bodies: the same physics as the mountain — the field is just flat
+    const a = g.climbers[0], b = g.climbers[1]
+    if (!B.out[0]) stepClimber(g, a, inputs.a || {}, b)
+    if (!B.out[1]) stepClimber(g, b, inputs.b || {}, a)
+    // ---- the vegetables: the mountain's carrot grab band, scattered. The
+    // first CORN of the round buys a climber back — the original's rule.
+    for (const v of B.veg) {
+        if (v.taken) continue
+        for (const c of g.climbers) {
+            if (B.out[c.id] || c.down) continue
+            if (Math.abs(c.x - (v.x + 0.5)) < 0.5 + CFG.hw && c.y > v.y && c.y - CFG.h < v.y + 1) {
+                v.taken = true
+                const pts = BONUS.points[g.veg]
+                g.score += pts
+                const life = g.veg === 'CORN' && !B.corn
+                if (life) { B.corn = true; g.lives++ }
+                ev.push({ type: 'bonusVeg', x: v.x, y: v.y, who: c.id, veg: g.veg, life, pts })
+                break
+            }
+        }
+    }
+    // ---- the claw: a body RISING whose head is in the band under the
+    // condor takes the prize — 10x the vegetable, and the round ENDS on the
+    // grab. A body planted on the snow never reaches: the band lives where
+    // the jump apex (and the stack rider's hop) exists, nowhere else. The
+    // rise requirement also keeps a fall through a hole from "grabbing" on
+    // the way down — a fall falls OUT, it does not collect.
+    for (const c of g.climbers) {
+        if (B.out[c.id] || c.down || c.grounded || c.vy >= 0) continue
+        if (Math.abs((c.y - CFG.h) - BONUS.clawY) < BONUS.clawBandY &&
+            Math.abs(c.x - cd.x) < BONUS.clawBandX) {
+            const pts = BONUS.points[g.veg] * BONUS.clawMult
+            g.score += pts
+            ev.push({ type: 'bonusClaw', pts, x: cd.x, y: BONUS.clawY, who: c.id })
+            endBonus(g, 'claw')
+            return g
+        }
+    }
+    // ---- the holes: the field has no bottom. A body that is not grounded
+    // and has reached the clamp row is through the floor — out for the
+    // round, NO life spent; the vegetables it took still count. The check
+    // runs BEFORE the clamp, or the clamp's mercy hides the fall.
+    for (const c of g.climbers) {
+        if (B.out[c.id] || c.grounded || c.y <= H - 1 - 0.01) continue
+        B.out[c.id] = true
+        ev.push({ type: 'bonusOut', who: c.id })
+    }
+    for (const c of g.climbers) if (c.y > H - 1) { c.y = H - 1; c.vy = 0 }
+    if (B.out[0] && B.out[1]) { endBonus(g, 'out'); return g }
+    return g
+}
+
 export function makeGame(level) {
     return {
         level: level.idx,
@@ -1005,6 +1172,11 @@ export function makeGame(level) {
         timeLeft: CFG.stageTime,
         tick: 0,
         end: null,
+        // #12901 item 5: the field's round and its once-per-mountain marker.
+        // bonus is null until the shell inserts the round at the clear gate;
+        // bonusPlayed survives nextMountain in place (a fresh run rebuilds it).
+        bonus: null,
+        bonusPlayed: {},
         events: [],
     }
 }
