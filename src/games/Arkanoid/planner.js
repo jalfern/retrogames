@@ -105,12 +105,56 @@ export function decide(gs) {
     if (stuck) {
         const tg = target(gs)
         const tx = tg.shaft ? tg.shaft.x : tg.x
-        out.l = P.x > tx + 1
-        out.r = P.x < tx - 1
-        // launch while still travelling: the sim turns paddle velocity into
-        // launch angle; vertical is only acceptable for a precise target.
+        const wantL = P.x > tx + 1
+        const wantR = P.x < tx - 1
+        // #12977 launch hygiene: launchBall derives vx from gs.pvel alone —
+        // a release from a dead-still paddle throws the ball at vx=0 into a
+        // perfect vertical column under the parked paddle. The column is a
+        // trap only when nothing stands in it: a live brick lane (the ball
+        // kills it) or the boss band (an eye sways through it) make the
+        // vertical shot pay; a clear column re-catches forever and the board
+        // freezes (measured: a seed stalled at tick ~5200 with 18 bricks
+        // left, ball vx=0 for thousands of ticks). So the dead-still launch
+        // is gated on the column paying, and a press that the wall clamp
+        // eats (pvel stays 0) counts as dead-still too. When the column is
+        // clear, the paddle hops off the target for one tick — the fire then
+        // lands on the approach tick, where the sim's launch angle turns
+        // pvel into a slanted shot. Autopilot policy only: the sim's rules,
+        // the catch auto-release (catchHold) and player physics are untouched.
+        const lo = CFG.wallX + P.w / 2, hi = W - CFG.wallX - P.w / 2
+        const travelL = P.x - CFG.paddleSpeed >= lo
+        const travelR = P.x + CFG.paddleSpeed <= hi
+        const still = (!wantL && !wantR) || (wantL && !travelL) || (wantR && !travelR)
+        let columnPays = false
+        if (gs.boss) {
+            // an alive eye's sway band covers the column: the vertical shot
+            // meets the eye within one sway period
+            for (const e of gs.boss.eyes) {
+                if (!e.alive) continue
+                if (P.x >= W / 2 - CFG.bossSway + e.dx - CFG.ballR
+                    && P.x <= W / 2 + CFG.bossSway + e.dx + CFG.ballR) { columnPays = true; break }
+            }
+        } else {
+            for (const b of gs.bricks) {
+                if (!b.alive || b.kind === 'gold') continue
+                if (Math.abs(b.x + CFG.colW / 2 - P.x) <= CFG.colW / 2 + CFG.ballR) { columnPays = true; break }
+            }
+        }
+        const toward = (wantL && travelL) || (wantR && travelR)
+        const timeout = stuck.held > (tg.shaft ? 90 : 60)
         out.fire = stuck.held > 30
-            && (((out.l || out.r) && Math.abs(P.x - tx) <= 24) || stuck.held > (tg.shaft ? 90 : 60))
+            && ((toward && Math.abs(P.x - tx) <= 24) || (timeout && !(still && !columnPays)))
+        if (still && !columnPays && stuck.held > 30) {
+            // hop off the target on the side that travels (preferred side
+            // clamped, take the other — never pinned at both walls at once)
+            const awayR = P.x >= tx
+            if (awayR ? travelR : travelL) { out.l = !awayR; out.r = awayR }
+            else if (travelR) { out.l = false; out.r = true }
+            else { out.l = true; out.r = false }
+        } else {
+            out.l = wantL
+            out.r = wantR
+        }
         return out
     }
 
