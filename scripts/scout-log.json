@@ -150,9 +150,9 @@
     ]
   },
   "DoubleDragon": {
-    "last": "2027-01-01T16:14:00Z",
-    "found": 1,
-    "note": "scout (SCOUT DOUBLE DRAGON round 47, slot a, #13160): played as a player — desktop 1280x720 real keys (attract, movie, stage-1 waves, P2 drop-in co-op brawl on F, stage-2 weapons wall walked on keys, walk-over dynamite at x=340) and phone 390x844 trusted CDP touch (tap-start, whole-box dpad walk, punch/kick chips, full stage-1 clear by thumb at 6700 with 3 lives); zero pageerrors on every leg. Found: 1 — the stage-clear banner next-stage caption drew at y=122, the exact band of the street WALNUTS sign (board y=118-140, letters at 122 scale 2), so the two text faces interleaved on every stage-1 clear; the caption now rides below the board at y=146 and the sign reads alone (re-shot on the phone clear leg). Friendly fire checked in source: hitSeat only from enemy-side sources, seats cannot trade.",
+    "last": "2027-01-01T17:30:00Z",
+    "found": 0,
+    "note": "scout (SCOUT DOUBLE DRAGON round 48, slot b): played as a player — desktop 1280x720 real keys (attract, street waves, factory warp: press-floor art + amon/roper waves, VANCE duel with boss bar, hideout warp: yard waves + Williams casters, WILLY duel, the ropes: tied Marian at her post, rescueReady gating the cut behind wave-clear + empty field, two-punch cut, cheer + heart + BONUS 1000, ending card, loop home to Walnuts) and phone 390x844 touch (tap-start, STAGE 3 banner + tip legibility, d-pad + PUNCH/KICK/JUMP chips over the factory floor); zero pageerrors on every leg. Found: 0 — every anomaly chased to ground was intentional or a harness artifact: the wall glyphs are graffiti() tags ('DD'/'87', #6b2b22 on the corrugation), CPU Jimmy legitimately KOs Willy and cuts the ropes by rescueReady's own law, and one frame's 'missing Billy' was a misread of a downscaled screenshot (probe state and rendered frame agree: idle at the post). Clock law (timeUp — zero costs a life), stage banners (3 THE FACTORY FLOOR / 4 THE HIDEOUT), cheer hearts and the ending run all verified in play. Picker rotates.",
     "issues": [
       "#13160",
       "#12139",
