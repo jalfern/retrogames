@@ -25,7 +25,7 @@ import {
     SPELLS, GEAR, CLASSES, living, knownSpells, CREATE_CLASSES, DEFAULT_ROSTER,
 } from '../src/games/BardsTale/sim.js'
 import { FLOORS, genFloor } from '../src/games/BardsTale/dungeons.js'
-import { drawDungeon } from '../src/games/BardsTale/art.js'
+import { drawDungeon, drawTown } from '../src/games/BardsTale/art.js'
 import { nextAction, playOut } from '../src/games/BardsTale/solver.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -335,6 +335,42 @@ section('FIRST-PERSON TOWN (#11564)')
     ok(town.includes('m.wall(mapX, mapY)'), 'the town does not raycast facades against the town grid')
     ok(town.includes('zbuf[x] = perp'), 'town walls carry no z-buffer — billboards cannot be occluded')
     ok(town.includes('s.ty < zbuf[x]'), 'the specials are not z-buffered doorway billboards')
+}
+
+section('TOWN SKY DEPTH (#12968 gap 3)')
+{
+    // Behavioural pin: stub the ctx, draw one town frame, measure what the sky
+    // actually received. The old treatment was a two-stop wash, one flat pale
+    // disk and three one-row dashes — docs/ART.md bar 3 wants skies with
+    // gradients, and a wash reads as a flat plane. Each assertion below fails
+    // on the old treatment: stop count and endpoint colours, a radial halo
+    // behind the sun, a lit core inside the disk, and cloud clusters built as
+    // shaded puffs (source pin: the puff helper's dark base row).
+    const grads = []
+    let radials = 0, arcs = 0
+    const mkGrad = () => { const g = { stops: [], addColorStop(o, c) { g.stops.push([o, c]) } }; return g }
+    const ctx = {
+        fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1,
+        font: '', textAlign: '', textBaseline: '',
+        createLinearGradient: () => { const g = mkGrad(); grads.push(g); return g },
+        createRadialGradient: () => { radials++; return mkGrad() },
+        fillRect() {}, beginPath() {}, fill() {}, arc() { arcs++ },
+        fillText() {}, measureText: () => ({ width: 0 }),
+    }
+    const st = makeRun()
+    drawTown(ctx, st, 123)
+    const sky = grads[0]
+    ok(sky && sky.stops.length >= 4, `the town sky is still a flat wash (${sky ? sky.stops.length : 0} gradient stops)`)
+    ok(sky && sky.stops[0][1] === '#3e7ec2' && sky.stops[sky.stops.length - 1][1] === '#fdeecd',
+        'the sky does not fall from a deep zenith into the warm horizon haze')
+    ok(radials >= 1, 'the sun has no halo — a flat disk floating on the sky')
+    ok(arcs >= 2, 'the sun is one flat disk, not a disk with a lit core')
+    const artSrc = readFileSync(join(HERE, '..', 'src', 'games', 'BardsTale', 'art.js'), 'utf8')
+    const start = artSrc.indexOf('export function drawTown')
+    const end = artSrc.indexOf('export function', start + 10)
+    const town = artSrc.slice(start, end === -1 ? artSrc.length : end)
+    ok(/CLOUD_N = [5-9]\b/.test(town), 'the town sky carries too few cloud clusters to read as sky')
+    ok(town.includes('py + ph - 2'), 'cloud puffs have no shaded base row — dashes, not volume')
 }
 
 section('THE PROVEN CAMPAIGN')
