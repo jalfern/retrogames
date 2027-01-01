@@ -17846,6 +17846,52 @@ scout (the honest source of the next meat gap) is the next round.
 
 ## Honest gaps
 
+Scout round 28 (2027-01-01, slot c — FORGE: a full 2:00 RUN on desktop real
+keys (attract browse → drop-in → play → TIME! → replay → flight → over card,
+0 pageerrors; the picker's ArrowDown wrap landed the ride on STAGE 4/20 ·
+RUSH), geometry probes of every bottom-band anchor at 1280x720 (coach chip,
+flash popup, footer band), and the phone over card forced through the tick
+contract at 390x844 and 844x390):
+
+**FOUND 4 — readability of the text layers, all fixed same session.**
+
+- **SHIPPED (#13197, scout r28, built this session): the cabinet footer band
+  sat ON the game's own bottom-centre text.** Measured at 1280x720: the
+  coach chip (bottom-16; chip bottom 656) overlapped the fixed JALFERN.COM
+  band (footer top 642) by 14 px every time a teach hint lit — attract and
+  play both — and the over card's bottom prompt ("SPACE — BACK TO THE PLAZA
+  · S — SHARE") printed through the same band on every run. Fixed with the
+  #6872/#5492/#6613 law — a route whose HUD owns the band opts the watermark
+  off (`footer: 'none'` in the registry) — decoration yields to function
+  (#7040). Verified post-fix: no `[data-footer]` in the DOM on any screen,
+  coach chip and over prompt clear, 0 pageerrors.
+- **SHIPPED (#13197, scout r28, built this session): the edge tell outlived
+  the run.** Pinned at the rim when TIME! lands, "THE EDGE — STEER OFF"
+  stayed lit over the replay and over screens on both form factors —
+  measured printing between "83130 PTS" and the goal line at 1280x720, and
+  over the phone over card at 390x844, reading like a stray title on the
+  results card. Fixed: the tell's opacity gate now reads
+  `screenRef.current === 'play'` — advice for a ride that is over has no
+  home. Verified dark on the over card both legs.
+- **SHIPPED (#13197, scout r28, built this session): the over card's tape
+  clipped on a phone.** The recap box's whitespace-nowrap lines measured
+  wider than the viewport at 390x844 ("YOUR RUN — 2 TRICKS · 2 LINES · 462
+  PTS BANKED" cut at both ends by the shell's overflow-hidden) — the one box
+  that tells the player what the run banked. Fixed: the box caps at 94vw and
+  the lines wrap below sm; desktop keeps the byte-identical one-line shelf.
+  Verified inside the viewport (box 62..328 of 390).
+
+**Ruled out, not re-filed:** round 27's list (board smallness #12804, ground
+monochrome #12697, look/crowd #12634 #12417, feel, levels, reachability
+#10839, phone labelling #7803 item 4, standees idle pose, zero-grind reads)
+plus, measured this round: trick vocabulary (kickflip/heelflip/nollie/cab/
+indy/manual/switch/spin all live and printed), pause access (fixed top-right
+PAUSE at every width, slice 165), phone footer vs over card (the footer rides
+the TOP band on padBand; the title measured clear at 390x844), the headless
+shell's 30 ticks/s (the documented frame-rate floor, #7950 — not a game
+law), hunt-card/lease-card concatenation reads (two-line cards, legible in
+shots), and the trick-name shout band (+top-centre, legible mid-run).
+
 Scout round 27 (2027-01-01, slot a — FORGE: PLAZA/CREST/SPEEDWAY on desktop,
 phone 390x844, and the shop axis no round has opened):
 

@@ -206,11 +206,11 @@
     ]
   },
   "GrindCity": {
-    "last": "2027-01-01T10:20:00Z",
-    "found": 1,
-    "note": "scout (FORGE round 27, slot a): desktop 1280x720 real keys — full PLAZA leg, SPEEDWAY, CREST (11240, mean 5.42, full payoff chain); phone 390x844 verbs individually; shop axis opened as a player (chip on attract, sell socks +2 · keeper one-liner · SOLD row, buy NEON 32→26 auto-equip RIDING, ESC, reload: wallet + ownership persist, 0 pageerrors). FOUND 1 — phone multi-touch actzone: pump-hold + ollie-tap (THPS's core move) structurally impossible, aTS ignored any second finger; fixed same session in VirtualControls (aPtrs pointerId→code map, commitAct diffs the held-code set, onTouchCancel added), proven post-fix (air fires with B held 1/3 focused tries — the silent two were rider mid-air; A-alone ollies; B survives A's release; ridden cadence banked 3910). Driver law for future phone probes: CDP touchEnd carries the REMAINING active points — rounds' silent 0/3 reads were that bug, not the game. Ruled out, not re-filed: board smallness (#12804), ground monochrome (#12697), look/crowd (#12634 #12417), feel (gcstall), levels (Jon frozen), reachability (#10839), phone labelling (#7803 item 4), standees idle pose, zero-grind naive-line reads.",
+    "last": "2027-01-01T19:12:31Z",
+    "found": 4,
+    "note": "scout (FORGE round 28, slot c): desktop 1280x720 real keys — full 2:00 RUN end-to-end (attract browse, drop-in, play, TIME!, replay, flight, over card; 0 pageerrors), geometry probes of every bottom-band anchor, phone over card forced through the tick contract at 390x844 + 844x390. FOUND 4, all readability, all fixed same session: (1) cabinet footer band sat on the game bottom-centre text — coach chip 14px overlap with the JALFERN.COM band every teach hint, over-card prompt through the same band every run; route opts the watermark off (footer:none, #6872 law); (2) edge tell outlived the run — THE EDGE — STEER OFF lit over replay/over on both form factors; gated to screen=play; (3) over-card recap box clipped at 390px (nowrap lines wider than viewport); box caps 94vw, lines wrap below sm. Verified post-fix on all three legs. Ruled out: round 27 list + trick vocabulary, pause access, phone footer vs over card, 30 ticks/s frame floor (#7950), card concatenation reads, shout band.",
     "issues": [
-      "#13068"
+      "#13197"
     ]
   },
   "SSX": {
