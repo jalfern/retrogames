@@ -1,6 +1,6 @@
 // Gameplay proofs for SUPER MARIO BROS (ORIGINAL).
 //
-// Five rules, five proofs, all read straight off the DEV hook:
+// Six rules, six proofs, all read straight off the DEV hook:
 //
 //   1. The red Koopa patrols the island between the lifts and TURNS at its
 //      ledges — it never walks into the pit, never falls (y constant), and
@@ -21,6 +21,10 @@
 //   5. The stomp chain climbs the cabinet table (#12931): consecutive kills
 //      without a landing pay 100→8000 and the 10th of a chain pays a 1UP.
 //      The airborne fireball kill chains; a grounded throw pays flat 200.
+//   6. A turn at speed skids (#12959, the cart's signature feel): reversing
+//      above the walk cap latches a brake — facing flips on the press, vx
+//      keeps its old sign and decays until it crosses zero, then the new
+//      direction accelerates away. A walk-speed turn stays the instant flip.
 //
 // Usage:
 //   npm run smccheck
@@ -331,6 +335,85 @@ r.check('[music] the restart brings the bed back — pristine 1-1, overworld',
     r.check('[chain] a grounded fireball kill pays flat 200 — the chain is the air game',
         !!paid && c3.score - c2.score === 200 && c3.chain === 0,
         paid ? `delta=${c3.score - c2.score} chain=${c3.chain}` : 'never paid within 6s')
+}
+
+// ---- 6. a turn at speed skids (#12959) ------------------------------------
+// The cart's signature feel: reversing above the walk cap (SKID_MIN 2.0, over
+// WALK_MAX 1.9 — a walk turn never reaches it) latches a brake. Facing flips
+// on the press; vx keeps its old sign and decays at SKID_DECEL 0.8 (faster
+// than friction's 0.86 coast) until it crosses zero, then the new direction
+// accelerates away. A walk-speed turn stays the instant flip it always was.
+// The star (dropStar — the music section's own safe-by-construction route)
+// covers the level's early goombas for the window; the brake physics is
+// untouched by it. Every read is the skid telemetry off probe() — vx, facing,
+// the latch — never pixels.
+{
+    // leg 1 — run up to speed, then turn: the brake latches and holds the slide
+    await page.evaluate(() => {
+        const h = window.__smcTest
+        h.warp(0, 248)
+        h.dropStar()
+    })
+    await sleep(300)                                   // the star is taken on contact
+    await page.keyboard.down('ShiftLeft')              // B: run
+    await page.keyboard.down('ArrowRight')
+    await sleep(500)                                   // 0.14/t reaches the 3.3 cap in ~24 ticks
+    const fast = await probe()
+    r.check('[skid] Mario reaches run speed before the turn',
+        fast.marioVx > 2.0, `vx=${fast.marioVx.toFixed(2)}`)
+    await page.keyboard.up('ArrowRight')
+    await page.keyboard.down('ArrowLeft')              // the turn at speed
+    const slide = []
+    const t0 = Date.now()
+    while (Date.now() - t0 < 1500) {                   // the brake window is ~320 ms;
+        const p = await probe()                        // sample until it releases
+        if (p.marioSkid) slide.push(p)
+        else if (slide.length) break
+        await sleep(30)
+    }
+    r.check('[skid] the turn latches the brake — the slide is observed',
+        slide.length >= 2, `${slide.length} skid samples in 1.5 s`)
+    r.check('[skid] facing flips on the press and holds through the slide',
+        slide.length > 0 && slide.every(s => s.marioFacing === -1),
+        `facings ${slide.map(s => s.marioFacing).join(', ') || '—'}`)
+    r.check('[skid] the slide keeps the old direction — vx positive while braking',
+        slide.length > 0 && slide.every(s => s.marioVx > 0),
+        `vxs ${slide.map(s => s.marioVx.toFixed(2)).join(', ') || '—'}`)
+    r.check('[skid] the brake decays vx across the slide — faster than a coast',
+        slide.length >= 2 && slide[slide.length - 1].marioVx < slide[0].marioVx,
+        `vx ${slide[0]?.marioVx.toFixed(2)} -> ${slide[slide.length - 1]?.marioVx.toFixed(2)}`)
+
+    // leg 2 — the brake releases through zero; the new direction accelerates away
+    const released = await waitUntil(p => !p.marioSkid && p.marioVx < -0.1, 4000)
+    r.check('[skid] the brake releases through zero — the new direction accelerates away',
+        !!released && released.marioFacing === -1,
+        released ? `vx=${released.marioVx.toFixed(2)} facing=${released.marioFacing}` : 'never released within 4 s')
+    await page.keyboard.up('ArrowLeft')
+    await page.keyboard.up('ShiftLeft')
+
+    // leg 3 — control: a walk-speed turn never latches; the flip stays instant
+    await page.evaluate(() => window.__smcTest.warp(0, 248))
+    await sleep(300)
+    await page.keyboard.down('ArrowLeft')              // walk only — no run key
+    await sleep(300)                                   // vx ≈ -1.6, under the 2.0 cap
+    const walking = await probe()
+    r.check('[skid] the walk turn starts under the cap',
+        walking.marioVx < -0.5 && Math.abs(walking.marioVx) < 2.0 && !walking.marioSkid,
+        `vx=${walking.marioVx.toFixed(2)} skid=${walking.marioSkid}`)
+    await page.keyboard.up('ArrowLeft')
+    await page.keyboard.down('ArrowRight')             // the turn at walk speed
+    let everSkidded = false
+    let last = null
+    const t1 = Date.now()
+    while (Date.now() - t1 < 400) {
+        last = await probe()
+        if (last.marioSkid) everSkidded = true
+        await sleep(30)
+    }
+    r.check('[skid] a walk turn never latches the brake — the instant flip stays',
+        !everSkidded && last && last.marioFacing === 1,
+        `skid seen=${everSkidded} facing=${last && last.marioFacing} vx=${last ? last.marioVx.toFixed(2) : '—'}`)
+    await page.keyboard.up('ArrowRight')
 }
 
 await page.screenshot({ path: 'scripts/.shots/smccheck.png' }).catch(() => {})

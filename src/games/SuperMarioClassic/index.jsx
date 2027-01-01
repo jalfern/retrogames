@@ -409,6 +409,12 @@ const SuperMarioGame = () => {
         const WALK_MAX = 1.9
         const RUN_MAX = 3.3
         const FRICTION = 0.86
+        // #12959 the skid: a turn at speed latches a brake — the cart's
+        // signature feel. SKID_MIN is "at speed" (above the walk cap, so a
+        // walk turn stays the instant flip it always was); SKID_DECEL is the
+        // brake rate, faster than FRICTION's coast.
+        const SKID_MIN = 2.0
+        const SKID_DECEL = 0.8
         const JUMP_VEL = -7.7
 
         // ---- input ----
@@ -455,7 +461,7 @@ const SuperMarioGame = () => {
         const spawnMario = (big) => ({
             x: 40, y: (13 * TILE) - (big ? 28 : 16), w: 12, h: big ? 28 : 16,
             vx: 0, vy: 0, onGround: false, big: !!big,
-            facing: 1, invuln: 0, anim: 0, dead: false, jumpPressed: false,
+            facing: 1, skid: false, invuln: 0, anim: 0, dead: false, jumpPressed: false,
             stompChain: 0, fire: false, star: 0,
         })
 
@@ -776,6 +782,7 @@ const SuperMarioGame = () => {
             exitFromY = mario.y
             mario.vx = 0; mario.vy = 0
             mario.facing = 1
+            mario.skid = false   // #12959: the brake never rides the descent
             mario.onGround = false
             // the descent's cue: one low sweep — the era's enter-pipe
             // stand-in (no assets; AudioController only)
@@ -1004,11 +1011,31 @@ const SuperMarioGame = () => {
             }
 
             // ---- Mario horizontal ----
+            // #12959 the skid: turning at speed (above SKID_MIN — over the
+            // walk cap, so a walk turn stays the instant flip it always was)
+            // latches a brake. Facing flips on the press, as the cart's; the
+            // slide is what was missing — the brake decays vx faster than
+            // friction's coast, holds the skid pose and the one-shot skid
+            // sound until vx crosses zero or the input changes, then the new
+            // direction accelerates away. Airborne, released or re-pressed,
+            // the latch drops straight back to normal control.
             const accel = keys.run ? RUN_ACCEL : WALK_ACCEL
             const maxSpd = keys.run ? RUN_MAX : WALK_MAX
-            if (keys.left) { mario.vx -= accel; mario.facing = -1 }
-            else if (keys.right) { mario.vx += accel; mario.facing = 1 }
-            else { mario.vx *= FRICTION; if (Math.abs(mario.vx) < 0.05) mario.vx = 0 }
+            const skidding = mario.skid && mario.onGround && Math.abs(mario.vx) > 0.05 &&
+                ((keys.left && mario.vx > 0) || (keys.right && mario.vx < 0))
+            if (skidding) {
+                mario.vx *= SKID_DECEL
+            } else {
+                mario.skid = false
+                if (keys.left) { mario.vx -= accel; mario.facing = -1 }
+                else if (keys.right) { mario.vx += accel; mario.facing = 1 }
+                else { mario.vx *= FRICTION; if (Math.abs(mario.vx) < 0.05) mario.vx = 0 }
+                if (mario.onGround && Math.abs(mario.vx) > SKID_MIN &&
+                    ((keys.left && mario.vx > 0) || (keys.right && mario.vx < 0))) {
+                    mario.skid = true
+                    audioController.playSweep(1200, 500, 0.09, 'square', 0.12)
+                }
+            }
             mario.vx = Math.max(-maxSpd, Math.min(maxSpd, mario.vx))
 
             // ---- Jump ----
@@ -1594,6 +1621,7 @@ const SuperMarioGame = () => {
             }
             const lagX = mcStopLag > 3 ? 1 : 0
             const breath = !run && mario.onGround && !dying && !rising && !falling
+                && !mario.skid
                 && Math.floor(tick / 26) % 2 === 1 ? 1 : 0
             ctx.save()
             ctx.translate(px(x + w / 2), px(y))
@@ -1638,10 +1666,14 @@ const SuperMarioGame = () => {
                     else if (flail === 0) { ctx.fillRect(0, 5, 2, 7); ctx.fillRect(12, 12, 2, 6) }
                     else { ctx.fillRect(0, 12, 2, 6); ctx.fillRect(12, 5, 2, 7) }
                 } else if (falling) { ctx.fillRect(0, 10, 2, 6); ctx.fillRect(12, 10, 2, 6) }
+                // #12959 the brake pose: front arm thrown forward at chest
+                // height, back arm trailing low — spread against the slide
+                else if (mario.skid) { ctx.fillRect(11, 11, 3, 2); ctx.fillRect(0, 14, 2, 2) }
                 else { ctx.fillRect(0, 12, 2, 6); ctx.fillRect(12, 12, 2, 6) }
                 ctx.fillStyle = C.marioSkinShade
                 if (dying && mario.vy <= 0) { ctx.fillRect(0, 10, 2, 2); ctx.fillRect(12, 10, 2, 2) }
                 else if (falling) { ctx.fillRect(0, 14, 2, 2); ctx.fillRect(12, 14, 2, 2) }
+                else if (mario.skid) { ctx.fillRect(11, 12, 3, 1); ctx.fillRect(0, 15, 2, 1) }
                 else { ctx.fillRect(0, 16, 2, 2); ctx.fillRect(12, 16, 2, 2) }
                 // legs — rise spread, fall stride (one leg tucked), death poses
                 ctx.fillStyle = blue
@@ -1651,6 +1683,9 @@ const SuperMarioGame = () => {
                     else { ctx.fillRect(1, 20, 4, 4); ctx.fillRect(9, 21, 4, 4) }
                 } else if (falling) { ctx.fillRect(2, 20, 4, 3); ctx.fillRect(8, 20, 4, 5) }
                 else if (rising) { ctx.fillRect(1, 20, 5, 4); ctx.fillRect(8, 20, 5, 4) }
+                // #12959 braced stance: back leg extended behind the slide,
+                // front knee up and planted ahead
+                else if (mario.skid) { ctx.fillRect(1, 22, 4, 3); ctx.fillRect(8, 21, 4, 4) }
                 else if (frame === 1) { ctx.fillRect(2, 22, 5, 4); ctx.fillRect(7, 20, 5, 4) }
                 else if (frame === 2) { ctx.fillRect(1, 20, 5, 4); ctx.fillRect(8, 22, 5, 4) }
                 else { ctx.fillRect(3, 22, 4, 4); ctx.fillRect(7, 22, 4, 4) }
@@ -1662,6 +1697,7 @@ const SuperMarioGame = () => {
                     else { ctx.fillRect(0, 24, 5, 3); ctx.fillRect(9, 25, 5, 3) }
                 } else if (falling) { ctx.fillRect(1, 23, 5, 2); ctx.fillRect(8, 25, 5, 3) }
                 else if (rising) { ctx.fillRect(0, 24, 6, 3); ctx.fillRect(8, 24, 6, 3) }
+                else if (mario.skid) { ctx.fillRect(0, 25, 4, 3); ctx.fillRect(8, 25, 5, 3) }
                 else if (frame === 1) { ctx.fillRect(1, 25, 7, 3); ctx.fillRect(7, 23, 6, 3) }
                 else if (frame === 2) { ctx.fillRect(0, 23, 6, 3); ctx.fillRect(8, 25, 7, 3) }
                 else { ctx.fillRect(2, 25, 5, 3); ctx.fillRect(7, 25, 5, 3) }
@@ -1684,10 +1720,13 @@ const SuperMarioGame = () => {
                     else if (flail === 0) { ctx.fillRect(0, 4, 1, 6); ctx.fillRect(10, 9, 1, 3) }
                     else { ctx.fillRect(0, 9, 1, 3); ctx.fillRect(10, 4, 1, 6) }
                 } else if (falling) { ctx.fillRect(0, 7, 1, 4); ctx.fillRect(10, 7, 1, 4) }
+                // #12959 the brake pose, small scale: front arm forward, back trailing
+                else if (mario.skid) { ctx.fillRect(9, 8, 2, 1); ctx.fillRect(0, 10, 1, 2) }
                 else { ctx.fillRect(0, 9, 1, 3); ctx.fillRect(10, 9, 1, 3) }
                 ctx.fillStyle = C.marioSkinShade
                 if (dying && mario.vy <= 0) { ctx.fillRect(0, 8, 1, 2); ctx.fillRect(10, 8, 1, 2) }
                 else if (falling) { ctx.fillRect(0, 10, 1, 1); ctx.fillRect(10, 10, 1, 1) }
+                else if (mario.skid) { ctx.fillRect(9, 9, 2, 1); ctx.fillRect(0, 11, 1, 1) }
                 else { ctx.fillRect(0, 11, 1, 1); ctx.fillRect(10, 11, 1, 1) }
                 // shoes — rise spread, fall stride (knee up), death poses
                 ctx.fillStyle = shoe
@@ -1697,6 +1736,8 @@ const SuperMarioGame = () => {
                     else { ctx.fillRect(1, 14, 4, 2); ctx.fillRect(7, 13, 4, 2) }
                 } else if (falling) { ctx.fillRect(1, 14, 4, 2); ctx.fillRect(7, 12, 4, 2) }
                 else if (rising) { ctx.fillRect(1, 14, 4, 2); ctx.fillRect(7, 14, 4, 2) }
+                // #12959 brake stance — back foot trailing the slide, front knee up
+                else if (mario.skid) { ctx.fillRect(0, 14, 4, 2); ctx.fillRect(7, 13, 4, 2) }
                 else if (frame === 1) { ctx.fillRect(0, 14, 5, 2); ctx.fillRect(8, 13, 4, 2) }
                 else if (frame === 2) { ctx.fillRect(2, 13, 4, 2); ctx.fillRect(7, 14, 5, 2) }
                 else { ctx.fillRect(2, 14, 3, 2); ctx.fillRect(7, 14, 3, 2) }
@@ -2205,6 +2246,12 @@ const SuperMarioGame = () => {
                     marioX: mario ? Math.round(mario.x) : -1, marioY: mario ? Math.round(mario.y) : -1,
                     marioH: mario ? mario.h : 0,
                     marioFeet: mario ? Math.round(mario.y + mario.h) : -1,
+                    // #12959: skid telemetry — vx, facing and the brake latch,
+                    // so a proof reads the slide (facing against the motion)
+                    // straight off the frame instead of sampling pixels.
+                    marioVx: mario ? mario.vx : 0,
+                    marioFacing: mario ? mario.facing : 0,
+                    marioSkid: mario ? !!mario.skid : false,
                     cameraX: Math.round(cameraX), lives, score,
                     // #12931: the chain's live count, so a proof reads the
                     // climb (and the landing reset) straight off the frame.
