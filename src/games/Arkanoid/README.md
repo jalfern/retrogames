@@ -68,7 +68,12 @@ boss with fifteen eyes. 256x224, everything drawn and synthesised at runtime.
   Vaus). A ball arriving at the wall INSIDE the band commits (`thruDoor`)
   and flies through the channel — nothing else touches it mid-flight — and
   once fully past the edge the round ends: `doorExit`, the 10,000
-  `doorBonus`, then the salvage every early end pays (#12086's law). Any
+  `doorBonus`, then the salvage every early end pays (#12086's law). The
+  channel is the law (#13001): the committed ball is never answered by a
+  wall again, and it rides the door's jambs — `y` clamped to the band —
+  until `vx` carries it past the edge, so a climb can neither flip it back
+  into the field nor carry it off-world past the ceiling it was committed
+  to skip. Any
   ball does it; multiball included — the exit ends the STAGE. The door
   survives a death inside the round (the stage stays as the player left
   it, like the carved wall) and `buildRound` seals it behind every new
@@ -163,6 +168,17 @@ next ideas".
   speedOf() every tick so the ramp is real mid-flight. A 'ramp' event (rising
   sweep + a ring on the ball) fires only when a step truly tightened the
   speed — a capped step is silent.
+- **SHIPPED (#13001) — a committed ball could climb off-world** (QA-filed,
+  slot b; built on `forge/arkanoid-door-13001`): the wall's else branch
+  answered a committed ball once its climb left the band — the bounce
+  flipped `vx` negative and the ball, skipping the ceiling forever under
+  `thruDoor`, climbed off-world past an exit it could never reach again:
+  the round soft-locked (measured `y = -4851` and climbing). The channel
+  is now the law — a committed ball is never answered by a wall again and
+  it rides the door's jambs (`y` clamped to the band) until `vx` carries
+  it past the edge; the commit stays committed in both vertical directions.
+  Pinned by `arkanoidcheck`: the crawl climb and dive, the fast climb, and
+  a `--mutate` entry that must die.
 - **SHIPPED (#12317) — B ended the round instead of opening a door**
   (scout, slot d round 2; never-dry rung, built on `forge/arkanoid-breakdoor`):
   the cabinet's Break law is back — catching B cuts a break-out exit in the
