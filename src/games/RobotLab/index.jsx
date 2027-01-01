@@ -442,7 +442,11 @@ export default function RobotLab() {
             // sat in ACES' pale shoulder under the flooded key. Now the base is a
             // dark teal for the machined map to grain, and the emissive IS the
             // glow colour at an intensity ACES holds: the arm glows in the dark.
-            arm: new THREE.MeshStandardMaterial({ color: 0x157061, emissive: 0x35e0c8, emissiveIntensity: 1.15, roughness: 0.4, map: surfaceTexture('arm') }),
+            // #12970 art pass: 1.15 sat in ACES' pale shoulder and washed the
+            // whole link to flat pale-blue — the plating, collars and grain
+            // never read. 0.5 keeps the teal hue so the machined map shows; the
+            // "only moving light" job now belongs to armGlow + the chamfer strips.
+            arm: new THREE.MeshStandardMaterial({ color: 0x157061, emissive: 0x35e0c8, emissiveIntensity: 0.5, roughness: 0.4, map: surfaceTexture('arm') }),
             floor: new THREE.MeshStandardMaterial({ color: 0x171e2b, map: floorTex, roughness: 0.9 }),
         }
         const box = (w, h, d, m, x, y, z, parent = scene) => {
@@ -622,6 +626,41 @@ export default function RobotLab() {
         // --- hand: wrist shaft bridging hinge-to-body + actuator disc at the hinge ---
         cyl(0.021, 0.068, mat.steel, 0, 0.054, 0, meshes.hand)
         cyl(0.03, 0.018, mat.dark, 0, 0.082, 0, meshes.hand, 'x')
+        // #12970 art pass: the look page promises machined collars, chamfer
+        // lights, bolt heads and a gripper that really closes. #8817 put collars
+        // on the joints, but at play distance the links still read as plain pale
+        // boxes and the fingers as flat plates. This pass gives the arm its
+        // machined read: chamfer-light strips down the link corner edges, bolt
+        // heads ringing every collar face, and two-segment fingers with grip
+        // pads. Every piece is a child of its link mesh, so sync()'s put() still
+        // drives the whole chain — no sim change.
+        const chamfer = new THREE.MeshStandardMaterial({ color: 0x0a0f18, emissive: 0x35e0c8, emissiveIntensity: 2.4, roughness: 0.4 })
+        // --- chamfer lights: glow strips proud of the four corner edges ---
+        // (first attempt sat flush at 0.005 wide and read as nothing; the
+        // strips must protrude ~4 px at play distance to catch the eye)
+        for (const [link, half] of [[meshes.upper, 0.032], [meshes.fore, 0.028]]) {
+            for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+                box(0.008, 0.24, 0.008, chamfer, sx * half, 0, sz * half, link)
+            }
+        }
+        // --- bolt heads on the camera-facing link faces at each collar ---
+        // (the hinge-axis ±x faces are edge-on to the play camera — the first
+        // pass put bolts there and they never read; these face the view)
+        const boltRing = (link, y, r, half) => {
+            for (const sz of [1, -1]) for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+                cyl(0.006, 0.006, mat.dark, dx * r * 0.62, y + dy * r * 0.62, sz * (half + 0.002), link, 'z')
+            }
+        }
+        boltRing(meshes.upper, 0.122, 0.032, 0.032)
+        boltRing(meshes.upper, -0.122, 0.030, 0.032)
+        boltRing(meshes.fore, 0.122, 0.028, 0.028)
+        boltRing(meshes.fore, -0.122, 0.026, 0.028)
+        // --- gripper: two-segment fingers — grip pad on the inner face,
+        // knuckle disc at the hinge; the sim's aperture still drives the pair ---
+        for (const [finger, inward] of [[meshes.fingerL, -1], [meshes.fingerR, 1]]) {
+            box(0.007, 0.045, 0.032, mat.dark, inward * 0.0155, -0.006, 0, finger)
+            cyl(0.011, 0.028, mat.steel, -inward * 0.008, 0.028, 0, finger, 'x')
+        }
 
         // --- stage 4a juice (issue #1570 item 3): contact sparks and dust ----
         // One additive-blended THREE.Points pool — fade happens in the color
