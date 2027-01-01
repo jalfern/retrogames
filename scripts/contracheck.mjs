@@ -5296,16 +5296,22 @@ r.check('#2894 the heat holds — capped loops 4 and 9 still clear 12/12 — the
     r.check('#13122 the socket site table is deterministic — every wheel bolts to a walkway end, deck-centred, facing outboard',
         SOCKET_AT.length === 7 && onDeck === 7, `sites=${SOCKET_AT.length} onDeck=${onDeck}`)
 
-    // the fire window glows before the round: park a seat ON a walkway deck
-    // (deck-top feet — a seat 6px under the lip falls out of the arm) under
-    // the first socket's window and watch the telegraph run ahead of the
-    // bullet. The seat is invulnerable for the window (a parked seat is a
-    // sitting duck — the soldiers would end the window before it runs; the
-    // S3.6 stopper pin poses the same way).
+    // the fire window glows before the round: park a seat ON the deck, inside
+    // the fire window and never point-blank — 60px outboard of the wheel is
+    // always on the structure (decks run >= 80px, the socket bolts 5px past
+    // the lip) and |dx| = 60 sits inside the (44, 150) arm. The seat must be
+    // ON the deck, not merely inside the dx window: the window is the deck
+    // ± 40, and a seat parked out at the window's edge hovers over the gap
+    // between decks — a falling seat is never onGround, so the wheel never
+    // arms and the pin proves nothing. The seat is invulnerable for the
+    // window (a parked seat is a sitting duck — the soldiers would end the
+    // window before it runs; the S3.6 stopper pin poses the same way). The
+    // round read is the wheel's own: only a socket's round carries the deck
+    // edge expiry (sk), so no soldier's round can stand in for it.
     {
         const gs = makeGame(7)
         const s = gs.sockets[0]
-        gs.p.x = s.x + 120; gs.p.y = s.dy; gs.p.onGround = true; gs.p.lane = s.dy; gs.p.inv = 999999
+        gs.p.x = s.x + s.dir * 60; gs.p.y = s.dy; gs.p.onGround = true; gs.p.lane = s.dy; gs.p.inv = 999999
         gs.p2.out = true
         let glowBefore = 0, fireTick = -1, ebBefore = gs.eb.length
         for (let t = 0; t < 400 && fireTick < 0; t++) {
@@ -5313,7 +5319,7 @@ r.check('#2894 the heat holds — capped loops 4 and 9 still clear 12/12 — the
             if (glow) glowBefore += 1
             ebBefore = gs.eb.length
             step(gs, {})
-            const fresh = gs.eb.slice(ebBefore).find((b) => Math.hypot(b.x - s.x, b.y - s.y) < 26 && Math.abs(Math.hypot(b.vx, b.vy) - CFG.eBulletSpeed) < 0.001)
+            const fresh = gs.eb.slice(ebBefore).find((b) => b.sk != null && Math.abs(Math.hypot(b.vx, b.vy) - CFG.eBulletSpeed) < 0.001)
             if (fresh) fireTick = gs.tick
         }
         r.check('#13122 the wheel telegraphs its fire window — the glow runs BEFORE the round leaves, never with it',
@@ -5360,24 +5366,32 @@ r.check('#2894 the heat holds — capped loops 4 and 9 still clear 12/12 — the
             red && green, `red=${red} green=${green}`)
     }
 
-    // a socket mid-telegraph never fires, even with a seat parked in its arm
-    // (invulnerable — the window must be alive for the law to be tested, not
-    // ended by a soldier's round)
+    // a socket mid-telegraph never fires — even with the seat parked in its
+    // arm and the window burning toward a round (invulnerable: the window
+    // must be alive for the law to be tested, not ended by a soldier's
+    // round). The wheel is pre-cocked ten ticks from the shot and the parked
+    // seat is shown ENGAGED (armed is the fire law's own gate), then the kill
+    // telegraph starts mid-window: the imminent round stays silent for the
+    // whole telegraph. The round read is the wheel's own (sk — the deck edge
+    // expiry only a socket's round carries).
     {
         const gs = makeGame(7)
         const s = gs.sockets[0]
-        gs.p.x = s.x + 120; gs.p.y = s.dy; gs.p.onGround = true; gs.p.lane = s.dy; gs.p.inv = 999999
+        gs.p.x = s.x + s.dir * 60; gs.p.y = s.dy; gs.p.onGround = true; gs.p.lane = s.dy; gs.p.inv = 999999
         gs.p2.out = true
-        s.die = CFG.sockDie
+        s.t = 10                    // the window is burning — a round is due in ten ticks
+        step(gs, {})
+        const live = s.armed === 1  // the parked seat engages the wheel
+        s.die = CFG.sockDie         // the kill telegraph starts mid-window
         let shots = 0
         let eb0 = gs.eb.length
         for (let t = 0; t < 40; t++) {
             step(gs, {})
-            shots += gs.eb.slice(eb0).filter((b) => Math.hypot(b.x - s.x, b.y - s.y) < 26 && Math.abs(Math.hypot(b.vx, b.vy) - CFG.eBulletSpeed) < 0.001).length
+            shots += gs.eb.slice(eb0).filter((b) => b.sk != null).length
             eb0 = gs.eb.length
         }
         r.check('#13122 a socket in its kill telegraph never fires — the wheel is spent before the burst',
-            shots === 0, `shots=${shots}`)
+            live && shots === 0, `live=${live} shots=${shots}`)
     }
 }
 
