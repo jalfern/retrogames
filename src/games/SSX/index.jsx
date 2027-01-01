@@ -546,6 +546,7 @@ const SSXGame = () => {
         // the loop), not the finger. FLIP/INV stay held keys (#844/#894): the
         // flip ledger and the invert roll run while the key is held.
         let grabTapSeq = 0, grabTapSeen = 0, grabLatchShown = false, grabPulseAt = -1e9
+        let backPulseAt = -1e9 // scout round 41 (#13226): the switch tap's jitter gate
         const takeGrabTap = () => { const n = grabTapSeq - grabTapSeen; if (n > 0) grabTapSeen = grabTapSeq; return n }
         // scout round 23 (#10689): the swing is a tap like the grab latch —
         // one input tick per tap, counted not held (a held punch key would
@@ -556,6 +557,11 @@ const SSXGame = () => {
         // on the left half's R — one counter per seat, one swing per tap.
         let punchTapSeq2 = 0, punchTapSeen2 = 0
         const takePunchTap2 = () => { const n = punchTapSeq2 - punchTapSeen2; if (n > 0) punchTapSeen2 = punchTapSeq2; return n }
+        // scout round 41 (#13226): switch stance is a tap like the swing and the
+        // grab latch — one toggle per tap, counted not held, so a held key never
+        // strobes the stance and a sub-frame double tap toggles twice.
+        let backTapSeq = 0, backTapSeen = 0
+        const takeBackTap = () => { const n = backTapSeq - backTapSeen; if (n > 0) backTapSeen = backTapSeq; return n }
         const pressTrick = (code, down) => {
             if (code === 'KeyX') { if (down) grabTapSeq++; return }
             if (code === 'KeyP') { if (down) punchTapSeq++; return }
@@ -750,6 +756,12 @@ const SSXGame = () => {
                 const mine = seat0 || (g.twoP && e.who === 1)
                 if (e.type === 'count') audioController.playTone(660, 0.1, 'square', 0.1)
                 if (e.type === 'go') audioController.playSweep(440, 880, 0.4, 'square', 0.12)
+                // scout round 41 (#13226): the stance flip speaks — a drop into
+                // switch, a lift back to forward, one dry triangle each.
+                if (e.type === 'switch' && mine) {
+                    if (e.back) audioController.playSweep(520, 260, 0.16, 'triangle', 0.06)
+                    else audioController.playSweep(300, 620, 0.14, 'triangle', 0.05)
+                }
                 // #8002 item 5: the instructor's card — a soft two-note call;
                 // the line itself rides the HUD (syncHud reads coachText).
                 if (e.type === 'coach') {
@@ -1187,6 +1199,9 @@ const SSXGame = () => {
                 // round 24 (#10774): seat 2's hand rides the same tap-count
                 // law on R, in inp2 below; the logged follow-up has shipped.
                 punchTap: takePunchTap(),
+                // scout round 41 (#13226): the switch tap — one stance flip per
+                // tap, spent here the way the swing's is spent in the sim.
+                backTap: takeBackTap(),
                 invert: keys.has('KeyV'),
                 flip: keys.has('KeyZ') ? (tiltActive ? flipDirFromTilt(tiltY) || 1 : 1) : keys.has('KeyC') ? 2 : 0,
                 tuck: keys.has('ArrowUp') || (tiltActive && bodyFromTilt(tiltY).tuck),
@@ -1436,7 +1451,10 @@ const SSXGame = () => {
         const placeRider = (rig, r) => {
             const p = slopePos(g.course, r.s, r.x)
             rig.position.set(p.x, r.air ? r.y : terrainY(g.course, r.s, r.x), p.z)
-            rig.userData.yaw.rotation.y = p.th - Math.PI / 2 + (r.spin * Math.PI) / 180
+            // scout round 41 (#13226): switch stance turns the rig a half turn —
+            // the rider faces uphill and the board rides tail-first, so the hill
+            // reads backwards at a glance and the inverted carve feels earned.
+            rig.userData.yaw.rotation.y = p.th - Math.PI / 2 + (r.spin * Math.PI) / 180 + (r.back ? Math.PI : 0)
             poseRider(rig, r, g.tick, poseOverride)
         }
 
@@ -2061,6 +2079,9 @@ const SSXGame = () => {
             const h = hudRef.current
             if (h.score) h.score.textContent = String(p.score)
             if (h.mult) { h.mult.textContent = `x${Math.min(CFG.comboCap, p.chain + 1)}`; h.mult.style.opacity = p.chain > 0 ? '1' : '0.35' }
+            // scout round 41 (#13226): the stance tag — the board rides backwards
+            // exactly while the tag is lit, so an inverted carve always has a name.
+            if (h.back) h.back.style.opacity = p.back ? '1' : '0'
             if (h.meterFill) h.meterFill.style.width = `${p.meter.toFixed(0)}%`
             if (h.meterFull) h.meterFull.style.opacity = p.meter >= 100 ? (Math.floor(now / 160) % 2 ? '1' : '0.3') : '0'
             // #12989 residual 1: the bar-only tiny-portrait readout retires the
@@ -2421,6 +2442,21 @@ const SSXGame = () => {
             // a tap counts once (the sim's cooldown absorbs a double-dispatch
             // pair, the way it absorbs a second tap mid-commitment).
             if (code === 'KeyP' && !e.repeat) { punchTapSeq++; return }
+            // scout round 41 (#13226): the switch key rides the same pulse law as
+            // the grab latch — a phone chip tap double-dispatches (touch pair +
+            // compat-mouse pair), and a stance toggled twice is a stance never
+            // taken. The gate is wider than KeyX's 40 ms because the compat pair
+            // is NOT always fast: measured on the phone pad (#13226 diag) it
+            // landed 58 ms AFTER touchend, past the 40 ms window — the stance
+            // flipped on then straight back off. 200 ms absorbs the whole
+            // dispatch jitter and is still far under any human second-tap of a
+            // deliberate stance change (a fast accidental double-tap is a
+            // misfire anyway — the second tap would undo the first).
+            if (code === 'KeyN' && !e.repeat) {
+                const now = performance.now()
+                if (now - backPulseAt > 200) { backPulseAt = now; backTapSeq++; return }
+                return
+            }
             // scout round 24 (#10774): the couch left half's swing key — seat
             // 2's R rides the same pulse law as seat 1's P (a tap counts once;
             // the sim's cooldown absorbs a double-dispatch pair).
@@ -2545,7 +2581,7 @@ const SSXGame = () => {
                         screen: screenRef.current, end: g.end, why: g.why, mode: g.mode, heat: g.heat, tick: g.tick, phase: g.phase,
                         venue: g.venue, // #9023: which secret spine this ride wears (null = the rotation)
                         board: g.board, // #11045: which rack the human seats strapped on (null = none)
-                        p: { s: p.s, x: p.x, y: p.y, v: p.v, air: p.air, spin: p.spin, flip: p.flip, tumble: p.tumble, meter: p.meter, chain: p.chain, score: p.score, tricks: p.tricksLanded, crashes: p.crashes, place: p.place, finished: p.finished, tuck: p.tuck, scrub: p.scrub, manual: p.manual, manualT: p.manualT, boost: p.boost, boostHum: p.boostHum, press: p.press, takeSpin: p.takeSpin, stomp: p.stomp, stompPow: p.stompPow, bobble: p.bobble, grabKind: p.grab, grab: p.grabKind, grabName: p.grab ? GRAB_NAMES[p.grabKind] : null, invert: p.invert, lastTrick: p.lastTrick, liveTrick: trickPreview(p), carves: p.carves.length, grind: p.grind ? 1 : 0, stats: p.stats ? { top: +p.stats.top.toFixed(4), spin: +p.stats.spin.toFixed(4), tuck: +p.stats.tuck.toFixed(4) } : null },
+                        p: { s: p.s, x: p.x, y: p.y, v: p.v, air: p.air, spin: p.spin, flip: p.flip, tumble: p.tumble, meter: p.meter, chain: p.chain, score: p.score, tricks: p.tricksLanded, crashes: p.crashes, place: p.place, finished: p.finished, tuck: p.tuck, scrub: p.scrub, manual: p.manual, manualT: p.manualT, boost: p.boost, boostHum: p.boostHum, press: p.press, takeSpin: p.takeSpin, stomp: p.stomp, stompPow: p.stompPow, bobble: p.bobble, grabKind: p.grab, grab: p.grabKind, grabName: p.grab ? GRAB_NAMES[p.grabKind] : null, invert: p.invert, lastTrick: p.lastTrick, liveTrick: trickPreview(p), carves: p.carves.length, grind: p.grind ? 1 : 0, back: p.back ? 1 : 0, stats: p.stats ? { top: +p.stats.top.toFixed(4), spin: +p.stats.spin.toFixed(4), tuck: +p.stats.tuck.toFixed(4) } : null },
                         standings: [...g.standings], hash: stateHash(g),
                         // #9211 proof hook: how many rigs sit inside the
                         // menu clip radius right now (DEV-only observation).
@@ -3168,6 +3204,8 @@ const SSXGame = () => {
                         <div className="text-[9px] tracking-widest opacity-70">SCORE</div>
                         <div ref={setHud('score')} className="text-2xl font-black text-yellow-200 leading-6">0</div>
                         <div ref={setHud('mult')} className="text-sm font-bold text-orange-300" style={{ opacity: 0.35 }}>x1</div>
+                        {/* scout round 41 (#13226): the stance tag under the bank */}
+                        <div ref={setHud('back')} className="text-[9px] font-bold tracking-widest text-fuchsia-300" style={{ opacity: 0 }}>SWITCH</div>
                     </div>
                 )}
                 {/* #9022: the shared top band rides P1's half in 2P (the split
@@ -3189,6 +3227,8 @@ const SSXGame = () => {
                                 <span className="text-[9px] tracking-widest opacity-70">SCORE </span>
                                 <span ref={setHud('score')} className="text-sm font-black text-yellow-200">0</span>
                                 <span ref={setHud('mult')} className="ml-1 text-[10px] font-bold text-orange-300" style={{ opacity: 0.35 }}>x1</span>
+                                {/* scout round 41 (#13226): the stance tag in the strip */}
+                                <span ref={setHud('back')} className="ml-1 text-[9px] font-bold text-fuchsia-300" style={{ opacity: 0 }}>SWITCH</span>
                             </div>
                         )}
                         <div data-hud="heat" ref={setHud('heat')} className={`bg-black/60 border border-cyan-300/30 rounded px-3 ${compact ? 'py-0.5 text-[10px]' : 'py-1 text-[11px]'} tracking-widest text-cyan-100`}>HEAT 1/3</div>
@@ -3856,7 +3896,7 @@ const SSXGame = () => {
                 finger — tap-to-toggle GRAB stays lit while the trick is held.
                 trickHeld is the custom trick row's own light source; the VC
                 chips now read the same set, one law across both rows. */}
-            <VirtualControls visible={play && !paused && TOUCH_PAD} hideActions={padTypeUI === 'stick'} secondAction={{ label: 'BST', code: 'ShiftLeft' }} latchedHeld={trickHeld}
+            <VirtualControls visible={play && !paused && TOUCH_PAD} hideActions={padTypeUI === 'stick'} secondAction={{ label: 'BST', code: 'ShiftLeft' }} thirdAction={{ label: 'SWITCH', code: 'KeyN' }} latchedHeld={trickHeld}
                 // scout r28 (#11129): SSX's snow is the brightest surface on the
                 // shelf by its own look law — the floating stick's white well
                 // ghosts to nothing on it. The dark well floor (#894's own

@@ -3250,5 +3250,117 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         src.includes('musicFloor = 1; musicFloorT = 0'))
 }
 
+// ---- #13226 scout round 41: switch stance — ride the hill backwards. The
+// original's board racks made stance a board law: English Wikipedia's SSX board
+// list calls the ALPINE plate "not intended for reverse riding", which only
+// reads if reverse riding exists, and the series kept the law (SSX3's rider
+// controller carries a switch flag; its FAQ shows tricks banking with a SWITCH
+// prefix). One tap toggles, the steer inverts with the rider, the ALPINE tail
+// drags backwards, and the bank names the stance ----
+{
+    // the tap toggles once per tap, counted not held — and only the human seats
+    const g = makeGame('race'); run(g, 181)
+    const p = g.riders[0]
+    step(g, { backTap: 1 })
+    ok('#13226 one switch tap flips the stance on', p.back === 1)
+    step(g, { backTap: 1 })
+    ok('#13226 a second tap flips it back', p.back === 0)
+    ok('#13226 the CPU seats never switch on their own', g.riders.slice(1).every((r) => r.back === 0))
+    ok('#13226 the flip speaks — a switch event rides the wire', (() => {
+        const ge = makeGame('race'); run(ge, 181)
+        step(ge, { backTap: 1 })
+        return hasEv(ge, 'switch', (e) => e.who === 0 && e.back === 1)
+    })())
+
+    // the world turns with the rider: forwards, a right carve leans right;
+    // backwards, the same hand leans the rider's way
+    const a = makeGame('race'); run(a, 181)
+    const xa0 = a.riders[0].x
+    run(a, 30, { steer: 1 })
+    const da = a.riders[0].x - xa0
+    const b = makeGame('race'); run(b, 181)
+    step(b, { backTap: 1 })
+    const xb0 = b.riders[0].x
+    run(b, 30, { steer: 1 })
+    const db = b.riders[0].x - xb0
+    ok('#13226 forwards, a right carve leans right', da > 0)
+    ok('#13226 backwards, the same carve inverts with the stance', db < 0 && Math.abs(db) > 0)
+
+    // the ALPINE rack was never meant for reverse riding — backwards on it the
+    // tail drags; on any other rack the stance is pure feel, no tax
+    const ga = makeGame('race', 0, 0, { board: 'ALPINE' }); run(ga, 181)
+    const gb = cloneGame(ga)
+    gb.riders[0].back = 1
+    run(ga, 90)
+    run(gb, 90)
+    ok('#13226 the ALPINE tail drags backwards — the quick plate sheds speed in switch',
+        gb.riders[0].v < ga.riders[0].v * 0.9)
+    ok('#13226 and only on ALPINE — the other racks pay no stance tax', (() => {
+        const fx = makeGame('race', 0, 0, { board: 'FREESTYLE' }); run(fx, 181)
+        const fy = cloneGame(fx); fy.riders[0].back = 1
+        run(fx, 90); run(fy, 90)
+        return fy.riders[0].v === fx.riders[0].v
+    })())
+
+    // the bank names the stance — the series' own law (SSX3's FAQ)
+    const gt = makeGame('race'); run(gt, 181)
+    const pt = gt.riders[0]
+    step(gt, { backTap: 1 })
+    pt.air = true; pt.vy = -1; pt.airT = 0.6; pt.spin = 180
+    let tLand = 0
+    while (!pt.lastTrick && tLand < 600) { step(gt, {}); tLand++ }
+    ok('#13226 a backwards landing banks the trick with the SWITCH prefix',
+        (pt.lastTrick || '').startsWith('SWITCH '))
+    const gf = makeGame('race'); run(gf, 181)
+    const pf = gf.riders[0]
+    pf.air = true; pf.vy = -1; pf.airT = 0.6; pf.spin = 180
+    let tLand2 = 0
+    while (!pf.lastTrick && tLand2 < 600) { step(gf, {}); tLand2++ }
+    ok('#13226 the same landing forwards carries no prefix', !(pf.lastTrick || '').startsWith('SWITCH'))
+
+    // hash law: the stance rides the hash the #9022 way — conditional, so an
+    // unswitched ride's replay stays byte-identical and a switched one is its own
+    ok('#13226 the stance rides the replay hash — same script, switched hashes apart', (() => {
+        const h1 = makeGame('race'); run(h1, 181); step(h1, { backTap: 1 }); run(h1, 30)
+        const h2 = makeGame('race'); run(h2, 181); step(h2, {}); run(h2, 30)
+        return stateHash(h1) !== stateHash(h2)
+    })())
+    ok('#13226 a switched replay is hash-for-hash identical', (() => {
+        const r1 = makeGame('race'); run(r1, 181); step(r1, { backTap: 1 }); run(r1, 60, { steer: -1 })
+        const r2 = makeGame('race'); run(r2, 181); step(r2, { backTap: 1 }); run(r2, 60, { steer: -1 })
+        return stateHash(r1) === stateHash(r2)
+    })())
+
+    // the component wiring pins — the key, the chip, the rig, the probe, the tag
+    const src = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#13226 the switch key rides the tap-count law with the grab latch\'s jitter gate',
+        src.includes("if (code === 'KeyN' && !e.repeat)")
+        && src.includes('backTapSeq++')
+        && src.includes('backPulseAt'))
+    ok('#13226 the tap spends one stance flip per input tick', src.includes('backTap: takeBackTap()'))
+    ok('#13226 the rig turns a half turn in switch — the rider faces uphill',
+        src.includes('+ (r.back ? Math.PI : 0)'))
+    ok('#13226 the probe reports the stance', src.includes('back: p.back ? 1 : 0'))
+    ok('#13226 the HUD names the stance while it is lit',
+        src.includes('>SWITCH</div>') && src.includes('>SWITCH</span>'))
+    ok('#13226 the pad grows a SWITCH chip — phones get the stance with no second path',
+        src.includes("thirdAction={{ label: 'SWITCH', code: 'KeyN' }}"))
+    ok('#13226 the sim law pins — toggle, inverted steer, ALPINE drag, SWITCH prefix', (() => {
+        const sim = readFileSync(join(SRC_DIR, 'games', 'SSX', 'sim.js'), 'utf8')
+        return sim.includes('if (inp.backTap) { r.back = r.back ? 0 : 1')
+            && sim.includes('const steerW = r.back ? -steer : steer')
+            && sim.includes("if (r.back && g.board === 'ALPINE') r.v *=")
+            && sim.includes("${r.back ? 'SWITCH ' : ''}")
+    })())
+    // the full pad declares its verbs in the registry — the VC bar's thirdAction
+    // chip never renders there (#3108 law), so SWITCH rides the open R2 slot
+    // under the #10689 precedent (PUNCH's L2)
+    ok('#13226 the full pad declares SWITCH on the open R2 slot — stick/tilt keep the VC chip', (() => {
+        const reg = readFileSync(join(SRC_DIR, 'config', 'games.js'), 'utf8')
+        return reg.includes("{ label: 'SWITCH', code: 'KeyN', pad: 7 }")
+            && src.includes("thirdAction={{ label: 'SWITCH', code: 'KeyN' }}")
+    })())
+}
+
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)
 process.exit(fail ? 1 : 0)
