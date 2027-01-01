@@ -20,7 +20,7 @@
 //   npm run dogfightcheck -- --mutate  + ten mutants that MUST die
 import { MISSION_COUNT, buildMission } from '../src/games/Dogfight/levels.js'
 import {
-    CFG, FIXED_DT, G, newGame, step, pilotInput, replay, stateHash, predictHit, tailThreat, leadPoint,
+    CFG, FIXED_DT, G, newGame, step, pilotInput, replay, stateHash, predictHit, tailThreat, leadPoint, boxState, BOX_FENCE,
 } from '../src/games/Dogfight/sim.js'
 
 const args = process.argv.slice(2)
@@ -176,6 +176,32 @@ section('LEAD — the gunsight pip is the sim\'s own solve: nose on the pip, the
     me.pitch = Math.atan2(lp.y - me.y, Math.hypot(lp.x - me.x, lp.z - me.z))
     const t = predictHit(g, me, foe)
     ok(t >= 0, `lead: aimed at the pip, the receipt refused the shot (t=${t}) — the pip lies`)
+}
+
+// ------------------------------------------------------------------- the box ----
+section('BOX — the fence line is the courtesy line: boxState tells the cockpit when the patrol box is crossed')
+{
+    const g = newGame(0)
+    const { cx, cz, r } = g.arena
+    const me = g.p
+    ok(Math.abs(g.arena.r * BOX_FENCE - g.arena.r * 0.82) < 1e-9, `box: BOX_FENCE drifted off the bandits' 0.82 r fence — the tell and the autopilot now disagree about home`)
+    // dead centre: home, never "out"
+    me.x = cx; me.z = cz; me.yaw = 0
+    let bs = boxState(g)
+    ok(!bs.out && bs.d === 0, `box: the arena centre read as outside (d=${bs.d}) — the cue would fire at home`)
+    // one metre INSIDE the fence: still inside — the cue fires on the wrong side
+    me.x = cx + r * BOX_FENCE - 1; me.z = cz
+    bs = boxState(g)
+    ok(!bs.out, `box: a plane 1 m inside the fence read as out — the tell cries wolf at the merge`)
+    // one metre PAST it: out, and the distance is the pilot's own
+    me.x = cx + r * BOX_FENCE + 1; me.z = cz
+    bs = boxState(g)
+    ok(bs.out && Math.abs(bs.d - (r * BOX_FENCE + 1)) < 1e-6, `box: past the fence the tell lied (d=${bs.d}, expected ${(r * BOX_FENCE + 1).toFixed(1)}) — a home distance the pilot cannot trust`)
+    ok(Math.abs(bs.fence - r * BOX_FENCE) < 1e-9, `box: the fence radius is not the autopilot's line — the courtesy moved`)
+    // nose on the centre: home reads dead ahead (the arrow's zero)
+    me.x = cx + 400; me.z = cz; me.yaw = -Math.PI / 2 // fwd = -x, straight at the centre
+    bs = boxState(g)
+    ok(Math.abs(bs.home) < 1e-9, `box: nose on the centre, home read ${bs.home.toFixed(3)} rad off dead ahead — the arrow would point the wrong way`)
 }
 
 // ------------------------------------------------------------------ the ledger ----

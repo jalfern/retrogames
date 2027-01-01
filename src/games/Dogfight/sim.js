@@ -116,6 +116,24 @@ export function tailThreat(g) {
     return best ? { foe: best, d: bd } : null
 }
 
+// --------------------------------------------------------------- the box ----
+// The patrol box is the operating area, and the machine never gets lost in it:
+// the bandits' fence bends their turn-home at 0.82 r (and the idle scout's
+// autopilot holds the box at 0.8 r). The human flies without the fence — this
+// pure read is the cockpit's answer: the bandits' own fence line, so the tell
+// and the autopilot can never disagree about where home is.
+// Pure: reads state, writes nothing.
+export const BOX_FENCE = 0.82
+
+export function boxState(g) {
+    const d = Math.hypot(g.p.x - g.arena.cx, g.p.z - g.arena.cz)
+    const fence = g.arena.r * BOX_FENCE
+    // relative bearing to the arena centre in the pilot's own frame — the
+    // compass-needle-home the box has never had, in one number (0 = dead ahead)
+    const home = wrap(Math.atan2(g.arena.cx - g.p.x, g.arena.cz - g.p.z) - g.p.yaw)
+    return { d, fence, r: g.arena.r, out: d > fence, home }
+}
+
 export function newGame(missionIdx = 0) {
     const m = buildMission(missionIdx)
     const plane = (src, faction, id, name) => ({
@@ -345,7 +363,7 @@ function banditInput(g, e) {
     if (e.y < 120 && Math.sin(e.pitch) < 0.02) return { roll: e.roll * 0.4, pitch: 0.4, throttle: 1, fire: false }
 
     let roll = 0, pitch = 0
-    if (Math.hypot(e.x - g.arena.cx, e.z - g.arena.cz) > g.arena.r * 0.82) {
+    if (Math.hypot(e.x - g.arena.cx, e.z - g.arena.cz) > g.arena.r * BOX_FENCE) {
         roll = clamp(wrap(Math.atan2(g.arena.cx - e.x, g.arena.cz - e.z) - e.yaw) * gain, -1, 1)
     } else {
         // roll works the bearing, pitch works the elevation — BOTH axes, all

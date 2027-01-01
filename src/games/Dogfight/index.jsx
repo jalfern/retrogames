@@ -30,7 +30,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
-import { CFG, FIXED_DT, newGame, step, pilotInput, recordMission, replay, stateHash, cloneGame, tailThreat, leadPoint } from './sim.js'
+import { CFG, FIXED_DT, newGame, step, pilotInput, recordMission, replay, stateHash, cloneGame, tailThreat, leadPoint, boxState } from './sim.js'
 import { MISSION_COUNT, buildMission } from './levels.js'
 
 const GOLD = 2.399963229728653 // golden angle — deterministic puff offsets
@@ -1140,6 +1140,7 @@ const DogfightGame = () => {
         let shake = 0
         let overheatSeen = 0
         let tailCalled = false // #11401: the break call fires once per entry
+        let boxCalled = false // #13134: the turn-back call fires once per crossing
 
         const say = (m) => { toastMsg = m; toast = 120 }
 
@@ -1483,6 +1484,29 @@ const DogfightGame = () => {
                     audioController.playTone(147, 0.11, 'square', 0.05)
                 } else if (!thr) tailCalled = false
             }
+            if (h.home) {
+                // #13134 THE BOX LIGHT: the fence bends the bandits' turn-home at
+                // 0.82 r — the machine never gets lost in the patrol box. The
+                // human flies without it, so the cockpit answers: while the line
+                // is crossed, a steady home tell (bank direction + distance), and
+                // a one-shot call at the fence so leaving the fight never reads
+                // as silence. Reads sim.boxState — the fence's own geometry.
+                const bs = p.alive ? boxState(gs) : null
+                const out = !!(bs && bs.out)
+                h.home.style.opacity = out ? '1' : '0'
+                if (out) {
+                    // the arrow points the SHORT way round; dead behind has no
+                    // short way, so ▼ says "turn around" instead of a coin flip
+                    const arrow = Math.abs(bs.home) > Math.PI - 0.35 ? '▼'
+                        : bs.home > 0.35 ? '◀' : bs.home < -0.35 ? '▶' : '▲'
+                    h.homeNum.textContent = `${arrow} ${Math.round(bs.d)}m`
+                }
+                if (out && !boxCalled) {
+                    boxCalled = true
+                    say('LEAVING THE PATROL BOX — TURN BACK')
+                    audioController.playSweep(330, 150, 0.3, 'square', 0.05)
+                } else if (!out) boxCalled = false
+            }
             if (h.stall) h.stall.style.opacity = p.alive && p.stalled ? (Math.floor(now / 160) % 2 ? '1' : '0.2') : '0'
             if (h.bank) h.bank.style.transform = `rotate(${-p.roll * 57.3}deg)`
             if (h.hp) h.hp.textContent = '✚'.repeat(Math.max(0, p.hp)) + '·'.repeat(Math.max(0, 4 - p.hp))
@@ -1628,6 +1652,16 @@ const DogfightGame = () => {
                         : 'bandit parked ahead — the TAIL light must go dark'
                 },
                 start: startPlay,
+                // #13134: park the scout at a chosen spot/heading relative to
+                // the patrol box — the BOX light's lit/dark/arrow arc pinned on
+                // demand, the tail() family's shape: the cue graded on geometry,
+                // not waited for on fuel.
+                place: (x, z, yaw) => {
+                    gs.p.x = x
+                    gs.p.z = z
+                    if (yaw !== undefined) gs.p.yaw = yaw
+                    return `scout at ${Math.round(x)},${Math.round(z)} d=${Math.round(Math.hypot(x - gs.arena.cx, z - gs.arena.cz))}m fence=${Math.round(gs.arena.r * 0.82)}m`
+                },
                 // #11205: synchronous sim chunks for the play check (the
                 // #10928 idiom) — the real pilot on the real step(), no rAF
                 // pacing, and the sortie still ends through finishRun, the
@@ -1783,6 +1817,17 @@ const DogfightGame = () => {
                     under chrome — on desktop that clip predated the phone
                     report and dogfightplay now pins both viewports. */}
                 <div data-hud="right" className="absolute right-3 flex flex-col gap-1 text-amber-50 font-mono" style={{ top: compact ? 'calc(11rem + var(--sat, 0px))' : 'calc(10rem + var(--sat, 0px))' }}>
+                    {/* #13134 THE BOX LIGHT: home distance while the fence line
+                        is crossed — the courtesy the autopilot gets for free.
+                        Steady, not the tail's blink: a nav state, not an
+                        emergency — the call at the fence is the alarm. Top of
+                        the stack: the only chip that can light unannounced at
+                        any hour, and the top slot is the one the toast band
+                        (42% down, wrapped on phones) never reaches. */}
+                    <div ref={setHud('home')} id="dog-home" className="bg-black/40 border border-amber-200/60 rounded px-2 py-1 text-center text-amber-200 transition-opacity duration-300" style={{ opacity: 0 }}>
+                        <div className="text-[9px] tracking-widest opacity-70">HOME</div>
+                        <div ref={setHud('homeNum')} className="text-lg font-bold leading-6">—</div>
+                    </div>
                     <div className="bg-black/40 border border-amber-200/30 rounded px-2 py-1 text-center">
                         <div className="text-[9px] tracking-widest opacity-70">FUEL s</div>
                         <div ref={setHud('clock')} className="text-2xl font-bold">170</div>
