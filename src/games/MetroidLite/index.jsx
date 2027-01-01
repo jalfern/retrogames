@@ -1299,7 +1299,14 @@ const MetroidGame = () => {
                     (the camera tracks the body) — the old centered copy landed the
                     walking hunter on top of the message line. The stack now rides
                     the upper third, above where the demo action can ever reach. */
-                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-start text-center px-6 pointer-events-none" style={{ paddingTop: '11vh' }}>
+                /* #13247 art pass: the flat bg-black/55 veil crushed the cave's
+                    declared signature — "lit from above" — into a near-black
+                    field, so the title hid the only thing the game is. The veil
+                    now mirrors the depth dither itself: near-clear under the lit
+                    ceiling, deepening toward the cave floor, in the cave's own
+                    indigo (#101226) rather than flat black. Text rides the upper
+                    third where the veil is lightest, so legibility is unchanged. */
+                <div className="absolute inset-0 flex flex-col items-center justify-start text-center px-6 pointer-events-none" style={{ paddingTop: '11vh', background: 'linear-gradient(to bottom, rgba(16,18,38,0.08) 0%, rgba(16,18,38,0.30) 46%, rgba(16,18,38,0.66) 100%)' }}>
                     <h1 className="text-5xl font-black text-emerald-300 mb-6" style={{ textShadow: '0 4px 0 #0a3a2a, 0 10px 24px #000' }}>METROID-LITE</h1>
                     <AttractMessage className="mb-6 text-cyan-100/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-white">{PRESS}</p>
