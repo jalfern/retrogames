@@ -37,12 +37,15 @@ const IconFire = ({ s }) => (
 // verb — a live situational verb, a future label — renders null and the face
 // goes word-only, so the glass set never says what is not true. The B face
 // follows the same law on its live label (#11444); its hardcoded bolt is gone.
-const AGlyph = ({ verb, s }) => {
-    if (verb === 'FIRE') return <span className="text-white/90"><IconFire s={s} /></span>
+// #13128: the thirdAction chip follows the same law, and className lets the
+// phosphor chip's held state (amber ground, black word) carry the glyph too —
+// the default keeps every other face byte-for-byte.
+const AGlyph = ({ verb, s, className = 'text-white/90' }) => {
+    if (verb === 'FIRE') return <span className={className}><IconFire s={s} /></span>
     const paths = glyphPathsFor(verb)
     if (!paths) return null
     return (
-        <span className="text-white/90">
+        <span className={className}>
             <svg width={s} height={s} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 {paths.map((d, i) => <path key={i} d={d} />)}
             </svg>
@@ -1854,6 +1857,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                                 onMouseUp={cMU}
                                 onMouseLeave={cMU}
                             >
+                                <AGlyph verb={thirdAction.label || 'C'} s={Math.round(sz.btn * ICON_F)} className={tone === 'phosphor' && isHeld(thirdAction.code) ? 'text-black' : 'text-white/90'} />
                                 <span className={`font-bold leading-none ${tone === 'phosphor' && isHeld(thirdAction.code) ? 'text-black' : 'text-white'}`} style={{ fontSize: sz.font((thirdAction.label || 'C').length) }}>{thirdAction.label || 'C'}</span>
                             </div>
                         )}

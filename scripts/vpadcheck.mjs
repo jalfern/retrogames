@@ -1470,7 +1470,10 @@ clearAllSlots()
     ok(glyphPathsFor('NOTAVERB') === null && glyphPathsFor('') === null && glyphPathsFor(undefined) === null,
         '#11428 an unmapped verb resolves to null — word-only, never a guessed glyph')
     const vc = readFileSync(new URL('../src/components/VirtualControls.jsx', import.meta.url), 'utf8')
-    ok(/const AGlyph = \(\{ verb, s \}\)/.test(vc) && /verb === 'FIRE'/.test(vc),
+    // #13128 widened the signature with an optional className (the phosphor
+    // chip's held glyph goes black on amber); the default keeps every face
+    // byte-for-byte, so the pin tracks the new shape.
+    ok(/const AGlyph = \(\{ verb, s, className = 'text-white\/90' \}\)/.test(vc) && /verb === 'FIRE'/.test(vc),
         '#11428 VirtualControls routes the A face through AGlyph — FIRE keeps IconFire')
     ok((vc.match(/<AGlyph verb=\{aLabelLive\}/g) || []).length === 2,
         '#11428 both actzone A faces wear AGlyph (the method and the legacy branch)')
@@ -1509,6 +1512,29 @@ clearAllSlots()
     const mutant = vc.replace('<AGlyph verb={bLabelLive} s={Math.round(sz.btn * ICON_F)} />', '<IconBolt s={Math.round(sz.btn * ICON_F)} />')
     ok(/<IconBolt s=\{Math\.round/.test(mutant) && !vc.includes('IconBolt'),
         '#11444 bolt-restored mutant is caught by the no-IconBolt gate')
+}
+
+// --- 41. #13128: the C chip wears its verb too — the law reaches the bar ----
+{
+    const vc = readFileSync(new URL('../src/components/VirtualControls.jsx', import.meta.url), 'utf8')
+    // CCW turns like ROTATE: the loop arrow is already drawn counter-clockwise
+    // (top -> left -> bottom -> right, head rising at the right edge), and CCW
+    // is the name of that motion — word and shape agree on the direction.
+    const same = (a, b) => JSON.stringify(glyphPathsFor(a)) === JSON.stringify(glyphPathsFor(b))
+    ok(same('CCW', 'ROTATE'), '#13128 CCW wears the ROTATE loop arrow (the glyph turns counter-clockwise)')
+    // The chip routes through AGlyph on its live label: mapped verbs (THROW,
+    // PUNCH, BOMB…) earn their glyph; unmapped stay word-only (AGlyph -> null).
+    const c = vc.slice(vc.indexOf('data-vc="c"'), vc.indexOf('data-vc="e"'))
+    ok(/<AGlyph verb=\{thirdAction\.label \|\| 'C'\}/.test(c),
+        '#13128 the thirdAction chip renders AGlyph on its live label')
+    // The phosphor chip's held state flips to an amber ground: its glyph must
+    // go black with the word, never white-on-amber.
+    ok(/className=\{tone === 'phosphor' && isHeld\(thirdAction\.code\) \? 'text-black' : 'text-white\/90'\}/.test(c),
+        "#13128 the phosphor chip's held glyph goes black on amber (same contrast as its word)")
+    // Mutant: the chip back to word-only. The gate above reddens on it.
+    const mutant = c.replace("<AGlyph verb={thirdAction.label || 'C'}", '<span data-x />')
+    ok(!/<AGlyph verb=\{thirdAction\.label/.test(mutant),
+        '#13128 word-only-chip mutant is caught by the AGlyph gate')
 }
 
 // --- Summary ---
