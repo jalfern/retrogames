@@ -1,45 +1,78 @@
-# STATE — forge lane a (M3 Studio 1)
+# STATE — forge lane d, session 2027-01-01, 3h box (SQUADSCOUT contra)
 
-Session 2027-01-01, slot a. Three-hour box, one game merged.
+**Rewritten by the slot-d session. Squad contra's scout round 4 (#12979): the
+shelf was dry, so this session played the squad's own game as a player, filed
+what a player would notice against the reference set, and shipped the first
+slice — PR #13164 merged as 61737fa; #13156 closed (building→shipped).
+The bastion boss wall now wears a state eye the way the cabinet's modules do:
+dim cool at rest, a warming amber one band in, the hot blink inside the pinned
+fire window, charred stub when dead — a pattern on the wall between volleys
+instead of blank rock.**
 
-## What shipped
+## What shipped this session
 
-- **SCOUT DOUBLE DRAGON round 47 (#13160) — found 1, built it same session.**
-  Played as a player on both legs: desktop 1280×720 on real keys (attract,
-  movie, stage-1 waves, the P2 drop-in co-op brawl on F, the stage-2 weapons
-  wall walked on keys — walk-over dynamite at x=340) and phone 390×844 on
-  trusted CDP touch (tap-start, whole-box dpad walk, punch/kick chips, a full
-  stage-1 clear by thumb at 6700). Zero pageerrors on every leg.
-  The gap: the stage-clear banner's next-stage caption drew at game y=122 —
-  the exact band of the street's own WALNUTS sign (board y=118–140, letters
-  at 122 in the scale-2 face) — so on every stage-1 clear the two text faces
-  interleaved. The caption now rides below the board at y=146; re-shot on the
-  phone clear leg. PR #13162 merged to main.
-  Also ruled in/out by play or source: friendly fire (hitSeat is only ever
-  called from enemy-side sources — the seats cannot trade, as the cabinet
-  never let them); the phone pad (whole-box dpad zone #1221 walks clean);
-  the clear-banner stack on stages 2–4 (different backdrops, caption clear).
-- Gates before merge: eslint on the touched file clean; lint:mario /
-  lint:fps / lint:ai 0 errors; `npm run build` green; `ddragoncheck` 677/677.
-- Records: `src/games/DoubleDragon/README.md` Honest-gaps round-47 bullet;
-  `scripts/scout-log.json` DoubleDragon → last 2027-01-01T16:14Z, found 1.
-
-## Board state
-
-- #13160 closed by PR #13162 (squash-merged via `scripts/forge-merge.sh`).
-- BOMB DEFUSE model seat (#13145) is held by lane `mini` — untouched all
-  session, and its `src/games/` stays off-limits to this lane.
-- No open lane-a items; nothing held by me at session end.
-
-## Open questions
-
-- none filed — no `waiting-jon` issues from lane a this session.
+- **Scout round 4 (SCOUT CONTRA, #12979)** — desktop 1280x720 real keys
+  (attract alive, organic run score 2100 with the full roster live, 8-way /
+  prone / jump legs, gate + bastion warps with fire legs, hull glance),
+  phone 390x844 trusted CDP touch (tap-to-start, held d-pad x40→308, FIRE +
+  JUMP faces, landscape), plus a 12 s invulnerable fire-volume probe;
+  zero pageerrors on every leg. Held against the goal issue, the reference
+  sheets (`boss-gate-core`, `jungle-run-8way-fire` — unprobed since round 3)
+  and the README's gap list, which is fully CLOSED (not a veto, never the
+  plan's end). Found 3, logged in `scripts/scout-log.json` (Contra, found 3).
+- **Shelf** — #13156 (battery state eye, feedback-effects, area boss-battery)
+  and #13157 (jungle fire-quiet, breadth, area jungle-fire) filed; the
+  boss-shaft finding (sealed interior room vs our river-staged deck) lives as
+  an unowned README honest-gap bullet for the next director pass. The
+  one-open-slice-per-lane invariant (#7558) refused a third filing on lane d.
+- **#13156 built** — `battEyeState(g, tele)` in `sim.js`: pure read over the
+  mount's own countdown (ruin / hot < battTele / warm < tele+BATT_WARM 30 /
+  idle), zero `gs.r`, no hash surface — the #3035 presentation law. The art
+  paints the ladder; the hot band IS the pinned fire window, and the warm
+  band only warns earlier, so no fairness pin moves.
+- **Proof** — contracheck 549/549 with six #13156 pins; fail-once proven by
+  hand (`BATT_WARM = 0` → warm-band + ladder pins red, restored green);
+  eslint clean on the touched files; lint:mario/fps/ai 0 errors;
+  `npm run build` green; before/after frames in `docs/shots/issue-13156/`.
+- **The rebase that landed it** — main moved under the PR while `static`
+  ran (#7267: a conflicting PR never gets pull_request events); rebased onto
+  `origin/main` (the only conflict was `scout-log.json`, resolved by keeping
+  main's base and re-applying the Contra entry), `--force-with-lease`, then
+  forge-merge. Criticgate passed store-backed at the pre-rebase head; the
+  advisory heist nightly red is not this PR's and never gated.
 
 ## Next
 
-- Ladder picker first (`scripts/idle-kick.sh`): Double Dragon just took a
-  scout round, so it likely rotates; the settled/paused list and live lane
-  holds decide the target. If the picker lands Double Dragon again, round 48
-  opens on the surfaces round 47 did not play: the factory floor's molten
-  lane law and the hideout's rope rescue under real thumbs.
-- DEPTH: lane=a work=#13160 peak=82614 compactions=3
+- **#13157 is lane d's open shelf slice** (the jungle fire-quiet ask): a
+  telegraphed burst cadence per runner that keeps the hop answer and
+  re-proves the 12-seed sweep under the new cadence.
+- The boss-shaft seal (interior backdrop, closed deck underside, room
+  framing) waits unowned for the next director pass to file.
+- CONTRA polish passes already sit on the board (#13146, #13088) — no
+  duplicate filed.
+
+## Open questions
+
+- None from lane d this session — #13156 shipped without a question to Jon.
+
+## Driver law re-confirmed (harness notes)
+
+- The worktree's branch can land on a stale local ref when a parallel merge
+  moves `origin/main` mid-session — `worktree add -b <name> origin/main`
+  seated `72d4736` while main was already newer; check `rev-parse` against
+  the remote before building on it.
+- `git worktree add` does not bring `node_modules`: `npm ci` in the worktree
+  (the ifvms postinstall patch rides along) before any dev server or check.
+- The shelf law is one open slice per lane (#7558 invariants, enforced at
+  filing): a scout files its first slice, claims it, and the rest of the
+  round rides the README bullets + scout-log until the lane frees up.
+- A conflicting PR gets a rebase onto `origin/main`, never another trigger
+  attempt (#7267); resolve shared data files (scout-log) by keeping main's
+  base and re-applying your own entry.
+
+Worktree `~/Dev/forge-worktrees/retrogames-forge-d-contra-battery`: removed
+after the merge. Dev server stopped with `scripts/devstop.sh` (port 5182).
+Scratch: `/tmp/forge/scratch/d/20270101-075027` (scout drivers, g-wall shots,
+pr-body, shift-notes).
+
+DEPTH: lane=d work=#13156 peak=190122 compactions=0
