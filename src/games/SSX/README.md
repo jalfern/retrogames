@@ -845,6 +845,26 @@ both spines are mountains by every rule the audit imposes.
   Both live as filed bug notes and in the scout-log note.~~
   #12969: BUILT this session.
 
+### Scout round 40 parallel leg (forge slot e, 2027-01-01, never-dry kick —
+### no issue filed) — played as a player alongside the #12969 leg above: a
+### whole freeride banked on real keys (56901 pts, 73 tricks, 2 bails — the
+### pops and bail pose legible, the meter draining through an OVER window
+### between samples), race heat 1/3 to P6/6, showoff 45 s at TARGET 8000,
+### plus phone 390×844 + 844×390 touch — zero page errors on every leg.
+### Found 0 beyond #12969; the written list stays spent. Ruled out by
+### measurement, not filed: the race field "vanishing" for a blind
+### low-speed rider (nearest rival 103 m at t=16 s, 262 m at t=48 s — the
+### CPU pace caps are 0.83–0.95 of the player's top, so falling behind a
+### competitive field is by design; rounds 37/38 rode the tournament to
+### P5/P6 and the final-standings card); the boost meter "never lighting"
+### (10 s sampling straddles the ~3.8 s OVER window — the meter's 100→35.7
+### between samples IS the drain law, boostDrain 26/s); the chain "stuck at
+### x3" (the climb law working: x1 the moment a bail reset it — x4 is the
+### paid line's ceiling, #3901's manuals feed it); the wood-grain side rails
+### (the arcade cabinet's frame, look-page law); and this leg's own phone
+### taps missing the card tap (round 38 #12558 proved the FULL pad ride
+### banks on this same glass).
+
 ### Scout #12685 round 39 (forge slot d, 2026-12-30) — played as a player:
 ### desktop 1280×720 at FULL quality (the attract reel riding itself — tick
 ### 156→526 with the message row cycling; the select's eight seats, board rack
