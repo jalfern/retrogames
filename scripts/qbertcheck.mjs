@@ -18,7 +18,7 @@ import {
 import { plan } from '../src/games/QBert/planner.js'
 import { sfxFor, VOICED, SILENT } from '../src/games/QBert/sound.js'
 import { MUSIC } from '../src/utils/AudioController.js'
-import { COILS, coilX, coilY, discHalfW, discRy, DISC_FRAMES, DISC_RY, ballScale, BALL_FRAMES, BALL_R, COILY_BALL_R, COILY_BALL_W, bertFrame, BERT_GEO, BERT_LAND_TICKS, bertTuft, CUBE_SIDE, sideMargin, tunnelArch, TUNNEL_RAMP, BONUS_PLINTH, bonusGroundY, baseSeatY, BASE_RAMP, BASE_SILL, tunnelFootRect } from '../src/games/QBert/art.js'
+import { COILS, coilX, coilY, discHalfW, discRy, DISC_FRAMES, DISC_RY, ballScale, BALL_FRAMES, BALL_R, COILY_BALL_R, COILY_BALL_W, bertFrame, BERT_GEO, BERT_LAND_TICKS, bertTuft, CUBE_SIDE, sideMargin, tunnelArch, TUNNEL_RAMP, BONUS_PLINTH, bonusGroundY, baseSeatY, BASE_RAMP, BASE_SILL, tunnelFootRect, PAL, RUNNER_W, RUNNER_H } from '../src/games/QBert/art.js'
 import { PAINTERS, VAULT_FLOOR_Y } from '../src/games/QBert/reimagined.js'
 import { Report } from './lib/harness.mjs'
 import { MESSAGES, PRESS } from '../src/games/QBert/attract.js'
@@ -694,13 +694,44 @@ r.check('the apex has exactly the two down-diagonal neighbours', JSON.stringify(
 const HW_ = 12
 {
     const gs = makeGame({ seed: 19 })
-    gs.runners.push({ row: 4, dir: 1, x: cubeXY(4, 0).x - HW_, kind: 'ugg' })
+    gs.runners.push({ row: 4, dir: 1, x: cubeXY(4, 0).x - HW_, kind: 'ugg', y: 0, vy: 1.6 })
     Object.assign(gs.player, { r: 4, c: 3, invuln: 0 })
     clearEv(gs)
     const ev = []
     let guard = 0
     while (gs.player.dying === 0 && guard++ < 400) { play(gs); ev.push(...clearEv(gs)) }
     r.check('a runner crossing the row you stand on kills you', gs.player.dying > 0 && ev.some((e) => e.t === 'death' && e.cause === 'runner'))
+}
+
+// #13097 scout r2: the cabinet's oddball gravity — "their floors are Q*bert's
+// walls", so Ugg and Wrongway hop the row instead of sliding flat. Ugg hops
+// short and fast (~16-tick cycle, low apex); Wrongway floats in slow high
+// arcs (~40-tick cycle). Literal pins on the hop cycle, both apexes and the
+// cabinet purple — the old flat cyan/salmon capsule going back in is red.
+{
+    const hop = (kind) => {
+        const gs = makeGame({ seed: 19, level: 2 })
+        gs.rng = () => (kind === 'ugg' ? 0.4 : 0.6)
+        gs.runnerTimer = 1
+        play(gs)
+        let apex = 0, landed = -1
+        for (let i = 0; i < 48; i++) {
+            play(gs)
+            const u = gs.runners[0]
+            if (!u) break
+            apex = Math.max(apex, u.y)
+            if (u.y === 0 && landed < 0 && i > 0) landed = i
+        }
+        return { apex, landed }
+    }
+    const u = hop('ugg'), w = hop('wrongway')
+    r.check('Ugg hops the row: a ~16-tick bounce cycle with a low apex (<=6px)',
+        u.landed > 0 && u.landed <= 16 && u.apex <= 6, `landed=${u.landed} apex=${u.apex.toFixed(1)}`)
+    r.check('Wrongway floats: still airborne at tick 24 with a high apex (>=9px)',
+        w.landed > 24 && w.apex >= 9, `landed=${w.landed} apex=${w.apex.toFixed(1)}`)
+    r.check('the runners wear the cabinet purple on a 16x16 foot-line sprite, not the old flat cyan/salmon',
+        PAL.ugg === '#a828c8' && PAL.wrongway === '#a828c8' && RUNNER_W === 16 && RUNNER_H === 16,
+        `ugg=${PAL.ugg} ww=${PAL.wrongway} ${RUNNER_W}x${RUNNER_H}`)
 }
 
 // --------------------------------------------------------- Sam & Slick ----

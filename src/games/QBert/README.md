@@ -176,12 +176,18 @@ the player actually gets, in plain Node.
   steps per 12-tick hop; the 32-step loop = exactly 16 hops), so the bed and
   the hops stay in phase — the old 0.12s grid drifted (5/3 steps per hop) and
   read stiff against the 60Hz clock. `qbertcheck` pins both integers.
-- Ugg & Wrongway are flat sliding capsules, not the cabinet's bouncing ball
-  characters: `runnerSprite` draws a 22x12 bar with shuffling legs in off-palette
-  cyan (`PAL.ugg #58d8f8`) and salmon (`PAL.wrongway #f85858`), where the arcade
-  has round GREEN balls that bounce with different gravity (Ugg hops, Wrongway
-  floats). The silhouette and the bounce read wrong against the pyramid — a feel
-  and art gap, not a rule gap. (scout #11525)
+- Ugg & Wrongway hop the row on their own gravity, in the cabinet purple: the
+  arcade oddballs travel with "their floors are Q*bert's walls" (Atari magazine,
+  Antic vol.1 no.2), so instead of the old flat sliding capsule both now bounce
+  the row — Ugg short and fast (g 0.2, v0 1.6, ~16-tick cycle), Wrongway slow
+  high arcs (g 0.05, v0 1.0, ~40-tick cycle), pinned by `qbertcheck` literal
+  numbers. Art is 16x16 foot-line round characters in the critter vocabulary
+  (`PAL.ugg`/`wrongway` = `#a828c8`): Ugg the snouted one, Wrongway the
+  big-eyed one that travels upside down with teeth on top. The round kill rule
+  is untouched (same row, no ride, x-distance) — the bounce is the feel the
+  cabinet has. (scout #11525 / #13097; scout #11525 called the cabinet pair
+  green — the arcade-museum/history/Wikipedia sources say purple, green is
+  Slick & Sam)
 - The BONUS ROUND banner is low-contrast and hard to read: the toast draws in
   `PA.chrome.clear` (green #58f878) straight over the green bonus field and its
   creatures, so the middle of the banner blends into the field at the exact

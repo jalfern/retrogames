@@ -244,7 +244,10 @@ const QBertGame = () => {
             // runners
             for (const u of s.runners) {
                 const { y } = cubeXY(u.row, 0)
-                ctx.drawImage(PA.runnerSprite(u.kind, Math.floor(t / 5) % 2), Math.round(u.x - 11), Math.round(y - 4))
+                // rising stretch / falling brace off the sim's hop phase, drawn
+                // at the runner's hop height above the row's feet line (the
+                // sprite's feet sit on its last row, RUNNER_H 16)
+                ctx.drawImage(PA.runnerSprite(u.kind, u.vy > 0 ? 0 : 1), Math.round(u.x - 8), Math.round(y - 8 - u.y))
             }
             // red balls — one boing per cube (ballScale, pinned by qbertcheck). The
             // frame runs off the ball's own tick so the squash lands on each cube
@@ -500,7 +503,7 @@ const QBertGame = () => {
                         bonus: s.bonus ? { taken: s.bonus.taken, left: s.bonus.creatures.filter((k) => !k.got).length, total: s.bonus.total } : null,
                         snakes: s.snakes.map((sn) => ({ r: sn.r, c: sn.c, x: Math.round(sn.x), y: Math.round(sn.y) })),
                         balls: s.balls.map((b) => ({ r: b.r, c: b.c, x: Math.round(b.x), y: Math.round(b.y) })),
-                        runners: s.runners.map((u) => ({ row: u.row, x: Math.round(u.x) })),
+                        runners: s.runners.map((u) => ({ row: u.row, x: Math.round(u.x), y: Math.round(u.y) })),
                         slicks: s.slicks.map((sl) => ({ r: sl.r, c: sl.c })),
                         discs: s.discs.map((d) => ({ x: Math.round(d.x), y: d.y })),
                         pending: !!s.pending, over: !!s.end, tick: s.tick, topScore,
