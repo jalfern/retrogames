@@ -1,10 +1,10 @@
 {
-  "game": "grind-city",
+  "game": "contra",
   "lanes": [
+    "b",
     "c",
     "d",
-    "mini",
-    "b"
+    "mini"
   ],
   "criticStrictness": "low",
   "replanHours": 4,
