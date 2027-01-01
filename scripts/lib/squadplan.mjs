@@ -35,7 +35,7 @@
 // scripts/director.mjs never writes a byte of its own (that is the structural
 // half of "the pass makes no game-code change", #7558 done-when; the
 // behavioral half is directorcheck's sandbox proof).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // #11272: the parked-label read for checkSliceInvariants. lanes.mjs's `has`
@@ -317,4 +317,81 @@ export function readFixtureIssues(root) {
 export function writeFixtureIssues(root, store) {
     ensureStore(root);
     writeFileSync(join(root, 'issues.json'), `${JSON.stringify(store, null, 2)}\n`);
+}
+
+// #13169: the slice-filing window is a read → check → create sequence, and
+// two filings overlapping inside it both read a world where the other's
+// slice does not exist yet — the creation-time invariants (#8294) pass twice
+// and a lane-meta pair the engine promised to refuse ships (observed twice:
+// #13122+#13123 2 s apart, #13156+#13157 4 s apart, both meta'd to one lane).
+// This lock serializes the window per squad store: a filing holds
+// <root>/slice.lock from its first listSlices read to its last write, so the
+// next filing's read necessarily sees the previous filing's slice and refuses
+// with the normal invariant message — the overlapping case behaves exactly
+// like the sequential one. The lock carries pid+timestamp; a crashed filer's
+// lock is stolen (dead pid immediately; an unreadable lock only once it is
+// older than SLICE_LOCK_STEAL_GRACE_MS — a lock seconds old is some filer's,
+// even mid-create, never on content alone; age past SLICE_LOCK_STALE_MS is
+// the hung-holder net — the same posture as the director hat's takeover,
+// #7806). A waiter past SLICE_LOCK_WAIT_MS throws instead of filing blind:
+// refusing is always safe.
+export const SLICE_LOCK_WAIT_MS = 150 * 1000;
+export const SLICE_LOCK_STALE_MS = 5 * 60 * 1000;
+export const SLICE_LOCK_STEAL_GRACE_MS = 5 * 1000;
+
+const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+export function withSliceLock(root, fn, { waitMs = SLICE_LOCK_WAIT_MS, staleMs = SLICE_LOCK_STALE_MS } = {}) {
+    ensureStore(root);
+    const lockPath = join(root, 'slice.lock');
+    const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    const t0 = Date.now();
+    for (;;) {
+        let fd;
+        try {
+            fd = openSync(lockPath, 'wx');
+        } catch (err) {
+            if (err.code !== 'EEXIST') throw err;
+            let pid = 0;
+            let tsAge = NaN;
+            let fileAge = NaN;
+            try {
+                const [p, ts] = readFileSync(lockPath, 'utf8').trim().split(/\s+/);
+                pid = Number(p);
+                tsAge = Date.now() - Number(ts);
+            } catch { /* empty — the holder may be between openSync and its write */ }
+            try { fileAge = Date.now() - statSync(lockPath).mtimeMs; } catch { fileAge = 0; }
+            // a NEGATIVE age is the freshest lock there is: APFS mtimes carry
+            // sub-millisecond precision while Date.now() is millisecond-wide,
+            // so a lock created in the current millisecond can stat a hair
+            // into the future — it is the holder's, mid-create, never stolen
+            const fresh = fileAge < SLICE_LOCK_STEAL_GRACE_MS;
+            // a dead pid is dead at any age; an unreadable lock is only
+            // stealable once the grace has passed; a readable-but-old stamp
+            // is the hung-holder net
+            const stale = (pid > 0 && !pidAlive(pid))
+                || (!fresh && (!(pid > 0) || !(Number.isFinite(tsAge) && tsAge <= staleMs)));
+            if (stale) {
+                try { rmSync(lockPath, { force: true }); } catch { /* another stealer got there first */ }
+                continue;
+            }
+            if (Date.now() - t0 > waitMs) {
+                throw new Error(`slice filing busy — another filing has held ${lockPath} for over ${Math.round(waitMs / 1000)}s; nothing was filed, retry`);
+            }
+            sleepSync(200);
+            continue;
+        }
+        try { writeFileSync(fd, `${process.pid} ${Date.now()}\n`); } finally { closeSync(fd); }
+        // process.exit (a die() inside the window) and uncaught throws skip
+        // the finally below, so the 'exit' hook is the release that survives
+        // them — the lock never outlives the filer that took it
+        const release = () => { try { rmSync(lockPath, { force: true }); } catch { /* already gone */ } };
+        process.once('exit', release);
+        try {
+            return fn();
+        } finally {
+            process.removeListener('exit', release);
+            release();
+        }
+    }
 }
