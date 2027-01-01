@@ -28,6 +28,16 @@ import {
     FIXED_DT, VIEW_W, VIEW_H, BODY_R, RUN_TOP, VMAX, DRONE_R,
 } from './sim.js'
 
+// The view the renderer draws (#12932): landscape keeps the shipped 480×270
+// letterbox; a portrait stage gets a zoomed PORTRAIT viewport instead — the
+// letterboxed strip made ring spacing and drone tells a squint on a phone.
+// Painters, culling bounds and the camera all read this live, so one render
+// path serves both orientations; the sim never sees it (VIEW_W/VIEW_H stay
+// sim constants, and runnercheck/runnerplay never reference them).
+const PORTRAIT_ASPECT = 1.25  // stage h/w at or above this gets the portrait viewport
+const PORTRAIT_ZOOM = 1.4     // the portrait view is this much tighter than the letterbox width
+const view = { w: VIEW_W, h: VIEW_H }
+
 const SIM_MS = 1000 / 60
 const JUMP_KEYS = ['Space', 'KeyZ', 'ArrowUp']
 // #10812 roll-teach: the first patrol threat opens the cue window — the chip
@@ -367,7 +377,7 @@ const paintBack = (ctx, c, P, tick, zone) => {
     const horizon = (f, base) => base - c.y * f * 0.45
     if (zone === 0) {
         // far: a low moon + a distant skyline with a horizon glow behind it
-        const mx = VIEW_W * 0.84 - c.x * 0.05, my = 44 - c.y * 0.03
+        const mx = view.w * 0.84 - c.x * 0.05, my = 44 - c.y * 0.03
         // wide atmospheric halo so the moon reads as the sky's one star-light
         const halo = ctx.createRadialGradient(mx, my, 10, mx, my, 46)
         halo.addColorStop(0, 'rgba(190,215,250,0.30)')
@@ -392,18 +402,18 @@ const paintBack = (ctx, c, P, tick, zone) => {
         ctx.strokeStyle = 'rgba(225,240,255,0.45)'; ctx.lineWidth = 1
         circle(ctx, mx, my, 17); ctx.stroke()
         // faint land-glow along the skyline's base — atmospheric tone
-        const skylineGlow = ctx.createLinearGradient(0, horizon(0.14, VIEW_H * 0.8) - 70, 0, horizon(0.14, VIEW_H * 0.8))
+        const skylineGlow = ctx.createLinearGradient(0, horizon(0.14, view.h * 0.8) - 70, 0, horizon(0.14, view.h * 0.8))
         skylineGlow.addColorStop(0, 'rgba(120,160,205,0)')
         skylineGlow.addColorStop(1, 'rgba(120,160,205,0.20)')
         ctx.fillStyle = skylineGlow
-        ctx.fillRect(0, horizon(0.14, VIEW_H * 0.8) - 70, VIEW_W, 70)
+        ctx.fillRect(0, horizon(0.14, view.h * 0.8) - 70, view.w, 70)
         // a deterministic night sky: tick-twinkling stars that wrap across the
         // full width as the camera slides, no flicker, no draw-time RNG
         // (attract-safe). Never the HERO cyan.
         for (const b of bgSet(zone, 'star', 110, 71)) {
-            const sw = VIEW_W + 40
+            const sw = view.w + 40
             const sx = ((b.x - c.x * 0.06) % sw + sw) % sw - 20
-            const sy = b.v * VIEW_H * 0.66 - c.y * 0.04
+            const sy = b.v * view.h * 0.66 - c.y * 0.04
             const tw = 0.4 + 0.6 * Math.abs(Math.sin(tick * 0.03 + b.x))
             const a = (0.35 + 0.55 * b.v) * tw
             if (b.v > 0.55) {
@@ -422,8 +432,8 @@ const paintBack = (ctx, c, P, tick, zone) => {
             set.forEach((b, i) => {
                 const sx = b.x - c.x * par
                 const bw = bw0 + b.w * cw, bh = bh0 + b.h * ch
-                if (sx < -bw - 40 || sx > VIEW_W + 40) return
-                const top = horizon(par, VIEW_H * (layer === 'far' ? 0.8 : layer === 'mid' ? 0.86 : 0.9)) - bh
+                if (sx < -bw - 40 || sx > view.w + 40) return
+                const top = horizon(par, view.h * (layer === 'far' ? 0.8 : layer === 'mid' ? 0.86 : 0.9)) - bh
                 // one baked texture per tower instead of a flat fill + per-frame
                 // window loop (ART bar 3: texture, not flat fills)
                 ctx.drawImage(facade(zone, layer, i, Math.round(bw), Math.round(bh), P), Math.round(sx), Math.round(top))
@@ -446,7 +456,7 @@ const paintBack = (ctx, c, P, tick, zone) => {
         // the sky, so each gets a dark hull + a blinking nav light — the trail
         // is now the craft's exhaust, not a stray bar
         for (let i = 0; i < 5; i++) {
-            const vx = ((tick * (0.9 + i * 0.23) + i * 340) % (VIEW_W + 160)) - 80
+            const vx = ((tick * (0.9 + i * 0.23) + i * 340) % (view.w + 160)) - 80
             const vy = 26 + ((i * 53) % 90) - c.y * 0.5
             const col = i % 2 ? 'rgba(141,255,214,0.85)' : 'rgba(255,170,110,0.75)'
             ctx.strokeStyle = col
@@ -462,27 +472,27 @@ const paintBack = (ctx, c, P, tick, zone) => {
         }
     } else if (zone === 1) {
         // far: molten horizon band + smoke pillars
-        const hg = ctx.createLinearGradient(0, horizon(0.14, VIEW_H * 0.7), 0, VIEW_H)
+        const hg = ctx.createLinearGradient(0, horizon(0.14, view.h * 0.7), 0, view.h)
         hg.addColorStop(0, 'rgba(255,110,40,0.0)'); hg.addColorStop(1, 'rgba(255,90,30,0.35)')
-        ctx.fillStyle = hg; ctx.fillRect(0, horizon(0.14, VIEW_H * 0.7), VIEW_W, VIEW_H)
+        ctx.fillStyle = hg; ctx.fillRect(0, horizon(0.14, view.h * 0.7), view.w, view.h)
         ctx.fillStyle = 'rgba(40,14,10,0.9)'
         for (const b of bgSet(zone, 'far', 10, 11)) {
-            const sx = b.x - c.x * 0.14; if (sx < -60 || sx > VIEW_W + 60) continue
+            const sx = b.x - c.x * 0.14; if (sx < -60 || sx > view.w + 60) continue
             const h = 50 + b.h * 110
-            ctx.fillRect(sx, horizon(0.14, VIEW_H * 0.82) - h, 10 + b.w * 16, h)
+            ctx.fillRect(sx, horizon(0.14, view.h * 0.82) - h, 10 + b.w * 16, h)
             // slow smoke column
             ctx.globalAlpha = 0.18
             for (let k = 0; k < 4; k++) {
-                const my = horizon(0.14, VIEW_H * 0.82) - h - 8 - k * 14 - (tick * 0.3 + k * 5) % 12
+                const my = horizon(0.14, view.h * 0.82) - h - 8 - k * 14 - (tick * 0.3 + k * 5) % 12
                 ctx.beginPath(); ctx.arc(sx + 8 + Math.sin(tick * 0.02 + k) * 3, my, 5 + k * 2, 0, Math.PI * 2); ctx.fill()
             }
             ctx.globalAlpha = 1
         }
         // mid: furnace blocks with pulsing molten mouths
         for (const b of bgSet(zone, 'mid', 9, 23)) {
-            const sx = b.x - c.x * 0.3; if (sx < -90 || sx > VIEW_W + 90) continue
+            const sx = b.x - c.x * 0.3; if (sx < -90 || sx > view.w + 90) continue
             const w = 40 + b.w * 60, h = 50 + b.h * 110
-            const top = horizon(0.3, VIEW_H * 0.88) - h
+            const top = horizon(0.3, view.h * 0.88) - h
             ctx.fillStyle = P.panel1; ctx.fillRect(sx, top, w, h)
             const pulse = 0.55 + 0.45 * Math.sin(tick * 0.05 + b.x)
             ctx.fillStyle = P.glow + (0.35 + 0.4 * pulse) + ')'
@@ -492,9 +502,9 @@ const paintBack = (ctx, c, P, tick, zone) => {
         }
         // near: girders + rising sparks
         for (const b of bgSet(zone, 'near', 7, 37)) {
-            const sx = b.x - c.x * 0.55; if (sx < -100 || sx > VIEW_W + 100) continue
+            const sx = b.x - c.x * 0.55; if (sx < -100 || sx > view.w + 100) continue
             ctx.fillStyle = P.sky0; ctx.globalAlpha = 0.92
-            ctx.fillRect(sx, horizon(0.55, VIEW_H * 0.92) - 120 - b.h * 60, 8 + b.w * 14, 200)
+            ctx.fillRect(sx, horizon(0.55, view.h * 0.92) - 120 - b.h * 60, 8 + b.w * 14, 200)
             ctx.globalAlpha = 1
         }
         ctx.fillStyle = '#ffcf8a'
@@ -502,8 +512,8 @@ const paintBack = (ctx, c, P, tick, zone) => {
             const sp = bgSet(zone, 'spark', 26, 53)[i]
             const rise = (tick * (0.5 + sp.v) + sp.x * 7) % 150
             const sx = sp.x - c.x * 0.5 - (rise * 0.3)
-            if (sx < -20 || sx > VIEW_W + 20) continue
-            const sy = horizon(0.5, VIEW_H * 0.95) - rise
+            if (sx < -20 || sx > view.w + 20) continue
+            const sy = horizon(0.5, view.h * 0.95) - rise
             ctx.globalAlpha = 0.7 * (1 - rise / 150)
             ctx.fillRect(sx, sy, 1.5, 1.5)
         }
@@ -511,29 +521,29 @@ const paintBack = (ctx, c, P, tick, zone) => {
     } else {
         // orbit: stars, a planet on the horizon, station struts, debris
         for (const b of bgSet(zone, 'star', 60, 71)) {
-            const sx = b.x - c.x * 0.06; if (sx < -10 || sx > VIEW_W + 10) continue
-            const sy = b.v * VIEW_H * 0.7 - c.y * 0.04
+            const sx = b.x - c.x * 0.06; if (sx < -10 || sx > view.w + 10) continue
+            const sy = b.v * view.h * 0.7 - c.y * 0.04
             const tw = 0.4 + 0.6 * Math.abs(Math.sin(tick * 0.03 + b.x))
             ctx.fillStyle = `rgba(210,225,255,${(0.45 + 0.6 * b.v) * tw})`
             ctx.fillRect(sx, sy, 1.4, 1.4)
         }
-        const py = horizon(0.14, VIEW_H * 1.02)
-        const pg = ctx.createRadialGradient(VIEW_W * 0.3 - c.x * 0.05, py - 120, 10, VIEW_W * 0.3 - c.x * 0.05, py - 120, 130)
+        const py = horizon(0.14, view.h * 1.02)
+        const pg = ctx.createRadialGradient(view.w * 0.3 - c.x * 0.05, py - 120, 10, view.w * 0.3 - c.x * 0.05, py - 120, 130)
         pg.addColorStop(0, '#28407c'); pg.addColorStop(0.7, '#18254e'); pg.addColorStop(1, '#0a1028')
         ctx.fillStyle = pg
-        circle(ctx, VIEW_W * 0.3 - c.x * 0.05, py - 120, 130); ctx.fill()
+        circle(ctx, view.w * 0.3 - c.x * 0.05, py - 120, 130); ctx.fill()
         ctx.strokeStyle = 'rgba(140,180,255,0.5)'; ctx.lineWidth = 2
-        ctx.beginPath(); ctx.arc(VIEW_W * 0.3 - c.x * 0.05, py - 120, 132, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke()
+        ctx.beginPath(); ctx.arc(view.w * 0.3 - c.x * 0.05, py - 120, 132, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke()
         // faint light-spill breathing past the rim, on the light side
-        const spill = ctx.createRadialGradient(VIEW_W * 0.3 - c.x * 0.05, py - 120, 120, VIEW_W * 0.3 - c.x * 0.05, py - 120, 150)
+        const spill = ctx.createRadialGradient(view.w * 0.3 - c.x * 0.05, py - 120, 120, view.w * 0.3 - c.x * 0.05, py - 120, 150)
         spill.addColorStop(0, 'rgba(120,155,230,0.28)')
         spill.addColorStop(1, 'rgba(120,155,230,0)')
         ctx.fillStyle = spill
-        circle(ctx, VIEW_W * 0.3 - c.x * 0.05, py - 120, 150); ctx.fill()
+        circle(ctx, view.w * 0.3 - c.x * 0.05, py - 120, 150); ctx.fill()
         for (const b of bgSet(zone, 'mid', 7, 23)) {
-            const sx = b.x - c.x * 0.3; if (sx < -120 || sx > VIEW_W + 120) continue
+            const sx = b.x - c.x * 0.3; if (sx < -120 || sx > view.w + 120) continue
             const h = 60 + b.h * 140
-            const top = horizon(0.3, VIEW_H * 0.9) - h
+            const top = horizon(0.3, view.h * 0.9) - h
             ctx.fillStyle = P.panel1; ctx.fillRect(sx, top, 8 + b.w * 10, h)
             ctx.fillStyle = P.window; ctx.globalAlpha = 0.78
             for (let wy = top + 6; wy < top + h - 4; wy += 14) ctx.fillRect(sx + 1, wy, 3, 4)
@@ -544,7 +554,7 @@ const paintBack = (ctx, c, P, tick, zone) => {
         }
         for (let i = 0; i < 6; i++) {
             const b = bgSet(zone, 'near', 6, 37)[i]
-            const sx = b.x - c.x * 0.55; if (sx < -30 || sx > VIEW_W + 30) continue
+            const sx = b.x - c.x * 0.55; if (sx < -30 || sx > view.w + 30) continue
             const sy = 60 + b.v * 140 - c.y * 0.5 + Math.sin(tick * 0.02 + i) * 6
             ctx.save(); ctx.translate(sx, sy); ctx.rotate(tick * 0.01 + i)
             ctx.fillStyle = 'rgba(30,45,80,0.9)'; ctx.fillRect(-5, -3, 10, 6)
@@ -561,13 +571,15 @@ const provenScript = () => {
 }
 
 // per-zone vertical camera bounds so the loop apex and the spawn stay in frame
+// (#12932: the bounds cache the STATIC ends; the view-dependent clamp rides
+// the live view dims in cam(), so a portrait viewport clamps like landscape)
 const CAM_Y = ZONES.map(z => {
     let top = Infinity, bot = -Infinity
     for (const s of z.segs) { top = Math.min(top, s[1], s[3]); bot = Math.max(bot, s[1], s[3]) }
     for (const L of (z.loops || [])) top = Math.min(top, L.cy - L.r)
-    return { min: top - 60, max: Math.max(bot, z.deathY) - VIEW_H + 40 }
+    return { min: top - 60, bot: Math.max(bot, z.deathY) }
 })
-const CAM_X = ZONES.map(z => ({ min: z.segs[0][0] - 30, max: z.segs[z.segs.length - 1][2] - VIEW_W + 30 }))
+const CAM_X = ZONES.map(z => ({ min: z.segs[0][0] - 30, end: z.segs[z.segs.length - 1][2] + 30 }))
 
 const MomentumGame = () => {
     const stageRef = useRef(null)
@@ -589,7 +601,7 @@ const MomentumGame = () => {
         if (!wrap) return undefined
         const canvas = document.createElement('canvas')
         canvas.dataset.runnerStage = '1'
-        canvas.width = VIEW_W * 2; canvas.height = VIEW_H * 2   // 2x: neon stays crisp full-screen
+        canvas.width = view.w * 2; canvas.height = view.h * 2   // 2x: neon stays crisp full-screen
         canvas.className = 'block w-full h-full'
         canvas.style.touchAction = 'none'
         wrap.appendChild(canvas)
@@ -599,9 +611,9 @@ const MomentumGame = () => {
 
         // cheap bloom: bright sources on a half-size plate, downscaled (blur),
         // composited back with 'lighter' — the neon halo
-        const glowC = document.createElement('canvas'); glowC.width = VIEW_W; glowC.height = VIEW_H
+        const glowC = document.createElement('canvas'); glowC.width = view.w; glowC.height = view.h
         const gctx = glowC.getContext('2d')
-        const smallC = document.createElement('canvas'); smallC.width = VIEW_W / 4; smallC.height = VIEW_H / 4
+        const smallC = document.createElement('canvas'); smallC.width = view.w / 4; smallC.height = view.h / 4
         const sctx = smallC.getContext('2d')
         sctx.imageSmoothingEnabled = true
 
@@ -649,8 +661,8 @@ const MomentumGame = () => {
             const p = gs.p
             const lead = Math.min(30, ((Math.abs(p.s || p.vx || 0) / VMAX)) * 34)
             return {
-                x: Math.max(cx.min, Math.min(cx.max, Math.round(p.x + lead - VIEW_W * 0.34))),
-                y: Math.max(cy.min, Math.min(cy.max, Math.round(p.y - VIEW_H * 0.62))),
+                x: Math.max(cx.min, Math.min(cx.end - view.w, Math.round(p.x + lead - view.w * 0.34))),
+                y: Math.max(cy.min, Math.min(cy.bot - view.h + 40, Math.round(p.y - view.h * 0.62))),
             }
         }
         const say = (m) => { toastMsg = m; toast = 90 }
@@ -955,9 +967,9 @@ const MomentumGame = () => {
             if (dip > 0.3) dip *= 0.8; else dip = 0
             const dx0 = c.x + sx, dy0 = c.y + sy + Math.round(dip)
 
-            const g = ctx.createLinearGradient(0, 0, 0, VIEW_H)
+            const g = ctx.createLinearGradient(0, 0, 0, view.h)
             g.addColorStop(0, P.sky0); g.addColorStop(1, P.sky1)
-            ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H)
+            ctx.fillStyle = g; ctx.fillRect(0, 0, view.w, view.h)
             paintBack(ctx, c, P, tick, gs.zone)
 
             // ---- track as tech: metal panels, seams, glowing edge strip ----
@@ -965,8 +977,8 @@ const MomentumGame = () => {
             for (const s of z.segs) {
                 const [x1, y1, x2, y2] = s
                 const px1 = x1 - dx0, px2 = x2 - dx0, py1 = y1 - dy0, py2 = y2 - dy0
-                if (px2 < -30 || px1 > VIEW_W + 30) continue
-                const botCl = Math.min(VIEW_H + 40, bot)
+                if (px2 < -30 || px1 > view.w + 30) continue
+                const botCl = Math.min(view.h + 40, bot)
                 ctx.beginPath()
                 ctx.moveTo(px1, py1); ctx.lineTo(px2, py2); ctx.lineTo(px2, botCl); ctx.lineTo(px1, botCl); ctx.closePath()
                 const panel = ctx.createLinearGradient(0, Math.min(py1, py2), 0, botCl)
@@ -1102,10 +1114,10 @@ const MomentumGame = () => {
             for (let i = 0; i < z.segs.length - 1; i++) {
                 const a = z.segs[i], b = z.segs[i + 1]
                 const gl = a[2] - dx0, gr = b[0] - dx0
-                if (gr - gl < 10 || gr < -30 || gl > VIEW_W + 30) continue
+                if (gr - gl < 10 || gr < -30 || gl > view.w + 30) continue
                 const lipL = a[3] - dy0, lipR = b[1] - dy0
                 const top = Math.min(lipL, lipR)
-                const botCl = Math.min(VIEW_H + 40, bot)
+                const botCl = Math.min(view.h + 40, bot)
                 if (botCl <= top) continue
                 const depth = botCl - top
                 // #6576: same baked backdrop as the deck undersides — the shaft
@@ -1145,31 +1157,31 @@ const MomentumGame = () => {
             // (world-locked, so it seams with every void column above it) plus the
             // shafts' deep fade. Pure decor: the sim's spatial contract sees none.
             const voidTop = z.deathY - dy0
-            if (voidTop < VIEW_H) {
-                const voidDepth = VIEW_H - voidTop
-                fillVoid(ctx, gs.zone, P, dx0, dy0, 0, voidTop, VIEW_W, voidDepth)
-                const vdeep = ctx.createLinearGradient(0, voidTop + voidDepth * 0.4, 0, VIEW_H)
+            if (voidTop < view.h) {
+                const voidDepth = view.h - voidTop
+                fillVoid(ctx, gs.zone, P, dx0, dy0, 0, voidTop, view.w, voidDepth)
+                const vdeep = ctx.createLinearGradient(0, voidTop + voidDepth * 0.4, 0, view.h)
                 vdeep.addColorStop(0, 'rgba(0,0,0,0)')
                 vdeep.addColorStop(1, 'rgba(0,0,0,0.52)')
                 ctx.fillStyle = vdeep
-                ctx.fillRect(0, voidTop + voidDepth * 0.4, VIEW_W, voidDepth * 0.6)
+                ctx.fillRect(0, voidTop + voidDepth * 0.4, view.w, voidDepth * 0.6)
             }
 
             // #6576: screen-anchored floor fog. The old falloff was anchored to
             // deathY, far below the view, so the frame's bottom never darkened
             // and the void read as a flat slab. This always shows: the void gains
             // a floor, and the deck's neon edge owns the frame by contrast.
-            const fog = ctx.createLinearGradient(0, VIEW_H - 110, 0, VIEW_H)
+            const fog = ctx.createLinearGradient(0, view.h - 110, 0, view.h)
             fog.addColorStop(0, 'rgba(2,5,10,0)')
             fog.addColorStop(1, 'rgba(2,5,10,0.40)')
-            ctx.fillStyle = fog; ctx.fillRect(0, VIEW_H - 110, VIEW_W, 110)
+            ctx.fillStyle = fog; ctx.fillRect(0, view.h - 110, view.w, 110)
 
             // ---- the high deck (two-route fork): a suspended plate over the
             // low line — the fast lane you only reach with speed ----
             for (const s of (z.routes ? z.routes.high : [])) {
                 const [x1, y1, x2, y2] = s
                 const px1 = x1 - dx0, px2 = x2 - dx0, py1 = y1 - dy0, py2 = y2 - dy0
-                if (px2 < -30 || px1 > VIEW_W + 30) continue
+                if (px2 < -30 || px1 > view.w + 30) continue
                 ctx.beginPath()
                 ctx.moveTo(px1, py1); ctx.lineTo(px2, py2); ctx.lineTo(px2, py2 + 9); ctx.lineTo(px1, py1 + 9); ctx.closePath()
                 ctx.fillStyle = P.panel1; ctx.fill()
@@ -1215,7 +1227,7 @@ const MomentumGame = () => {
                 for (let x = sp[0]; x <= sp[1]; x += 12) {
                     const gy = groundY(z, x); if (gy === null) continue
                     const px = x - dx0, py = gy - dy0
-                    if (px < -20 || px > VIEW_W + 20) continue
+                    if (px < -20 || px > view.w + 20) continue
                     const pulse = 0.7 + 0.3 * Math.sin(tick * 0.15 + x * 0.7)
                     ctx.fillStyle = P.spike
                     ctx.beginPath(); ctx.moveTo(px - 5, py); ctx.lineTo(px, py - 14 * pulse); ctx.lineTo(px + 5, py); ctx.closePath(); ctx.fill()
@@ -1283,7 +1295,7 @@ const MomentumGame = () => {
             // ---- springs: jump pads that charge and flash ----
             for (const sp of z.springs) {
                 const px = sp[0] - dx0, py = sp[1] - dy0
-                if (px < -30 || px > VIEW_W + 30) continue
+                if (px < -30 || px > view.w + 30) continue
                 const fired = tick - (gs.spent.get(sp) || -99)
                 const flash = fired >= 0 && fired < 18
                 ctx.fillStyle = P.panel0; ctx.fillRect(px - 11, py - 5, 22, 5)
@@ -1301,12 +1313,12 @@ const MomentumGame = () => {
             for (const d of (z.springHighs || [])) {
                 const padX = d.sx - dx0, padY = d.py + d.h - dy0 - 16
                 const landX = d.px0 + 180 - dx0, landY = d.py - dy0 - 12
-                if (landX < -40 || padX > VIEW_W + 120) continue
+                if (landX < -40 || padX > view.w + 120) continue
                 for (let i = 0; i < 5; i++) {
                     const t = 0.14 + i * 0.19
                     const cx2 = padX + (landX - padX) * t
                     const cy2 = padY + (landY - padY) * t - (d.h * 0.9 + 46) * Math.sin(Math.PI * t)
-                    if (cx2 < -16 || cx2 > VIEW_W + 16) continue
+                    if (cx2 < -16 || cx2 > view.w + 16) continue
                     const puls = 0.35 + 0.3 * Math.sin(tick * 0.12 - i * 0.9)
                     ctx.strokeStyle = `rgba(255,210,63,${(puls * (1 - i * 0.12)).toFixed(3)})`
                     ctx.lineWidth = 1.8
@@ -1318,7 +1330,7 @@ const MomentumGame = () => {
             for (const b of z.boosts) {
                 const [bx1, bx2] = b
                 const px1 = bx1 - dx0, px2 = bx2 - dx0
-                if (px2 < -30 || px1 > VIEW_W + 30) continue
+                if (px2 < -30 || px1 > view.w + 30) continue
                 const gy1 = groundY(z, bx1), gy2 = groundY(z, bx2)
                 if (gy1 === null || gy2 === null) continue
                 const py1 = gy1 - dy0, py2 = gy2 - dy0
@@ -1351,7 +1363,7 @@ const MomentumGame = () => {
                 if (gs.taken.has(i + gs.zone * 100)) continue
                 const [rx, ry] = z.rings[i]
                 const px = rx - dx0, py = ry - dy0 + Math.sin(tick / 12 + i) * 2
-                if (px < -20 || px > VIEW_W + 20) continue
+                if (px < -20 || px > view.w + 20) continue
                 const wob = Math.abs(Math.cos(tick / 9 + i))
                 ctx.strokeStyle = P.ring; ctx.lineWidth = 3
                 ctx.beginPath(); ctx.ellipse(px, py, 9 * wob + 1, 9, 0, 0, Math.PI * 2); ctx.stroke()
@@ -1370,7 +1382,7 @@ const MomentumGame = () => {
                 if (gs.taken.has(i + 60 + gs.zone * 100)) continue
                 const [rx, ry] = z.highRings[i]
                 const px = rx - dx0, py = ry - dy0 + Math.sin(tick / 12 + i) * 2
-                if (px < -20 || px > VIEW_W + 20) continue
+                if (px < -20 || px > view.w + 20) continue
                 const wob = Math.abs(Math.cos(tick / 9 + i))
                 ctx.strokeStyle = P.ring; ctx.lineWidth = 3
                 ctx.beginPath(); ctx.ellipse(px, py, 9 * wob + 1, 9, 0, 0, Math.PI * 2); ctx.stroke()
@@ -1381,7 +1393,7 @@ const MomentumGame = () => {
             // ---- scatter: shed rings that fade back over ~3s ----
             for (const r of gs.scatter) {
                 const px = r.x - dx0, py = r.y - dy0
-                if (px < -20 || px > VIEW_W + 20) continue
+                if (px < -20 || px > view.w + 20) continue
                 const life = Math.max(0, (r.until - tick) / 180)
                 const blink = life < 0.35 ? (Math.sin(tick * 0.5) > 0 ? 1 : 0.25) : 1
                 ctx.globalAlpha = 0.35 + 0.65 * life * blink
@@ -1396,7 +1408,7 @@ const MomentumGame = () => {
                 if (gs.droneDown.has(gs.zone * 100 + i)) continue
                 const d = dronePos(gs, i)
                 const px = d.x - dx0, py = d.y - dy0
-                if (px < -20 || px > VIEW_W + 20) continue
+                if (px < -20 || px > view.w + 20) continue
                 // proximity tell: the rotor spins up as the body closes in
                 const dd = Math.hypot(d.x - gs.p.x, d.y - (gs.p.y - BODY_R))
                 const prox = Math.max(0, 1 - dd / 300)
@@ -1449,7 +1461,7 @@ const MomentumGame = () => {
             if (rollCueT > 0 && rollCueZone === gs.zone && !gs.droneDown.has(gs.zone * 100 + rollCueDrone)) {
                 const dc = dronePos(gs, rollCueDrone)
                 const cpx = dc.x - dx0, cpy = dc.y - dy0
-                if (cpx > -60 && cpx < VIEW_W + 60) {
+                if (cpx > -60 && cpx < view.w + 60) {
                     const pulse = 0.55 + 0.45 * Math.sin(tick * 0.22)
                     const cw = 66, chh = 22, ccx = cpx - cw / 2, ccy = cpy - DRONE_R - 36
                     ctx.save()
@@ -1564,21 +1576,21 @@ const MomentumGame = () => {
                 ctx.strokeStyle = `rgba(220,240,255,${(0.06 + 0.22 * k).toFixed(3)})`
                 ctx.lineWidth = 1.5
                 for (let i = 0; i < 9; i++) {
-                    const yy = (i * 61 + 23) % VIEW_H
+                    const yy = (i * 61 + 23) % view.h
                     const len = 26 + k * 60 + (i % 3) * 14
-                    const xx = VIEW_W - ((tick * (spdNow * 0.02) + i * 173) % (VIEW_W + len))
+                    const xx = view.w - ((tick * (spdNow * 0.02) + i * 173) % (view.w + len))
                     ctx.beginPath(); ctx.moveTo(xx, yy); ctx.lineTo(xx + len, yy); ctx.stroke()
                 }
             }
 
             // ---- bloom: bright sources -> downscale blur -> additive composite ----
-            gctx.clearRect(0, 0, VIEW_W, VIEW_H)
+            gctx.clearRect(0, 0, view.w, view.h)
             gctx.globalCompositeOperation = 'lighter'
             gctx.strokeStyle = P.accent; gctx.lineWidth = 2.5
             for (const s of z.segs) {
                 const [x1, y1, x2, y2] = s
                 const px1 = x1 - dx0, px2 = x2 - dx0, py1 = y1 - dy0, py2 = y2 - dy0
-                if (px2 < -30 || px1 > VIEW_W + 30) continue
+                if (px2 < -30 || px1 > view.w + 30) continue
                 gctx.beginPath(); gctx.moveTo(px1, py1); gctx.lineTo(px2, py2); gctx.stroke()
             }
             gctx.strokeStyle = P.ring; gctx.lineWidth = 3
@@ -1586,13 +1598,13 @@ const MomentumGame = () => {
                 if (gs.taken.has(i + gs.zone * 100)) continue
                 const [rx, ry] = z.rings[i]
                 const px = rx - dx0, py = ry - dy0 + Math.sin(tick / 12 + i) * 2
-                if (px < -20 || px > VIEW_W + 20) continue
+                if (px < -20 || px > view.w + 20) continue
                 gctx.beginPath(); gctx.ellipse(px, py, 9, 9, 0, 0, Math.PI * 2); gctx.stroke()
             }
             gctx.strokeStyle = P.accent; gctx.lineWidth = 1.8
             for (const s of (z.routes ? z.routes.high : [])) {
                 const px1 = s[0] - dx0, px2 = s[2] - dx0, py1 = s[1] - dy0, py2 = s[3] - dy0
-                if (px2 < -30 || px1 > VIEW_W + 30) continue
+                if (px2 < -30 || px1 > view.w + 30) continue
                 gctx.beginPath(); gctx.moveTo(px1, py1); gctx.lineTo(px2, py2); gctx.stroke()
             }
             gctx.strokeStyle = P.ring; gctx.lineWidth = 3
@@ -1600,7 +1612,7 @@ const MomentumGame = () => {
                 if (gs.taken.has(i + 60 + gs.zone * 100)) continue
                 const [rx, ry] = z.highRings[i]
                 const px = rx - dx0, py = ry - dy0 + Math.sin(tick / 12 + i) * 2
-                if (px < -20 || px > VIEW_W + 20) continue
+                if (px < -20 || px > view.w + 20) continue
                 gctx.beginPath(); gctx.ellipse(px, py, 9, 9, 0, 0, Math.PI * 2); gctx.stroke()
             }
             for (const L of (z.loops || [])) {
@@ -1610,7 +1622,7 @@ const MomentumGame = () => {
             gctx.fillStyle = P.spike
             for (const sp of z.spikes) {
                 for (let x = sp[0]; x <= sp[1]; x += 12) {
-                    const px = x - dx0; if (px < -20 || px > VIEW_W + 20) continue
+                    const px = x - dx0; if (px < -20 || px > view.w + 20) continue
                     const gy = groundY(z, x); if (gy === null) continue
                     gctx.fillRect(px - 4, gy - dy0 - 12, 8, 10)
                 }
@@ -1631,12 +1643,17 @@ const MomentumGame = () => {
             ctx.save()
             ctx.globalCompositeOperation = 'lighter'
             ctx.globalAlpha = 0.85
-            ctx.drawImage(smallC, 0, 0, VIEW_W, VIEW_H)
+            ctx.drawImage(smallC, 0, 0, view.w, view.h)
             ctx.globalAlpha = 0.4
-            ctx.drawImage(glowC, 0, 0, VIEW_W, VIEW_H)
+            ctx.drawImage(glowC, 0, 0, view.w, view.h)
             ctx.restore()
 
             // zone title card
+            // #12932: the card band rides the view — landscape keeps the
+            // shipped 72/82 anchors, the tall portrait view drops the block to
+            // 30% so it clears the DOM HUD chips (right group ends ~209px on
+            // a notched phone) instead of landing on them.
+            const cardY = view.h >= 400 ? Math.round(view.h * 0.3) : 72
             if (gs.zone !== lastZoneSeen) { lastZoneSeen = gs.zone; zoneCard = 120 }
             if (zoneCard > 0) {
                 zoneCard--
@@ -1646,9 +1663,9 @@ const MomentumGame = () => {
                 ctx.textAlign = 'center'
                 ctx.fillStyle = 'rgba(255,255,255,0.92)'
                 ctx.font = '700 17px monospace'
-                ctx.fillText(ZONE_TAG[gs.zone], VIEW_W / 2, 72)
+                ctx.fillText(ZONE_TAG[gs.zone], view.w / 2, cardY)
                 ctx.fillStyle = P.accent
-                ctx.fillRect(VIEW_W / 2 - 70, 82, 140, 2)
+                ctx.fillRect(view.w / 2 - 70, cardY + 10, 140, 2)
                 ctx.restore()
             }
 
@@ -1662,9 +1679,9 @@ const MomentumGame = () => {
                 ctx.textAlign = 'center'
                 ctx.font = '700 15px monospace'
                 ctx.fillStyle = 'rgba(255,255,255,0.95)'
-                ctx.fillText(`TIME   +${dt}`, VIEW_W / 2, 104)
+                ctx.fillText(`TIME   +${dt}`, view.w / 2, cardY + 32)
                 ctx.fillStyle = P.accent
-                ctx.fillText(`RINGS  +${dr}`, VIEW_W / 2, 122)
+                ctx.fillText(`RINGS  +${dr}`, view.w / 2, cardY + 50)
                 ctx.restore()
                 if (tallyAnim.t > 55) tallyAnim = null
             }
@@ -1779,9 +1796,32 @@ const MomentumGame = () => {
         const resize = () => {
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
-            const sc = Math.min(r.width / VIEW_W, r.height / VIEW_H)
-            canvas.style.width = `${VIEW_W * sc}px`
-            canvas.style.height = `${VIEW_H * sc}px`
+            // #12932: a portrait stage gets a portrait VIEWPORT — the world
+            // fills the device instead of letterboxing to a ~220px strip. The
+            // buffer follows the view dims (2x, neon stays crisp); realloc
+            // resets the ctx state, so the draw transform and smoothing are
+            // re-applied here. Landscape keeps the shipped fit byte-identical.
+            const aspect = r.height / r.width
+            const portrait = aspect >= PORTRAIT_ASPECT
+            const w = portrait ? Math.round(VIEW_W / PORTRAIT_ZOOM) : VIEW_W
+            const h = portrait ? Math.round(w * aspect) : VIEW_H
+            if (w !== view.w || h !== view.h) {
+                view.w = w; view.h = h
+                canvas.width = w * 2; canvas.height = h * 2
+                glowC.width = w; glowC.height = h
+                smallC.width = w / 4; smallC.height = h / 4
+                ctx.setTransform(2, 0, 0, 2, 0, 0)
+                ctx.imageSmoothingEnabled = true
+                sctx.imageSmoothingEnabled = true
+            }
+            if (portrait) {
+                canvas.style.width = `${r.width}px`
+                canvas.style.height = `${r.height}px`
+            } else {
+                const sc = Math.min(r.width / view.w, r.height / view.h)
+                canvas.style.width = `${view.w * sc}px`
+                canvas.style.height = `${view.h * sc}px`
+            }
         }
         window.addEventListener('resize', resize)
         resize()

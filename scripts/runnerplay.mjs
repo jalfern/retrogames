@@ -371,5 +371,61 @@ await wait(400)
     r.check('a real ? closes it again', (await page.locator('text=RESUME GAME').count()) === 0)
 }
 
+// ---- #12932 the portrait leg: the playfield fills the device, and the paint
+// contract holds in the portrait viewport ----
+// The letterboxed strip is gone on a portrait stage: the buffer is portrait-
+// shaped and the canvas covers the stage. The hero pixel proof runs here too —
+// screen = world - cam on a 2x canvas is the ONE spatial contract, and a
+// portrait viewport must not move the hero off the pixel the physics reports.
+{
+    const ppage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true })
+    ppage.setDefaultTimeout(120000)
+    ppage.on('pageerror', e => errors.push(`[pageerror:portrait] ${e.message}`))
+    ppage.on('console', m => { if (m.type() === 'error' && !relayNoise(m.text(), m.location())) errors.push(`[console.error:portrait] ${m.text()}`) })
+    await ppage.goto(URL, { waitUntil: 'load' })
+    await ppage.waitForFunction(() => !!window.__runnerTest, null, { timeout: 30000 })
+    await ppage.waitForTimeout(900)
+    const fit = await ppage.evaluate(() => {
+        const c = document.querySelector('canvas[data-runner-stage]')
+        const stage = c.parentElement.getBoundingClientRect()
+        const r = c.getBoundingClientRect()
+        return { cw: c.width, ch: c.height, rw: r.width, rh: r.height, sw: stage.width, sh: stage.height }
+    })
+    r.check('#12932 the portrait buffer is portrait-shaped (no letterbox strip)', fit.ch > fit.cw * 1.5, `buffer ${fit.cw}x${fit.ch}`)
+    r.check('#12932 the portrait playfield fills the stage', Math.abs(fit.rw - fit.sw) < 2 && Math.abs(fit.rh - fit.sh) < 2, `canvas ${fit.rw.toFixed(1)}x${fit.rh.toFixed(1)} vs stage ${fit.sw.toFixed(1)}x${fit.sh.toFixed(1)}`)
+    await ppage.keyboard.press('Space')
+    await ppage.waitForTimeout(400)
+    r.check('#12932 a real key starts the run on the portrait leg', (await ppage.evaluate(() => window.__runnerTest.probe().screen)) === 'play')
+    await ppage.keyboard.down('ArrowRight')
+    await ppage.waitForTimeout(900)
+    const portraitHeroAt = () => ppage.evaluate(() => {
+        const q = window.__runnerTest.probe()
+        const g = document.querySelector('canvas[data-runner-stage]').getContext('2d')
+        const X = q.at.x * 2, Y = q.at.y * 2
+        const d = g.getImageData(Math.max(0, X - 13), Math.max(0, Y - 13), 26, 26).data
+        let hero = 0
+        for (let i = 0; i < d.length; i += 4) if (d[i] > 75 && d[i] < 135 && d[i + 1] > 225 && d[i + 2] > 235) hero++
+        return { hero, at: q.at, x: q.x, blink: q.blink }
+    })
+    // two samples 120ms apart under a held key, the main leg's shape: the body
+    // MOVED between them in WORLD coords (screen coords stay near-constant —
+    // the camera pins the hero at 34% of the view), so both landing on painted
+    // cyan proves the portrait renderer follows the physics, not that it
+    // painted once.
+    const portraitSample = async () => {
+        let s = await portraitHeroAt()
+        for (let i = 0; i < 8 && s.blink; i++) { await ppage.waitForTimeout(55); s = await portraitHeroAt() }
+        return s
+    }
+    const ps1 = await portraitSample()
+    await ppage.waitForTimeout(120)
+    const ps2 = await portraitSample()
+    r.check('#12932 the hero is PAINTED where the physics reports, in portrait',
+        ps1.hero >= 35 && ps2.hero >= 35 && ps2.x > ps1.x + 20,
+        `hero px ${ps1.hero}/${ps2.hero} world x ${ps1.x.toFixed(0)}->${ps2.x.toFixed(0)}${(ps1.blink || ps2.blink) ? ' (still blinking)' : ''}`)
+    await ppage.keyboard.up('ArrowRight')
+    await ppage.close()
+}
+
 r.check('zero page errors across the whole playthrough', errors.length === 0, errors.slice(0, 4).join(' | '))
 r.exit(browser)

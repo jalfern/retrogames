@@ -281,12 +281,22 @@ legs. Held against Sonic the Hedgehog (Sonic Team, 1991) and `docs/ART.md`.
   swipe. BUILT (#12913): the registry's control order now leads with the
   operated verbs — run, jump, roll — and demotes Brake, the safety valve, to
   third; page 1 shows run + jump, the rules pages keep their place after.
-- **OPEN — the portrait playfield is a letterboxed strip.** At 390×844 the
-  rendered world is a ~220px band mid-screen: playable (drag, jump and the
-  pad all verify) but small enough that ring spacing and drone tells are a
-  squint. Not built this session: the canvas fit and the fixed-timestep floor
-  are load-bearing shell plumbing, and landscape is the intended orientation
-  for a slope-runner — the honest fix is a rotation cue or a portrait camera
-  zoom, which wants its own session.
+- **The portrait playfield was a letterboxed strip.** At 390×844 the rendered
+  world was a ~220px band mid-screen: playable (drag, jump and the pad all
+  verify) but small enough that ring spacing and drone tells were a squint —
+  and the global ROTATE card landed dead-center over the band's hero at boot,
+  with the hint toast floating in the dead black below. BUILT (#12932): a
+  portrait stage now gets a portrait VIEWPORT — the renderer draws a
+  343×741 view (480/1.4 wide, stage-aspect tall) into a 2x buffer that fills
+  the device, hero and rings 1.4x the letterbox size, no dead band. The sim
+  never sees it (VIEW_W/VIEW_H stay sim constants; runnercheck 323/323
+  untouched); painters, culling bounds and the camera clamps ride the live
+  view dims, and the zone card / goal tally drop to 30% of the view so they
+  clear the DOM HUD chips. The rotation cue stops firing on portrait by
+  construction — its wide-canvas scan no longer finds a wide buffer — because
+  the letterbox it asked to rotate away no longer exists. Landscape keeps the
+  shipped 480×270 fit byte-identical. Verified: runnerplay's portrait leg
+  (390×844 touch page) proves the portrait-shaped buffer, the stage-filling
+  canvas, a real-key start and the hero painted where the physics reports.
 
 
