@@ -1145,6 +1145,9 @@ const DogfightGame = () => {
         // impact's own index: no Math.random in anything the eye can compare
         // against a receipt.
         const burning = new Set() // foe ids the wreck call has claimed
+        const trailAt = [-1, -1, -1] // #13152: last sim tick each slot trailed on —
+        // one puff per SIM tick, latched: a 60 fps frame that ran no tick must
+        // not double-spawn at the same frozen position
         const columns = []        // lingering crash-site columns: { x, z, t, acc, seed }
         const groundFlashes = []  // { s, t } — the warm flattened flash at an impact
         const spawnGroundFlash = (x, z) => {
@@ -1155,7 +1158,7 @@ const DogfightGame = () => {
             }))
             // flattened: a ground fire reads as an ellipse on the patchwork,
             // never as the airburst sphere the kill boom is
-            s.position.set(x, 1.8, z); s.scale.set(5, 3.2, 1)
+            s.position.set(x, 1.8, z); s.scale.set(8, 5, 1)
             scene.add(s)
             groundFlashes.push({ s, t: 0 })
         }
@@ -1175,7 +1178,7 @@ const DogfightGame = () => {
             for (let i = 0; i < 6; i++) {
                 const a = gs.tick * GOLD + i * GOLD * 2
                 const r = 1.2 + i * 0.8
-                spawnPuff(x + Math.cos(a) * r, 0.7 + (i % 3) * 0.6, z + Math.sin(a) * r, 2.0 + (i % 3) * 0.5, {
+                spawnPuff(x + Math.cos(a) * r, 0.7 + (i % 3) * 0.6, z + Math.sin(a) * r, 3.0 + (i % 3) * 0.8, {
                     color: 0xb08a5a, opacity: 0.55, life: 1.9,
                     rise: 1.4 + (i % 3) * 0.5, dx: Math.cos(a) * 1.6, dz: Math.sin(a) * 1.6,
                 })
@@ -1324,6 +1327,7 @@ const DogfightGame = () => {
             // #13152: a new sortie starts with a quiet field — the previous
             // one's wrecks, columns and flashes belong to the last sky
             burning.clear()
+            trailAt.fill(-1)
             columns.length = 0
             for (const b of groundFlashes) { scene.remove(b.s); b.s.material.dispose() }
             groundFlashes.length = 0
@@ -1463,25 +1467,28 @@ const DogfightGame = () => {
                         spawnPuff(q.x - Math.sin(q.yaw) * 2 + Math.cos(a) * 0.6, q.y + 0.3, q.z - Math.cos(q.yaw) * 2 + Math.sin(a) * 0.6, 2.2)
                     }
                 }
-                // #13152: the burning wreck's own fall — every second tick a
-                // heavy dark puff the airframe outruns (it falls at 52→170+
-                // m/s; the smoke hangs behind it), and the fire rides the
-                // airframe down, flickering off gs.tick. The impact event
-                // retires the wreck; the deck gate is the belt-and-braces for
-                // a sim frozen mid-fall.
+                // #13152: the burning wreck's own fall — one heavy dark puff
+                // per sim tick (latched off gs.tick), and the fire rides the
+                // airframe down, flickering off gs.tick. The airframe falls
+                // at 172→330 m/s through the burn, so the ribbon goes from
+                // continuous to ragged as the wreck comes apart — the field
+                // gets the last word anyway. The impact event retires the
+                // wreck; the deck gate is the belt-and-braces for a sim
+                // frozen mid-fall.
                 for (const q of gs.foes) {
                     const fire = wreckFires[q.id - 1]
                     if (!burning.has(q.id) || q.y <= CFG.deck) { if (fire) fire.material.opacity = 0; continue }
-                    if (gs.tick % 2 === q.id % 2) {
+                    if (trailAt[q.id - 1] !== gs.tick) {
+                        trailAt[q.id - 1] = gs.tick
                         const a = gs.tick * GOLD + q.id
-                        spawnPuff(q.x + Math.cos(a) * 0.9, q.y + 0.4, q.z + Math.sin(a) * 0.9, 2.8,
-                            { color: 0x3f3b36, opacity: 0.5, life: 1.5, rise: 0.5 })
+                        spawnPuff(q.x + Math.cos(a) * 0.9, q.y + 0.4, q.z + Math.sin(a) * 0.9, 3.8,
+                            { color: 0x3f3b36, opacity: 0.5, life: 1.0, rise: 0.5 })
                     }
                     if (fire) {
-                        const fl = 2.4 + Math.sin(gs.tick * 0.9 + q.id * 2.1) * 0.7
+                        const fl = 4.0 + Math.sin(gs.tick * 0.9 + q.id * 2.1) * 1.0
                         fire.position.set(q.x, q.y + 0.2, q.z)
                         fire.scale.set(fl, fl * 0.8, 1)
-                        fire.material.opacity = q.y > 3 ? 0.7 : 0
+                        fire.material.opacity = q.y > 3 ? 0.8 : 0
                     }
                 }
                 // ...and the scout answers for itself (#11230): at two of its
@@ -1529,7 +1536,7 @@ const DogfightGame = () => {
                 const b = groundFlashes[i]
                 b.t += ft / 1000
                 const k = b.t / 0.55
-                b.s.scale.set(5 + k * 9, 3.2 + k * 5.5, 1)
+                b.s.scale.set(8 + k * 14, 5 + k * 8, 1)
                 b.s.material.opacity = Math.max(0, 0.9 * (1 - k))
                 if (k >= 1) { scene.remove(b.s); b.s.material.dispose(); groundFlashes.splice(i, 1) }
             }
@@ -1548,12 +1555,20 @@ const DogfightGame = () => {
                         c.acc -= EMIT_MS
                         const age = c.t / EMIT_FOR
                         const a = gs.tick * GOLD + c.seed + c.t * 2.7
-                        const spread = 0.7 + age * 2.6
-                        spawnPuff(c.x + Math.cos(a) * spread, 0.9 + age * 4.2, c.z + Math.sin(a) * spread,
-                            2.4 + age * 2.6, { color: age < 0.3 ? 0x7a4a30 : 0x4a4640, opacity: 0.42, life: 3.0, rise: 2.2 })
+                        const spread = 0.9 + age * 1.5
+                        // the source is ON THE GROUND (the fire burns there) and
+                        // the RISE carries the smoke up: a connected stack from
+                        // the dirt to ~25 m, leaning with the wind drift. The
+                        // earlier ramp-the-source-up model made the puffs
+                        // converge into a floating band — smoke does not do that.
+                        // 25 m at 250 m out is a pilot-pointable column; a WWI
+                        // crash column was visible for kilometres, this is the
+                        // arena's honest scale
+                        spawnPuff(c.x + Math.cos(a) * spread, 0.9 + (c.seed % 3) * 0.5, c.z + Math.sin(a) * spread,
+                            4.0 + age * 3.0, { color: age < 0.3 ? 0x7a4a30 : 0x4a4640, opacity: 0.5, life: 4.5, rise: 5.5, dx: 1.4, dz: 0.6 })
                     }
                 }
-                if (c.t > EMIT_FOR + 3.2) columns.splice(i, 1) // keep the record until the last puff fades
+                if (c.t > EMIT_FOR + 4.8) columns.splice(i, 1) // keep the record until the last puff fades
             }
             for (let i = booms.length - 1; i >= 0; i--) {
                 const b = booms[i]
@@ -1783,6 +1798,12 @@ const DogfightGame = () => {
                     p: { x: gs.p.x, y: gs.p.y, z: gs.p.z, yaw: gs.p.yaw, pitch: gs.p.pitch, roll: gs.p.roll, v: gs.p.v, belt: gs.p.belt, hp: gs.p.hp, alive: gs.p.alive, stalled: gs.p.stalled, heat: gs.p.heat, jam: gs.p.jamT, throttle },
                     foes: gs.foes.map((q) => ({ x: q.x, y: q.y, z: q.z, v: q.v, alive: q.alive, hp: q.hp })),
                     bullets: gs.bullets.length,
+                    // #13152: the renderer's half of the kill story, countable —
+                    // a harness grades the ground answer, not just the sky
+                    burning: burning.size, columns: columns.length, puffs: puffs.length, gflashes: groundFlashes.length,
+                    // #13152: the newest puff heads — world pos, opacity, scale —
+                    // so a harness can grade WHERE the ground answer lands
+                    puffHeads: puffs.slice(-6).map((b) => ({ x: Math.round(b.s.position.x), y: Math.round(b.s.position.y), z: Math.round(b.s.position.z), o: +b.s.material.opacity.toFixed(2), s: +b.s.scale.x.toFixed(1) })),
                     ledger: ledgerOk(),
                     total: gs.p.total,
                     foeFired: gs.foes.reduce((s, f) => s + f.fired, 0),
@@ -1790,6 +1811,13 @@ const DogfightGame = () => {
                     cmds: gs.cmds.length,
                     demoTick: screenRef.current === 'attract' ? gs.tick : null,
                 }),
+                // #13152: screen pixel of ANY world point — the pixels-vs-state
+                // audit's general form, so a staged effect can be graded at the
+                // pixel it is supposed to land on
+                look: (x, y, z) => {
+                    const v = new THREE.Vector3(x, y, z).project(camera)
+                    return { x: Math.round((v.x * 0.5 + 0.5) * wrap.clientWidth), y: Math.round((-v.y * 0.5 + 0.5) * wrap.clientHeight), behind: v.z > 1 }
+                },
                 // client-space pixel of a live bandit — the pixels-vs-state audit
                 project: (i) => {
                     const q = gs.foes[i]
@@ -1817,27 +1845,38 @@ const DogfightGame = () => {
                 // the patrol box — the BOX light's lit/dark/arrow arc pinned on
                 // demand, the tail() family's shape: the cue graded on geometry,
                 // not waited for on fuel.
-                place: (x, z, yaw) => {
+                place: (x, z, yaw, y) => {
                     gs.p.x = x
                     gs.p.z = z
                     if (yaw !== undefined) gs.p.yaw = yaw
-                    return `scout at ${Math.round(x)},${Math.round(z)} d=${Math.round(Math.hypot(x - gs.arena.cx, z - gs.arena.cz))}m fence=${Math.round(gs.arena.r * 0.82)}m`
+                    // #13152: an optional altitude — staging a ground-answer
+                    // photo needs the pilot LOW, or the crash site sits below
+                    // the chase cam's cone
+                    if (y !== undefined) gs.p.y = y
+                    return `scout at ${Math.round(x)},${Math.round(y ?? gs.p.y)},${Math.round(z)} d=${Math.round(Math.hypot(x - gs.arena.cx, z - gs.arena.cz))}m fence=${Math.round(gs.arena.r * 0.82)}m`
                 },
                 // #13152: put a bandit in the burning-fall story on demand —
                 // the tail()/place() family's shape: the wreck trail, the
                 // fire and the ground's answer graded on geometry, not
                 // waited for on a merge. The fall itself runs on the real
                 // step(): wreck at deadT 20, impact at the deck crossing.
-                wreck: (i, alt) => {
+                // The default distance keeps the whole story inside the
+                // chase cam's cone — at 150 m spawn altitude a crash site
+                // under ~220 m out sits below the 72° frame.
+                wreck: (i, alt, dist = 300, lat = 0) => {
                     const f = gs.foes[i] || gs.foes.find((q) => q.alive)
                     if (!f) return 'no bandit to down'
                     const s = Math.sin(gs.p.yaw), c = Math.cos(gs.p.yaw)
-                    f.x = gs.p.x + s * 110; f.z = gs.p.z + c * 110
+                    // lat: a lateral offset keeps the staged fall clear of the
+                    // player's own airframe silhouette — straight ahead, the
+                    // wreck passes BEHIND the scout mesh and the newest puffs
+                    // hide inside it
+                    f.x = gs.p.x + s * dist + c * lat; f.z = gs.p.z + c * dist - s * lat
                     f.y = alt ?? Math.max(CFG.deck + 80, gs.p.y + 30)
                     f.hp = 0; f.alive = false; f.deadT = 0
                     gs.events.push({ type: 'down', who: f.id, victim: 'bandit' })
                     handleEvents(gs.events.splice(0))
-                    return `bandit ${f.id} down at ${Math.round(f.y)}m, 110m ahead — the fall, the fire and the ground answer are all on camera`
+                    return `bandit ${f.id} down at ${Math.round(f.y)}m, ${dist}m ahead — the fall, the fire and the ground answer are all on camera`
                 },
                 // #11205: synchronous sim chunks for the play check (the
                 // #10928 idiom) — the real pilot on the real step(), no rAF
