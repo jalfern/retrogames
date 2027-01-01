@@ -228,10 +228,19 @@ export const CFG = {
     hullChamber: 1300,    // x where the chamber fight begins (camera locks at 1152)
     hullWallX: 1444,      // chamber wall face; hero patrol is x < 1434 (the gate's law)
     hullCoreX: 1476, hullCoreY: 142, hullCoreHW: 24, hullCoreHH: 20,
-    hullCoreHp: 10,       // two rounds tougher than the gate core — the finale outlasts
+    hullCoreHp: 8,        // the gate core's own number — the fight's LENGTH is
+                          //   the fairness dial for a last-life seat (calibration
+                          //   over the first draft's +2: the laser-cool read
+                          //   made ten rounds a 3000-tick war of attrition)
     hullCoreOpen: 110,    // vulnerable window (the gate's duty family, tightened)
     hullCoreCycle: 190,   // open, then armored shut
     hullRearm: 80,        // the heart's fixed cadence while open — ZERO gs.r (the sortie law)
+    // The strut law (#12993): a rib gunner never fires inside this radius — the
+    // rapGate (#3064) / jlGate (#3067) law extended to the interior. At dx < 72
+    // the lane-aim drops below the hop window (vy > 1.2 at a grounded seat)
+    // and the seat is already inside the lane: an unanswerable round. Outside
+    // it, every strut round arrives flat enough that the arc-hop judges it.
+    hullGunGate: 72,
     // --- #2885 hanging vines: the canyon's carriers (falls phase) ---
     vinePeriod: 96,           // pendulum period (ticks) — pure tick math, zero gs.r
     vineAmp: 1.1,            // swing amplitude (rad): a rope-swing, ± ~70 px wide,
@@ -871,7 +880,11 @@ export const HULL_GUNS = [
 // gunner's descending round is a hop the arc law never priced. Sources sit
 // 160px+ apart — one gun, one runner, one turret per crossing — so the dodge
 // always has one answer to give at a time (the one-at-a-time law's grammar).
-export const HULL_RUNNERS = [460, 780, 1240]
+// The last runner stands at 1160 — one screen short of the chamber, never
+// chamber-local (the filter reads >= hullChamber-80 = 1220): a runner inside
+// the chamber fight would pull both legs' fire off the heart (pad.up=false)
+// and turn the finale into a walk-back duel the honest read cannot answer.
+export const HULL_RUNNERS = [460, 780, 1160]
 export const HULL_TURRETS = [1080]
 export const HULL_SITES = [
     { x: 1320, y: 64 }, { x: 1380, y: 96 }, { x: 1430, y: 60 }, { x: 1476, y: 142 },
@@ -1131,8 +1144,13 @@ function allyBrainBase (gs) {
             }
             return pad
         }
-        // chamber: shadow the hero's heart patrol, clamped off the wall face
-        const anchor = heroLive ? Math.max(CFG.hullWallX - 64, p.x - 24) : CFG.hullWallX - 44
+        // chamber: shadow the hero's heart patrol, clamped off the wall face.
+        // Alone (the hero down for good) the anchor stands INSIDE the firing
+        // band at 1420 — the old 1400 parked the ally 2px off the heart's box
+        // corner (a 45-degree round from 1400 clears the top by two pixels)
+        // while the reach law held the heart's own guns silent: a standoff
+        // neither side could end.
+        const anchor = heroLive ? Math.max(CFG.hullWallX - 64, p.x - 24) : CFG.hullWallX - 24
         const d = anchor - q.x
         pad.right = d > 8; pad.left = d < -8
         pad.up = gs.tick % 140 < 78          // diagonals reach the heart from the band
@@ -1144,7 +1162,15 @@ function allyBrainBase (gs) {
         for (const b of gs.eb) {
             const dx = b.x - q.x
             const toward = (dx > 0 && b.vx < -0.3) || (dx < 0 && b.vx > 0.3) || (b.vy > 0.5 && Math.abs(dx) < 14)
-            if (toward && Math.abs(b.y - (q.y - 14)) < 34 && Math.abs(dx) < 60 && Math.abs(b.vy) < 1.2 && q.onGround) { pad.a = true; break }
+            if (!toward) continue
+            const adx = Math.abs(dx)
+            if (adx >= 60) continue
+            // the arrival law, structurally (the same #2814 arc read the
+            // corridor obeys): hop what lands on the chest, stand under what
+            // passes over the head — the approach is crossed on foot
+            const eta = adx / Math.max(0.5, Math.abs(b.vx))
+            const pred = Math.abs(b.y + b.vy * Math.min(eta, 16) - (q.y - 14))
+            if (pred < 12 && Math.abs(b.vy) < 1.2 && q.onGround) { pad.a = true; break }
         }
         // never fall back into a round still in the road — but the wall face
         // stays out of bounds: the answer to a cornered shot is the hop
@@ -2305,7 +2331,12 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
         if (!s.nade && tgt && s.t <= 0 && Math.abs(dx) < range && Math.abs(dy) < range * 0.9 && inCamX && inCamY &&
             (!s.rap || (s.rap === 2 && Math.abs(dx) >= CFG.rapGate)) &&
             (!s.leap || s.drop === 3 || Math.abs(dx) >= CFG.jlGate) &&
-            !s.lc) {   // #12995 the leap is the commit's whole attack — silent through coil and arc
+            !s.lc &&   // #12995 the leap is the commit's whole attack — silent through coil and arc
+            // #12993 the strut law: inside the hull, a rib gunner holds its
+            // rounds within hullGunGate — every round it does throw keeps the
+            // hop answer (the rapGate law in the horizontal). Runners gun flat
+            // at any range (ground-to-ground geometry) and stand ungated.
+            (!s.hold || gs.phase !== 'hull' || Math.abs(dx) >= CFG.hullGunGate)) {
             const a = Math.atan2(dy, dx)
             const sp = s.hold ? (gs.phase === 'falls' ? 1.8 : CFG.eBulletSpeed) : CFG.eBulletSpeed
             gs.eb.push({ x: s.x + Math.cos(a) * 8, y: s.y - 12 + Math.sin(a) * 8, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp })
@@ -2776,9 +2807,20 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
                 // PINNED speed (the lane-aim law: a hop is always the answer) on
                 // a fixed cadence. One round per rearm — the heart is a shutter
                 // with a gun in it, not a torrent.
+                // THE REACH LAW (#12993): the heart only answers a seat that
+                // has entered the firing band. At band distance every round is
+                // the gate's 45-degree family — vx ≤ 1.9 under the seat's 2
+                // (the slip answers), vy at or under the hop window's edge.
+                // Fired from the APPROACH distance the same rounds sweep
+                // diagonally through the seat's column faster than any escape
+                // (the breach audit found two graves between x1388 and x1412 —
+                // a round with vx -2.2 and vy 1.3 that neither hop nor slip
+                // could price). The throat of the chamber is walked in silence;
+                // the heart wakes as the intruder reaches it — the strut law's
+                // twin: every round keeps its answer.
                 const tgt = aimTarget(gs, CFG.hullWallX)
                 hb.t -= 1
-                if (hb.t <= 0 && tgt) {
+                if (hb.t <= 0 && tgt && tgt.x >= CFG.hullWallX - 32) {
                     const a = Math.atan2((tgt.lane - 14) - CFG.hullCoreY, tgt.x - CFG.hullCoreX)
                     gs.eb.push({ x: CFG.hullCoreX + Math.cos(a) * 14, y: CFG.hullCoreY + Math.sin(a) * 14, vx: Math.cos(a) * CFG.eBulletSpeed, vy: Math.sin(a) * CFG.eBulletSpeed })
                     gs.ev.push({ type: 'efire' })
@@ -2978,6 +3020,8 @@ export function autopilot (gs) {
         if (!runner) {
             // Never turn back INTO a round still in the road: when a shot is
             // inbound from the right, keep running left until it passes behind.
+            // The band is the gate's own 22px — [hullWallX-32, hullWallX-10] —
+            // where the 45-degree line from the seat lands on the heart's box.
             if (p.x >= CFG.hullWallX - 10) gs.apDir = -1
             else if (p.x <= CFG.hullWallX - 32) gs.apDir = 1
             pad.right = gs.apDir > 0; pad.left = gs.apDir < 0
@@ -2989,7 +3033,10 @@ export function autopilot (gs) {
             pad.right = dx > 0; pad.left = dx < 0
         }
         // dodge: an aimed shot closing on the chest — HOP the flat ones and slip
-        // the steep drop-shots sideways (the gate leg's answer, verbatim).
+        // the steep drop-shots sideways (the gate leg's answer, verbatim — the
+        // economy it was tuned on). The REACH law keeps the approach quiet, so
+        // the only rounds in this window are the band's own: the mix the gate
+        // leg proved on every loop bank.
         for (const b of gs.eb) {
             const dx = b.x - p.x
             const toward = (dx > 0 && b.vx < -0.3) || (dx < 0 && b.vx > 0.3) || (b.vy > 0.5 && Math.abs(dx) < 14)
