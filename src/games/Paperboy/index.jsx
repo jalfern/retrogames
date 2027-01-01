@@ -34,6 +34,14 @@ const COARSE_POINTER = typeof window !== 'undefined' &&
     (window.matchMedia?.('(pointer: coarse)')?.matches === true || 'ontouchstart' in window)
 
 const SIM_MS = 1000 / 60
+// #12827 finding 2: the delivery beat's clocks are wall-ms, not frames. The
+// burst's 26 frames aged per paint frame — half as long on a 120Hz panel;
+// now 26 × SIM_MS ≈ 0.43s at ANY refresh, inside ART.md's 0.4–0.5s bar.
+// The toast's 130 aged inside the 90ms-throttled syncHud, so the HUD's DOM
+// throttle silently stretched it to ~12s; the decay now runs every frame in
+// frame() and holds 130 × SIM_MS ≈ 2.2s at any refresh — paused or not.
+const TOAST_MS = Math.round(130 * SIM_MS)
+const PART_MS = Math.round(26 * SIM_MS)
 // #1637 batch 7: world ticks a stage may have elapsed and STILL be the junction
 // the fixed-v script was proven at. 3 s is generous for a slow CI box pressing
 // Space→Y and far short of a stage (~2600 ticks).
@@ -159,7 +167,7 @@ const PaperboyGame = () => {
         // handoff makes one at tick 0, a WATCH seat makes a fresh one. Both live
         // and die with cg: enterCourse sets them, every course exit clears them.
         let coursePolicy = null, courseDrove = false
-        let raf = 0, last = 0, acc = 0
+        let raf = 0, last = 0, acc = 0, frameMs = SIM_MS // #12827: the frame's real dt, for the wall-time beat clocks
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0
         const keys = { l: false, r: false, u: false, d: false }
         let lastDir = -1, throwQ = null
@@ -289,7 +297,7 @@ const PaperboyGame = () => {
             audioController.setLoopWind(0.05, 900)
         }
 
-        const say = (m) => { toastMsg = m; toast = 130 }
+        const say = (m) => { toastMsg = m; toast = TOAST_MS } // #12827: wall-ms life, not 130 frames
         const part = []
         const burst = (cx, cy, n, col) => {
             for (let i = 0; i < n; i++) {
@@ -1024,9 +1032,13 @@ const PaperboyGame = () => {
             ctx.restore()
 
             for (let i = part.length - 1; i >= 0; i--) {
-                const pa = part[i]; pa.t++; pa.x += pa.vx; pa.y += pa.vy; pa.vy += 0.08
-                if (pa.t > 26 || pa.y > H) { part.splice(i, 1); continue }
-                ctx.globalAlpha = 1 - pa.t / 26; ctx.fillStyle = pa.col
+                // #12827: the burst ages in wall-ms and moves by the frame's
+                // share of the 60Hz tick — same life and same travel at any
+                // refresh (old: pa.t++ per paint frame, half-lived at 120Hz)
+                const pa = part[i]; const k = frameMs / SIM_MS
+                pa.t += frameMs; pa.x += pa.vx * k; pa.y += pa.vy * k; pa.vy += 0.08 * k
+                if (pa.t > PART_MS || pa.y > H) { part.splice(i, 1); continue }
+                ctx.globalAlpha = 1 - pa.t / PART_MS; ctx.fillStyle = pa.col
                 ctx.fillRect(pa.x, pa.y, 2, 2)
             }
             ctx.globalAlpha = 1
@@ -1711,8 +1723,7 @@ const PaperboyGame = () => {
                 h.prog.style.width = `${pct}%`
                 if (h.progTrack) h.progTrack.style.opacity = pct > 0.5 ? '1' : '0'
             }
-            if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
-            if (toast > 0 && !pausedRef.current) toast--
+            if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' } // the counter ages in frame(); the 90ms throttle here is DOM cost, not beat time
         }
 
         const frame = (ts) => {
@@ -1720,6 +1731,7 @@ const PaperboyGame = () => {
             if (!last) last = ts
             const ft = Math.min(ts - last, 250)
             last = ts
+            frameMs = ft // #12827: frame() + paint age the beat clocks by the frame's real dt
             if (!pausedRef.current) {
                 if (contractHoldsLoop()) { acc = 0 }
                 else {
@@ -1728,6 +1740,7 @@ const PaperboyGame = () => {
                 }
             }
             if (banner > 0 && !pausedRef.current) banner -= 1 // #10856 gap 4: the banner holds on pause, like the toast
+            if (toast > 0 && !pausedRef.current) toast = Math.max(0, toast - frameMs) // #12827: wall-ms decay EVERY frame — ~2.2s at ANY refresh (was 130 throttled syncHud ticks ≈ 12s), and still holds on pause
             close() // #10856 gap 2: the win carry ticks before the beds — the swell owns the frame
             music() // #10840 the bed follows the screen, the stage and the pause — every frame
             wind() // #10856 the wind follows the pedal — every frame, same cadence
