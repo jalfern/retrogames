@@ -533,11 +533,19 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // the named-unit closures decline it) and pins the new honest state:
     // exactly ONE open bullet remains (the couch split), the closed spray
     // bullet is declined, and no shipped unit is among the open ones.
+    // AMENDED 2026-12-31 (#12921): the couch-split bullet shipped as a
+    // named-unit closure in this very PR — the sea fragment's three per-eye
+    // tone levers step back toward the shared jewel base under uCouch
+    // (`CLOSED by #12921` in the README, the decline law doing its job) — so
+    // the `=== 1` snapshot is stale. Same idiom again: the pin keeps its
+    // original law (a shipped bullet never phantom-kicks; the named-unit
+    // closures decline it) and pins the new honest state: ZERO open bullets
+    // remain in the section, and every shipped unit (BAY SERIES, the
+    // landscape seat, spray/confetti, the couch split) is declined.
     const gaps = parseGaps(read('src/games/TidalRush/README.md'))
-    ok(gaps.length === 1
-        && gaps.some((g) => /two different liquids/i.test(g))
-        && !gaps.some((g) => /spray reads as confetti|BAY SERIES|sprint meter rides/i.test(g)),
-        '#6989: parseGaps(TidalRush README) === the one round-34 open bullet left — the spray closure declines; named-unit closures never phantom-kick the never-dry stage')
+    ok(gaps.length === 0
+        && !gaps.some((g) => /spray reads as confetti|two different liquids|BAY SERIES|sprint meter rides/i.test(g)),
+        '#6989: parseGaps(TidalRush README) === 0 — the couch-split closure declines; named-unit closures never phantom-kick the never-dry stage')
 }
 {
     // #9705: the phantom that re-kicked MARBLE MADNESS gap 0 every tick. The

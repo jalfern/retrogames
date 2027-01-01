@@ -3548,7 +3548,17 @@ gameplay change; the census and the 11 rung-45 pins are unaffected.
   couch leg). WR64's split keeps one water read per frame; here the seam
   cuts the bay in half like weather instead of like a split screen. The sim
   is one sea (the room hashes agree); the divergence is render-tone between
-  the two eye passes.
+  the two eye passes. CLOSED by #12921 — the sea fragment's three per-eye
+  tone levers (the `fres * 0.72` sky-mix, the glitter spec/sheen add, the
+  mirror `reflW`) step back toward the shared jewel base under `uCouch`
+  (`mix(1.0, X, uCouch)` at 0.22 / 0.30 / 0.22 — byte-identical at
+  uCouch=0, so the 1P read never moves); the foam/kicker laws and the
+  summit protection are untouched, so the kicker white still reads. A
+  frozen-frame A/B on one couch frame (uCouch forced 0 vs 1, noise floor
+  1.1) shows the levers step back toward the base read; the residual band
+  split is water-area content (each craft's own wake/foam patch sits under
+  its own eye) plus far-band horizon geometry — neither is tone. tidalcheck
+  765/765.
 
 ## Spectate (#3244 item 2) — no seat, all sea
 
