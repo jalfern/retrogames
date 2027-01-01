@@ -5079,7 +5079,14 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
             hud.edgePin.t = pinned ? hud.edgePin.t + worldDt84 : 0
             hud.edgePin.x = st.x
             hud.edgePin.z = st.z
-            if (hud.edgeTell.current) hud.edgeTell.current.style.opacity = hud.edgePin.t > 0.8 ? '1' : '0'
+            // Scout r28 (#13197) — the edge tell DIES WITH THE RUN: pinned at
+            // the rim when TIME! lands, it stayed lit over the replay/over
+            // screens on both form factors (measured: "THE EDGE — STEER OFF"
+            // printed between "83130 PTS" and the goal line at 1280x720, and
+            // over the phone over card at 390x844) — advice for a ride that
+            // is over, reading like a stray title on the results card. The
+            // play screen is the only home a tell has.
+            if (hud.edgeTell.current) hud.edgeTell.current.style.opacity = (hud.edgePin.t > 0.8 && screenRef.current === 'play') ? '1' : '0'
             if (hud.score.current) hud.score.current.textContent = st.score
             if (hud.time.current) hud.time.current.textContent = st.mode === 'run' ? fmt(st.timeLeft) : '∞'
             // #3941 slice 145 — RISK on the PTS line: while a grind pays above base,
@@ -7355,10 +7362,20 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                         {(() => {
                             const rc = recapText(result.recap)
                             if (!rc) return null
+                            // Scout r28 (#13197) — the tape WRAPS ON A PHONE:
+                            // the recap lines are whitespace-nowrap for the
+                            // desktop shelf, but at 390x844 the widest line
+                            // ("YOUR RUN — 2 TRICKS · 2 LINES · 462 PTS
+                            // BANKED") measured wider than the viewport and
+                            // the shell's overflow-hidden clipped both ends of
+                            // the one box that tells the player what the run
+                            // banked. The box caps at 94vw and the lines wrap
+                            // below sm; desktop keeps the byte-identical
+                            // one-line shelf.
                             return (
-                                <div className="mt-3 rounded border border-[#ffd35e]/30 bg-black/45 px-4 py-2">
+                                <div className="mt-3 max-w-[94vw] rounded border border-[#ffd35e]/30 bg-black/45 px-4 py-2">
                                     {rc.map((t) => (
-                                        <div key={t} className={`whitespace-nowrap text-xs font-bold tracking-[0.14em] ${t.startsWith('YOUR RUN') ? 'text-[#ffd35e]' : 'text-white/80'}`}>{t}</div>
+                                        <div key={t} className={`whitespace-normal text-xs font-bold tracking-[0.14em] sm:whitespace-nowrap ${t.startsWith('YOUR RUN') ? 'text-[#ffd35e]' : 'text-white/80'}`}>{t}</div>
                                     ))}
                                 </div>
                             )
