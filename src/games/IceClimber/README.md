@@ -99,7 +99,11 @@ and the audit pins it (`revive=false` must fail the forced-accident pin).
   line, east past the fence's reach — so a revive no longer races the 1.5 s
   invulnerability against the animal that downed the body. The reviver keeps
   full control: walking into the band to revive is still the co-op gamble,
-  answered by the hop gate and the hammer, not by the kick.
+  answered by the hop gate and the hammer, not by the kick. The bear's
+  committed sweep is the exception that carries (#12901): it shoves every
+  overlapping grounded body off its feet instead of downing — the head-stack
+  dodge is dead, the hop stays physics, and a set-down body is still the
+  march's prey.
 - **The ceiling answers (#12901).** An icicle hangs inert from the corridor
   ceiling — the massif's underside, row 29 — until a body is under it BELOW
   the ceiling line (`c.y > 30`) or the tile it hangs from is punched away.
@@ -415,9 +419,45 @@ plus phone portrait 390×844 and landscape 844×390 with trusted CDP touch
   the tell, the readable dodge, the hit, the dig trigger, the clone law and
   the `icicle=false` mutant; the browser drive proves the paint at hang,
   shake and gone, and `iceplay` stays 18/18.
-- **OPEN (deep, unscheduled).** The bundle's remaining four — swooping
-  Nitpickers, the screen-pushing bear, floor variety and the bonus stage —
-  the three-mountain bar keeps them at rung 7+, not this round.
+- **SHIPPED (#12901, #12928).** The original's swooping Nitpickers — the
+  bundle's second item (README bullet added late; the law shipped with the
+  sine). The corridor's swooper rides a sine: baseY 30.2, amp 1.7 — the dip's
+  low end (31.9) sits inside a standing body's span (feet 32, head 30.5) and
+  the high end (28.5) inside the hop arc's apex span — with a 320-tick period
+  against the x sweep's ~136-tick round trip, so every pass over the band
+  crosses at a different height: the dive is a clock to read, never a coin
+  flip. No tell state, no commit — the dive IS the law, and the hop gate's
+  dry-run clones the same check, so every proven hop is dive-aware by
+  construction. The hammer does not sleep it: the swooper is the clock's
+  hazard, and the clock is the counterplay. `icecheck` pins the sine law,
+  the readable dip and the `nitpickers=false` mutant.
+- **SHIPPED (#12901, this PR).** The screen-pushing bear — the bundle's third
+  item. The bear's committed sweep carries instead of downing: every
+  overlapping grounded body caught by the charge — plus the tick it ends (both
+  exits stamp `cool` at `bearCool`; the ending-tick marker reads exactly then,
+  and the fence-end's `dir` flip carries the body away from the wall) — is
+  thrown by the get-up stagger's own machinery (`kickT`/`kickTo`,
+  `CFG.shoveDist` 1.8 at `kickSpeed` 0.09), input dead until set down. The
+  sweep's reach extends 0.6 above the band's top, so a head-stack's feet
+  (30.5) connect — the degenerate crown dodge is dead — while the hop apex
+  (29.9) clears and airborne bodies dodge by physics (the carry asks
+  `grounded`). ALL overlapping bodies are carried: the sweep scatters the
+  wall, the pair is split, the stacker is carried off the head. A staggered
+  body is OWNED — the bear passes through, no re-shove, no down — which
+  closes the ending-tick death sentence (a body shoved on the last charge
+  tick still overlaps the bear on the cool tick). The march and the cool keep
+  their teeth: a set-down body touched by the awake bear is still downed —
+  the shove is a reprieve with a position cost, not immunity. The carry is
+  the bear's alone: the topi's march never shoves. It reads as a carry — low
+  thud + dust burst + shake 3 at the shove, and the staggered body leans into
+  its slide (boots braced, no stride bob) until set down. `icecheck` pins
+  the carry-not-down, the input-dead slide, the ending-tick marker, the
+  ownership pass-through, the set-down down, the head-stack connect, the
+  airborne exemption, the topi exclusion, and the `shove` / `shoveTicks` /
+  `shoveDist` mutants.
+- **OPEN (deep, unscheduled).** The bundle's remaining two — floor variety
+  and the bonus stage — the three-mountain bar keeps them at rung 7+, not
+  this round.
 
 ## Silhouettes & the walk band (#10111, QA gpu3090, 2026-12-22)
 
