@@ -147,6 +147,53 @@ gates (#5200).
 
 ## Honest gaps
 
+- **The troll's grip has no struggle beat** (scout round 4, #13198): the
+  cabinet's hand does not simply kill — it catches a low rider and draws the
+  mount toward the lava, and the grip can be broken by flapping ("If the
+  Troll captures you, you may be able to escape by flying away fast and
+  breaking his grip" — Joust manual, Atari 7800 CO24857; the arcade
+  walkthrough: "Players can escape the troll's grip by repeatedly pressing
+  the 'Flap' button"). This port's hand kills on contact below the tip
+  (sim.js's hand path), so the cabinet's signature hazard has no skill beat
+  and the death reads as arbitrary. BUILT same session: a gripped rider
+  hangs from the tip, the hand's descent drags them to the lava, and flap
+  presses (or a foe's struggle budget) break the grip.
+- **A dead-even joust is a DRAW in the cabinet, a mutual kill here**
+  (scout round 4): "If the mounts are at the same level, the joust is a
+  draw" (7800 manual); the arcade walkthrough has a same-level collision
+  "knock you both backwards a little and turn you both around" — nobody
+  dies. This port kills both riders inside ±3 px (sim.js's pair pass,
+  pinned by the joustcheck legs). A tie clash should be a survivable
+  bump-and-turn, not a double wipeout.
+- **The enemy score table is not the cabinet's** (scout round 4): this port
+  ships Bounder 200 / Hunter 400 / Shadow Lord 800 (sim.js `CFG.score`);
+  every documented table reads 500 / 750 / 1500 (7800 manual scoring;
+  StrategyWiki) or 500 / 750 / 1000 (TV Tropes; the classicgaming
+  walkthrough). This port's own ledger already admits the table is "not a
+  ROM-verified table". Every score popup and the final score disagree with
+  the cabinet by a factor of 2–2.5.
+- **No gray spawn pads and no materialize beat** (scout round 4): the
+  cabinet's riders — both sides — "materialize for the first time in the
+  gray spaces on top of the ledges", protected from attack until fully
+  materialized (7800 manual); the arcade walkthrough: enemy knights appear
+  "at one of four gray 'spawn points' … noted by the gray platforms". This
+  port's foes descend from off-screen top after a delay (state `enter`),
+  no spawn markers are drawn anywhere, and the materialize staging is
+  absent — a player comparing sees riders rain from the sky instead of
+  appearing on marked pads.
+- **The hazard progression starts at full strength** (scout round 4): the
+  cabinet's waves 1–2 sit on a floor covering the lava pit, the floor burns
+  away on wave 3, and the troll inhabits the pit from wave 4 ("After the
+  second wave of attacking Buzzard Riders, the Troll's fire burns away the
+  bridges"; the walkthrough agrees). This port fields the lava and two
+  troll hands from wave 1 (`WAVES[0]`), so the opening waves are harsher
+  than the cabinet's gentle introduction.
+- **The phone's A button reads FIRE in a game with no firing** (scout round
+  4): the pad's face button carries the default FIRE glyph, while the
+  cabinet's button is the wing-beat control and this game's own controls
+  list calls it "beat the wings". On a phone the one visible control
+  mislabels the game's core verb.
+
 - ~~The autopilot clears waves 1–2 and dies in wave 3; the attract demo
   therefore loops the first two waves' worth.~~ **CLOSED by #4182**: the
   pilot now carries a collision look-ahead (`planner.js` flies 13 candidate
