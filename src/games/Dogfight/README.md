@@ -107,6 +107,34 @@ autopilot wins — or loses — an execution. The autopilot dodges bullets it
 can SEE (they are state): a hard break across the tracers' line, the other
 way from where the deflection already aims.
 
+### The second fight (#13186 — the lead re-attacks a silent hold)
+
+A pilot who never fired has missed the merge — and no physical state tells
+that apart from a fight in progress (the lead flies 74 m/s terminal in both).
+So the gun IS the signal: a flight-level hold counts while `g.p.fired === 0`
+and the pilot sits beyond `reattackRange` (340 m) inside the patrol box; at
+`reattackHold` (5 s) the CURRENT lead commits `reattackRun` (18 s) — full
+throttle, his own gun envelope kept (wingmen stay at 140 for self-defence).
+The bookkeeping is flight-level (`g.met`/`g.hold` on the game object) because
+the lead ROTATES — measured: the closest bandit changes 26–39 times in a
+silent standoff — and a missed merge belongs to the patrol, not to whichever
+plane is closest this tick. A `running` guard stops parallel runs; the commit
+resets `g.met`, so the next run needs a second contact. The `reattack` event
+is events-only: `met`/`hold`/`attack` never enter `stateHash`, so replays and
+receipts are untouched. Because the trigger reads the gun, every witness that
+FIRES (the audit autopilot, all slack variants) is structurally silent, and
+the audit's observable state is bit-identical to pre-fix.
+
+Scope is commit + press, not conversion: the run penetrates deep (measured
+from the ~420–450 m hold to 161 m on DAWN, 20 m on CIRCUS — where the runner
+itself fires 4 rounds) and a pilot who REACTS to it recreates the merge.
+Conversion against a non-reacting orbiting witness is not guaranteed: the turn
+law ω = turn·g·tanφ/v gives the BREAKING defender the tighter circle, and both
+the pipper's receipt solve and energy-management cornering were measured and
+refused (gate-pass 0 either way). A straight-and-level escape leaves the box
+and is answered by the fence/fuel law, not this — the trigger stays silent on
+an escape, correctly.
+
 ### The tail light (#11401 — the blind side gets a light)
 
 Round 2 of the scout played the merge and found the one readability hole left:
@@ -136,7 +164,10 @@ untouched: a tell, never a rule.
   nothing, clears on schedule, ledger intact, pilot never jams, no receipts
   to a seized gear), the real pilot winning both patrols **by the gun
   alone** with a barrel that stays cold, determinism three ways, **slack**
-  (−20 rounds AND −40 m must still win), the **tail read** (ahead reads null,
+  (−20 rounds AND −40 m must still win), the **second fight** (#13186 — a
+  non-firing evader must get a witnessed, timed, penetrating re-attack from
+  the lead; the audit and every slack witness pin the trigger's structural
+  silence), the **tail read** (ahead reads null,
   astern reads the foe at his distance, both bounds at 219/221 m, the dot
   boundary on a beam bandit, a downed bandit and a dead pilot read nothing,
   and the read is pure — the hash does not move under it), and `--mutate` for
@@ -257,22 +288,38 @@ untouched: a tell, never a rule.
   centre reads dead ahead — and a `place` cheat in the `tail()` family pins
   the chip's arc on demand instead of waiting on fuel.
 
-- **OPEN (#13106 scout b 2027-01-01): the trailing phase is silent — a
-  competent pilot who misses the merge gets no second fight.** Player-
+- **CLOSED (#13186, forge lane a 2027-01-01): the trailing phase was silent —
+  a competent pilot who missed the merge got no second fight.** Player-
   measured: straight-and-level into the DAWN PATROL, the bandits fire one
-  round in a 170 s mission and then hold 200–500 m off; the mission ends
-  on fuel, not on a fight. A two-knob sweep (fire-gate bearings/pitch and
-  the fence, ~8 variants, audit-contract scored) found no setting that
-  livens the trailing phase AND keeps the contract: widening the gate
-  changes nothing (the bandits never get the <2 s head-on window to fire
-  in), and every fence/gun-range widening that lets them shoot kills the
-  Circus autopilot or the slack win — the fight is a geometry standoff,
-  not a trigger problem. The honest-lead measurement also pinned WHY the
-  slack win exists: the Circus autopilot fires 2 rounds, hits 2, then
-  circles for 79 s on the same standoff while wingmen pick it apart — the
-  win rides the over-lead quirk, knife-edge. A real fix is a balance
-  session (bandit energy management + a lead-bandit re-attack behaviour),
-  not a knob.
+  round in a 170 s mission and then hold 200–500 m off; the mission ends on
+  fuel, not on a fight. A two-knob sweep (fire-gate bearings/pitch and the
+  fence, ~8 variants, audit-contract scored) proved it was not a trigger
+  problem: widening the gate changes nothing (the bandits never get the <2 s
+  head-on window to fire in), and every widening that lets them shoot kills
+  the Circus autopilot or the slack win — the standoff is geometry, and the
+  fire gate was never widened. The fix is a behaviour: the flight-level
+  `fired`-gated re-attack (engine note: "The second fight" above). While the
+  pilot has fired NOTHING and holds beyond 340 m inside the box, the hold
+  counts; at 5 s the current lead commits an 18 s full-throttle run at his
+  own envelope and re-arms on the next contact. The gun is the signal because
+  no physical state separates "missed the merge" from "in the fight" — the
+  lead flies 74 m/s terminal in both. Witnessed with a non-firing evader:
+  second fight at 143.6 s on DAWN (the run penetrated 418→161 m and the
+  wingmen engaged with 9 rounds) and 170.7 s on CIRCUS (penetration 20 m —
+  the runner itself fired 4 rounds). Honest scope: commit + press —
+  conversion is the defender's job, and against a non-reacting orbiting
+  witness the runner's own gun never converges (ω = turn·g·tanφ/v gives the
+  breaker the tighter circle; pipper aim and throttle-cut cornering were
+  measured and refused, gate-pass 0 either way). The gap's headline shape —
+  straight-and-level escape — leaves the box and is answered by the
+  fence/fuel law; the trigger stays silent there, correctly. Dead ends, each
+  probed: consecutive-hold trigger; per-bandit `met`/`hold` (the lead
+  rotates 26–39 times); pipper/`leadPoint` aim during the approach (lands
+  150–200 m ahead, chase limit-cycles). `dogfightcheck`'s SECOND FIGHT
+  section grades the contract — the evader witness must get a witnessed,
+  timed, penetrating commit (those pins fail pre-fix) — while the audit and
+  every slack witness pin the trigger's structural silence, and the audit's
+  observable state is bit-identical to pre-fix.
 
 - **CLOSED (#12948 gap 1, QA lane studio 2026-12-31 — art & fidelity pass):
   the prop wash survives at chase distance.** After #12936 killed the coin
