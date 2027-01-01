@@ -18,7 +18,7 @@ import { askVoiceConsent, acquireListenBadge } from '../../utils/voiceCapture'
 import { startSpeechListen, speechSupported } from '../../utils/speechListen'
 import { W, H, CFG, BRIDGE, PLATFORMS, JL_SHELVES, FALLS_LEDGES, makeGame, step, autopilot, stateHash, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, vineTheta, vineTip, loopK, arcadeLoop, LOOP_FX, loopVoice, bedFor, liftStep, applyCall, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, contPhase, contBeat, hallAdd, hallRead, whoOk, namePhase, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_HOLD, BOARD_HOLD } from './sim.js'
 import { parseCall, intentKey, intentLabel } from './voicecalls.js'
-import { drawBackground, drawFringe, drawGround, drawBridge, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawSocket, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawBastionStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, drawHullBackdrop, drawHullWorld, drawDrone, POP_T, seatTagState, outNotice } from './art.js'
+import { drawBackground, drawFringe, drawGround, drawBridge, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawSocket, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawBastionStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, drawHullBackdrop, drawHullWorld, drawDrone, drawShaftBackdrop, drawShaftSeal, POP_T, seatTagState, outNotice } from './art.js'
 
 const SIM_MS = 1000 / 60
 
@@ -876,8 +876,11 @@ export default function ContraGame () {
             const sy = shake > 0 ? (Math.random() - 0.5) * shake : 0
             const jungle = gs.phase === 'jungle'
             const hull = gs.phase === 'hull'
+            const boss = gs.phase === 'boss'
             if (jungle) drawBackground(ctx, gs.cam, gs.tick, gs.loop)
             else if (hull) drawHullBackdrop(ctx, gs.cam, gs.tick)
+            // #13184 the boss shaft is a sealed room — no canyon sky behind it
+            else if (boss) drawShaftBackdrop(ctx, gs.tick)
             else drawCanyon(ctx, gs.camY, gs.tick)
             ctx.save()
             ctx.translate(-Math.round(gs.cam) + Math.round(sx), (jungle ? 0 : -Math.round(gs.camY)) + Math.round(sy))
@@ -919,6 +922,10 @@ export default function ContraGame () {
                     else drawGateStructure(ctx, gs.boss, gs.tick)
                 }
                 for (const pl of FALLS_LEDGES) drawLedge(ctx, pl)
+                // #13184 the sealed deck underside — over the ledges, so the
+                // arena floor reads as the room's floor and the gorge below
+                // stays behind the seal
+                if (boss) drawShaftSeal(ctx, gs.tick)
                 // #2885: the gorge's carriers sway over the climb
                 for (const v of gs.vines) {
                     const rv = gs.p.vine === v.i ? gs.p.y - 22 : (gs.p2.vine === v.i ? gs.p2.y - 22 : null)
@@ -1010,7 +1017,7 @@ export default function ContraGame () {
             for (const q of pops) drawScorePop(ctx, q.x, q.y, q.v, q.t)
             ctx.restore()
             if (jungle) drawFringe(ctx, gs.cam)
-            else if (!hull) drawWater(ctx, gs.tick)   // the interior has no canopy and no torrent — the walls ARE the fringe
+            else if (!hull && !boss) drawWater(ctx, gs.tick)   // the interior and the sealed shaft have no canopy and no torrent — the walls ARE the fringe (#13184)
             // #2842 the ceremony chopper rides ABOVE the canopy (the fringe is
             // a foreground layer — drawing the bird before it buried the bird),
             // and under the HUD. Pulls off right once the seat is down.
