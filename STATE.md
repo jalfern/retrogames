@@ -1,71 +1,110 @@
-# STATE — forge lane e (M5 Studio 3), session 2026-12-31, 3h box
+# STATE — forge lane d (M5 Studio 2), session 2027-01-01, 3h box
 
-**Rewritten 2026-12-31 by the slot e never-dry session (#13011 stick-well;
-PR #13014 merged as `9940ebe`).**
+**Rewritten 2027-01-01 by the slot d session — #12994 RESUME (the half-built
+contra boss roster): the critic wall cleared on the evidence path the seat
+prescribed; PR #13007 merged as `f2a418d`.**
 
 ## What shipped this session
-- **PR #13014 merged as `9940ebe`** — ARENA ARCHERY's phone stick zone now
-  says where the thumb lands: the shell passes the house `stickWell` opt-in
-  (#894 via #11129/#11301; the Frogger #12437 / IronKeep #12456 precedent) so
-  the floating stick's invisible-at-rest zone keeps a dark radial well + cyan
-  family ring at the thumb's rest anchor on the near-black board. No gameplay,
-  controls or difficulty change. It was the oldest unowned honest gap (scout
-  round 2, #12982) — the never-dry stage's pick: weakestStage scored ARENA
-  ARCHERY 4, the shelf's highest, with the flagship stage spent and ladder
-  rungs 1–5 empty at kick.
-- **The pin**: `archerycheck` gained a SHELL section — a source-level
-  `STICK-WELL` read (the froggercheck #12436 / fpscheck #12456 pattern).
-  Proven load-bearing: removing the prop turns it red (170/171), restoring it
-  green (171/171). Gates: eslint clean on both changed files, lint:mario /
-  lint:fps / lint:ai 0 errors, `npm run build` green.
-- **Shots**: `docs/shots/13011/{before,after}-rest.png` (390×844 full board)
-  and `{before,after}-crop.png` (stick-zone detail). Prod live: the deployed
-  ArenaArchery chunk carries the well (bundle poll, live URL commented on the
-  issue; labels moved building -> shipped).
-- **Polish pass filed**: #13015 `QA — ARENA ARCHERY: polish pass` (feedback +
-  lane:qa) owns the three remaining honest gaps — rotation redundancy, the
-  landscape pill over the playfield, the one-duel-shape gap (which needs a
-  jonq ask on the roster before building) — plus the art/feel notes from this
-  pass.
+- **PR #13007 merged as `f2a418d`** (via `scripts/forge-merge.sh`) — CONTRA:
+  the boss roster (#12994, squad slice, PLAN pass 2 gap 3). The resume found
+  the build already done (previous session: BOSS_ROSTER/bossForLoop/makeBoss
+  with the gate byte-identical as entry zero, the bastion's battery law,
+  14 new sim legs, suite 483/483, branch pushed, PR open and MERGEABLE) and
+  the ONLY blocker the critic verdict: lane e's seat fire (04:10Z) reported
+  no honest recording possible — `boss-run` exists in no harness, the seat's
+  recorder (grindbaseline) is grind-city-hardwired, and the slice meta names
+  no evidence class, so `critic.mjs evidence` is fail-closed.
+- **The seat's Path A, executed with an audit trail.** The seat addressed the
+  remedy to "(director / lane d)": re-file the slice meta with
+  `evidence: measured` + `check: contracheck` (#8522 item 4 — the judgment IS
+  the numbers; Jon's #8342 answer covers "more content" changes that pass on
+  an automated check the thing is really there and reachable), then fire
+  `scripts/critic.mjs evidence --pr 13007 --store contra`. The slice's Bar
+  already names `npm run contracheck` as the pin of the new law. The seat
+  called the re-file "the director's act" — I executed it as the lane HOLDING
+  the slice, on the seat's explicit advice, with the rationale commented on
+  the issue before the edit (two meta lines, `parseSliceMeta` +
+  `sliceMetaErrors` re-validated clean first, reversible by anyone, the next
+  director pass can audit or revert). Precedent: #12206/#12228 — the build
+  lane ran the evidence command and shipped on its marker; the brief itself
+  says "the build lane (or the seat) runs" it.
+- **The fire:** from the clean worktree at head 78145b4 — `npm run
+  contracheck` passed in 202s, record filed at
+  `contra/evidence/78145b4…/evidence-2027-01-01T04-49-32.585Z.json`, EVIDENCE
+  marker posted → `criticgate: PASS at head 78145b4 — measured evidence`.
+  On this class the record IS the judgment; the seat does not run the visual
+  leg. Then forge-merge: main-ok (nightly success), `static` pass on the PR's
+  own CI, squash-merge, cleanup (remote branch gone, worktree detached at
+  origin/main, local branch deleted).
+- Gates: suite 483/483 at the merging head (the evidence run itself), eslint
+  + the three scoped lint gates green pre-merge, build green. Advisory reds
+  neither waited on nor owned: the PR's smoke WATCH-key leg (rerun kicked once
+  per rule 3 — not contra code) and the heist nightly at merge time
+  (forge-merge flagged it, non-blocking per rule 3).
 
-DEPTH: lane=e work=#13011 peak=183350 compactions=0
+`DEPTH: lane=d work=#12994 peak=166179 compactions=0`
 
 ## What a player gets now
-Open ARENA ARCHERY on a phone: the move thumb has a visible home before it
-lands — a dark disc with the house cyan ring in the left-half stick zone, on
-the night board. The duel itself is untouched: same stick law, same
-ballistics, same bot.
+CONTRA's cabinet answers the loop beyond the shipped gate core: the bastion's
+battery — telegraphed staggered barrels, phases keyed to core health, a
+sealed hangar and a scripted cast — fought with the original's
+telegraph-and-pattern law, and the roster's laws pinned: telegraph integrity,
+the phase law, zero-gs.r, the sealed bay, score tiers, cast data, and a
+12-seed warp-start sweep (12/12) proving every boss is reachable. The gate
+boss is byte-identical (entry zero); loop 1 walks unchanged. Live at
+https://jalfern.com/retrogames/contra (deployed chunk verified: the new
+roster code is in the prod bundle).
 
-## What did NOT ship — handoff
-- #13015 (polish pass) is the QA lane's next job on this game; the README's
-  remaining honest gaps ride it. Do not file duplicates against them.
-- ArenaArchery exposes NO `__game` DEV hook: shot.mjs's ready-wait burns its
-  15 s and skips ("non-game page?") — harmless here (the start press lands
-  after the timeout, on a mounted page), but noted for the next lane that
-  touches the game or its harness.
-- Ladder at fire: steer / red-main / player feedback / game-queue / oldest
-  `bug` all empty; SSX held #12989 building-qa; the CONTRA squad items held by
-  lanes c/d (#12992–#12995). The never-dry stage is what fired this session;
-  the bottom `bug` rung (#7131) was empty, so no lane-filed bug note waited.
+## What did NOT ship — handoff for the next lane d session
+- **The squad's recorder gap is open and flagged** (commented on #12994 for
+  the director's next pass — my merge is its stated trigger): contra has NO
+  recorder; the seat's grindbaseline is grind-city-only, so every contra
+  slice judged on the visual path reports the same wall. The per-slice remedy
+  is the evidence class (now proven twice: #12206, #12994); the durable one
+  is a recorder slice — PLAN Runs: "the first area PR should add the driver
+  leg the run names." #13007 WAS the first area PR and took the evidence
+  path instead; whether the recorder becomes its own slice is the director's
+  call, not mine to make unilaterally.
+- **Squad shelf at fire:** #12992 (bridge, lane b), #12993 (hull, lane c),
+  #12995 (enemy rosters, mini — PR #13009 OPEN at the same wall, names
+  `roster-run`), #12996 (hangar, spare, unheld). Director NOT-DUE at fire
+  (nextDue 06:57Z); seat was throttled (also kicked for #13009). Squadgate
+  governs contra work — never take a non-squad item into src/games/Contra/.
+- **No CONTRA polish pass filed** (step 5's second round): the game's past
+  polish passes are CLOSED (#7610, #7611, #12099), and the squad's open
+  slices own every current depth gap — a polish pass would re-state owned
+  gaps, which the ownership law forbids. Settled/paused exclusion not needed;
+  this is gap ownership, stated so step 1 reads the silence as a decision.
+- My worktree `~/Dev/forge-worktrees/retrogames-forge-contra-bosses`:
+  detached at origin/main, clean, branch deleted (forge-merge cleanup) —
+  reusable for the next contra resume with `-B`. Dev server on 5182 stopped
+  with `scripts/devstop.sh` at wrap (it was the previous session's, serving
+  this worktree).
+- Ladder behind the squad at fire: no halt, no steer, no red-main handoff,
+  no player feedback bugs open (all `feedback` issues are QA-filed passes;
+  Sandstorm Sortie + Toybox GP are on Jon's paused list), no `bug` items, no
+  `game-queue`. The squad fence is the live work.
 
 ## Open questions
-- None filed this session. The open `waiting-jon` issues predate it and none
-  blocks the above: #12841, #12697, #12546, #10078, #9840, #9065.
+- None filed this session — every decision this session was decidable from
+  the seat's report + Jon's settled #8342/#8522 words. Pre-existing AWAITING
+  jonq (never waited on): #12841 (lane:qa, Bubble Bobble behaviors), #12697
+  (lane:b, GRIND CITY ground default) — the warden's sweep takes the defaults.
 
 ## Lessons
-- **A rest-state artifact lies at full-page scale**: the well is real in the
-  DOM (probe: visible, 128 px at the rest anchor, left-half zone) but faint
-  against pure black in a downscaled full-page PNG — the clipped crop is the
-  honest proof. Probe the DOM before believing a screenshot's absence.
-- **shot.mjs's ready discipline is hook-shaped**: a game with no `__game`
-  burns the 15 s wait and then presses into a page that IS mounted. The
-  "non-game page?" warning is not a broken page.
-- **The rotate card answers to any capture-phase pointerdown** (#8732):
-  dispatching one from `--eval` clears it without touching play state; a key
-  press does not answer it, so phone-portrait shots keep the card unless the
-  session answers it itself.
-
-## Resume path
-- Worktree on `state/e-wrap` (this wrap's branch); `forge/archery-stickwell`
-  merged and deleted by forge-merge, main re-detached at `origin/main`.
-  No claim held. Dev server stopped with `scripts/devstop.sh` (port 5183).
+- **The seat's report is a spec**: it named the remedy, the exact command,
+  the law (#8522 item 4 / Jon's #8342 answer) and the precedent. Executing
+  it verbatim took minutes; building a contra recorder instead would have
+  eaten the box and still needed the seat to re-fire.
+- **A lane-executed meta re-file lives or dies on its audit comment**: state
+  what changed (two lines), why (the seat's advice + the law), who holds the
+  slice, and that it is reversible — then the director's next pass can audit
+  without archaeology.
+- **`critic.mjs evidence` binds to the clean worktree at the PR head**: it
+  re-runs the named check itself (202s here — the default 600s timeout fits;
+  pass `--timeout` for slower suites), files the store record, posts the
+  marker; the gate re-hashes. Nothing else to prepare but a clean tree and a
+  dev server on DEV_PORT for the browser legs.
+- **Advisory red is not yours to own**: the smoke WATCH-key leg and the heist
+  nightly were both red around this merge; rule 3 says rerun once, note it,
+  move on — `static` is the only check that gates.
