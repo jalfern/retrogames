@@ -358,12 +358,17 @@ const REACT_TITLES = [
         // anchor is the veil, not the HUD timer track (bg-black/45).
         // #10468 (#10427 item 5): the veil is a tinted vertical gradient now —
         // the flat black/40 turned the declared pastel sky into murky
-        // grey-brown on the first paint. The pin re-grounds onto the new veil
-        // (the block still carries the bg-black/45 HUD track, so the pin keeps
-        // its file-first-anchor job) and the pinned-gradient audit accepts a
-        // tinted stop — the unpinned path stays pure-black ≥ 0.40.
-        dimFrom: 'linear-gradient(180deg, rgba(8,12,22,0.34) 0%, rgba(8,12,22,0.10) 30%, rgba(8,12,22,0.16) 55%, rgba(8,12,22,0.32) 100%)',
-        dimZero: 'linear-gradient(180deg, rgba(8,12,22,0) 0%, rgba(8,12,22,0) 30%, rgba(8,12,22,0) 55%, rgba(8,12,22,0) 100%)',
+        // grey-brown on the first paint.
+        // #13123 (forge slot c): the pin re-grounds onto the veil #13125
+        // shipped — the radial vignette (centre 0.32 → edge 0) that opens on
+        // the meadow the attract advertises. The linear pin went stale with
+        // that rework and turned attractcheck red on every branch cut since
+        // (verified on a clean origin/main: 729/1, this check the only fail);
+        // the pinned-gradient audit now accepts a radial pin under the same
+        // tinted-stop grammar — a declared stop carrying real alpha (≥ 0.10;
+        // the vignette's centre carries it), the unpinned path untouched.
+        dimFrom: 'radial-gradient(ellipse 58% 42% at 50% 48%, rgba(8,12,22,0.32) 0%, rgba(8,12,22,0.18) 50%, rgba(8,12,22,0) 75%)',
+        dimZero: 'radial-gradient(ellipse 58% 42% at 50% 48%, rgba(8,12,22,0) 0%, rgba(8,12,22,0) 50%, rgba(8,12,22,0) 75%)',
         wrap: `    'WIND DRIFTS YOUR HOVER',\n`,
         leak: `    'BANK AT THE HIVE BEFORE SUNSET',\n`,
     },
@@ -506,7 +511,7 @@ async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, l
     // rgba (Beezee #10468: rgba(8,12,22,…) over the pastel sky) counts;
     // the unpinned scan above stays pure-black >= 0.40.
     const dimOk = dimFrom
-        ? block.includes(dimFrom) && (dimFrom.includes('linear-gradient') ? /rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0\.(?:[1-9]\d|[4-9])/.test(dimFrom) : +dimFrom.split('/').pop() >= dimMin)
+        ? block.includes(dimFrom) && (/(?:linear|radial)-gradient/.test(dimFrom) ? /rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0\.(?:[1-9]\d|[4-9])/.test(dimFrom) : +dimFrom.split('/').pop() >= dimMin)
         : !!(scrimHit ? +scrimHit[1] >= 40 : gradHit && +gradHit[1] >= 0.4)
     ok(dimOk, `${label}: the demo dims behind the attract text`,
         dimFrom || (scrimHit || gradHit || ['no scrim'])[0].slice(0, 72))
