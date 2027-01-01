@@ -239,7 +239,7 @@ pageerrors. Phone (390x844, trusted CDP touch): tap-to-start, d-pad holds and
 A/B taps, 44 planned pairs, fifteen garbage frames seen, zero pageerrors. What
 a player feels this round:
 
-- **BUILT — the cabinet turns BOTH ways.** The rule book is explicit: "You can
+- **BUILT (#13098) — the cabinet turns BOTH ways.** The rule book is explicit: "You can
   also rotate the group clockwise OR anticlockwise by pressing an action
   button"; the arcade's own description says "rotated in either direction".
   The sim had only CW (`tryRotate`), so every anticlockwise turn cost three
@@ -253,15 +253,22 @@ a player feels this round:
   `rotccw` note a step lower than CW's. Ten new blobcheck pins in a
   "both ways round" block, 130/0; a CW-copy mutant reddens five, restoring
   greens them; blobdrill grew a real-key Z leg (passes in Chrome: rot 0 -> 3).
-- **OPEN — the pair spawns lying down.** The original's I-block "starts
-  vertically rotate around the lower one" and the death square is "the first
-  row, third column" (the series' strategy note: keep the third-from-left
-  column clear). Our pair spawns horizontal across columns 2-3, so the death
-  zone is two columns wide and every opening reads sideways to a veteran. One
-  source (code198x) says the pair is "joined at the side" — Puyo Nexus is the
-  canonical rule book, but changing the spawn posture re-tunes every opening,
-  the death column and all recorded pads: it deserves its own session with a
-  full re-baseline, not a scout-session patch. Filed, not built here.
+- **CLOSED by #13108** — the pair spawned lying down. Shipped: the 1991
+  VERTICAL spawn — the pair stands in the third column with the pivot orb
+  below ("starts vertically rotate around the lower one"; the sim rotates
+  about its FIRST orb, so the first orb is the lower one and the child spawns
+  above it), the death square is literally the first row, third column, and
+  the death zone is one column wide instead of the old horizontal two. The
+  blocked-spawn top-out law, the CW/CCW rotation law and the online wire are
+  untouched (the wire carries pads only — spawn is sim-side, both boxes run
+  the same sim). Re-baselined: the blobcheck spawn pin plus a new "spawn
+  posture round" block (posture, pivot-below, both turns from spawn keep the
+  pivot fixed, the death square tops out, a col-3 stack no longer does);
+  blobdrill's rotate leg settles relative to the captured rot and the Z leg's
+  stale ceiling comment is corrected (Z works AT the spawn now). The recorded
+  pad streams are recorded in-test and replayed against the same code — they
+  re-baseline themselves. The NEXT preview keeps its horizontal plate (#9223
+  geometry) — a fidelity follow-up for the polish pass, not this ship.
 
 Ruled out by code inspection, not filed: the phone over screen's "missing"
 bright TAP / ANY KEY rematch hint was the 420 ms blink caught mid-off-phase
