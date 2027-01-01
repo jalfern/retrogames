@@ -55,8 +55,8 @@ function groundMat(tMat, w, h, inside) {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 })
     m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, G, { tMat: { value: tMat }, uSize: { value: new THREE.Vector2(w, h) }, uIn: { value: inside ? 1 : 0 } })
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 inf;varying vec3 vInf;varying vec3 vWp;varying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvInf=inf;vWp=position;vWn=normal;')
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vInf,vWp,vWn;uniform float uTime,uPeek,uSea,uWet,uCloud;uniform vec3 uHero,uToCam;uniform vec4 uBell;float gBump;float gWet;float gRough;' + NOISE + CLOUD + GROUND)
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 inf;varying vec3 vInf;varying vec3 vWp;varying vec3 vWn;varying vec2 vScr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvInf=inf;vWp=position;vWn=normal;').replace('#include <project_vertex>', '#include <project_vertex>\nvScr=gl_Position.xy/max(gl_Position.w,.001);')
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vInf,vWp,vWn;varying vec2 vScr;uniform float uTime,uPeek,uSea,uWet,uCloud,uAspect;uniform vec3 uHero,uToCam,uHeroScr;uniform vec4 uBell;float gBump;float gWet;float gRough;' + NOISE + CLOUD + GROUND)
             .replace('#include <color_fragment>', `
               ${PEEK.replace('.45', '(uIn>.5?.45:1.3)')}
               vec2 p=vWp.xz; float side=smoothstep(.75,.45,vWn.y)*smoothstep(1.3,2.,vInf.y);
@@ -102,7 +102,7 @@ void main(){
   float rf=0.; for(int i=0;i<12;i++){ vec4 r=uRip[i]; if(r.w<=0.) continue; float q=distance(p,r.xy); float R=r.z*1.5+.12; float b=exp(-pow((q-R)*9.,2.))*r.w; rf+=b; n.xz+=(p-r.xy)/max(q,.01)*b*.5; }
   float bw=uBell.w*15.; float bq=distance(p,uBell.xy); float bb=exp(-pow((bq-bw)*.9,2.))*exp(-uBell.w*.9);
   n=normalize(n);
-  vec3 c=mix(uShallow,uMid,smoothstep(.06,.85,ds)); c=mix(c,uDeep,smoothstep(.9,3.0,ds));
+  vec3 c=mix(uShallow,uMid,smoothstep(.06,.85,ds)); c=mix(c,uDeep,smoothstep(.7,2.4,ds));
   // slow swell: two low-frequency drifts so open water is never a flat wash —
   // hue leans to the mid tone and light rides the swell crests (the look page's
   // "the water gets real care", read at the wide-view framing too)
@@ -114,21 +114,34 @@ void main(){
   // crest light (#11555 gap 4): the moving field's own isolines — thin crest
   // lines catch the late sun as the swell passes, so the open sea answers the
   // look page's "one height that moves, and everything answers it" at wide view
+  // #13223: the isoline mask makes crest light appear in patches riding the
+  // swell instead of tracing one closed contour loop per noise cell across the
+  // whole sea (read as artifacts at wide view); amplitude eased to match
   float cr=vn(p*.5+vec2(uTime*.24,uTime*.17));
-  float crest=pow(1.-abs(cr*2.-1.),7.);
-  c+=uSun*crest*(.22+.12*sw)*sh*(1.-uIn*.5);
+  float crest=pow(1.-abs(cr*2.-1.),7.)*smoothstep(.42,.72,fb(p*.35+vec2(-uTime*.03,uTime*.02)));
+  c+=uSun*crest*(.20+.10*sw)*sh*(1.-uIn*.5);
   // sun sparkle only where the sea actually mirrors the sun — a glint band, not uniform static
   vec2 gp=uEye.xz-uSunDir.xz*(uEye.y/max(uSunDir.y,.2)); vec2 gd=p-gp; float band=exp(-dot(gd,gd)*.0016);
-  vec3 hv=normalize(v+uSunDir); float sp=pow(max(0.,dot(n,hv)),190.)*band; c+=uSun*sp*1.35*sh; float gl=pow(max(0.,vn(p*9.+uTime*1.1)*vn(p*8.3-uTime*.9)),6.)*26.*band*smoothstep(.45,.85,dot(n,hv)); c+=uSun*gl*.075*sh*(1.-uIn*.7);
+  // #13223: the pow-190 lobe on its own draws one continuous slope isoline per
+  // wave across the glint band (thin cream contour lines at wide view); a
+  // high-frequency mask breaks it into glint dots riding the same slopes
+  vec3 hv=normalize(v+uSunDir); float gm=smoothstep(.25,.65,vn(p*5.5+vec2(uTime*.9,-uTime*.7))); float sp=pow(max(0.,dot(n,hv)),190.)*band*gm; c+=uSun*sp*1.35*sh; float gl=pow(max(0.,vn(p*9.+uTime*1.1)*vn(p*8.3-uTime*.9)),6.)*26.*band*smoothstep(.45,.85,dot(n,hv)); c+=uSun*gl*.075*sh*(1.-uIn*.7);
 
-  // foam: a lace edge that breathes, and streaks when the sea is on the move
+  // foam: a lace edge that breathes, and streaks when the sea is on the move.
+  // #13223: foam hugs the moving waterline. The old edge/line bands sat on
+  // seabed-height contours (d≈.34–.5), so the shallow shelf wore thin cream
+  // contour rings at wide view; a swash-zone gate now kills both past d≈.22 and
+  // the lace jitter is wider, so only the true shore and splash rings foam.
   float br=sin(uTime*.9+fb(p*.5)*6.)*.5+.5; float lace=fb(p*3.4+vec2(uTime*.12,-uTime*.08));
-  float edge=smoothstep(.34+br*.1,.0,d+(lace-.5)*.36); float line=smoothstep(.05,.0,abs(d-.34-br*.16+(lace-.5)*.25))*.7;
+  float shore=smoothstep(.22,.05,d);
+  float edge=smoothstep(.24+br*.08,.0,d+(lace-.5)*.5)*shore; float line=smoothstep(.07,.0,abs(d-.11-br*.07+(lace-.5)*.3))*.5*shore;
   float fo=clamp(edge+line+uMove*smoothstep(.45,.75,lace)*.7*smoothstep(2.5,.1,d)+rf*.8,0.,1.);
   c=mix(c,vec3(1.,.97,.90)*mix(.72,1.04,sh)*mix(1.,.62,uIn),fo*.92);
   c+=vec3(1.,.82,.5)*bb*.9;
   float a=mix(.42,.97,smoothstep(.0,2.2,ds)); a=max(a,fo); a=max(a,fr*.7); a*=smoothstep(-.12,.03,d);
-  float fd=distance(uEye,vWp); c=mix(c,uFog,1.-exp(-pow(max(0.,fd-22.)*uFd*3.,1.4)));
+  // #13223: the haze starts past the shelf and climbs slower, so the mid-distance
+  // sea keeps its turquoise and the deep tone arrives; the horizon still hazes out
+  float fd=distance(uEye,vWp); c=mix(c,uFog,1.-exp(-pow(max(0.,fd-34.)*uFd*1.5,1.4)));
   // late-afternoon counterweight out at sea (#11555 gap 3): a broad golden glade
   // riding the sun's azimuth from the camera toward the glint point, laid AFTER
   // the fog mix so the path punches through the haze to the horizon — the look
@@ -199,7 +212,21 @@ export function createRenderer(canvas, o = {}) {
             const T4 = [[-1, -1], [0, -1], [-1, 0], [0, 0]], hs = T4.map(([i, j]) => g.at(cx + i, cy + j)); let sx = 0, sy = 0
             for (let k = 0; k < 4; k++) { let odd = 0, same = 0; for (let j = 0; j < 4; j++) if (j !== k) { if (abs(hs[k] - hs[j]) > 1) odd++; for (let m = 0; m < 4; m++) if (m !== k && m > j && abs(hs[m] - hs[j]) <= 1) same++ } if (odd === 3 && same >= 2) { sx = (T4[k][0] + 0.5) * 0.52; sy = (T4[k][1] + 0.5) * 0.52 } }
             const am = g.M[g.i(cx, cy)] === MAT.PATH || g.M[g.i(cx - 1, cy - 1)] === MAT.PATH ? 0.12 : 0.42
-            return [sx + (noise(cx * 1.7, cy * 1.7, 5) - 0.5) * am, sy + (noise(cx * 1.7, cy * 1.7, 6) - 0.5) * am] }
+            let jx = sx + (noise(cx * 1.7, cy * 1.7, 5) - 0.5) * am, jy = sy + (noise(cx * 1.7, cy * 1.7, 6) - 0.5) * am
+            // #13223 gap 2: a corner that straddles the ebb waterline (one tile dry at 2+,
+            // one wet at 1-) gets an extra bite — pulled toward the water plus noise — so the
+            // shore reads as eroded coastline instead of a polyline of tile boundaries. The
+            // value is a pure function of the corner coords, so every tile sharing the corner
+            // displaces it identically and the mesh stays watertight; baked at build time
+            // against the nominal ebb sea, the same sea the shore is judged by at rest.
+            let dry = 0, wet = 0, wx = 0, wy = 0
+            for (let k = 0; k < 4; k++) { const [i, j] = T4[k]; if (!g.in(cx + i, cy + j)) { dry = 0; break } const h = hs[k]; if (h >= 2) dry++; else if (h <= 1) { wet++; wx += i + 0.5; wy += j + 0.5 } }
+            if (dry && wet) {
+                wx /= wet; wy /= wet; const l = hypot(wx, wy) || 1, pull = 0.22 + (noise(cx * 2.1 + 13, cy * 2.1, 7) - 0.5) * 0.2
+                jx += wx / l * pull + (noise(cx * 3.1 + 29, cy * 3.1, 11) - 0.5) * 0.34
+                jy += wy / l * pull + (noise(cx * 3.1 + 41, cy * 3.1, 12) - 0.5) * 0.34
+            }
+            return [jx, jy] }
         // which way is downhill at a corner: makes a staircase of tiles shade like one curved cliff
         const away = (cx, cy, dx, dy) => { let ax = dx * 0.6, ay = dy * 0.6; for (let j = -2; j < 2; j++) for (let i = -2; i < 2; i++) { const h = min(14, g.in(cx + i, cy + j) ? g.at(cx + i, cy + j) : 0), w = 1 / (1 + abs(i + 0.5) + abs(j + 0.5)); ax -= (i + 0.5) * h * w * 0.4; ay -= (j + 0.5) * h * w * 0.4 } const l = hypot(ax, ay) || 1; ax /= l; ay /= l; return ax * dx + ay * dy < 0.15 ? [dx, dy] : [ax, ay] }
         const chunk = 14
@@ -369,7 +396,7 @@ export function createRenderer(canvas, o = {}) {
     }
 
     // ---------------------------------------------------------------- a frame
-    const cd = new THREE.Vector3(), lastSea = { v: 0 }
+    const cd = new THREE.Vector3(), tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), lastSea = { v: 0 }
     function sync(s, dt, view = {}) {
         if (!world || world.id !== s.map) build(s.map, s)
         T += dt; G.uTime.value = T
@@ -439,6 +466,9 @@ export function createRenderer(canvas, o = {}) {
         shake = max(shake * (1 - dt * 7), s.shake * 0.5); const q = shake * 0.22
         cam.position.copy(focus).addScaledVector(cd, world.D); cam.position.x += sin(T * 61) * q; cam.position.y += sin(T * 73) * q; if (port) focus.y -= 1.2
         cam.lookAt(focus.x + sin(T * 67) * q * 0.5, focus.y, focus.z); cam.updateMatrixWorld(); G.uToCam.value.copy(cd); wu.uEye.value.copy(cam.position)
+        // #13223 gap 3: the hero's on-screen disc — PEEK only dithers where the hero actually covers
+        tmpA.set(h.x, hy, h.y).project(cam); tmpB.set(h.x, hy + 1.6, h.y).project(cam)
+        G.uHeroScr.value.set((tmpA.x + tmpB.x) / 2, (tmpA.y + tmpB.y) / 2, max(0.1, abs(tmpB.y - tmpA.y) * 0.65)); G.uAspect.value = cam.aspect
         const sd = G.uSunDir.value.set(-0.45, 0.4, 0.62).normalize(); const sn = 30 / 2048 * 4, fx = Math.round(focus.x / sn) * sn, fz = Math.round(focus.z / sn) * sn; sun.position.set(fx + sd.x * 30, focus.y + sd.y * 30, fz + sd.z * 30); sun.target.position.set(fx, focus.y, fz)
         hurt = max(0, hurt - dt * 2.2); fade = min(1, fade + dt * 1.8); grey = lerp(grey, s.deadT > 0 ? 1 : 0, min(1, dt * 3))
         // hold the frame rate by giving up pixels, slowly
