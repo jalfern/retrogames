@@ -168,16 +168,21 @@ gates (#5200).
   walkthrough: "Players can escape the troll's grip by repeatedly pressing
   the 'Flap' button"). This port's hand kills on contact below the tip
   (sim.js's hand path), so the cabinet's signature hazard has no skill beat
-  and the death reads as arbitrary. BUILT same session: a gripped rider
-  hangs from the tip, the hand's descent drags them to the lava, and flap
-  presses (or a foe's struggle budget) break the grip.
-- **A dead-even joust is a DRAW in the cabinet, a mutual kill here**
-  (scout round 4): "If the mounts are at the same level, the joust is a
-  draw" (7800 manual); the arcade walkthrough has a same-level collision
-  "knock you both backwards a little and turn you both around" — nobody
-  dies. This port kills both riders inside ±3 px (sim.js's pair pass,
-  pinned by the joustcheck legs). A tie clash should be a survivable
-  bump-and-turn, not a double wipeout.
+  and the death reads as arbitrary. CLOSED (#13201), same session: a
+  gripped rider hangs from the tip, the hand's descent drags them to the
+  lava, and flap presses (or a foe's struggle budget) break the grip.
+- ~~**A dead-even joust is a DRAW in the cabinet, a mutual kill here**~~
+  **CLOSED (#13317)** (scout round 4): "If the mounts are at the same
+  level, the joust is a draw" (7800 manual); the arcade walkthrough has a
+  same-level collision "knock you both backwards a little and turn you both
+  around" — nobody dies. Both pair passes (foes AND the other seat) now meet
+  a tie clash inside `joustTol` with `joustDraw()`: both mounts keep their
+  lives, the clash pays nobody, each vx turns away from the other (the
+  sprite mirrors on travel, so both visibly turn), a small pop lifts them
+  clear, and a 24-tick joust grace makes one collision one bump. The
+  `joustdraw` event carries the grey burst, the DRAW popup and its own dull
+  double-thock; the joustcheck legs pin the draw in both paths, the grace
+  and the timbre.
 - **The enemy score table is not the cabinet's** (scout round 4): this port
   ships Bounder 200 / Hunter 400 / Shadow Lord 800 (sim.js `CFG.score`);
   every documented table reads 500 / 750 / 1500 (7800 manual scoring;
@@ -287,8 +292,9 @@ gates (#5200).
   second seat (desktop keyboard: seat 1 arrows + `UP`/`X`/`SPACE` flap,
   seat 2 `A`/`D` turn + `W`/`F` flap — the cabinet's second pair), and the
   sim now runs the seat-vs-seat joust on the same rule as foes (`sim.js`
-  pair pass): the lower lance loses, dead-even inside `joustTol` is a
-  wipeout, and unseating another PLAYER pays the manual's 2000 — 3000 in a
+  pair pass): the lower lance loses, dead-even inside `joustTol` was a
+  wipeout (#13317 turned it into the cabinet's draw bump), and unseating
+  another PLAYER pays the manual's 2000 — 3000 in a
   Gladiator wave (AtariAge manual, label 253; the G waves are display waves
   4 and 9). The 19 new `joustcheck` legs pin win/lose/mutual, both prices,
   the seam wrap, the invuln refusal and the no-egg rule. **Remainder**:
@@ -363,9 +369,10 @@ gates (#5200).
 
 **JOUST** (`/joust`) is the 1982 Williams lance duel, rebuilt on a pure
 deterministic sim (`sim.js`): flap-vs-glide momentum physics where the
-**lower lance always loses** (dead-even kills both — foes *and* the other
-seat, which pays the manual's 2000 to unseat a player, 3000 in a Gladiator
-wave), an endless wave
+**lower lance always loses** (dead-even is a DRAW — both mounts bump apart
+and turn, nobody dies (#13317); the lower lance loses against foes *and*
+the other seat, which pays the manual's 2000 to unseat a player, 3000 in a
+Gladiator wave), an endless wave
 schedule (ten wave types cycled for ever — Bounder/Hunter/Shadow Lord,
 egg and pterodactyl waves included), and the egg chain — kills drop eggs,
 touch banks them, left resting they hatch into the next-stronger rider.
