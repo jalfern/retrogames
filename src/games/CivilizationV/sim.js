@@ -599,6 +599,9 @@ export function land(gs, ship, tc, tr) {
             if (u.hp <= 0) break
             if (u.civ === 0) grazedAtk += hitAtk
         }
+        // #13312: the beach fight banks experience like any other attack —
+        // the squad that took the sand earns it, the kill one more.
+        grantXp(gs, u, took ? 2 : 1)
         gs.events.push({ type: 'strike', civ: ociv, kind: u.kind, from: [ship.c, ship.r], to: [tc, tr], ranged: false, landing: true })
         // #11740: the same graze law as doAttack — a side that lived to bleed is heard;
         // a death (the defender fell, `took`, or the squad goes down below) owns the frame.
@@ -1220,6 +1223,7 @@ export function spawnUnit(gs, civ, kind, c, r, opts = {}) {
     const u = {
         id: unitSeq++, civ, kind, c, r,
         str, hp: 100, maxHp: 100,
+        xp: 0,   // #13312: the veteran ladder — combat experience, earned in the fighting
         moves, maxMoves: moves,
         naval: !!st.naval,
         cargo: st.naval ? [] : null,
@@ -1494,6 +1498,32 @@ export function cityDefense(gs, city) {
     return d
 }
 
+// ---- the veteran ladder (#13312 — Civ V's promotion loop, the cheapest faithful slice) ----
+// The original: units earn promotions from combat experience, and a veteran
+// fights measurably better than a rookie — the promotion is one of the game's
+// core reward loops. Here the ladder is earned on the offensive, as in the
+// original: every attack banks +1 XP, the kill one more. Three XP buys a
+// veteran level (the original's first promotion tier), each level +1 strength
+// — carried on u.str itself, the BRONZE_WORKING pattern, so every combat
+// reader, the beach assault and the AI's own evaluation see the veteran with
+// no duplicated math. Three levels is the cap: a field marshal, not a god.
+// Barbarian bands never promote (the original's bands have no promotion
+// cards), the unarmed cannot fight, and the dead bank nothing. The full card
+// ladder — choice cards, class branches, siege and pillage XP — stays owed.
+export const VET_XP_PER_LEVEL = 3
+export const VET_MAX_LEVEL = 3
+export function vetLevel(u) { return u ? Math.min(VET_MAX_LEVEL, Math.floor((u.xp || 0) / VET_XP_PER_LEVEL)) : 0 }
+export function grantXp(gs, u, n) {
+    if (!u || !u.alive || u.str <= 0 || u.civ >= BARB) return
+    const before = vetLevel(u)
+    u.xp = (u.xp || 0) + n
+    const after = vetLevel(u)
+    if (after > before) {
+        u.str += after - before
+        gs.events.push({ type: 'promote', civ: u.civ, id: u.id, kind: u.kind, level: after })
+    }
+}
+
 export function doAttack(gs, u, tc, tr) {
     if (!u || !u.alive || u.loaded || u.str <= 0 || u.moves <= 0) return false
     const d = hexDist([u.c, u.r], [tc, tr])
@@ -1510,7 +1540,7 @@ export function doAttack(gs, u, tc, tr) {
         // sea and strikes ships; only ships may fight ships. Land units beach
         // and board any vessel that comes alongside the shore.
         if (u.naval && !target.naval) return false
-        let strikes = 0, sawKill = false, grazedTo = 0, grazedFrom = 0
+        let strikes = 0, sawKill = false, grazedTo = 0, grazedFrom = 0, uKilled = false
         while (strikes++ < 4) {
             const atkEff = u.str * (0.5 + 0.5 * u.hp / u.maxHp) * (tl.river ? 0.9 : 1)
             const defEff = target.str * (0.5 + 0.5 * target.hp / target.maxHp) * (1 + defenseBonus(gs, target))
@@ -1518,6 +1548,7 @@ export function doAttack(gs, u, tc, tr) {
             target.hp -= hitTo
             if (target.hp <= 0) {
                 target.hp = 0; target.alive = false; target.moves = 0; target.path = []
+                uKilled = true   // #13312: the kill banks one more XP for the attacker
                 if (target.naval) drownCargo(gs, target)
                 gs.events.push({ type: 'kill', civ: u.civ, kind: u.kind, victim: target.civ, victimKind: target.kind, at: [tc, tr], ranged })
                 sawKill = true
@@ -1539,6 +1570,10 @@ export function doAttack(gs, u, tc, tr) {
                 if (u.civ === 0) grazedFrom += hitFrom
             }
         }
+        // #13312: the attack banks experience — the kill is worth one more.
+        // The dead bank nothing (grantXp carries the law), a band never promotes,
+        // and the promotion speaks only through the event the UI already owns.
+        grantXp(gs, u, uKilled ? 2 : 1)
         u.moves = 0; u.acted = true; u.fortified = false
         gs.events.push({ type: 'strike', civ: ociv, kind: u.kind, from: [ox, oy], to: [tc, tr], ranged })
         // #11740: a graze against a player unit that SURVIVED the exchange is now felt —

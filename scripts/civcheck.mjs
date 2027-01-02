@@ -2,7 +2,7 @@
 // boots, its core rules hold, and it can be won. No browser, no three.
 // Run: npm run civcheck. Proven red-able (mutant) by hand — see README.
 
-import { CFG, T, newGame, step, canFound, cityYield, hexDist, neighbors, stateHash, CIVS, tileAt, unitAt, spawnUnit, doAttack, BARB, atWar, declareWar, makePeace, UNIT, defenseBonus, cityDefense, TECH, TECH_IDS, ERAS, hasTech, availableTechs, setResearch, canQueue, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, startImprove, connectedResources, resourceNetwork, resRevealed, queueDeny, roadCost, tileOwnedBy, tileYield, cityWorkedTiles, workedTileYield, workedYieldMap, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, adoptPolicy, unitCost, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, hasWonder, gpReady, gpThreshold, gpCost, canRecruit, recruitGP, canUseGP, spendGP, canDeclareWar, canMakePeace, makeTrade, canTrade, cityStates, csInfo, applyKneelChoice, canGift, giftCS, CS_IDS, CS0, isCS, coastalTile, coastalCityOf, isWater, findPath, orderMove, tileBlocked, inEnemyZoc, reachTiles, canEmbark, embark, canLand, land, transportFor, portsOfRealm, suppliedSea, hullSupplied, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, BUILDINGS, BUILDING_IDS, bldKind, bldDeny, hasBuilding, BLD_PREFIX } from '../src/games/CivilizationV/sim.js'
+import { CFG, T, newGame, step, canFound, cityYield, hexDist, neighbors, stateHash, CIVS, tileAt, unitAt, spawnUnit, doAttack, BARB, atWar, declareWar, makePeace, UNIT, defenseBonus, cityDefense, TECH, TECH_IDS, ERAS, hasTech, availableTechs, setResearch, canQueue, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, startImprove, connectedResources, resourceNetwork, resRevealed, queueDeny, roadCost, tileOwnedBy, tileYield, cityWorkedTiles, workedTileYield, workedYieldMap, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, adoptPolicy, unitCost, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, hasWonder, gpReady, gpThreshold, gpCost, canRecruit, recruitGP, canUseGP, spendGP, canDeclareWar, canMakePeace, makeTrade, canTrade, cityStates, csInfo, applyKneelChoice, canGift, giftCS, CS_IDS, CS0, isCS, coastalTile, coastalCityOf, isWater, findPath, orderMove, tileBlocked, inEnemyZoc, reachTiles, canEmbark, embark, canLand, land, transportFor, portsOfRealm, suppliedSea, hullSupplied, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, BUILDINGS, BUILDING_IDS, bldKind, bldDeny, hasBuilding, BLD_PREFIX, vetLevel, grantXp, VET_XP_PER_LEVEL, VET_MAX_LEVEL } from '../src/games/CivilizationV/sim.js'
 import { decide, plan, RESEARCH_ORDER } from '../src/games/CivilizationV/planner.js'
 import { readFileSync } from 'fs'
 
@@ -2982,6 +2982,147 @@ console.log('47. graze feedback — the bleed of a surviving player unit is an e
         ok(/say\(grazed\.retal \?/.test(jsxSrc) && /FROM RETURN FIRE/.test(jsxSrc),
             'the deferred graze say carries both voices — the bleed, named with its exact HP')
         ok(/type: 'graze'/.test(SRC('sim.js')), 'the sim emits the graze event the UI listens for')
+    }
+}
+
+// ---- 48. the veteran ladder — combat experience is earned in the fighting (#13312) ----
+console.log('48. the veteran ladder — a veteran fights measurably better than a rookie (#13312)')
+{
+    // (a) the kill banks +2 (the attack, then the kill): two kills cross the
+    // first tier, the warrior becomes VET I with +1 strength carried on u.str
+    // itself, and the promotion speaks through the event the UI owns.
+    {
+        const gs = newGame(5, 0)
+        const pair = twoFreeAdjacent(gs)
+        ok(!!pair, 'map offers two adjacent free tiles')
+        const [ac, ar] = pair[0]
+        const [dc, dr] = pair[1]
+        const at = spawnUnit(gs, 0, 'WARRIOR', ac, ar)
+        const weak = spawnUnit(gs, BARB, 'WARRIOR', dc, dr, { str: 2 })
+        weak.hp = 8
+        gs.events = []
+        at.moves = 2
+        ok(doAttack(gs, at, dc, dr), 'the warrior strikes the weak barb')
+        ok(!weak.alive, 'the barb fell to the first strike')
+        eq(at.xp, 2, 'the kill banked attack + kill')
+        eq(vetLevel(at), 0, 'two XP is below the first tier — no promotion yet')
+        eq(at.str, 8, 'a rookie still carries his spawn strength')
+        ok(!gs.events.some((e) => e.type === 'promote'), 'no promotion below the tier')
+        // the second kill: the attacker marched onto the first hex; bring a fresh band
+        const nb = adjOf(gs, [at.c, at.r])[0]
+        ok(!!nb, 'a free tile lies beside the survivor')
+        const weak2 = spawnUnit(gs, BARB, 'WARRIOR', nb[0], nb[1], { str: 2 })
+        weak2.hp = 8
+        gs.events = []
+        at.moves = 2
+        ok(doAttack(gs, at, nb[0], nb[1]), 'the warrior strikes again')
+        eq(at.xp, 4, 'the second kill banked two more')
+        eq(vetLevel(at), 1, `${VET_XP_PER_LEVEL} XP crosses the first veteran tier`)
+        eq(at.str, 9, 'VET I carries +1 strength on u.str itself')
+        const p = gs.events.find((e) => e.type === 'promote')
+        ok(!!p && p.civ === 0 && p.kind === 'WARRIOR' && p.level === 1, 'the promotion event names the realm, the kind and the level')
+    }
+    // (b) an attack that does not kill banks +1 — the ladder is earned, not gifted.
+    {
+        const gs = newGame(5, 0)
+        const pair = twoFreeAdjacent(gs)
+        const [ac, ar] = pair[0]
+        const [dc, dr] = pair[1]
+        const at = spawnUnit(gs, 0, 'WARRIOR', ac, ar)
+        const foe = spawnUnit(gs, BARB, 'WARRIOR', dc, dr, { str: 12 })
+        gs.events = []
+        at.moves = 2
+        ok(doAttack(gs, at, dc, dr), 'the warrior attacks the strong barb')
+        ok(at.alive && foe.alive, 'both lived — no kill bonus')
+        eq(at.xp, 1, 'the attack alone banked one XP')
+        eq(vetLevel(at), 0, 'one XP is below the tier')
+        eq(at.str, 8, 'strength untouched')
+        ok(!gs.events.some((e) => e.type === 'promote'), 'no promotion below the tier')
+    }
+    // (c) the cap: three levels is a field marshal, not a god — and past the
+    // cap the XP keeps counting but no strength or toast follows.
+    {
+        const gs = newGame(5, 0)
+        const pair = twoFreeAdjacent(gs)
+        const at = spawnUnit(gs, 0, 'WARRIOR', pair[0][0], pair[0][1])
+        gs.events = []
+        grantXp(gs, at, 99)
+        eq(vetLevel(at), VET_MAX_LEVEL, 'the ladder caps at three levels')
+        eq(at.str, 11, 'the cap pays +3 strength, never more')
+        const p = gs.events.find((e) => e.type === 'promote')
+        ok(!!p && p.level === VET_MAX_LEVEL, 'the reaching toast names the final level')
+        gs.events = []
+        grantXp(gs, at, 6)
+        eq(at.str, 11, 'past the cap the strength holds')
+        ok(!gs.events.some((e) => e.type === 'promote'), 'past the cap no further promotion speaks')
+    }
+    // (d) the band never promotes — the original's barbarian bands have no
+    // promotion cards; a barb that attacks, kills or survives banks nothing.
+    {
+        const gs = newGame(5, 0)
+        const pair = twoFreeAdjacent(gs)
+        const [bc, br] = pair[0]
+        const [pc, pr] = pair[1]
+        const barb = spawnUnit(gs, BARB, 'WARRIOR', bc, br, { str: 5 })
+        const mine = spawnUnit(gs, 0, 'WARRIOR', pc, pr)
+        gs.events = []
+        barb.moves = 2
+        ok(doAttack(gs, barb, pc, pr), 'the barb strikes our warrior')
+        eq(barb.xp || 0, 0, 'the band banks no experience — ever')
+        ok(!gs.events.some((e) => e.type === 'promote' && e.civ === BARB), 'no band promotion speaks')
+        ok(mine.alive, 'our warrior held the hex — the band still banks nothing')
+    }
+    // (e) the unarmed cannot fight: a worker's strike is refused and the bank
+    // refuses the worker too — experience is earned in the fighting.
+    {
+        const gs = newGame(5, 0)
+        const pair = twoFreeAdjacent(gs)
+        const [ac, ar] = pair[0]
+        const [dc, dr] = pair[1]
+        const w = spawnUnit(gs, 0, 'WORKER', ac, ar)
+        spawnUnit(gs, BARB, 'WARRIOR', dc, dr, { str: 2 })
+        gs.events = []
+        w.moves = 2
+        ok(!doAttack(gs, w, dc, dr), 'the worker cannot strike')
+        grantXp(gs, w, 5)
+        eq(w.xp || 0, 0, 'the unarmed bank no experience')
+        ok(!gs.events.some((e) => e.type === 'promote'), 'no worker promotion speaks')
+    }
+    // (f) the ladder is deterministic and hash-stable: the same seed fights the
+    // same way, and a promotion folds no new state into the replay hash (u.str
+    // never was folded — the BRONZE_WORKING precedent holds).
+    {
+        const mk = () => {
+            const gs = newGame(5, 0)
+            const pair = twoFreeAdjacent(gs)
+            const at = spawnUnit(gs, 0, 'WARRIOR', pair[0][0], pair[0][1])
+            const foe = spawnUnit(gs, BARB, 'WARRIOR', pair[1][0], pair[1][1], { str: 2 })
+            foe.hp = 8
+            at.moves = 2
+            doAttack(gs, at, pair[1][0], pair[1][1])
+            return { gs, at }
+        }
+        const a = mk(), b = mk()
+        eq(a.at.xp, b.at.xp, 'the same seed banks the same experience')
+        eq(a.at.str, b.at.str, 'the same seed carries the same strength')
+        const h0 = stateHash(a.gs)
+        grantXp(a.gs, a.at, 3)
+        eq(stateHash(a.gs), h0, 'a promotion folds nothing new into the replay hash')
+    }
+    // (g) source pins: the promotion speaks for the player's own units only,
+    // the words defer to a spoken kill (#11740 law), the panel reads the
+    // veteran, and the beach assault banks the same XP as the field.
+    {
+        const SRC = (f) => readFileSync(new URL(`../src/games/CivilizationV/${f}`, import.meta.url), 'utf8')
+        const jsxSrc = SRC('index.jsx')
+        const m = jsxSrc.match(/e\.type === 'promote'[\s\S]{0,300}?promoted = e/)
+        ok(!!m && /audioController\.playSweep/.test(m[0]), 'the promote branch sounds the chime at the blow and marks it for the deferred words')
+        ok(/promoted && !evts\.some\(\(e\) => e\.type === 'kill'/.test(jsxSrc),
+            'the deferred promotion say yields to a spoken kill — the death owns the frame')
+        ok(/IS A VETERAN/.test(jsxSrc) && /VET \$\{/.test(jsxSrc),
+            'the promotion toast names the veteran and the panel carries the VET readout')
+        ok(/type: 'promote'/.test(SRC('sim.js')), 'the sim emits the promote event the UI listens for')
+        ok(/grantXp\(gs, u, took \? 2 : 1\)/.test(SRC('sim.js')), 'the beach assault banks the same XP as the field')
     }
 }
 
