@@ -62,9 +62,13 @@ files, each doing one job:
 - `stateHash` — FNV-1a over screen, position (×4 sub-pixel), dir, hearts,
   rupees, bombs, keys, end, flags, tick, plus every enemy and shot. The
   determinism pin: same inputs ⇒ same hash, forever.
-- Events are pushed per step and drained by the renderer. `sfx()` in
-  `index.jsx` branches on event name and synthesizes via `audioController`
-  (no assets). The silent-event audit (#6981 item 2) made this a contract:
+- Events are pushed per step; `step()` itself drains them and **returns** the
+  batch (`drain()` in `sim.js`) — the frame loop passes that return value to
+  `sfx()`. (The loop once spliced `g.events` after the step instead, which was
+  already empty: every sfx was dead code from the first Zelda PR. #13559 audit,
+  restored by feeding `sfx(step(g, inp))`.) `sfx()` branches on event name and
+  synthesizes via `audioController` (no assets). The silent-event audit
+  (#6981 item 2) made this a contract:
   zeldacheck extracts every event name from `sim.js` and fails on any event
   that is neither wired to sound nor whitelisted as deliberately silent.
 - `s.ledger` — kills{}, dmgTaken, blocked, rupeeGot, rupeeSpent, bombsUsed,
@@ -125,6 +129,10 @@ files, each doing one job:
 - 256×240 canvas, `imageSmoothingEnabled = false` — pixel titles draw at the
   original resolution. Fixed-timestep loop; scene under the top HUD band
   (#3132); dialogue boxes render at the play field's bottom edge.
+- Kill impact (#13559, ART.md bar 5): the `kill` event feeds a transient
+  `killFx` list — a white strobe of the enemy's block for five ticks, then
+  hard 2px shards fly out one pixel per tick (14 ticks total). Presentation
+  only; sim.js and the state hash are untouched. Bosses get their own box.
 - Screens: `attract` (the demo quest — the seated planner drives its own
   game instance behind the title, #11245 gap 7; a local clock keeps the
   scene shimmering, #4524; any key or tap starts), `play`,

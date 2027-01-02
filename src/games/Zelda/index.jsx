@@ -995,6 +995,7 @@ export default function Zelda() {
         let acc = 0
         let last = performance.now()
         let wipe = 0
+        const killFx = [] // #13559: transient death effects, presentation only — sim.js untouched
         let msg = null
         let bedKind = null // #11245 gap 6: the screen kind whose bed is playing; null = silence
         let watcher = null // #1637 the seated planner (planner.js — the route zeldacheck wins with)
@@ -1012,7 +1013,7 @@ export default function Zelda() {
                 if (ev.e === 'empty') audioController.playTone(150, 0.05, 'square', 0.05) // #6946: dull thud — A is heard even before the sword
                 if (ev.e === 'hurt') audioController.playSweep(300, 90, 0.25, 'sawtooth', 0.1)
                 if (ev.e === 'wake') audioController.playSweep(392, 784, 0.35, 'triangle', 0.08) // #11212: wake-at-home chime — death is a setback, not the end
-                if (ev.e === 'kill') audioController.playNoise(0.1, 0.12)
+                if (ev.e === 'kill') { audioController.playNoise(0.1, 0.12); killFx.push({ x: ev.x, y: ev.y, t: 0, col: E_COL[ev.type] || '#f8d878', w: ev.type === 'aquamentus' ? 24 : 12, h: ev.type === 'aquamentus' ? 20 : 13 }) } // #13559: the kill gets an impact — a white strobe, then shards (ART.md bar 5)
                 if (ev.e === 'rupee') audioController.playTone(1320, 0.06, 'square', 0.08)
                 if (ev.e === 'heart') audioController.playSweep(660, 990, 0.1, 'square', 0.08)
                 if (ev.e === 'key') audioController.playSweep(660, 1320, 0.12, 'square', 0.08) // #11282: the key joins the purse — brighter than a rupee, it is progress
@@ -1062,8 +1063,10 @@ export default function Zelda() {
                             watchingRef.current = false; setWatching(false); watcher = null; playWatchStop()
                         } else inp = watcher.decide(g)
                     }
-                    step(g, inp)
-                    sfx(g.events.splice(0))
+                    // step() drains and RETURNS the events (sim.js drain()) — the
+                    // old `sfx(g.events.splice(0))` spliced an already-empty array,
+                    // so every sfx below was dead code at runtime (#13559 audit).
+                    sfx(step(g, inp))
                     void before
                     if (g.end === 'dead') { go('gameover'); st.t = 0 }
                     if (g.end === 'win') { go('win') }
@@ -1149,6 +1152,32 @@ export default function Zelda() {
                 if ((t >> 4) % 2 === 0) { c.fillStyle = '#f8f8f8'; c.fillRect(lx + 4, ly - 7, 2, 2) } // a glint
             }
             for (const e of g.enemies) drawEnemy(c, e, t)
+            // #13559 rung 7: the kill has an impact. The cabinet's enemies popped
+            // off the screen with nothing but a noise burst (ART.md bar 5: flash
+            // and a death animation). Presentation only — a transient list fed by
+            // the kill event: a white strobe of the enemy's block for five ticks,
+            // then hard 2px shards fly out on the diagonals, one pixel per tick.
+            // NES vocabulary — no glow, no alpha, no particle system (#11245's
+            // law holds: blocky is the idiom, not a miss).
+            for (let i = killFx.length - 1; i >= 0; i--) {
+                const f = killFx[i]
+                f.t++
+                const cx = f.x + f.w / 2; const cy = f.y + f.h / 2
+                if (f.t <= 5) {
+                    if (f.t % 2) { // the strobe: white block, the enemy's colour kept as its core
+                        c.fillStyle = '#f8f8f8'; c.fillRect(f.x - 1, f.y - 1, f.w + 2, f.h + 2)
+                        c.fillStyle = f.col; c.fillRect(f.x + 1, f.y + 1, f.w - 2, f.h - 2)
+                    }
+                } else {
+                    const d = f.t - 5
+                    c.fillStyle = f.col
+                    c.fillRect(cx - 1 - d, cy - 1 - d, 2, 2); c.fillRect(cx + d, cy - 1 - d, 2, 2)
+                    c.fillRect(cx - 1 - d, cy + d, 2, 2); c.fillRect(cx + d, cy + d, 2, 2)
+                    c.fillStyle = '#f8f8f8'
+                    c.fillRect(cx, cy - 3 - d, 2, 2); c.fillRect(cx, cy + 3 + d, 2, 2)
+                }
+                if (f.t >= 14) killFx.splice(i, 1)
+            }
             for (const q of g.shots) drawShot(c, q)
             if (g.bomb) { c.fillStyle = t % 12 < 6 ? '#e8e8e8' : '#a0a0a0'; c.beginPath(); c.arc(g.bomb.x, g.bomb.y, 5, 0, 7); c.fill(); c.fillStyle = '#f85800'; c.fillRect(g.bomb.x - 1, g.bomb.y - 8, 2, 3) }
             // #6946: the sword waits in the ground below the old man until it
