@@ -79,6 +79,13 @@ export const ENEMIES = {
     // fast; the rise telegraphs with a mound for SNAKE_TELEGRAPH ticks before
     // the snake is lethal. Two hits to drop: a heavier animal than the cameras.
     snake: { hp: 2, speed: 0.5, pts: 175, kind: 'snake' },
+    // #13305 gap 1 — the cabinet's tank family: the armoured slow push. The
+    // tank never weaves, never stops and never fires — it drives straight at
+    // the nearest seat at a crawl (the slowest mover on the board) and grinds
+    // along whatever wall it meets. Four hits to bring down: the heaviest
+    // animal after the host's own adds. The late rooms wire it in the last
+    // stage; the law and its pin land first, as the family's did.
+    tank: { hp: 4, speed: 0.22, pts: 250, kind: 'tank' },
     boss: { hp: 30, speed: 0.7, pts: 5000, kind: 'boss', cd: 70 },
 }
 
@@ -169,6 +176,16 @@ export const TRAIN_ROOMS = { 5: 1, 7: 2 }
 // on a board that carries both (rooms 2/4 carry no train today; the guard is
 // for the day a board does).
 export const SNAKE_ROOMS = { 2: 1, 4: 1 }
+
+// #13305 gap 1 — the tank wiring: the family enters the late show — room 5
+// one tank, the last combat board (7) one — each CLOSING the spawn queue
+// after the trains, the armour arriving as the room peaks. The same
+// #2032-safe splice as both families before it: runs after every loot pick
+// and after the trains' splice, consumes no LCG pick, splices its cell out
+// of the free list only now. The multiplier and step differ from the train's
+// and the snake's so the three families never share a cell on a board that
+// carries more than one (rooms 5/7 carry the trains today).
+export const TANK_ROOMS = { 5: 1, 7: 1 }
 
 export const isBonus = (idx) => ROSTERS[idx] === null
 export const isBoss = (idx) => idx === TOTAL_ROOMS - 1
@@ -315,6 +332,25 @@ export function genRoom(seed, idx) {
             for (let t = 0; t < nSnakes; t++) {
                 const [c, r] = pool.splice((base + t) % pool.length, 1)[0]
                 room.spawns.push({ kind: 'snake', c, r })
+            }
+        }
+    }
+
+    // #13305 gap 1 — the tank wiring (TANK_ROOMS above). Same law as the
+    // train and the snake: runs AFTER every loot pick and after the other
+    // families' splices, consumes no LCG pick, splices its cell out of the
+    // free list only now — the loot ladder stays byte-identical to the
+    // shipped show. The multiplier and the step differ from both, so the
+    // families never share a cell on the boards that carry them.
+    const nTanks = TANK_ROOMS[idx] || 0
+    if (nTanks) {
+        const band = free.filter(([, r]) => r < 6)
+        const pool = band.length >= nTanks ? band : free
+        if (pool.length >= nTanks) {
+            const base = (seed * 41 + idx * 29) % pool.length
+            for (let t = 0; t < nTanks; t++) {
+                const [c, r] = pool.splice((base + t * 2) % pool.length, 1)[0]
+                room.spawns.push({ kind: 'tank', c, r })
             }
         }
     }

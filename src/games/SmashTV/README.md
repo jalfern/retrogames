@@ -250,9 +250,10 @@ re-measured honestly on the new boards: **solo clears all 9 seeds** — the
 #1973 seed-3 forced loss is retired (the directed break ends the fan attrition
 without costing another seed; smashcheck pins the count — if a future change
 loses one again, update pin and README together, Pong's seed 25 style).
-Seeds 1 and 7 prove the deathless matinee (#2530's router fix re-laid the
-lines — matinee {1,2,3,5,7}; the slack runs (seeds 0–2) and
-co-op (all nine seeds) still win.
+Seeds 7 and 8 prove the deathless matinee (the pin has moved with every
+re-lay era — #2530's router fix set {1,2,3,5,7}, the snake wiring widened
+it to {1,5,6,7}, the tank wiring narrowed it to {3,7,8}; the slack runs
+(seeds 0–2) and co-op (all nine seeds) still win).
 
 ## BONUS GIBS — the splatter sprites (#2044)
 
@@ -643,8 +644,7 @@ then the wiring that makes it player-visible.
   head parked a corridor away). The re-measurement rode the gate's own path:
   seed 1's duel re-laid to a short window at ~3295-3296 on heavy#859 (pinned
   at 3296), seed 2's line re-based 62970 → 63295, and all nine seeds still
-  win. The tank remains for the next round (the snake shipped below — see THE SNAKE
-section).
+  win. The tank shipped below — see THE TANK section.
 
 ## THE SNAKE — the cabinet's burrower (#13305 gap 1)
 
@@ -689,8 +689,59 @@ in one session.
   the duel pin moved to the payment seed — seed 1's witness went stale (the
   snakes route its seat off the walled row the duel drove; one pass over the
   whole line finds no shape+drive pair left), seed 2's re-laid to heavy#424
-  driving 2301-2319, pinned mid-run at 2310. The tank remains for the next
-  round.
+  driving 2301-2319, pinned mid-run at 2310. The tank shipped below — see
+  THE TANK section.
+
+## THE TANK — the cabinet's armoured push (#13305 gap 1)
+
+The scout's roster gap, third and last of the families: the tank is the
+cabinet's armoured slow push — no weave, no shot, no stop — and it lands the
+way the family's did: law, paint, wiring, in one session. With it, both of
+the issue's gaps close.
+
+- **The law (`levels.js` + `sim.js`):** `ENEMIES.tank` (hp 4, speed 0.22,
+  pts 250) — the slowest mover on the board and the second-heaviest animal
+  after the host's own adds. It drives straight at the nearest seat on a
+  float vector (no q8 quantisation, no weave — the train's and snake's
+  family of curves is never its), room-scaled like every other mover, and
+  grinds along whatever wall it meets: head-on blocked it slides one axis,
+  and a wall with an end it rounds. Four hits to bring down; the plates
+  flash on every hit before they give. It never fires — the push is its
+  whole argument — and contact kills like every body. Eight smashcheck legs
+  pin the crawl at its law speed, the armour (three hits hold, the fourth
+  falls), the silence, the wall grind (a column between tank and seat: it
+  passes the face and closes past half the gap), the lethality, the outrun
+  law (#2530's wedge lesson — slowest mover, and room-scaled still under
+  the seat's diagonal walk, so no kite), and determinism.
+- **The paint (`art.js`):** `tank` is a 20×14 low wedge — the heavy walker's
+  width at half the height: dark gunmetal hull in the squad's value band
+  (#8576), plate lid, a thick ram plate across the front (the push's face),
+  tread notches stepping per frame on opposite flanks (the crawl reads as a
+  roll), and the indigo armour core pulsing through four heat steps in the
+  hull's spine. Ninth rim, `OUTLINE.tank` (#6d7dff) — indigo, the only blue
+  on the board, nowhere near the turret's sky cyan or the seat's red/green
+  rims.
+- **The wiring:** rooms 5 and 7 carry the family — one tank each, closing
+  the spawn queue AFTER the trains (`TANK_ROOMS` in levels.js), the armour
+  arriving as the room peaks. The same #2032-safe splice as both families
+  before it (no LCG pick consumed; the multiplier and step differ, so the
+  three families never share a cell). The re-measurement rode the gate's own
+  path: all nine seeds still win, the matinee narrowed to {3,7,8} (the tank
+  takes first blood on seeds 1, 5, 6 — the pin keeps 7 and 8), seed 2's line
+  re-based 63495 → 58835, and the #2530 roll-seed sweep is clean.
+- **The planner fix it rode (#2530 lineage):** the tank's re-lay of room 5
+  exposed a latent basin in the autopilot — roll seed 66 wedged 12k ticks in
+  the bonus room. A stray shot had dropped the FLAME barrel on the right-exit
+  lane, and #2032's flamer law (steer around the dropped barrel) pushed the
+  seat back the way it came while the exit walk pulled it forward: the two
+  laws cancelled on the barrel's 16 px rim forever, and the stall breaker's
+  release (walls only) handed the seat straight back into the shell. The law
+  now yields to the objective: the escape candidate rides the drive's own
+  intent (best dot) — away-first when the drive already wants away (the old
+  behaviour, unchanged), the tangent that circles the barrel on the side the
+  drive leans when it sits on the lane. The seat circles instead of
+  cancelling; the sweep is clean and the doctrine holds (no autopilot seat
+  ever equips the FLAMER — the 9-seed pin passes as written).
 
 ## Honest gaps vs the cabinet
 - ~~THE ANNOUNCER keeps his screen-sized stage on purpose (a boss half off-screen

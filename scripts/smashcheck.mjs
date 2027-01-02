@@ -63,7 +63,7 @@ const ok = (cond, name, detail = '') => {
     else { fails++; console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`) }
 }
 
-const { GW, GW_BIG, BIG_ROOMS, GH, CW, CELL, HUD_H, CH, EXITS, exitsOf, TOTAL_ROOMS, genRoom, START, startColOf, roomGw, isBonus, ENEMIES, TRAIN_GAP, TRAIN_ROOMS, SNAKE_SURFACE, SNAKE_UNDER_MAX, SNAKE_RISE_R, SNAKE_TELEGRAPH, SNAKE_ROOMS, WEAPONS, PRIZE_PTS, PRIZE_MIX, POWER_PTS, POWER_MIX, FAST_FEET_TICKS, SHIELD_TICKS, BLADE_N, BLADE_HITS, BLADE_R, BLADE_CUT_R, BLADE_SPIN } = await import('../src/games/SmashTV/levels.js')
+const { GW, GW_BIG, BIG_ROOMS, GH, CW, CELL, HUD_H, CH, EXITS, exitsOf, TOTAL_ROOMS, genRoom, START, startColOf, roomGw, isBonus, ENEMIES, TRAIN_GAP, TRAIN_ROOMS, SNAKE_SURFACE, SNAKE_UNDER_MAX, SNAKE_RISE_R, SNAKE_TELEGRAPH, SNAKE_ROOMS, TANK_ROOMS, WEAPONS, PRIZE_PTS, PRIZE_MIX, POWER_PTS, POWER_MIX, FAST_FEET_TICKS, SHIELD_TICKS, BLADE_N, BLADE_HITS, BLADE_R, BLADE_CUT_R, BLADE_SPIN } = await import('../src/games/SmashTV/levels.js')
 const { wallCell, NEON_TOP, CHROME, borderRivet } = await import('../src/games/SmashTV/walls.js')
 const { playerFrame, GUN, LAYERS, PLAYER_FRAMES, CARRIAGE, POSE, STOCK, SPREAD_FLOOR, gunPose } = await import('../src/games/SmashTV/sprite.js')
 const { ENEMY_FRAMES, TELEGRAPH, CHARGERS, CHARGE, OUTLINE, enemyFrame, bossMouth, BOSS_MOUTH_FLAP, ADD_TELEGRAPH, BOSS_DEATH_T } = await import('../src/games/SmashTV/enemies.js')
@@ -218,7 +218,7 @@ console.log('pose')
 // --------------------------------------------------------------- enemies ----
 console.log('enemies')
 {
-    for (const kind of ['walkcam', 'runner', 'snake']) {
+    for (const kind of ['walkcam', 'runner', 'snake', 'tank']) {
         const frames = [0, 6, 12, 18].map((w) => enemyFrame({ kind, walk: w, moving: true }, 0))
         ok(new Set(frames).size === ENEMY_FRAMES && ENEMY_FRAMES === 4, `${kind} runs four distinct frames`, frames.join(','))
         ok(enemyFrame({ kind, walk: 24, moving: true }, 0) === 0, `${kind} cycle wraps, not stairs`)
@@ -227,7 +227,7 @@ console.log('enemies')
     ok(CHARGERS.turret && CHARGERS.heavy && Object.keys(CHARGERS).length === 2, 'turrets and heavies are the kinds that must charge')
     ok(TELEGRAPH === 20, 'the charge runs 20 ticks — the cabinet telegraphs everything', `${TELEGRAPH}`)
     const rims = Object.values(OUTLINE)
-    ok(new Set(rims).size === 8, 'every enemy kind wears its own outline', rims.join(' '))
+    ok(new Set(rims).size === 9, 'every enemy kind wears its own outline', rims.join(' '))
     ok(rims.every((c) => lum(c) > lum('#15151f')), 'outlines read brighter than the studio floor')
     ok(Object.keys(CHARGE).every((k) => CHARGE[k].len > 0 && lum(CHARGE[k].glow) > lum('#15151f')), 'the charge barrel glows brighter than the floor')
     // #8576 — the squad's value language: the chassis ramp sits below the lit
@@ -1294,7 +1294,10 @@ console.log('pilot')
     // lines: matinee is now {1,2,3,5,7} — seed 8 pays first blood twice and
     // seed 1 is back clean. The snake wiring (#13305 gap 1) widened it to
     // {1,5,6,7} (2027-01-02, mini): the pin keeps 1 and 7 as the proof seeds.
-    // If a future change loses one again, update this
+    // The tank wiring (#13305 gap 1) narrowed it to {3,7,8} (2027-01-02,
+    // mini): the tank's push in rooms 5/7 takes first blood on seeds 1, 5
+    // and 6 — the pin keeps 7 and 8 as the proof seeds (7 has survived every
+    // re-lay era). If a future change loses one again, update this
     // pin AND the README together, Pong's seed 25 style.
     const wins = [], deathless = []
     const scores = []
@@ -1305,7 +1308,7 @@ console.log('pilot')
         console.log(`  seed ${seed}: ${r.won ? 'WON' : 'lost'} deaths=${r.deaths} score=${r.score}`)
     }
     ok(wins.length === 9, 'pilot clears all 9 seeds unshielded — zero mercy, zero losses', `won ${wins.join(',')}`)
-    ok(deathless.includes(1) && deathless.includes(7), 'seeds 1 and 7 prove the deathless matinee under zero mercy', `deathless ${deathless.join(',')}`)
+    ok(deathless.includes(7) && deathless.includes(8), 'seeds 7 and 8 prove the deathless matinee under zero mercy', `deathless ${deathless.join(',')}`)
     // #2491 lane-sound duel pays on seed 2's line (#2542): since #2540's router
     // re-key the deaf-duel mutant no longer LOSES seed 4 (the route re-walks
     // itself), so the fatal seed-4 witness went stale and the mutant survived.
@@ -1321,8 +1324,12 @@ console.log('pilot')
     // 1) re-based it once more: 63295 -> 63495 (+200) under the wired rooms,
     // measured 2027-01-02, mini — and the matinee widened to {1,5,6,7} with
     // the snakes in rooms 2/4 (seeds 5 and 6 joined the deathless set; 1 and
-    // 7 still prove it).
-    ok(scores[2] === 63495, 'seed 2 pays the lane-sound duel (the deaf variant forfeits 700)', `score=${scores[2]}`)
+    // 7 still prove it). The tank wiring (#13305 gap 1) re-based it once
+    // more: 63495 -> 58835 (-4660) — the tank's push in rooms 5/7 re-lays
+    // the late-show combat (the pilot's duel payment sits in the early rooms
+    // and is untouched — the tick-2310 duel pin still passes as written),
+    // measured 2027-01-02, mini.
+    ok(scores[2] === 58835, 'seed 2 pays the lane-sound duel (the deaf variant forfeits 700)', `score=${scores[2]}`)
     // #2530 roll-seed regression gate: the audit (scripts/qa-smash-seeds.mjs)
     // found 25 seeds where the autopilot froze forever on random-roll games.
     // These are the seeds the fixes un-wedged — none may stall again:
@@ -2208,6 +2215,106 @@ console.log('roster — snake')
     ok(runSnake() === runSnake(), 'the snake is deterministic — same seed, same digest')
 }
 
+// ---- roster: the tank family (#13305 gap 1) ----
+// The cabinet's armoured push: no weave, no shot, no stop — a crawl straight
+// at the nearest seat that grinds along walls, and four hits to bring down.
+// The law and its pin land first, as the train's and the snake's did; the
+// wiring (TANK_ROOMS, below) stages it into the late rooms.
+console.log('roster — tank')
+{
+    const mkTank = (x, y) => ({ id: 9203, kind: 'tank', x, y, hp: ENEMIES.tank.hp, cd: 0, wanderT: 999, wdx: 0, wdy: 0, hitT: 0, dir: 1, walk: 0, moving: false, chg: 0, aim: [0, 0] })
+    const open = () => {
+        const g = makeGame(0)
+        g.enemies = []
+        g.roomData.spawns = []
+        g.spawnT = 0
+        g.walls = new Set() // the room's own pattern out: the geometry is ours
+        g.player.x = 200; g.player.y = 120
+        g.player.invuln = 99999
+        return g
+    }
+
+    // 1. the push: the tank closes on the nearest seat, straight and slow —
+    //    the crawl IS its law (def.speed on the open floor, room 0, no weave)
+    const gs = open()
+    const tk = mkTank(60, 120)
+    gs.enemies.push(tk)
+    const d0 = Math.hypot(tk.x - 200, tk.y - 120)
+    for (let i = 0; i < 30; i++) step(gs, {})
+    const d1 = Math.hypot(tk.x - 200, tk.y - 120)
+    ok(d1 < d0, 'the tank pushes toward the nearest seat', `d ${d0.toFixed(1)} -> ${d1.toFixed(1)}`)
+    const rate = (d0 - d1) / 30
+    ok(Math.abs(rate - ENEMIES.tank.speed) < 0.02, 'it crawls at its own law speed — no weave, no burst', `${rate.toFixed(3)} px/tick vs ${ENEMIES.tank.speed}`)
+
+    // 2. the armour: three hits leave it standing, the fourth brings it down
+    const gs2 = open()
+    const tk2 = mkTank(60, 120)
+    gs2.enemies.push(tk2)
+    for (let h = 0; h < 3; h++) {
+        gs2.bullets.push({ id: 9303 + h, by: 0, x: tk2.x, y: tk2.y, dx: 0, dy: 0, pierce: 0, dmg: 1, kind: 'gun' })
+        step(gs2, {})
+    }
+    ok(tk2.hp === ENEMIES.tank.hp - 3 && gs2.enemies.includes(tk2), 'three hits do not bring the tank down — the armour holds', `hp=${tk2.hp}`)
+    gs2.bullets.push({ id: 9306, by: 0, x: tk2.x, y: tk2.y, dx: 0, dy: 0, pierce: 0, dmg: 1, kind: 'gun' })
+    gs2.events.length = 0
+    step(gs2, {})
+    ok(!gs2.enemies.includes(tk2) && gs2.events.some((ev) => ev.type === 'kill' && ev.kind === 'tank'), 'the fourth hit brings it down', `hp=${tk2.hp}`)
+
+    // 3. no shot: the tank never fires — the push is its whole argument
+    const gs3 = open()
+    const tk3 = mkTank(185, 118) // close to the seat, in the open
+    gs3.enemies.push(tk3)
+    gs3.ebullets.length = 0
+    for (let i = 0; i < 200; i++) step(gs3, {})
+    ok(gs3.ebullets.length === 0, 'the tank never fires — no shot, no charge, no spread', `${gs3.ebullets.length} shots`)
+
+    // 4. the wall grind: head-on blocked, the push slides along the wall
+    //    face instead of stopping — and grinds AROUND it when the face has
+    //    an end. A column stands between the tank and the seat (which sits
+    //    north-east of it); the tank reaches the face, slides up it, clears
+    //    the top and crosses over. The pin: it passes the column and closes
+    //    past half the original gap — a push that dies at a wall fails this.
+    const gs4 = open()
+    const col = Math.floor(100 / CELL) // the column's cell column (x 96..111)
+    for (let rr = 2; rr <= 8; rr++) gs4.walls.add(`${col},${rr}`)
+    const tk4 = mkTank(60, 120)
+    gs4.enemies.push(tk4)
+    gs4.player.x = 200; gs4.player.y = 40 // north-east of the tank
+    const d04 = Math.hypot(tk4.x - 200, tk4.y - 40)
+    let maxX = tk4.x
+    for (let i = 0; i < 3000; i++) { step(gs4, {}); if (tk4.x > maxX) maxX = tk4.x }
+    const d14 = Math.hypot(tk4.x - 200, tk4.y - 40)
+    ok(maxX > (col + 1) * CELL, 'the tank grinds around the column — it passes the wall face', `maxX=${maxX.toFixed(1)} vs face ${(col + 1) * CELL}`)
+    ok(d14 < d04 * 0.5, 'the grind closes past half the original gap', `d ${d04.toFixed(1)} -> ${d14.toFixed(1)}`)
+
+    // 5. the push is lethal: a seat on top of it burns
+    const gs5 = open()
+    const tk5 = mkTank(60, 120)
+    gs5.enemies.push(tk5)
+    gs5.player.x = tk5.x; gs5.player.y = tk5.y; gs5.player.invuln = 0
+    gs5.events.length = 0
+    step(gs5, {})
+    ok(gs5.players[0].deadT > 0, 'the tank is lethal — a seat on top of it burns', `deadT=${gs5.players[0].deadT}`)
+
+    // 6. the outrun law (#2530's wedge lesson): the tank is the slowest mover
+    //    on the board, and room-scaled it still never outruns the seat's
+    //    diagonal walk — a push slower than the escape can never kite
+    ok(ENEMIES.tank.speed < ENEMIES.heavy.speed && ENEMIES.tank.speed < ENEMIES.walkcam.speed && ENEMIES.tank.speed < ENEMIES.train.speed,
+        'the tank is the slowest mover on the board', `${ENEMIES.tank.speed} vs heavy ${ENEMIES.heavy.speed}`)
+    ok(ENEMIES.tank.speed * (1 + 8 * 0.03) < CFG.playerSpeed * Math.SQRT1_2,
+        "room-scaled, the push still never outruns the seat's diagonal walk — no kite", `${(ENEMIES.tank.speed * 1.24).toFixed(3)} vs ${(CFG.playerSpeed * Math.SQRT1_2).toFixed(3)}`)
+
+    // 7. the push is deterministic — same seed, same digest (the whole run
+    //    rides in the state: position, walk, hp)
+    const runTank = () => {
+        const g = open()
+        g.enemies.push(mkTank(60, 120))
+        for (let i = 0; i < 320; i++) step(g, {})
+        return stateHash(g)
+    }
+    ok(runTank() === runTank(), 'the tank is deterministic — same seed, same digest')
+}
+
 // ---- wiring: the late rooms carry the train (#13305 gap 1, stage 3) ----
 // The cabinet's later rooms carry the chain: room 5 one train, the last
 // combat board two, each snaking in LAST as the room escalates. The wiring
@@ -2225,8 +2332,13 @@ console.log('roster — train wiring')
     }
     for (const idx of [5, 7]) {
         const sp = genRoom(1, idx).spawns
-        ok(sp.length > TRAIN_ROOMS[idx] && sp.slice(-TRAIN_ROOMS[idx]).every((s) => s.kind === 'train'),
-            `room ${idx}: the trains close the spawn queue — the chain arrives as the room escalates`)
+        // #13305 gap 1 — the tank landed after this leg was written: the
+        // families now close the queue together — the trains first, the
+        // armour last (TANK_ROOMS puts one tank on each of these boards).
+        const nTrain = TRAIN_ROOMS[idx], nTank = TANK_ROOMS[idx] || 0
+        const tail = sp.slice(-(nTrain + nTank)).map((s) => s.kind)
+        ok(tail.length === nTrain + nTank && tail.every((k, i) => k === (i < nTrain ? 'train' : 'tank')),
+            `room ${idx}: the families close the spawn queue — the chain escalates, then the armour arrives`, tail.join(','))
     }
     for (const idx of [5, 7]) {
         const room = genRoom(1, idx)
@@ -2293,6 +2405,44 @@ console.log('roster — snake wiring')
     ok(JSON.stringify(r4.prizes.map((p) => [p.c, p.r])) === '[[22,7],[18,9],[13,4]]', 'room 4 keeps its byte-identical prizes (#2032)', JSON.stringify(r4.prizes.map((p) => [p.c, p.r])))
     ok(JSON.stringify(r4.powers.map((p) => [p.c, p.r])) === '[[10,10]]', 'room 4 keeps its byte-identical power-up (#2032)', JSON.stringify(r4.powers.map((p) => [p.c, p.r])))
     ok(JSON.stringify(genRoom(1, 2)) === JSON.stringify(genRoom(1, 2)), 'the wiring is deterministic per (seed, room)')
+}
+
+// ---- wiring: the late rooms carry the tank (#13305 gap 1) ----
+// The family enters the late show: room 5 one tank, the last combat board
+// one — each closing the spawn queue AFTER the trains, the same #2032-safe
+// splice as both families before it (no LCG pick consumed, the cell spliced
+// out of the free list only after every loot pick and the trains' splice).
+console.log('roster — tank wiring')
+{
+    for (let seed = 0; seed < 9; seed++) {
+        for (let idx = 0; idx < TOTAL_ROOMS; idx++) {
+            const tanks = genRoom(seed, idx).spawns.filter((s) => s.kind === 'tank').length
+            const want = TANK_ROOMS[idx] || 0
+            ok(tanks === want, `seed ${seed} room ${idx}: the wiring seats ${want} tank(s)`, `got ${tanks}`)
+        }
+    }
+    for (const idx of [5, 7]) {
+        const room = genRoom(1, idx)
+        const wallSet = new Set(room.walls.map(([c, r]) => `${c},${r}`))
+        const lootSet = new Set([...room.crates, ...room.prizes, ...room.powers].map((i) => `${i.c},${i.r}`))
+        const s = room.spawns.filter((e) => e.kind === 'tank')[0]
+        ok(!wallSet.has(`${s.c},${s.r}`), `room ${idx}: the tank at (${s.c},${s.r}) sits on free floor`)
+        ok(s.r < 6, `room ${idx}: the tank at (${s.c},${s.r}) rides the top band — the seat starts low`)
+        ok(!lootSet.has(`${s.c},${s.r}`), `room ${idx}: the tank at (${s.c},${s.r}) does not sit on loot`)
+        // the families never share a cell on a board that carries them
+        const others = room.spawns.filter((e) => e.kind !== 'tank').map((e) => `${e.c},${e.r}`)
+        ok(!others.includes(`${s.c},${s.r}`), `room ${idx}: the tank never shares a cell with the trains`)
+    }
+    // #2032's law, pinned: the wired rooms' loot ladder is byte-identical to
+    // the shipped show — the tank wiring consumes no LCG pick and runs after
+    // the trains' splice. The train-wiring legs above pin rooms 5/7's full
+    // ladder; the crate legs re-pinned here so the tank's own splice is
+    // covered by name (the crates are the label-sensitive find).
+    const r5 = genRoom(1, 5)
+    const r7 = genRoom(1, 7)
+    ok(JSON.stringify(r5.crates) === JSON.stringify([{ c: 2, r: 8, weapon: 'spread' }]), 'room 5 keeps its byte-identical crate ladder (#2032)', JSON.stringify(r5.crates))
+    ok(JSON.stringify(r7.crates) === JSON.stringify([{ c: 13, r: 1, weapon: 'laser' }, { c: 15, r: 1, weapon: 'spread' }]), 'room 7 keeps its byte-identical crate ladder (#2032)', JSON.stringify(r7.crates))
+    ok(JSON.stringify(genRoom(1, 5)) === JSON.stringify(genRoom(1, 5)), 'the wiring is deterministic per (seed, room)')
 }
 
 // ---- doctrine: the pilot reads the chain (#13305 gap 1, stage 3) ----
