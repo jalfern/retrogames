@@ -29,7 +29,7 @@ export const CHARGE = {
     heavy: { len: 11, col: '#4a5568', glow: '#ff8a3f' },
 }
 
-// per-kind outline, baked into the sprite sheet as a 1px rim — seven distinct
+// per-kind outline, baked into the sprite sheet as a 1px rim — nine distinct
 // rims, each brighter than the studio floor
 export const OUTLINE = {
     walkcam: '#8d99b5',
@@ -39,6 +39,7 @@ export const OUTLINE = {
     heavy: '#ffd23f',
     train: '#c07fff',
     snake: '#b6ff3f',
+    tank: '#6d7dff',
     boss: '#ffb0a0',
 }
 

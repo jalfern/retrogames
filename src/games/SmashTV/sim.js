@@ -518,6 +518,24 @@ function updateEnemies(gs) {
                 e.moving = false
                 if (--e.t <= 0) { e.phase = 0; e.t = SNAKE_SURFACE; gs.events.push({ type: 'emerge', x: e.x, y: e.y }) }
             }
+        } else if (def.kind === 'tank') {
+            // #13305 gap 1 — THE TANK: the cabinet's armoured push. No weave,
+            // no shot, no stop — the tank drives straight at the nearest seat
+            // at a crawl (the slowest mover on the board) and grinds along
+            // whatever wall it meets: a push does not redirect, it slides.
+            // The armour is the read — four hits to bring down, each hit the
+            // plates flash before they give — and the seat outsprints it on
+            // every gait: the tank is a wall that walks, not a hunter
+            // (#2530's wedge lesson: a push slower than the seat's escape can
+            // never kite).
+            const d = dist(e.x, e.y, p.x, p.y) || 1
+            const k = def.speed * (1 + gs.room * 0.03)
+            const nx = e.x + ((p.x - e.x) / d) * k, ny = e.y + ((p.y - e.y) / d) * k
+            const x0 = e.x, y0 = e.y
+            if (!blockedPx(gs, nx, ny, 6)) { e.x = nx; e.y = ny }
+            else if (!blockedPx(gs, nx, e.y, 6)) e.x = nx
+            else if (!blockedPx(gs, e.x, ny, 6)) e.y = ny
+            if (e.x !== x0 || e.y !== y0) { e.walk = (e.walk || 0) + k; e.moving = true }
         } else if (def.kind === 'boss') {
             const bw = boardW(gs)
             // #2024: THE ANNOUNCER is always on camera. His studio now boards

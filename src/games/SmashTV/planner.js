@@ -842,11 +842,29 @@ export function decide(gs, pi = 0) {
     const d = Math.hypot(dx, dy)
     if (d > 16) return inp
     const ux = dx / (d || 1), uy = dy / (d || 1)
-    for (const [vx, vy] of [[ux, uy], [uy, -ux], [-uy, ux], [ux, 0], [0, uy]]) {
+    // #13305: the shell yields to the objective. The old law took the first
+    // open escape — away-first — while the exit walk pulled the seat forward:
+    // with the barrel dropped ON the exit lane the two laws cancelled on the
+    // rim and the seat ping-ponged at 16 px forever (roll seed 66: a stray
+    // shot broke the bonus crate, the barrel landed on the right-exit lane,
+    // and the stall breaker's release — walls only — handed the seat straight
+    // back into the shell, 12k ticks). Now the escape rides the drive's own
+    // intent: the candidate with the best dot against it. When the drive
+    // already wants away, that IS the away vector (the old behaviour,
+    // unchanged); when the barrel sits on the lane, the tangent that slides
+    // around it on the side the drive leans wins, and the seat circles the
+    // barrel instead of cancelling itself on the rim.
+    const cand = [[ux, uy], [uy, -ux], [-uy, ux], [ux, 0], [0, uy]]
+    const gx = inp.mx || 0, gy = inp.my || 0
+    let best = null, bestDot = -Infinity
+    for (const [vx, vy] of cand) {
         const mx = Math.round(vx), my = Math.round(vy)
         if (!mx && !my) continue
-        if (!blockedPx(gs, p.x + mx * 10, p.y + my * 10, CFG.playerR)) { inp.mx = mx; inp.my = my; break }
+        if (blockedPx(gs, p.x + mx * 10, p.y + my * 10, CFG.playerR)) continue
+        const dot = mx * gx + my * gy
+        if (dot > bestDot) { bestDot = dot; best = [mx, my] }
     }
+    if (best) { inp.mx = best[0]; inp.my = best[1] }
     return inp
 }
 

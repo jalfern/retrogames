@@ -231,6 +231,36 @@ function snake(f) {
     return rim(key(c, KEY), OUTLINE.snake)
 }
 
+// #13305 gap 1 — the tank: the cabinet's armoured push. A low, wide hull in
+// the squad's dark value band (#8576) — the heavy walker's width at half the
+// height: no cannon, no lens, the read is the ram plate across the front and
+// the indigo armour core glowing through four heat steps in the hull's spine.
+// The tread notches step per frame on opposite flanks (the roll the push
+// counts on — heavy's tread language, one band lower and twice as wide).
+// Ninth rim, OUTLINE.tank (#6d7dff) — indigo, the only blue on the board and
+// nowhere near the turret's sky cyan or the seat's red/green rims.
+const TANK_CORE = ['#3d4a9e', '#6d7dff', '#a8b4ff', '#6d7dff']
+function tank(f) {
+    const [c, g] = sheet(20, 14)
+    const F = [0, 1, 2, 1][f]
+    // treads: dark track beds flanking the hull, limb notches stepping per
+    // frame on opposite phases — the crawl reads as a roll, not a slide
+    px(g, 0, 2, 3, 8, '#20242f'); px(g, 17, 2, 3, 8, '#20242f')
+    px(g, 1, 2 + F, 1, 2, CHAS.limb); px(g, 1, 6 + F, 1, 2, CHAS.limb)
+    px(g, 18, 4 - F, 1, 2, CHAS.limb); px(g, 18, 8 - F, 1, 2, CHAS.limb)
+    // hull: the low wedge, plate lid on top (the squad's value language)
+    px(g, 3, 3, 14, 7, CHAS.body)
+    px(g, 3, 3, 14, 2, CHAS.plate)
+    // armour core: the indigo glow in the hull's spine, four heat steps —
+    // the kind's telegraph accent, brightest on the peak frame
+    px(g, 7, 5, 6, 3, '#10141f')
+    px(g, 8, 6, 4, 1, TANK_CORE[f])
+    // ram plate: the push's face — a thick limb band across the front
+    px(g, 2, 10, 16, 3, CHAS.limb)
+    px(g, 2, 10, 16, 1, CHAS.plate)
+    return rim(key(c, KEY), OUTLINE.tank)
+}
+
 // boss: THE ANNOUNCER — giant crowned monitor head over a chrome torso,
 // a four-frame idle (mouth colour and eye heat cycle)
 function boss(f) {
@@ -349,6 +379,7 @@ export function buildSprites() {
         SP[`train${f}`] = train(f)
         SP[`trainseg${f}`] = trainseg(f)
         SP[`snake${f}`] = snake(f)
+        SP[`tank${f}`] = tank(f)
         SP[`boss${f}`] = boss(f)
         if (f < 2) SP[`crate${f}`] = crate('spread', f)
     }
