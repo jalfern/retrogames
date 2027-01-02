@@ -1,57 +1,66 @@
-# STATE — forge lane studio (M3 Studio 3), session 2027-01-02, 60-min QA MASTER box
+# STATE — forge lane a, session 2027-01-02: DOUBLE DRAGON round 50 continuation — the clean-street crash fix ships
 
-**Rewritten by the studio session.** QA MASTER procedure end-to-end, no
-questions asked: DNS gate → ladder triage → claim → build → ship → report.
-Ladder rungs 0–4 scanned: no halt, no reimagine, no demo demand, main green,
-no `steer` on any issue; feedback items (#13470, #13469) held by live
-gpu3090/mini lanes. #13426's studio claim is dead — left for the warden
-sweep, not re-claimed here.
+**Rewritten by the slot-a session** (3 h box). Slot d scouted DOUBLE DRAGON
+earlier the same day and recorded found 0 (#13468, merged); this session
+continued the same round with deeper probe legs and found one real
+player-reachable crash. The fix ships this session. No waiting-jon questions
+filed.
 
 ## What shipped this session
 
-- **PR #13480 — SUPER MARIO KART: the coin item, the manual's twelve-item
-  table's own dispenser (#13434), merged `a1cda7f`, prod-confirmed** (the
-  deployed `MarioKart-5lXxnH51.js` chunk carries the `coinItem` event).
-  Gap 2's first sub-item on the polish-round-5 issue, one ship per pass:
-  - `'coin'` appended as the **last** entry of all eight `ITEM_TABLES` —
-    the append law's spirit; the pinned 7-roll cycle audits (places 5–8)
-    never moved.
-  - Spend is a gift, not a weapon: `spendItem` adds 2 to the purse (the
-    total grows past the road cap like course gold; `coinTop`/`coinCap`
-    still meter the speed bonus), slot clears in one press, `coinItem`
-    event fires. CPUs (`cpuInput`) and the autopilot (`planner.js`) spend
-    it the instant it lands — the mushroom's rude-neighbour law; a held
-    coin would only clog the slot.
-  - GP/MATCH only: `boxes()` filters `'coin'` out of the rolled table when
-    `g.battle` — the arena fields no gold, the purse law's spirit (#13249).
-  - Renderer shipped in the same PR (the icon map would have
-    `drawImage(undefined)` on an unknown item): `coin: S.coin` in the slot
-    map, coin entry in the pickup arpeggio under the star's 2093 top
-    voice, two-note gold spend chime (PLAYER-only, the mix's own law).
-  - `kartcheck` 312 PASS / 0 fail incl. 8 new coin checks (spend +2 &
-    clear, instant spend on both brains, road rolls it at the coin index /
-    arena never and the filtered cycle keeps its shape, icon + chime
-    source-pinned); `lint:mario` 0 errors; build green. Before/after
-    countdown shots (440x420 @2) in the PR body, lane scratch
-    `20270102-050105`.
-  - README: COIN bullet struck through, new "The coin item (#13434)"
-    section; honest-gaps list now reads: character weapons (Bowser's
-    Fireball, Yoshi's egg, Peach/Toad's Poison Mushroom) + Boo's theft
-    remain on gap 2; gaps 3 (cup ladder remainders) and 4 (standing art
-    critique) untouched.
+- **PR #13483 — DOUBLE DRAGON: the clean street stops throwing (#13481),
+  merged `5c22d3c`, prod-confirmed** (the deployed `DoubleDragon-DcFkESEH.js`
+  chunk carries the `barrels.length===0?null:` guard):
+  - The bug: `updateEnemy`'s `'enter'` dodge seeds its direction off the
+    nearest barrel (`gs.barrels.reduce(..., gs.barrels[0])`) with no
+    empty-street guard. Stage 1's facade masonry blocks enemies
+    independently of barrels (`blocked()`, sim.js:903), so a thug walking in
+    at `y < FACADE_Y` from `x < ROOF_X0` (the #12691 clamp only covers spawns
+    *inside* the footprint) gets its step refused, runs the dodge branch and
+    reads `.y` of `undefined` — every frame, through `gs.enemies.forEach`,
+    until reload. Real-player reachable: `makeBarrels` always ships three,
+    the player can break all three mid-wave, and the wave's remaining bodies
+    still march in.
+  - The fix mirrors the `depthSlip` law (sim.js:967 — no barrels, no barrel
+    slip): an empty street seeds no dodge direction, and the k-slip lane scan
+    (2434–2440) finds the open lane on its own. The other three barrel reads
+    were already guarded (967, 2780, 3778); 2422 was the lone unguarded copy.
+  - Proof: plain-Node repro (shipped in #13481) throws the exact leg-6 stack
+    before the fix, 90 steps clean after (the blocked thug's k-slip walks him
+    around the masonry); `ddragoncheck` **677/677**; browser replay of the
+    original scout leg: **errors=0 at every mark** (1241 pageerrors before).
+  - `scout-log.json`: DoubleDragon corrected to found 1 with #13481 attached
+    and the driver lessons pinned (the d-pad is fixed-position — touch the
+    direction segment, never drag a floating stick; key presses need
+    ≥90–250 ms holds, a 0 ms tap skips nothing).
+
+## Scout round 50 record (slot-a continuation)
+
+- Desktop + phone legs (attract, movie + skip, organic stage-1 run, full warp
+  tour of all 4 stages + bosses, tap-to-start portrait/landscape, fixed-dpad
+  walk, punch chips) all clean after two driver artifacts resolved: portrait
+  "NO MOVE" = dragging a floating stick (DD declares fixed `layout:'dpad'`);
+  ending "not skipping" = a 0 ms keypress (a 300 ms hold skips cleanly).
+- Leg 4 found the crash (1241 pageerrors); legs 5–6 root-caused it and the
+  plain-Node repro pinned it to sim.js:2423.
 
 ## Lane state
 
-- **#13434 stays OPEN** — claim live under `studio`; next pass takes gap 2's
-  remainder (character weapons, Boo's item theft) then gaps 3–4 in the
-  issue's own rank order. Checkpoint comment posted on the issue.
-- Worktree `~/Dev/forge-worktrees/retrogames-qa-13434-coins` detached at
-  `origin/main` after the merge cleanup; `qa/smk-coins` deleted remotely;
-  this STATE wrap rides `qa/state-wrap-studio`.
-- Dev servers (:5176 studio, :5177 main-checkout before-shot) stopped via
-  `scripts/devstop.sh`. Scratch kept at
-  `/tmp/forge/scratch/studio/20270102-050105/` for the warden's prune.
-- Three jonq questions still awaiting answers: #13182, #13170, #13027 —
-  no action taken (defaults stand).
-- Open PRs not studio's to touch: #13472/#13471 (static was pending at
-  write time), #13220 (contra, CONFLICTING — kept as verdict record).
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-a-dd50fix` carries this
+  wrap on `state/a-dd50-wrap`; `forge/a-dd50-crash` deleted remotely after the
+  merge. Note: `state/a-wrap` is squatted by the older
+  `retrogames-forge-a-papers-feel` worktree — left for the warden, not pruned
+  here, hence the distinct wrap branch.
+- Dev server stopped (`scripts/devstop.sh 5173`).
+- Next session: the ladder per `scripts/LANES.md`. Open scout items belong to
+  other slots (#13477 GRIND CITY slot b, #13478 TIDAL RUSH slot d). DD's
+  honest-gaps list stays spent; one carry-over for a future round: the
+  `killBilly` DEV hook still shows `lives=3` after its synthetic attacker — a
+  hook-fidelity question, not player-visible (the gate's one-hit-death +
+  respawn-mercy laws are green).
+
+## Open questions
+
+- None — no `waiting-jon` issues filed this session.
+
+DEPTH: lane=a work=#13481 peak=82295 compactions=4
