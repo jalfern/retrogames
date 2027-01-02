@@ -91,6 +91,9 @@ const SmashTVGame = () => {
         const glint = [0, 0] // #1950: per-seat mount-glint countdown (draw frames)
                 const held = new Set()
         let bombEdge = false
+        // #13305 gap 2: the continue ask answers on a fresh press — a trigger
+        // held through the death must not skip the countdown beat.
+        let contAskPrev = { fire: false, bomb: false }
         const evLog = []
         const parts = []
         const pops = []
@@ -308,6 +311,10 @@ const SmashTVGame = () => {
                     shake = Math.max(shake, 22); flash = Math.max(flash, 26)
                     say('THE ANNOUNCER IS DOWN!')
                 } else if (e.type === 'win') { audioController.playSweep(220, 1760, 0.9, 'square', 0.1); say('YOU WON THE SHOW!') }
+                // #13305 gap 2 — the ask lands as a falling call over the frozen
+                // room; the YES answer rises back (the room banner follows).
+                else if (e.type === 'cont-start') { audioController.playSweep(660, 165, 0.55, 'square', 0.09) }
+                else if (e.type === 'cont-yes') { audioController.playSweep(165, 660, 0.4, 'square', 0.08) }
             }
         }
 
@@ -360,6 +367,15 @@ const SmashTVGame = () => {
             const fire = held.has('Space') || held.has('KeyZ') || pad1.a || fx !== 0 || fy !== 0
             const bomb = bombEdge || pad1.b
             bombEdge = false
+            // #13305 gap 2: while the show asks CONTINUE?, only a fresh press
+            // answers — the beat IS the ask, so a held trigger can't skip it.
+            if (gs.cont) {
+                const f = fire && !contAskPrev.fire
+                const b = bomb && !contAskPrev.bomb
+                contAskPrev = { fire, bomb }
+                return { mx: 0, my: 0, fx: 0, fy: 0, fire: f, bomb: b }
+            }
+            contAskPrev = { fire: false, bomb: false }
             return { mx, my, fx, fy, fire, bomb }
         }
 
@@ -1162,6 +1178,26 @@ const SmashTVGame = () => {
                 const line = `1UP ${String(gs.players[0].score).padStart(6, '0')}${gs.players[1] ? ` · 2UP ${String(gs.players[1].score).padStart(6, '0')}` : ''} · ROOM ${gs.room + 1}/${TOTAL_ROOMS}`
                 text(line, CW / 2, 122, gs.players[1] ? 8 : 9, '#ffd23f', 4)
                 if (Math.floor(gs.tick / 24) % 2 === 0) text('PRESS ANY KEY', CW / 2, 150, 9, '#e9f7ff', 4)
+            }
+            // #13305 gap 2 — the coin-op's second chance: the show ended and it
+            // asks to continue; the countdown runs while the room you died in
+            // stays on screen (the sim holds it frozen behind this). One fresh
+            // press answers: A / fire = YES, B / bomb = NO; the clock running
+            // out ends the run.
+            if (gs.cont && sc === 'play') {
+                ctx.fillStyle = 'rgba(3,3,12,0.72)'
+                ctx.fillRect(0, 0, CW, CH)
+                text('CONTINUE?', CW / 2, 78, 18, '#ffd23f', 10)
+                const secs = Math.max(0, Math.ceil(gs.cont.t / 60))
+                const hot = secs <= 3
+                text(String(secs), CW / 2, 118, 26, hot ? '#ff5d5d' : '#e9f7ff', hot ? 9 : 5)
+                // the draining bar — the clock you can see
+                const bw = 120
+                ctx.fillStyle = '#232c44'
+                ctx.fillRect(CW / 2 - bw / 2, 140, bw, 3)
+                ctx.fillStyle = hot ? '#ff5d5d' : '#ffd23f'
+                ctx.fillRect(CW / 2 - bw / 2, 140, Math.max(0, bw * (gs.cont.t / CFG.contTicks)), 3)
+                text('A / FIRE: YES   ·   B / BOMB: NO', CW / 2, 158, 8, '#e9f7ff', 4)
             }
             ctx.fillStyle = 'rgba(0,0,0,0.12)'
             for (let y = 0; y < CH; y += 3) ctx.fillRect(0, y, CW, 1)
