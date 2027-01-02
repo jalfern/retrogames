@@ -20,10 +20,15 @@
 // A climb receipt is grounded-row → grounded-row (no mid-air brush-past), the
 // oracle hopGrants is held against the real moveBody, and killing the
 // climbSeek flag must turn the receipts red.
+//
+// #13543 adds the roster receipts — the movement-distinct archer kits:
+// STANDARD stays the proven constants (byte-identical default), SWIFT/HEAVY
+// measurably differ (feet, draw, arrow), the hop apex is kit-invariant, and
+// replays still reproduce per kit.
 import { readFileSync } from 'node:fs'
 import { ARENAS_COUNT, buildArena } from '../src/games/ArenaArchery/levels.js'
 import {
-    CFG, makeGame, step, botInput, recordMatch, replay, stateHash, heatWarnStep,
+    CFG, KITS, makeGame, step, botInput, recordMatch, runMatch, replay, stateHash, heatWarnStep,
 } from '../src/games/ArenaArchery/sim.js'
 
 const args = process.argv.slice(2)
@@ -679,6 +684,145 @@ section('SHELL — the stick zone is findable at rest on the night board')
     const shell = readFileSync('src/games/ArenaArchery/index.jsx', 'utf8')
     ok(/<VirtualControls[^>]*stickWell/.test(shell),
         'STICK-WELL: the shell floors the invisible stick zone on the night board (#13011, #11129/#11301 family)')
+}
+
+// #13543 the roster: movement-distinct kits. The receipts pin that the
+// kits ACTUALLY differ (feet, draw, arrow), that STANDARD is literally the
+// CFG constants (the default stream stays byte-identical), that the jump
+// apex is INVARIANT (the 51 px hop law the ledge chains are carved
+// against holds for every kit), and that a kit is SETUP — replays still
+// reproduce hash-for-hash per kit.
+section('ROSTER — the kits move, draw and fly differently; the default path is untouched (#13543)')
+{
+    // --- drift guard: STANDARD is the proven archer, constant for constant
+    for (const [field, value] of [['move', CFG.move], ['accel', CFG.accel], ['jump', CFG.jump],
+        ['chargeRate', CFG.chargeRate], ['arrowMin', CFG.arrowMin], ['arrowMax', CFG.arrowMax]]) {
+        ok(KITS.standard[field] === value,
+            `STANDARD.${field} = ${KITS.standard[field]} drifted from CFG.${field} = ${value} — the default stream is no longer byte-identical`)
+    }
+    ok(KITS.swift.chargeRate > KITS.standard.chargeRate && KITS.heavy.chargeRate < KITS.standard.chargeRate,
+        'draw order broken: SWIFT must draw faster, HEAVY slower')
+    ok(KITS.heavy.arrowMax > KITS.standard.arrowMax && KITS.heavy.move < KITS.standard.move && KITS.swift.move > KITS.standard.move,
+        'roster order broken: HEAVY = slow feet + flat fast arrows, SWIFT = fast feet')
+
+    // --- measurement helpers on a cleared board (interior air, border floor)
+    const flatKit = (kit) => {
+        const g = makeGame(buildArena(0), { kit1: kit })
+        for (let y = 1; y <= g.H - 2; y++) for (let x = 1; x <= g.W - 2; x++) g.grid[y * g.W + x] = 0
+        return g
+    }
+    const stand = (g) => { const p = g.p[0]; p.x = 10 * CFG.cell; p.y = FLOOR_Y; p.vx = 0; p.vy = 0; p.grounded = true; return p }
+
+    // --- the apex is INVARIANT: every kit hops the same height (the ledge
+    // geometry — chains carved against the measured hop — holds for all)
+    const riseOf = (kit) => {
+        const g = flatKit(kit)
+        const p = stand(g)
+        let minY = p.y
+        for (let t = 0; t < 60; t++) {
+            step(g, { mx: 0, my: t === 0 ? 1 : 0, fire: false }, null)
+            minY = Math.min(minY, p.y)
+            if (t > 2 && p.grounded) break
+        }
+        return FLOOR_Y - minY
+    }
+    const rStd = riseOf('standard'), rSwift = riseOf('swift'), rHeavy = riseOf('heavy')
+    for (const [kit, rise] of [['standard', rStd], ['swift', rSwift], ['heavy', rHeavy]]) {
+        ok(rise > 44 && rise < 52, `${kit} apex rise ${rise.toFixed(2)} px — the jump law (≈48 px, 2 cells) is off`)
+        ok(Math.abs(rise - rStd) < 0.25, `${kit} apex rise ${rise.toFixed(2)} ≠ standard ${rStd.toFixed(2)} — the hop law must be kit-invariant (the 51 px hop the chains are carved against)`)
+    }
+
+    // --- the feet differ: 60 ticks of run, measured distance
+    const runDist = (kit) => {
+        const g = flatKit(kit)
+        const p = stand(g)
+        p.x = 2 * CFG.cell
+        const x0 = p.x
+        for (let t = 0; t < 60; t++) step(g, { mx: 1, my: 0, fire: false }, null)
+        return p.x - x0
+    }
+    const dStd = runDist('standard'), dSwift = runDist('swift'), dHeavy = runDist('heavy')
+    ok(dSwift / dStd > 1.2 && dSwift / dStd < 1.4, `SWIFT run ratio ${(dSwift / dStd).toFixed(3)} — feet must be ~×1.3 of STANDARD`)
+    ok(dHeavy / dStd > 0.72 && dHeavy / dStd < 0.88, `HEAVY run ratio ${(dHeavy / dStd).toFixed(3)} — feet must be ~×0.8 of STANDARD`)
+
+    // --- the draw differs: ticks to a full nock, pinned exactly. The
+    // charge accumulator is float addition of the rate: 1/28 summed 28×
+    // lands a hair UNDER 1, so STANDARD's honest full draw is 29 ticks
+    // (the measured truth, not the idealized 28) — pinned as measured.
+    const chargeTicks = (kit) => {
+        const g = flatKit(kit)
+        const p = stand(g)
+        let n = 0
+        while (p.charge < 1 && n < 120) { step(g, { mx: 0, my: 0, fire: true }, null); n++ }
+        return n
+    }
+    ok(chargeTicks('standard') === 29, `STANDARD full draw = ${chargeTicks('standard')} ticks (must be 29 — the float-true count of the 1/28 rate)`)
+    ok(chargeTicks('swift') === 21, `SWIFT full draw = ${chargeTicks('swift')} ticks (must be 21 — ×1.35 rate)`)
+    ok(chargeTicks('heavy') === 40, `HEAVY full draw = ${chargeTicks('heavy')} ticks (must be 40 — ×0.7 rate)`)
+
+    // --- the arrow differs: full-charge loosed speed AND flatness (same
+    // gravity, faster shaft = flatter arc = it lands farther down-board).
+    // The speed is read off vx: stepArrows gravity-steps the fresh shaft
+    // inside the SAME step() call that loosed it, so hypot(vx,vy) one tick
+    // out already carries 0.14 of fall — a flat aim's vx IS the loosed v.
+    const loosed = (kit) => {
+        const g = flatKit(kit)
+        const p = stand(g)
+        p.x = 2 * CFG.cell; p.firing = true; p.charge = 1
+        step(g, { mx: 0, my: 0, fire: false, aim: { x: 1, y: 0 } }, null)  // release looses
+        const ar = g.arrows[0]
+        const v0 = ar.vx, y0 = ar.y, x0 = ar.x
+        for (let t = 0; t < 40 && ar.state === 'fly' && ar.y < y0 + 4; t++) step(g, null, null)
+        return { v0, dx: ar.x - x0 }
+    }
+    const aStd = loosed('standard'), aSwift = loosed('swift'), aHeavy = loosed('heavy')
+    ok(Math.abs(aStd.v0 - KITS.standard.arrowMax) < 1e-9, `STANDARD loosed speed ${aStd.v0} ≠ arrowMax ${KITS.standard.arrowMax}`)
+    ok(Math.abs(aSwift.v0 - KITS.standard.arrowMax) < 1e-9, `SWIFT loosed speed ${aSwift.v0} — SWIFT keeps the standard arrow`)
+    ok(Math.abs(aHeavy.v0 - KITS.heavy.arrowMax) < 1e-9, `HEAVY loosed speed ${aHeavy.v0} ≠ arrowMax ${KITS.heavy.arrowMax}`)
+    const flatRatio = aHeavy.dx / aStd.dx
+    ok(Math.abs(flatRatio - KITS.heavy.arrowMax / KITS.standard.arrowMax) < 0.02,
+        `HEAVY flat range ratio ${flatRatio.toFixed(3)} — the ×1.12 shaft must fly ~12% farther over the same drop`)
+
+    // --- a kit is SETUP, not input: the recorded stream replays
+    // hash-for-hash under its own kit, and a different kit is a different
+    // duel (the roster is real, not cosmetic)
+    const cmds = recordMatch({ arena: 0, maxTicks: 200 }).cmds
+    const hStd = stateHash(replay(buildArena(0), cmds, {}))
+    const hSw1 = stateHash(replay(buildArena(0), cmds, { kit1: 'swift' }))
+    const hSw2 = stateHash(replay(buildArena(0), cmds, { kit1: 'swift' }))
+    ok(hStd !== hSw1, 'the swift replay hashes like the standard one — the kit never reached the sim')
+    ok(hSw1 === hSw2, 'the swift replay does not reproduce itself hash-for-hash — determinism broke')
+
+    // --- the kit-aware climb oracle: a SWIFT climber still gains rows.
+    // The receipt is driveMatch's law — takeoff row → landing row (a climb
+    // lands ON the tick it leaves the air; consecutive-grounded sampling
+    // misses every one of them).
+    const g = makeGame(buildArena(0), { kit1: 'swift' })
+    const crow = (p) => Math.floor(p.y / CFG.cell)
+    let takeoff = -1, climbs = 0
+    const prev = { grounded: g.p[0].grounded, row: crow(g.p[0]) }
+    while (!g.end && g.tick < 1500) {
+        step(g, botInput(g, 0, 1), botInput(g, 1, 0))
+        const p0 = g.p[0]
+        if (prev.grounded && !p0.grounded && p0.vy < 0) takeoff = prev.row
+        if (!prev.grounded && p0.grounded && takeoff >= 0) {
+            if (crow(p0) < takeoff) climbs += takeoff - crow(p0)
+            takeoff = -1
+        }
+        prev.grounded = p0.grounded
+        prev.row = crow(p0)
+    }
+    ok(climbs >= 1, `the SWIFT climber gained ${climbs} rows — the kit-aware hopGrants oracle must still climb`)
+    ok(g.end !== null, 'the SWIFT duel never ended — the kit broke the match clock')
+
+    // --- the shell wires the roster: setup opts, the `3` cycle, the chip
+    const shell = readFileSync('src/games/ArenaArchery/index.jsx', 'utf8')
+    ok(/makeGame\(buildArena\(arenaIdx\), \{ kit1: kitRef\.current \}\)/.test(shell),
+        'SHELL: startPlay must carry the picked kit into makeGame as setup')
+    ok(/e\.code === 'Digit3'\) \{ cycleKit\(\); return \}/.test(shell),
+        "SHELL: `3` at the marquee must cycle the kit WITHOUT starting the duel")
+    ok(/onClick=\{\(\) => cycleKit\(\)\}/.test(shell) && /onPointerDown=\{\(e\) => e\.stopPropagation\(\)\}/.test(shell),
+        'SHELL: the ARCHER chip must be tappable (phone law) without tripping tap-to-start')
 }
 
 // --------------------------------------------------------------- mutants ----

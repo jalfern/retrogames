@@ -104,6 +104,33 @@ const R = 8                 // archer radius (px); a bit under half a cell
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 
+// #13543 THE ROSTER — movement-distinct archer kits (TowerFall's roster
+// law: the same duel reads different in every pair of hands). A kit is
+// match SETUP (a makeGame opt), never per-tick input: recorded streams,
+// stateHash and the replay contract are untouched, and STANDARD holds
+// literally the CFG constants above — the default stream stays
+// byte-identical, so every pinned receipt (tempo, climb doctrine, slack)
+// still reads true. The jump apex is INVARIANT across kits (the 51 px hop
+// law, #2307: the ledge chains are carved against that number), so kit
+// speed never breaks the measured ledge geometry — the difference is in
+// the feet, the draw and the arrow. Character identity — whose archers
+// these are — stays Jon's taste (the look page's law); the lanes own the
+// mechanics only.
+export const KITS = {
+    // the proven archer: every constant exactly as the receipts pin it
+    standard: { name: 'STANDARD', move: 2.6, accel: 0.55, jump: 5.8, chargeRate: 1 / 28, arrowMin: 4.0, arrowMax: 8.2 },
+    // SWIFT — fast feet, fast draw (move/accel ×1.3, chargeRate ×1.35).
+    // Same apex, so the climb geometry holds; the duel just moves quicker.
+    swift: { name: 'SWIFT', move: 3.38, accel: 0.715, jump: 5.8, chargeRate: 1.35 / 28, arrowMin: 4.0, arrowMax: 8.2 },
+    // HEAVY — slow feet, slow draw (move/accel ×0.8, chargeRate ×0.7),
+    // but the shaft flies flat and fast (arrow speed ×1.12 under the same
+    // gravity = a flatter arc that reads on the board).
+    heavy: { name: 'HEAVY', move: 2.08, accel: 0.44, jump: 5.8, chargeRate: 0.7 / 28, arrowMin: 4.48, arrowMax: 9.184 },
+}
+export const KIT_ORDER = ['standard', 'swift', 'heavy']
+export const nextKit = (k) => KIT_ORDER[(KIT_ORDER.indexOf(k) + 1) % KIT_ORDER.length]
+const kitOf = (k) => KITS[k] || KITS.standard
+
 export function makeGame(arena, opts = {}) {
     const a = arena || buildArena(0)
     const mk = (id, sp) => ({
@@ -111,6 +138,10 @@ export function makeGame(arena, opts = {}) {
         vx: 0, vy: 0, face: id === 0 ? 1 : -1, grounded: true,
         charge: 0, firing: false, firePrev: false,
         aimX: id === 0 ? 1 : -1, aimY: 0,
+        // #13543 the roster: which archer this seat is. Setup data (opts),
+        // plain object — structuredClone carries it, stateHash mixes neither
+        // the kit nor anything kit-derived that the fixed fields don't.
+        kit: kitOf(id === 0 ? opts.kit1 : opts.kit2),
         quiver: opts.quiver ?? CFG.quiver, quiverMax: opts.quiverMax ?? CFG.quiver,
         score: id === 1 ? (opts.p2Gift || 0) : 0,
         alive: true, deadT: 0, invuln: 0,
@@ -188,7 +219,7 @@ function looseArrow(g, p) {
     if (ax === 0 && ay === 0) ax = p.face
     const m = Math.hypot(ax, ay) || 1
     ax /= m; ay /= m
-    const v = CFG.arrowMin + (CFG.arrowMax - CFG.arrowMin) * p.charge
+    const v = p.kit.arrowMin + (p.kit.arrowMax - p.kit.arrowMin) * p.charge
     g.arrows.push({
         id: ++g.arrowSeq, owner: p.id,
         x: p.x + ax * (R + 6), y: p.y + ay * (R + 6),
@@ -348,12 +379,12 @@ function stepPlayer(g, p, inp) {
     const my = inp ? clamp(inp.my, -1, 1) : 0
     const fire = inp ? !!inp.fire : false
 
-    p.vx += (mx * CFG.move - p.vx) * CFG.accel
+    p.vx += (mx * p.kit.move - p.vx) * p.kit.accel
     if (mx > 0) p.face = 1
     else if (mx < 0) p.face = -1
 
     if (my > 0 && p.grounded) {
-        p.vy = -CFG.jump
+        p.vy = -p.kit.jump
         p.grounded = false
         g.events.push({ type: 'jump', who: p.id })
     } else {
@@ -368,7 +399,7 @@ function stepPlayer(g, p, inp) {
     // leaves before any vertical state matters.
     if (fire) {
         p.firing = true
-        p.charge = clamp(p.charge + CFG.chargeRate, 0, 1)
+        p.charge = clamp(p.charge + p.kit.chargeRate, 0, 1)
         // a stick only gives 8 directions, and straight up is a jump, not
         // a shot: up-with-no-sideways aims the 45° lob toward the facing.
         // A solver may take the stick off the aim entirely and name it.
@@ -529,7 +560,11 @@ export const heatWarnStep = (dry, heatTicks = CFG.heatTicks, lead = CFG.heatWarn
 // Straight-line LOS was the naive gate and it lied: the lob bulges above
 // the chord and stuck under CROSSGLOVE's canopies for a whole stage.
 function predictHit(g, me, tx, ty, ax, ay, charge) {
-    const v = CFG.arrowMin + (CFG.arrowMax - CFG.arrowMin) * charge
+    // #13543 the solver flies the SHOOTER's arrow: in WATCH mode the
+    // autopilot sits in the player's seat, and a prediction built on the
+    // standard kit's speeds would promise shots the player's kit cannot
+    // fly (STANDARD is byte-identical, so the pinned bot streams hold).
+    const v = me.kit.arrowMin + (me.kit.arrowMax - me.kit.arrowMin) * charge
     const m = Math.hypot(ax, ay) || 1
     let x = me.x + (ax / m) * (R + 6)
     let y = me.y + (ay / m) * (R + 6)
@@ -655,11 +690,15 @@ function hopGrants(g, p, cx, slabRow, dir, out) {
                 const to = (tx - b.x) * dir
                 if (b.grounded) {
                     if (air) { ok = Math.floor(b.y / CFG.cell) <= startRow - 1; break }
-                    b.vx += ((to > 0.5 * CFG.cell ? dir * CFG.move : 0) - b.vx) * CFG.accel
-                    if (to <= 0.5 * CFG.cell) b.vy = -CFG.jump
+                    // #13543 the oracle flies the CLIMBER's kit — a SWIFT
+                    // archer's granted hop glides further per tick. The jump
+                    // is kit-invariant, so the apex (and every measured
+                    // ledge) is the same for all three.
+                    b.vx += ((to > 0.5 * CFG.cell ? dir * p.kit.move : 0) - b.vx) * p.kit.accel
+                    if (to <= 0.5 * CFG.cell) b.vy = -p.kit.jump
                     else b.vy += CFG.gravity
                 } else {
-                    b.vx += ((dir * CFG.move) - b.vx) * CFG.accel
+                    b.vx += ((dir * p.kit.move) - b.vx) * p.kit.accel
                     b.vy += CFG.gravity
                 }
                 moveBody(sim, b)
@@ -793,7 +832,7 @@ export function botInput(g, meId, skill) {
     if (!scavenging && !climbed && !hopelessHigh && foe.alive && me.quiver > 0 && skill > 0) {
         const t = 26
         let tx = foe.x + foe.vx * t
-        const mk = (v) => clamp((v - CFG.arrowMin) / (CFG.arrowMax - CFG.arrowMin), 0.04, 1)
+        const mk = (v) => clamp((v - me.kit.arrowMin) / (me.kit.arrowMax - me.kit.arrowMin), 0.04, 1)
         // two lead passes: solve -> simulate -> re-lead at the measured
         // flight time -> solve again. One fixed lead walked itself out of
         // every shot while the foe closed at 2.6 px/tick.
@@ -814,7 +853,7 @@ export function botInput(g, meId, skill) {
             // and the 45° up-lob's own range r = v²/g covers the chord
             // (2*down at full charge = 96 px). The arcade duelist on the
             // balcony does not lob over the tower — it rains down.
-            if (lrise > CFG.cell && ladx > 8 && 2 * lrise < (CFG.arrowMax * CFG.arrowMax) / CFG.arrowGravity - 8) {
+            if (lrise > CFG.cell && ladx > 8 && 2 * lrise < (me.kit.arrowMax * me.kit.arrowMax) / CFG.arrowGravity - 8) {
                 out.push({ up: 2, c: mk(Math.sqrt(CFG.arrowGravity * (ladx * ladx) / (2 * lrise))) })
             }
             return out
@@ -827,8 +866,8 @@ export function botInput(g, meId, skill) {
             for (const cd of solve(px, py)) {
                 const ax = cd.up === 1 ? (px >= me.x ? 1 : -1) : (Math.sign(px - me.x) || 1)
                 const ay = cd.up === 1 ? -1 : cd.up === 2 ? 1 : 0
-                const v = CFG.arrowMin + (CFG.arrowMax - CFG.arrowMin) * cd.c
-                if (v < CFG.arrowMin || v > CFG.arrowMax) continue
+                const v = me.kit.arrowMin + (me.kit.arrowMax - me.kit.arrowMin) * cd.c
+                if (v < me.kit.arrowMin || v > me.kit.arrowMax) continue
                 if (predictHit(g, me, px, py, ax, ay, cd.c) >= 0) { want = cd.c; aimUp = cd.up; break }
             }
             if (want !== null) break

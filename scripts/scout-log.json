@@ -795,11 +795,12 @@
     ]
   },
   "Homebody": {
-    "last": "2026-12-27T05:20:00Z",
+    "last": "2027-01-02T07:40:00Z",
     "found": 3,
-    "note": "scout round 38 (#11718, slot d): played as a player - attract dwell, desktop 1280x720 real keys + taps (move-in, walk, fridge order, G switch, C court, buy-mode shelf flip + card + place, speed dial FAST, a day walked to 18:2) and phone 390x844 trusted touch (tap-to-start, stick drag, hammer buy chip) + 844x390 landscape; zero pageerrors on every leg. Found 3: play free-will absent (idle lot faints by 18:2 while the attract bot self-serves the same seed - designed + probed + gated, checkpointed on #11718, NOT shipped: un-gating flips ~7 gates + the win-seed rephase), the tap-order toast never named the object (BUILT this PR: the toast answers by the catalog name), career rank invisible (open).",
+    "note": "scout round 39 (#13498, slot a): played as a player - attract dwell, desktop 1280x720 real keys + taps (fridge order, walk, buy-mode shelf flips + rug place money 520->460, speed FASTEST, meal plate, mailbox work, courted Fern, day walked to h21.5 money 560) and phone 390x844 trusted touch (tap-to-start, tap-order, stick drag, check/hammer chips, landscape) + 844x390; zero pageerrors on every leg. Found 3: the float stick zone swallows left-half lot taps on phone (BUILT + shipped this PR: VirtualControls stickTapThrough opt-in, tap forwards / drag does not, trusted-touch probed), the JALFERN.COM footer rides the catalog tab row in buy mode (filed to QA #13503), landscape header collides with the HUD (same issue).",
     "issues": [
-      "#11718"
+      "#13498",
+      "#13503"
     ]
   },
   "Britannia": {

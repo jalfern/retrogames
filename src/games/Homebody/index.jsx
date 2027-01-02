@@ -1864,7 +1864,10 @@ const HomebodyGame = () => {
                 </div>
             )}
             {paused && <PauseOverlay game={GAMES.find((g) => g.label === 'HOMEBODY')} ledger={ledgerSnap} onResume={handleResume} />}
-            <VirtualControls visible={play && !paused} secondAction={{ label: '⚒', code: 'KeyB' }} />
+            {/* #13498: the lot's verb IS the tap — the float stick's left-half
+                zone must not eat it (stickTapThrough forwards plain taps to
+                the canvas; drags still steer). */}
+            <VirtualControls visible={play && !paused} secondAction={{ label: '⚒', code: 'KeyB' }} stickTapThrough />
         </div>
     )
 }

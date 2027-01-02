@@ -1458,6 +1458,38 @@ re-pointed at bladder each turn the new laws red; restore.
 
 ## Honest gaps (filed to QA #…)
 
+- **OPEN — filed to QA #13503: two chrome overlaps ride the lot's own bands**
+  (scout round 39, #13498, played as a player). (1) Buy mode on desktop: the
+  shell's fixed `JALFERN.COM / HOMEBODY` footer band (App.jsx, bottom 2rem)
+  draws THROUGH the catalog shelf tab row — the DECOR tab and its card sit
+  under the watermark exactly when the player is choosing a shelf; the
+  catalog is the canvas' bottom band while buy mode is open and the footer
+  does not yield there (the registry `footer: 'none'` opt-out is the
+  established yield, #4361 family). (2) Phone landscape 844×390: the page
+  header text collides with the game HUD bar and the `PAD · STICK ▸` pill
+  floats over the playfield banner — same family as the Marble Madness
+  landscape chrome gap. The sim itself stayed clean on every leg (0
+  pageerrors desktop + both phone shapes).
+- **CLOSED by #13498 — the float stick's zone no longer eats the lot's taps on
+  phone** (scout round 39). The float stick's left-half zone (`stickZone`,
+  `w-1/2 z-40`) is the topmost element over the left half of the screen and
+  HOMEBODY's `onPointer` drops every pointer whose target is not the canvas —
+  so on a 390×844 phone EVERY tap meant for the lot's left half (fridge, bed,
+  throne, shower and radio all live there) landed on the overlay and died:
+  tap-to-order, tap-to-walk, tap-to-place and the shelf-name taps were dead
+  there, while the same taps through `__homebodyTest.tap` queued fine (the sim
+  was never the problem — a hit-test pin: the fridge tile's client point
+  resolves to the stick-zone div, the mailbox tile's to the canvas). The shell
+  now carries an opt-in `stickTapThrough` (default OFF — every other game on
+  the shelf stays byte-identical, the stickWell pattern): a PLAIN thumb push
+  (stray under 12 px, released under 350 ms, touch only — a mouse aims
+  precisely) is re-dispatched as pointerdown/pointerup on whatever the zone
+  covers (zone pointer-events off → `elementFromPoint` → restore); a drag is
+  never forwarded, the stick keeps the left half for steering. Probed with
+  trusted CDP touch at 390×844: a left-half fridge tap queues and the hero
+  walks (x 120 → 151); a stick drag steers (x → 241) and forwards NOTHING
+  (`Element.prototype.dispatchEvent` instrumented — only synthetic forwards
+  pass it); a 700 ms still press forwards nothing; 0 pageerrors.
 - **CLOSED by #11763 — free will now lives in every run** (scout round 38,
   #11718's designed fix). `autonomous()`'s meal-priority, urgency need-scan
   and work-commute branches no longer sit behind `s.demo`, and `applyHourAt`

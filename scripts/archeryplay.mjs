@@ -12,6 +12,10 @@
 //     the floor during the whole ride,
 //   - and (#2558) SEAT TWO: the `2` duel is driven by real WASD+F keystrokes
 //     — walk, jump, draw, hit, pull, the same-tick stamp, and the win.
+//
+// #13543 adds the ROSTER leg: `3` cycles the archer at the marquee (the
+// chip repaints, the duel does NOT start), `1` starts with the picked kit,
+// and SWIFT's held-right walk outruns STANDARD's pinned 2.6 px/tick.
 import { launch, openGame, Report } from './lib/harness.mjs'
 
 const URL = process.env.ARCHERY_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/arena-archery`
@@ -622,6 +626,47 @@ page.on('pageerror', () => { pageErrors++ })
     r.check('every HUD chip lives clear of the rails and the viewport edge (#4768)',
         !hud.missing && hud.n >= 7 && hud.hits.length === 0 && /^P1 \d/.test(hud.first) && /^(BOT|P2) \d/.test(hud.last),
         JSON.stringify(hud))
+}
+
+// --------------------------------------------- roster: the SWIFT leg (#13543) ----
+{
+    // Real keys only: `3` at the marquee cycles the roster (the ARCHER chip
+    // repaints), `1` starts the duel with the picked kit, and the held-right
+    // walk covers SWIFT's faster feet — px/tick from two probes taken mid-run,
+    // against STANDARD's pinned 2.6 terminal. The Node audit owns the ratios
+    // and the drift guard; this leg proves the pick reaches the LIVE sim
+    // through the window listeners, chip and all.
+    await page.evaluate(() => window.__archeryTest.marquee())
+    await sleep(150)
+    const chip = () => page.evaluate(() => {
+        const b = [...document.querySelectorAll('button')].find((el) => /STANDARD|SWIFT|HEAVY/.test(el.textContent))
+        return b ? b.textContent.trim() : null
+    })
+    const chip0 = await chip()
+    r.check('the marquee carries the ARCHER chip', chip0 !== null && /STANDARD/.test(chip0), String(chip0))
+    await page.keyboard.press('Digit3')
+    await sleep(120)
+    const chip1 = await chip()
+    r.check('`3` cycles the archer WITHOUT starting (the chip repaints)', chip1 !== null && /SWIFT/.test(chip1), String(chip1))
+    const mid0 = await probe()
+    r.check('cycling the roster never starts the duel', mid0.screen === 'attract', mid0.screen)
+    await page.keyboard.press('Digit1')
+    await sleep(300)
+    const a = await probe()
+    r.check('the duel starts with the picked kit', a.screen === 'play' && a.kit === 'SWIFT', `${a.screen} kit=${a.kit}`)
+    // SWIFT feet: hold right, sample twice mid-run (the invuln window covers
+    // the bot's first shot — the walk cannot be interrupted by a hit), and
+    // read the rate off the probe ticks, never off wall time.
+    await page.keyboard.down('ArrowRight')
+    await sleep(200)
+    const m1 = await probe()
+    await sleep(300)
+    const m2 = await probe()
+    await page.keyboard.up('ArrowRight')
+    const dT = m2.tick - m1.tick
+    const rate = dT > 0 ? (m2.p1.x - m1.p1.x) / dT : -1
+    r.check('SWIFT feet outrun STANDARD\'s pinned 2.6 px/tick (real keys)',
+        dT >= 4 && rate > 3.0 && rate < 3.7, `${(m2.p1.x - m1.p1.x).toFixed(0)} px over ${dT} ticks = ${rate.toFixed(2)} px/tick`)
 }
 
 r.check('zero page errors across the whole session', pageErrors === 0, `errors=${pageErrors}`)

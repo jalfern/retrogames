@@ -200,6 +200,17 @@ danger. Probe `fx: { ash, homes, warnNotes, dryFx, warnStep }` receipts.
   gained per arena, upper tiers touched (KNOCKBACK's inner balconies row ≤ 3
   reached), and the skill-0 bot climbs NOTHING — the doctrine is skill > 0,
   and a loser stealing the high ground would invert the demo.
+- **ROSTER (#13543)**: the three kits really differ — SWIFT's feet run ~×1.3
+  of STANDARD's, HEAVY's ~×0.8; full draws land at 21/29/40 ticks (the
+  float-true count of each rate — 1/28 summed 28× sits a hair under 1);
+  HEAVY's shaft looses at ×1.12 speed and flies ~12% farther over the same
+  drop. STANDARD holds literally the CFG constants (drift guard: the default
+  stream stays byte-identical), the jump apex is kit-invariant (the hop law
+  the ledge chains are carved against holds for every kit), a kit is SETUP —
+  replays reproduce hash-for-hash per kit and a different kit is a different
+  duel — and a SWIFT climber still gains rows (the kit-aware oracle). The
+  shell wiring is pinned too: the setup opt, `3` cycling WITHOUT starting,
+  and the tappable ARCHER chip.
 - **Slack rule**: autopilot still wins with `quiver − 1` AND the foe
   gifted the first point.
 - Determinism three ways: recorded stream re-replay; re-solve from
@@ -317,6 +328,17 @@ danger. Probe `fx: { ash, homes, warnNotes, dryFx, warnStep }` receipts.
   until the player climbs them alone. Roster and modes are ours to design
   (the look page's law), but the absence is the gap. Open — big, needs its own
   issue and Jon's taste on whose archers these are.
+  **FIRST STEP SHIPPED (#13543, slot d):** the roster exists — three
+  movement-distinct kits, P1-selectable at the marquee (`3` or the ARCHER
+  chip): STANDARD is the proven archer byte-identically, SWIFT has fast feet
+  and a fast draw, HEAVY slow feet, a slow draw and flat fast arrows. A kit
+  is match SETUP (`makeGame` opts), so every pinned receipt and replay
+  contract holds, and the jump apex is kit-invariant — the hop law the ledge
+  chains are carved against survives every kit. The bot seat stays STANDARD.
+  Still open: modes beyond the versus duel (the tower climb), whether the
+  solo opponent should own the vertical game, and Jon's taste on whose
+  archers these are — the look page's law gives the lanes the mechanics, not
+  the faces.
 - **DISCLAIMER** — single-row undersides declined by ruling (#2585
   answered B, 2026-11-17; the record rides #2579).
   Multi-course ceilings hang their rising hits tip-up in the air below
