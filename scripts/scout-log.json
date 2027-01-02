@@ -754,11 +754,12 @@
     ]
   },
   "Gauntlet": {
-    "last": "2026-12-26T23:41:04Z",
+    "last": "2027-01-01T21:45:00Z",
     "found": 1,
-    "note": "scout (SCOUT GAUNTLET round 1, #11657, slot a): played as a player - desktop 1280x720 real-keys piloted runs (two 240 s legs: mazes 1-4 cleared on the wizard, keys/gold/score banked, arrows fired, three deaths into game-over and a clean restart) plus all 10 mazes sampled via setLevel for the art pass, and phone 390x844 trusted CDP touch (tap-to-start on the hero card, float-stick drag walks 4.5 cells up / 1.2 left, A-button sword landed a ghost hit, PAUSE and RESUME by touch). Zero pageerrors everywhere. Found 1: the chrome PAUSE button dispatches the catalog's synthetic '?' (utils/pauseEvent.js) but Gauntlet's onKeyDown answered only Escape/Backquote - the button did nothing on any surface, and on a phone, where it is the only pause affordance, the run could not be paused at all; the README's Controls line already claimed '?: pause'. BUILT same session: '?' and shift+Slash now pause exactly where Escape does; gauntletplay gained two player-surface checks (a real click on PAUSE opens the overlay, RESUME GAME closes it) - 30/30 green, and a phone touch re-probe confirms open/close. Observation, not counted: the float-stick zone paints nothing at rest (#11144's well is a per-game opt-in Gauntlet never took); on phone the select-screen hint line is the discoverability anchor.",
+    "note": "scout (SCOUT GAUNTLET round 2, #13235, slot d): played as a player - desktop 1280x720 real keys, piloted by the shipped planner: eight mazes cleared on the warrior (keys banked and spent, gold and score up, a potion flared, a stun spark taken, DEATH walked on maze 7 and survived on food, one death to a ghost and a clean respawn), then lives out, THE MAZE CLAIMS YOU, any key back to hero select; all 10 mazes sampled via setLevel; phone 390x844 trusted CDP touch (tap-to-start, card tap into play, float stick walked every direction the walls allowed, both face buttons - sword and BOW - fired, PAUSE/RESUME by touch); zero pageerrors on both surfaces. Found 1: the hero card sells four fighting styles but draws three bars - HP, SPEED, RANGE - hiding POWER, the stat the fight actually runs on (sword damage power+1, generator smash power+2; warrior 4, valkyrie 3, elf 3, wizard 2). BUILT same session: the card grew a fourth orange row (CARD_LAYOUT.barYs[3], CARD_H 78 -> 84) and the legend reads HP SPEED RANGE POWER; gauntletcheck pins the row, the in-card fit, the render and the legend (+4 laws, mutant proven red, PASS 424). Ruled out by play, not filed: the game-over continue prompt blinks (a single frame caught it dark - not missing); the phone sword face button wears the default aLabel FIRE (wording, not a mechanic); card-tap and stick work on phone at the measured centres (round-2 driver misses were driver-side: the card row sits at CSS y 395-492, the face buttons are not <button> elements, the float stick anchors anywhere in the full-height left band).",
     "issues": [
-      "#11657"
+      "#11657",
+      "#13235"
     ]
   },
   "SmashTV": {

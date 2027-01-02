@@ -1245,6 +1245,10 @@ const GauntletGame = () => {
                             { frac: hd.hp / 170, row: L.barYs[0], col: '#e83a3a', bg: '#301010' },
                             { frac: hd.speed / 1.12, row: L.barYs[1], col: '#5dc8ff', bg: '#101a33' },
                             { frac: hd.arrow / 18, row: L.barYs[2], col: '#5dff8f', bg: '#12261a' },
+                            // scout round 2 (#13235): the fourth stat the fight
+                            // actually runs on — sword damage power+1, generator
+                            // smash power+2. The card used to hide it.
+                            { frac: hd.power / 4, row: L.barYs[3], col: '#ffb03a', bg: '#2a1a08' },
                         ]
                         for (const { frac, row, col, bg } of bars) {
                             ctx.fillStyle = bg
@@ -1256,7 +1260,7 @@ const GauntletGame = () => {
                     const pm = gs.partnerMode || 'off'
                     if (!roomUp) {
                         text(pm === 'human' ? 'ARROWS P1 PICK · A/D P2 PICK · WASD+F P2 · PAD 2 = P2 · SPACE START' : 'ARROWS OR TAP PICK · SPACE OR TAP AGAIN START', CW / 2, 202, pm === 'human' ? 7 : 8, '#8fa3d8')
-                        text('C PARTNER ' + (pm === 'cpu' ? 'ON' : pm === 'model' ? 'BRAIN' : 'OFF') + ' · M TRAINED NET · P 2-PLAYER ' + (pm === 'human' ? 'ON' : 'OFF') + ' · HP SPEED RANGE', CW / 2, 214, 7, '#5d7094')
+                        text('C PARTNER ' + (pm === 'cpu' ? 'ON' : pm === 'model' ? 'BRAIN' : 'OFF') + ' · M TRAINED NET · P 2-PLAYER ' + (pm === 'human' ? 'ON' : 'OFF') + ' · HP SPEED RANGE POWER', CW / 2, 214, 7, '#5d7094')
                     }
                     if (pm === 'human') {
                         // the second portrait: P2's chosen hero, up in the panel

@@ -114,6 +114,17 @@ engine, pinned to the original four mazes (`levelCount: 4`).
    limits, and the walls are one shared brick layout themed per-world by
    palette alone (no distinct per-world wall art). Filed as a QA polish pass.
 
+## Honest gaps
+
+- ~~The hero card sells three bars — HP, SPEED, RANGE — and hides the fourth
+  stat the fight actually runs on: POWER (sword damage power+1, generator
+  smash power+2; warrior 4, valkyrie 3, elf 3, wizard 2). A player who picked
+  the wizard for HIGH MAGIC learned in maze one that he swings like a noodle
+  and cannot crack a generator, with nothing on screen to say why.~~ #13235:
+  scout round 2 found it and built it the same session — the card and its
+  legend now carry the power bar (orange, fourth row; `CARD_LAYOUT.barYs[3]`),
+  gauntletcheck pins the row and the legend.
+
 ## Controls
 
 P1: Arrows / the stick: move 8-way (facing follows) · Space / A: sword at what
@@ -140,6 +151,31 @@ player-surface checks (PAUSE opens the overlay, RESUME GAME closes it).
 Observed, not filed: the float-stick zone paints nothing at rest (#11144's
 well is a per-game opt-in) — the select-screen hint line is the phone's
 discoverability anchor.
+
+## Scout round 2 (#13235) — the card that hid a stat
+
+Round 2 played the cabinet as a player on both surfaces. Desktop 1280x720,
+real keys, piloted by the shipped planner: eight mazes cleared on the warrior
+(keys banked and spent, gold and score up, a potion flared, a stun spark taken,
+DEATH walked on maze 7 and was survived on food, one death to a ghost and a
+clean respawn), then the lives ran out, "THE MAZE CLAIMS YOU" rose, and any
+key took the run back to hero select — the blinking PRESS ANY KEY the frame
+caught missing was only ever caught mid-blink. All ten mazes were then sampled
+through `setLevel` for the art pass. Phone 390x844 with trusted CDP touch:
+tap-to-start off the attract, a card tap into play, the float stick walked the
+hero in every direction the walls allowed, the two face buttons swung the
+sword and loosed the arrow, and PAUSE/RESUME answered by touch.
+
+One player-visible gap fell out and was built the same session: the select
+card hid POWER, the stat the fight runs on (see `## Honest gaps` above).
+Observed, not filed: the phone pad's sword face button wears the word FIRE —
+`faceLayout`'s default `aLabel` for games that declare no pad verb, which is
+wording, not a mechanic — and the game-over screen's continue prompt blinks,
+so a single screenshot can catch it dark. Driver lessons for round 3: the
+select card row sits at CSS y 395-492 on a 390-wide phone (a tap below it
+lands in the dead band), the float stick anchors anywhere in the left band
+(full height), and the face buttons are not `<button>` elements — tap their
+measured centres, never a selector.
 
 ## Verify
 

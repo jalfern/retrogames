@@ -5,7 +5,9 @@
 // test in plain Node.
 
 export const CARD_W = 60
-export const CARD_H = 78
+// scout round 2 (#13235): the card grew a fourth bar row (POWER), so the body
+// grew with it — barYs[3] ends at CARD_Y+78 and the bottom margin stays 6.
+export const CARD_H = 84
 export const CARD_Y = 108
 export const CARD_STEP = 72
 export const FIRST_CARD_CX = 52
@@ -23,7 +25,7 @@ export const CARD_LAYOUT = {
     plateY: CARD_Y + 49,                                // nameplate baseline (glyphs +43..+50)
     plateSize: 7,
     digitY: CARD_Y + 12,                                // hero number, top-left corner
-    barYs: [CARD_Y + 56, CARD_Y + 62, CARD_Y + 68],      // hp / speed / range rows
+    barYs: [CARD_Y + 56, CARD_Y + 62, CARD_Y + 68, CARD_Y + 74], // hp / speed / range / power rows
     barH: 4,
     barW: 48,
     barDX: -24,                                         // bar left edge relative to card centre
