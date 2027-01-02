@@ -7585,7 +7585,7 @@ const browser = await launch()
     const src = readFileSync(join(ROOT, 'src/games/Contra/art.js'), 'utf8')
     const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
     const seats = strip(src.slice(src.indexOf('const BATT_SEATS'), src.indexOf('export function drawBastionStructure')))
-    const openSeat = strip(src.slice(src.indexOf('for (const s of BATT_SEATS)'), src.indexOf('// the battery')))
+    const openSeat = strip(src.slice(src.indexOf('for (const s of BATT_SEATS)'), src.indexOf('ctx.fillRect(g.x - 14, g.y - 8, 28, 18)')))
     r.check('#13438 the module grid exists — BATT_SEATS lays eleven open seats in two staggered courses',
         src.includes('const BATT_SEATS = [') && (seats.match(/\{ x: \d+, y: \d+ \}/g) || []).length === 11)
     r.check('#13438 the open seats are unlit — the seat loop draws a dark socket and never calls the eye ladder',
