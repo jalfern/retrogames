@@ -102,15 +102,38 @@ export function makeEnv(renderer, pal) {
     c.width = 256
     c.height = 128
     const g = c.getContext('2d')
-    const grd = g.createLinearGradient(0, 0, 0, 128)
     const hex = (n) => `#${n.toString(16).padStart(6, '0')}`
-    grd.addColorStop(0, hex(pal.top))
-    grd.addColorStop(0.5, hex(pal.mid))
-    grd.addColorStop(0.78, hex(pal.low))
-    grd.addColorStop(1, hex(pal.fog))
-    g.fillStyle = grd
-    g.fillRect(0, 0, 256, 128)
-    // sun glint + cloud bands
+    // 2027-01 #13285 gap 3: the chrome read as a striped glass ball — the env
+    // was ONE smooth top→mid→low→fog gradient, both hemispheres bright and no
+    // horizon, so the reflection was a flat wash and the swirl map carried
+    // everything. Split at the equirect horizon (y 64): the sky half keeps the
+    // palette ramp, the ground half sinks to a dark void tone (palette-derived,
+    // the gap-2 rule — each sky keeps its family) with a crisp horizon edge and
+    // a thin haze band above it. A near-mirror sphere now reflects bright sky
+    // over dark ground — a horizon line that reads at chase distance, which is
+    // the "real reflections" the look page promises.
+    const sky = g.createLinearGradient(0, 0, 0, 64)
+    sky.addColorStop(0, hex(pal.top))
+    sky.addColorStop(0.6, hex(pal.mid))
+    sky.addColorStop(1, hex(pal.low))
+    g.fillStyle = sky
+    g.fillRect(0, 0, 256, 64)
+    // Ground half: dim fog just under the horizon, falling to the deep tone.
+    const dim = (n, k) => `#${new THREE.Color(n).multiplyScalar(k).getHexString()}`
+    const deep = new THREE.Color(pal.top).multiplyScalar(0.42).lerp(new THREE.Color(pal.fog), 0.16)
+    const gnd = g.createLinearGradient(0, 64, 0, 128)
+    gnd.addColorStop(0, dim(pal.fog, 0.72))
+    gnd.addColorStop(1, `#${deep.getHexString()}`)
+    g.fillStyle = gnd
+    g.fillRect(0, 64, 256, 64)
+    // Haze band just above the horizon — atmosphere glow so the edge reads as
+    // air, never as a cut.
+    const haze = g.createLinearGradient(0, 54, 0, 64)
+    haze.addColorStop(0, 'rgba(255,255,255,0)')
+    haze.addColorStop(1, 'rgba(255,255,255,0.26)')
+    g.fillStyle = haze
+    g.fillRect(0, 54, 256, 10)
+    // sun glint + cloud bands — both stay above the horizon
     // Tight hard core so a near-mirror sphere catches a distinct glint that
     // travels as it rolls (e″ #6386 fix 1: the old soft blob read as frost).
     const sg = g.createRadialGradient(170, 30, 1, 170, 30, 34)
@@ -119,9 +142,9 @@ export function makeEnv(renderer, pal) {
     sg.addColorStop(0.5, 'rgba(255,244,210,0.35)')
     sg.addColorStop(1, 'rgba(255,240,200,0)')
     g.fillStyle = sg
-    g.fillRect(120, 0, 100, 80)
+    g.fillRect(120, 0, 100, 64)
     g.fillStyle = 'rgba(255,255,255,0.16)'
-    for (let i = 0; i < 7; i++) g.fillRect((i * 41) % 256, 52 + (i % 3) * 9, 60 + (i % 4) * 22, 5)
+    for (let i = 0; i < 7; i++) g.fillRect((i * 41) % 256, 38 + (i % 3) * 8, 60 + (i % 4) * 22, 5)
     const tex = new THREE.CanvasTexture(c)
     tex.mapping = THREE.EquirectangularReflectionMapping
     tex.colorSpace = THREE.SRGBColorSpace
