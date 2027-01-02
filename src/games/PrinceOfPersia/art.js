@@ -1145,6 +1145,36 @@ function dungeonWall(ctx, c0, torchPx = []) {
         ctx.fillRect(x + T + 1, pierTop, 8, ph)
         ctx.fillStyle = `rgba(150,152,192,${(0.26 + j * 0.08).toFixed(3)})`
         ctx.fillRect(x, pierTop, T, ph)
+        // The shaft was one wash — a flat tone between the joint lines while
+        // the brick field beside it carried the cut-stone vocabulary (per-block
+        // tone steps, lit bed lips, shadow bands, grain, #5629/#6037). At play
+        // exposure the pier read as a smooth slab pasted into mortared stone.
+        // Now every course is a block face: its own tone step inside the
+        // pier's value range, a lit lip under the top joint, a shadow band
+        // above the joint, two grain specks, and the torch pool's warmth via
+        // wallLightStep — the field's language at pier scale. The wash stays
+        // underneath so the silhouette mass is untouched. Render only;
+        // deterministic hashes, no flicker.
+        let ci = 0
+        for (let y = pierTop; y < baseY - 12; y += BH, ci++) {
+            const seed = c * 91 + ci * 13
+            const tone = hash(seed * 1.31)
+            const dr = tone < 0.2 ? -8 : tone < 0.45 ? -4 : tone < 0.72 ? 2 : 7
+            const ws = wallLightStep(x + T / 2, y + BH / 2, torchPx)
+            const warm = ws * 6
+            ctx.fillStyle = `rgba(${(150 + dr + warm) | 0},${(152 + dr * 0.9 + warm * 0.6) | 0},${(192 + dr * 1.1 - warm) | 0},0.30)`
+            ctx.fillRect(x + 2, y, T - 9, BH - 1)
+            ctx.fillStyle = `rgba(214,216,244,${(0.14 + ws * 0.06).toFixed(2)})`
+            ctx.fillRect(x + 2, y + 1, T - 9, 1)
+            ctx.fillStyle = `rgba(5,5,12,${(0.20 + ws * 0.05).toFixed(2)})`
+            ctx.fillRect(x + 2, y + BH - 4, T - 9, 2)
+            for (let i = 0; i < 2; i++) {
+                const gx = x + 3 + ((hash(seed + 2 + i * 5) * (T - 11)) | 0)
+                const gy = y + 2 + ((hash(seed + 3 + i * 7) * (BH - 5)) | 0)
+                ctx.fillStyle = hash(seed + i) > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.20)'
+                ctx.fillRect(gx, gy, 1, 1)
+            }
+        }
         ctx.fillStyle = 'rgba(214,216,244,0.34)'
         ctx.fillRect(x, pierTop, 2, ph)
         ctx.fillStyle = 'rgba(5,5,12,0.34)'
