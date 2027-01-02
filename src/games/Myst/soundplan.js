@@ -170,6 +170,12 @@ export const BEDS = {
   selenitic: { period: 11.2,
     drone: [{ f: 73, at: 0, dur: 4.2, wave: 'triangle', vol: 0.030 }, { f: 110, at: 0.6, dur: 3.2, wave: 'triangle', vol: 0.016 }],
     motif: [{ f: 147, at: 4.4, dur: 1.1, wave: 'triangle', vol: 0.028 }, { f: 175, at: 6.8, dur: 0.9, wave: 'triangle', vol: 0.024 }, { f: 220, at: 9.0, dur: 1.4, wave: 'triangle', vol: 0.022 }] },
+  // D'ni, deep under the earth: the deepest voice in the score — an open fifth
+  // that never resolves (the city endures), and a slow motif that surfaces the
+  // way the gold-green glow does: from below, and unhurried.
+  dni: { period: 13.6,
+    drone: [{ f: 55, at: 0, dur: 5.4, wave: 'sine', vol: 0.030 }, { f: 82.4, at: 0.8, dur: 4.0, wave: 'sine', vol: 0.016 }],
+    motif: [{ f: 110, at: 5.4, dur: 1.4, wave: 'sine', vol: 0.026 }, { f: 131, at: 8.6, dur: 1.2, wave: 'sine', vol: 0.022 }, { f: 165, at: 11.2, dur: 1.8, wave: 'sine', vol: 0.020 }] },
   // The Stoneship Atlantic: seaward and rising — a shanty line over the swell.
   stoneship: { period: 9.0,
     drone: [{ f: 110, at: 0, dur: 3.8, wave: 'sine', vol: 0.026 }, { f: 165, at: 0.5, dur: 3.0, wave: 'sine', vol: 0.014 }],
@@ -364,6 +370,9 @@ export function plan(ev) {
     case 'burn': P.push({ type: 'noise', dur: 0.9, vol: 0.16 }, { type: 'sweep', f0: 200, f1: 80, dur: 0.8, wave: 'sawtooth', vol: 0.08 }); break
     case 'whitePage': [523, 659, 784, 1046].forEach((f, i) => P.push({ type: 'tone', f, dur: 0.35, wave: 'sine', vol: 0.09, delay: i * 0.14 })); break
     case 'endGood': [392, 494, 587, 784, 988].forEach((f, i) => P.push({ type: 'tone', f, dur: 0.5, wave: 'triangle', vol: 0.1, delay: i * 0.16 })); break
+    // The walkable D'ni's landing: the field settles, low and green — not a
+    // fanfare (the meeting saves that for the player's own step).
+    case 'landDni': P.push({ type: 'sweep', f0: 220, f1: 110, dur: 1.1, wave: 'sine', vol: 0.09 }, { type: 'tone', f: 165, dur: 0.6, wave: 'sine', vol: 0.06, delay: 0.35 }); break
     case 'endBad': P.push({ type: 'sweep', f0: 300, f1: 60, dur: 1.2, wave: 'sawtooth', vol: 0.12 }, { type: 'noise', dur: 0.8, vol: 0.14 }); break
     case 'restart': P.push({ type: 'sweep', f0: 600, f1: 200, dur: 0.4, wave: 'triangle', vol: 0.08 }); break
     // A book or panel turning over: a short, dry sheet of paper, lowpassed so

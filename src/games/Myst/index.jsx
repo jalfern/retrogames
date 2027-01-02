@@ -1001,7 +1001,12 @@ const MystGame = () => {
           // ending screen, the way the ride branch does for the surface fate
           // and doAction does for Atrus. Without it the brother's book ends
           // the game in silence, in the library, with no card and no restart.
-          for (const e of lr.events) { if (e === 'endSurface') fadeDir = 1; sfx(e) }
+          for (const e of lr.events) { if (e === 'endSurface' || e === 'landDni') fadeDir = 1; sfx(e) }
+          // The walkable D'ni: the good flight lands ON a node, not on a card —
+          // re-seat the camera the way every other arrival does, so the field
+          // clears into black water and the dock, and the black wipe hands the
+          // frame to the scene.
+          if (hadLink && !gs.link && lr.events.includes('landDni')) { gotoNode(gs.node); lookYaw = 0; aim() }
           // #11715 — the field cleared: fire the taps the player made mid-flight
           // (the spots they aimed at as the room faded in), in tap order, now
           // that the island answers again. Stop the moment the world moves under

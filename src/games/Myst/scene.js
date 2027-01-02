@@ -2345,6 +2345,86 @@ const BUILDERS = {
     crate(g, 3.6, 0.3, 3.4, 1, 0.4); barrel(g, -3.8, 0.4, 2.2, 0.8); crate(g, 4.4, 0.28, 0.8, 0.8, 1.2)
     lantern(g, 4.8, 0, -1.6)
   },
+  // The walkable D'ni — where the good flight lands. The 1993 original's true
+  // ending is a place: black water, a ring of carved stone, a city burning low
+  // and gold-green in the living rock, and Atrus waiting on the dock of the
+  // deep. The cavern is the rocketSilo idiom scaled to a city: a BackSide drum
+  // of strata rock under the green-black haze dome, no sky, no sea swell — the
+  // water of the deep is utterly still. Nothing here burns fuel; the light is
+  // the city's, banked in the fog. The camera faces -Z (node yaw 180): the
+  // figure ahead, the ring left, the city right across the water.
+  dniDocks(g) {
+    // the cavern drum: strata rock all round, roofless into the haze dome —
+    // the #11573 tiling law: 364 m of circumference wears forty repeats of the
+    // grain, never one stretched UV
+    const drumStone = TX.strata.clone()
+    drumStone.repeat.set(40, 6)
+    drumStone.needsUpdate = true
+    const shell = mesh(new THREE.CylinderGeometry(58, 64, 54, 20, 1, true), mat(drumStone, { side: THREE.BackSide, roughness: 0.96 }), 0, 24, -6, g)
+    shell.userData.noPick = true
+    shell.userData.stoneTile = true
+    // the black water — still, dark, faintly green; the deep's own mirror
+    const water = mesh(new THREE.PlaneGeometry(360, 360), new THREE.MeshStandardMaterial({ color: 0x04120a, metalness: 0.85, roughness: 0.28, emissive: 0x062012, emissiveIntensity: 0.22 }), 0, -0.35, -40, g)
+    water.rotation.x = -Math.PI / 2; water.userData.noPick = true
+    // the shore the dock grows from: dressed stone behind the camera, tiled
+    const shoreStone = TX.stoneG.clone()
+    shoreStone.repeat.set(10, 4)
+    shoreStone.needsUpdate = true
+    const shore = mesh(new THREE.BoxGeometry(90, 1.4, 34), mat(shoreStone), 0, -0.72, 26, g)
+    shore.userData.noPick = true
+    shore.userData.stoneTile = true
+    rocks(g, TX.rock, [[-12, 0.9, 12, 5, 2.6, 4, 0.4], [11, 1.1, 14, 6, 3.2, 5, -0.3], [-20, 1.4, 24, 7, 4, 6, 0.2], [19, 1.2, 27, 6, 3.4, 5, -0.5], [0, 1.6, 36, 9, 4.6, 6, 0.1]])
+    // the dock of the deep: black wood from the shore into the still water
+    for (let z = 10; z >= -3.5; z -= 1.5) mesh(new THREE.BoxGeometry(2.6, 0.16, 1.3), mat(TX.plank, { color: 0x3a3226 }), 0, 0.42, z, g).userData.noPick = true
+    for (const z of [8, 4, 0, -3.2]) for (const sx of [-1.2, 1.2]) {
+      const post = mesh(new THREE.CylinderGeometry(0.13, 0.15, 2.4, 8), mat(TX.wood, { color: 0x2e2820 }), sx, -0.4, z, g)
+      post.userData.noPick = true
+    }
+    // Atrus at the dock of the deep — robed, hooded, a lamp in the green dark.
+    // The figure is stylized the way the whole game is stylized; the lamp is
+    // the warm point the cavern's green has been waiting for. The spot and the
+    // landmark ride the ROBE MESH, never the group — a Group tag is ray-
+    // invisible (#round-24's boardRaft law).
+    const atr = new THREE.Group()
+    const robe = new THREE.MeshStandardMaterial({ color: 0x1a3a28, roughness: 0.8, emissive: 0x0a1c10, emissiveIntensity: 0.5 })
+    const body = mesh(new THREE.ConeGeometry(0.56, 1.9, 12), robe, 0, 0.95, 0, atr)
+    body.userData.spot = 'atruss'; body.userData.landmark = 'atruss'
+    mesh(new THREE.SphereGeometry(0.21, 12, 10), new THREE.MeshStandardMaterial({ color: 0xc8a882, roughness: 0.7 }), 0, 2.06, 0, atr).userData.noPick = true
+    mesh(new THREE.ConeGeometry(0.3, 0.62, 10), robe, 0, 2.22, -0.04, atr).userData.noPick = true // the hood
+    const lampGlow = mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffd8a0, emissive: 0xffb060, emissiveIntensity: 2.2 }), 0.42, 1.28, 0.18, atr)
+    lampGlow.userData.noPick = true
+    // the lamp breathes on the flicker law (#10243's base-relative beat): the
+    // view's one warm light, steady enough to read, alive enough to prove the
+    // cavern is not a photograph
+    const lamp = new THREE.PointLight(0xffc890, 2.2, 14, 2)
+    lamp.position.set(0.42, 1.3, 0.2)
+    lamp.userData.flicker = true; lamp.userData.flickerBase = 2.2; lamp.userData.flickerAmp = 0.3
+    atr.add(lamp)
+    atr.position.set(0, 0.5, -2.6)
+    g.add(atr)
+    // the ring of carved stone on the black shore — ten warm words of the Art,
+    // each rune pulsing on its own phase of the star law
+    const ringC = new THREE.Vector3(-17, 0, 19)
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2
+      const st = mesh(new THREE.BoxGeometry(0.9, 2.7, 0.7), mat(TX.stoneD), ringC.x + Math.sin(a) * 5.2, 1.3, ringC.z + Math.cos(a) * 5.2, g)
+      st.rotation.y = a; st.userData.noPick = true
+      const rune = mesh(new THREE.PlaneGeometry(0.4, 0.9), new THREE.MeshStandardMaterial({ color: 0x0a2a16, emissive: 0x2a8a4a, emissiveIntensity: 0.9, side: THREE.DoubleSide }), ringC.x + Math.sin(a) * 4.8, 1.5, ringC.z + Math.cos(a) * 4.8, g)
+      rune.rotation.y = a + Math.PI; rune.userData.noPick = true; rune.userData.twinkleStar = k
+    }
+    const ringLight = new THREE.PointLight(0x3aa868, 1.4, 22, 2); ringLight.position.set(ringC.x, 2.4, ringC.z); g.add(ringLight)
+    // the city burning low and gold-green in the living rock, across the water
+    const city = new THREE.Group()
+    const rock = new THREE.MeshStandardMaterial({ color: 0x16241a, roughness: 0.9 })
+    const lit = new THREE.MeshStandardMaterial({ color: 0x1a2a1e, roughness: 0.7, emissive: 0x8a6a20, emissiveIntensity: 0.4 })
+    for (let k = 0; k < 14; k++) {
+      const h = 3 + ((k * 37) % 11), w = 1.4 + ((k * 13) % 5) * 0.5
+      mesh(new THREE.BoxGeometry(w, h, w), k % 3 === 0 ? lit : rock, (k % 5) * 4.4 - 9 + ((k * 7) % 3), h / 2 - 0.5, Math.floor(k / 5) * 5 - 4, city).userData.noPick = true
+    }
+    const cityGlow = new THREE.PointLight(0xd8b060, 2.6, 90, 1.6); cityGlow.position.set(2, 12, -2); city.add(cityGlow)
+    city.position.set(30, 0.5, -44)
+    g.add(city)
+  },
   mechanical(g) {
     terrainField(g, TX.mechG, 'mechanical', { metalness: 0.3, roughness: 0.6 })
     for (const [r, x, z, sp] of [[3, -9, -9, 0.5], [2, 11, -12, -0.8], [1.4, 14, -4, 1.2], [2.2, -12, 2, -0.4]]) gear(g, TX.mech, r, x, 1.5, z, sp, null, { ground: groundHeight(x, z, 'mechanical') })
@@ -3165,6 +3245,7 @@ function idSky(id) {
   const ext = ['dock', 'cliffPath', 'beach', 'landing', 'stairTop']
   if (ext.includes(id)) return 'dusk'
   if (id === 'towerTop' || id === 'rocketSilo') return id === 'rocketSilo' ? 'silo' : 'day'
+  if (id === 'dniDocks') return 'dni'
   if (id === 'selenitic' || id === 'selSound' || id === 'selThrone' || id === 'selGate' || id === 'selTop') return 'selenitic'
   if (id === 'stoneship' || id === 'stoneDeck' || id === 'stoneObservatory') return 'stoneship'
   if (id === 'mechanical' || id === 'mechWalk' || id === 'mechCar' || id === 'mechTop' || id === 'mechRoom') return 'mechanical'
@@ -3182,6 +3263,9 @@ const FOG = {
   channelwood: { color: 0x265256, near: 36, far: 400 },
   // the shaft keeps dusk's hue but swallows light: no horizon wash on the pad
   silo: { color: 0x241a28, near: 12, far: 150 },
+  // D'ni: the green-black haze of the deep — close fog, the city's glow the
+  // only far light
+  dni: { color: 0x061408, near: 26, far: 300 },
 }
 
 const SUNSET = {
@@ -3193,6 +3277,7 @@ const SUNSET = {
   mechanical: { color: 0xffb060, i: 1.35 },
   channelwood: { color: 0xcfeee6, i: 1.05 },
   silo: { color: 0x9a86a0, i: 0.55 },
+  dni: { color: 0x9fe8b8, i: 0.5 },
 }
 
 export function atmosphere(id) {
