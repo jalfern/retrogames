@@ -924,6 +924,26 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 50 (2027-01-02, scout, slot d, played as a player) — no new
+  player-visible delta; the round's seven anomalies all resolved into pinned
+  laws. Found: 0.** Desktop 1280×720 on real keys: the attract demo fights on
+  the autopilot's own brain (a down and a dying Williams read on the street
+  unprompted), then a walk of stages 1–3 — the stick in hand at wave 2, the
+  roast bird by the trash can, BOLO's announced card with the segmented BOSS
+  bar and the ×2 chain tag on its own row, the factory floor and its closer.
+  Phone 390×844 trusted CDP touch: tap-start, the held d-pad cross walks
+  (x 24→204 in 2.5 s), the PUNCH/KICK/JUMP chips land. Zero pageerrors on
+  every leg. Ruled out as gaps by play and source: goons only ever walking one
+  way (every wave table pairs a left and a right spawn), the chain popup
+  crowding the BOSS bar (the popup owns native row 26, the bar row 34 — the
+  HUD's own row law), a dragon standing above the factory's walk band (the
+  giant family's toss, #11139 — the seat leaves the floor mid-flight), the
+  `rock`/`carton` pickups (the chapter table's own throwables, #7775 gap 3),
+  the yellow bar over a goon's head (the committed hoist's carry), the empty
+  street at a wave open (the spawn-inv flicker, round 46's read), and a static
+  attract (the demo walks and fights unprompted). The rules matrix stays
+  closed; this round ships the record.
+
 - **Round 49 (2027-01-01, scout #13244, slot e, played as a player) — no new
   player-visible delta; the run's END was walked to its end and two close-play
   mechanics stayed inconclusive with their probe outputs posted on the issue.
