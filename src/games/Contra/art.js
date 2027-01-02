@@ -1805,12 +1805,41 @@ export function drawDrone (ctx, dr, tick) {
         ctx.fillRect(lead > 0 ? 2 : -7, 0, 6, 1)
         ctx.fillRect(lead > 0 ? 2 : -7, 4, 6, 1)
     }
-    // wounded stage: scorch where the rounds landed (one round gone)
+    // wounded stage (one round gone): the hull's damage grammar at pod scale —
+    // charred craters where the rounds landed, not a panel: the lit spine goes
+    // dark over the forward hole so the SILHOUETTE carries the tell at phone
+    // scale, charred rims (#2a0d08) edge the holes, embers tick at the crater
+    // lips and one smoke wisp rises off the hull (the hull's wounded law, the
+    // exhaust flicker's grammar). Every flicker tick-phased — zero rng.
     if (dr.hp <= 1) {
+        // forward crater: the hole breaks the spine band, the belly follows
         ctx.fillStyle = '#171c26'
-        ctx.fillRect(-5, -1, 3, 2); ctx.fillRect(1, 1, 2, 2)
-        ctx.fillStyle = '#8a5a3a'
-        ctx.fillRect(-5, -2, 2, 1)
+        ctx.fillRect(-6, -4, 4, 3)
+        ctx.fillRect(-5, -1, 3, 2)
+        ctx.fillStyle = '#5e1f18'   // the lit spine, darkened over the hole
+        ctx.fillRect(-6, -4, 4, 1)
+        // charred rims: the burn edge of the hole, forward and belly
+        ctx.fillStyle = '#2a0d08'
+        ctx.fillRect(-7, -4, 1, 5); ctx.fillRect(-2, -3, 1, 3)
+        ctx.fillRect(-6, 1, 4, 1)
+        // aft tell: a spine scar where the second round scored — the lit spine
+        // darkened aft plus one char pixel. No dark mass beside the sensor eye:
+        // the eye stays the pod's whole vocabulary, the telegraph's home.
+        ctx.fillStyle = '#5e1f18'
+        ctx.fillRect(1, -4, 3, 1)
+        ctx.fillStyle = '#2a0d08'
+        ctx.fillRect(2, -3, 1, 1)
+        // embers at the crater lips, tick-phased (the hull's exhaust grammar) —
+        // inside the hole's mouth and at the scar, never on the wing slabs
+        const e = Math.floor(tick / 2) % 4
+        ctx.fillStyle = e < 2 ? '#ff8c1a' : '#ffd23a'
+        ctx.fillRect(-5 + (e % 3), -3, 1, 1)
+        ctx.fillStyle = e % 2 ? '#ff8c1a' : '#7d848c'
+        ctx.fillRect(1 + (e % 2), -3, 1, 1)
+        // one smoke wisp off the forward crater, rising on the tick phase
+        const s = (Math.floor(tick / 3) + 4) % 9
+        ctx.fillStyle = s < 5 ? '#6a707a' : '#454c58'
+        ctx.fillRect(-2 + (s % 2), -6 - s, 1, 1)
     }
     // hit flash — the pod whitens for its 4 ticks (the guns' law)
     if (dr.flash > 0) {
