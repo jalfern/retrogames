@@ -792,6 +792,41 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #49, #13473, slot c, 2027-01-02): played
+as a player on both form factors and held every surface against the cabinet
+and ART.md. Desktop (1280x720, real keys): attract dwell (the demo flies
+itself, tick 0->53), the 8-way probe answered both axes from held up+right,
+a ~165 s organic run (final 34,700, 11 deaths: the #7982 teach-curve opening
+pocket again, lives 3->0 by s=11) with the wing carrying the dead seat
+(#8757) through PHASE-1's maw cycle (closed->open->core-0 in ~1 s of wing
+fire), LEG 1->2 at s=42, the TWIN cores melting 8/8->0/8 and the enraged
+survivor whittled 8->7->6 as the wing hunted the vents (#2835), BITPODS on
+leg 2, three #7717 continue windows taken by the driver's keypress with the
+bank refilled; zero pageerrors. The pod leg walked the cabinet's signature
+mechanic with real keys on a warded, cleared field: the blue capsule
+captured at the nose (the setup fixture standing in for a lane drift), the
+second capsule climbing the ladder (#9855), WEAR turning the shell to the
+tail (#8117 — the probe read the mount flip), deploy streaming it out to the
+edge park (#7372/#10963) and the recall bringing it home; zero pageerrors.
+Phone (390x844 + 844x390, trusted CDP touch): tap-to-start into play on both
+fits, d-pad quarter-taps weaving, 476/422 FIRE taps, leg 2 reached on both
+(19,400 / 21,000), the verb pad boxed at both fits; zero pageerrors on every
+leg. The shots were held against the look page: the marrow-umber colony, the
+steel orbit and the chunky R-7C read at play distance, and enemy fire is
+bright cyan on dark ground everywhere it was met.
+
+No new anomalies: every state this run met was a documented law on first
+sight — the teach curve (#7982), the wing carry (#8757 / #2980), the
+continue window with its leg-at-head reopen and bank refill (#7717), the
+TWIN's staggered gape and its enraged survivor (#2835), the pod's attach /
+ladder / WEAR / deploy / park / recall journey (#7372 / #8117 / #9855 /
+#10963), and the pinned #9183 / #9238 phone fits. The tail-worn shell's
+backward crystal bolt is check-pinned (#11790); its empty frame on the
+scout's shots is geometry — a shell at the left edge looses behind the
+screen — not a missing draw.
+
+Found 0: every surface answered on both form factors vs the cabinet.
+
 Scout notes (SCOUT R-TYPE rotation #48, #13357, slot c, 2027-01-02): played
 as a player on both form factors and held every surface against the cabinet
 and ART.md. Desktop (1280x720, real keys): attract dwell (the demo flies
