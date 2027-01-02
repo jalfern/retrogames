@@ -201,6 +201,26 @@ r.check('the stamped document is the one just judged (the name in last is on scr
     r.check(`no sheet on day 1, so the detain banks no bounty (credits ${pre.credits}->${post.credits})`, post.credits === pre.credits)
     px = await stampPix()
     r.check(`DETAINED paints RED on the papers ${JSON.stringify(px)}`, px.red > 40 && px.green === 0, JSON.stringify(px))
+    // #13278 THE ROOM — the detain hold is a door. Leg 1's hold ticks out
+    // (~500ms) BEFORE the tap below drives leg 2, so resolve leg 1's room
+    // first — state-verified, never a fixed wait — and let the booth settle
+    // before the plate tap. Every room here is a day-1 forfeit (no sheet, no
+    // frisk), so the twin law says DENY, and the D verb answers the brig.
+    const resolveForfeitRoom = async (tag) => {
+        await page.waitForFunction(() => { const rm = window.__ppTest.room(); return rm && rm.phase === 'choice' }, null, { timeout: 20000, polling: 120 })
+        const rm = await page.evaluate(() => window.__ppTest.room())
+        r.check(`the forfeit detain opens the room and the guard asks the papers' clause (${tag}: fam ${rm.fam}, ok=${rm.ok})`,
+            rm.ok === false && (rm.fam === 'innocent' || rm.fam === 'papers'))
+        r.check(`the twin law: a forfeit detain is denied, never confessed (${tag}: "${rm.answer}")`,
+            typeof rm.answer === 'string' && rm.answer.length > 4)
+        await page.keyboard.press('d')
+        const out = await page.evaluate(() => window.__ppTest.room())
+        r.check(`the inspector's hand speaks the brig line (${tag}: phase ${out && out.phase})`,
+            !!out && out.phase === 'out' && !!out.line && out.line !== rm.answer)
+        await page.waitForFunction(() => window.__ppTest.room() === null, null, { timeout: 20000, polling: 120 })
+    }
+    await resolveForfeitRoom('leg 1')
+    await waitQuiet() // the witness pin retires; the booth shows the next head
     // the same verb off a real tap on the plate (the phone path)
     const tap = await page.evaluate(() => {
         const q = window.__ppTest.detainRect()
@@ -212,6 +232,14 @@ r.check('the stamped document is the one just judged (the name in last is on scr
     post = await probe()
     r.check(`a tap on the plate calls the guards too (idx ${tap.iBefore}->${post.idx}, action ${post.last.action})`,
         post.idx === tap.iBefore + 1 && post.last.action === 'detain', JSON.stringify(post.last))
+    // leg 2's hold ticks out into the door too — resolve it BEFORE section 3
+    // presses: the room swallows every booth verb while it is up, and a
+    // press that replaces the hold would delete the room entirely.
+    await resolveForfeitRoom('leg 2')
+    const tally = await page.evaluate(() => window.__ppTest.roomTally())
+    const postRoom = await probe()
+    r.check(`the room records the week-local dispositions and the ledger never moves (deny ${tally.deny}, brig ${tally.imprison}, credits ${postRoom.credits} = ${pre.credits})`,
+        tally.deny === 2 && tally.imprison === 2 && tally.confess === 0 && tally.release === 0 && postRoom.credits === pre.credits)
 }
 
 // 3 — the WRONG call: real key, red stamp, a strike on the wall, a witness named
@@ -1824,6 +1852,26 @@ r.check(`photo brows survive at photo scale (${art.pbMin}..${art.pbMax} ink px o
         r.check(`the catch counts and the witness rides the call (caught ${pre.caught}->${post.caught}, why ${post.last.why}, evidence "${post.last.evidence}")`,
             post.caught === pre.caught + 1 && post.last.why === 'CONTRABAND' && (post.last.evidence || '').includes(`CONTRABAND: ${carrier}`))
         r.check(`the ruling cuts the reveal short (pin ${fr.pin === null ? 'cut' : 'STILL UP'})`, fr.pin === null)
+        // #13278 THE ROOM — the justified detain's second phase: the hold is a
+        // door, the guard asks the hands' question, and the twin law says the
+        // carrier CONFESES (the frisk earned the witness). Answer with
+        // RELEASE: the door opens, the week-local tally records it, and no
+        // ledger field moves — the bounty was settled at the booth.
+        await page.waitForFunction(() => { const rm = window.__ppTest.room(); return rm && rm.phase === 'choice' }, null, { timeout: 20000, polling: 120 })
+        const rm = await page.evaluate(() => window.__ppTest.room())
+        r.check(`the earned witness opens the room and the guard asks the hands' question (fam ${rm.fam}, ok=${rm.ok})`,
+            rm.ok === true && rm.fam === 'contraband')
+        r.check(`the twin law: the justified detain confesses ("${rm.answer}")`,
+            typeof rm.answer === 'string' && rm.answer.length > 4)
+        await page.keyboard.press('a')
+        const out = await page.evaluate(() => window.__ppTest.room())
+        r.check(`the inspector's hand speaks the open-door line (phase ${out && out.phase})`,
+            !!out && out.phase === 'out' && !!out.line && out.line !== rm.answer)
+        await page.waitForFunction(() => window.__ppTest.room() === null, null, { timeout: 20000, polling: 120 })
+        const tally2 = await page.evaluate(() => window.__ppTest.roomTally())
+        const post2 = await probe()
+        r.check(`the room's read-back is week-local and the bounty stands (confess ${tally2.confess}, released ${tally2.release}, credits ${post2.credits} = ${post.credits})`,
+            tally2.confess === 1 && tally2.release === 1 && tally2.deny === 0 && tally2.imprison === 0 && post2.credits === post.credits)
     }
 }
 
