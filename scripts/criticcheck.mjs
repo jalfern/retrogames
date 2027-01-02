@@ -8,7 +8,10 @@
 //      not a pass; #8294: "same" on the target rejects with the reason the
 //      law names, above low too); the NAMED word every verdict states; the
 //      absolute-scored rule for route-changed pairs; the
-//      marker line the gate reads.
+//      marker line the gate reads; the #13356 squad exhibit set (the judged
+//      quality set is squad-aware: a category the game cannot exhibit is
+//      never asked and can never block — the #13220 fixture, fail-able both
+//      ways).
 //   B  the merge gate, against the REAL scripts/forge-merge.sh in a sandbox
 //      (mergecheck's pattern: bare origin + plumbing clone + lane worktree +
 //      a fake gh on PATH): a REJECT stops the merge, a PASS does not, a
@@ -36,9 +39,12 @@
 //      keeps the LOW bar; a slice naming no run — or a run the recording does
 //      not carry — is JUDGED on the standard recorded runs at low with a
 //      note: nothing is refused before a judge call anymore), the gap
-//      step against the frozen sheets, and the store-backed marker end to
-//      end: judge files the record, hashes it, posts the marker, and the
-//      gate re-reads it. Runs through a MOCK endpoint (CRITIC_URL/KEY/MODEL)
+//      step against the frozen sheets, the #13356 squad exhibit set end to
+//      end (a fire for the REAL contra config asks the judge only camera/
+//      momentum/look/effects — the mock's asked-ledger proves no question
+//      ever carries skater/board/park/tricks vocabulary), and the store-backed
+//      marker end to end: judge files the record, hashes it, posts the marker,
+//      and the gate re-reads it. Runs through a MOCK endpoint (CRITIC_URL/KEY/MODEL)
 //      — no oMLX, no game, no dev server; it needs Chrome for the sheet
 //      stage (every fire composes sheets now, #8522).
 //
@@ -48,7 +54,11 @@
 // B's REJECT scenario merges; make applyPassRule block on a SAME target again
 // and sections A/D go red on the #8522 pins; make recordingCamSplit blind to
 // the run-*-game dirs (its old existsSync(dir/'frames-game') shape) and
-// section D's native-layout run crashes the way #7995 item 2 describes. The
+// section D's native-layout run crashes the way #7995 item 2 describes;
+// make applyPassRule/applyAbsoluteRule ignore the #13356 exhibit set (drop
+// the skip) and section A's #13220-fixture PASS pin goes red (the record
+// REJECTs on the four THPS categories again) while section D's contra fire
+// stays green — the routing, not the rule, is what the PASS pin pins. The
 // check is advisory
 // (it needs the Studio's oMLX and Chrome): it rides the Studio nightly at
 // most, never CI.
@@ -63,7 +73,7 @@ import { fileURLToPath } from 'node:url'
 import {
   QUALITIES, RUBRIC, pairQuestion, absoluteQuestion, pairCallParts, pairCallPartsA, parseVerdict, parseVerdictA, parseScore,
   normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule, namedVerdictWord, formatVerdict,
-  sameDeclared, SIM_BOUND_QUALITIES, legContradictions, applyLegCoherence,
+  sameDeclared, SIM_BOUND_QUALITIES, legContradictions, applyLegCoherence, squadExhibitKeys,
   resolveEndpoint, judgeCall, buildSheet, fmtTick, markerLine, pool,
   recordingRuns, recordingCamSplit, referenceSheets, simTracesIdentical, recordedHeadFor,
   blockingSet, readPrVerdictHistory, sheetDiffPct, stuckAssess, ledgerSheetPairs,
@@ -446,6 +456,58 @@ function sectionA() {
   ok(applyPassRule({ pairVerdicts: eq12330, target: 'feedback effects', strictness: 'low' }).pass, '#12330: the demoted equal-score record PASSes — an unproven block no longer holds the merge')
   // the legs agreeing WORSE is never downgraded — the conservative read stands
   ok(!legContradictions({ effects: { side: 'before' } }, { before: { effects: 5 }, after: { effects: 2 } }).effects, '#12330: pair before + absolute 5->2 (same direction WORSE) — the legs agree, the block stands')
+  // #13356: the squad exhibit set — the judged quality set is squad-aware. The
+  // engine's eight are the brief's GRIND CITY rubric; a squad whose game cannot
+  // exhibit a category is never asked on it, and a category the recording
+  // cannot show can never block. The pair fixture IS the #13220 shape: the THPS
+  // categories (animation, board, park, tricks) all read BEFORE on a
+  // run-and-gun slice whose NAMED quality (look) passed — category noise that
+  // REJECTed a draw-only slice. With the squad's exhibit set: PASS. Without it
+  // (the pre-fix read): REJECT — the proof can fail.
+  const contraExhibit = ['camera', 'momentum', 'look', 'effects']
+  const rec13220 = {
+    animation: { side: 'before' }, board: { side: 'before' }, camera: { side: 'same' },
+    park: { side: 'before' }, momentum: { side: 'same' }, tricks: { side: 'before' },
+    look: { side: 'same' }, effects: { side: 'same' },
+  }
+  ok(!applyPassRule({ pairVerdicts: rec13220, target: 'look', strictness: 'low' }).pass, '#13356 fail-able: the #13220 record as judged (no exhibit set) REJECTs on the four THPS categories — the proof can fail')
+  const r13220 = applyPassRule({ pairVerdicts: rec13220, target: 'look', strictness: 'low', exhibited: contraExhibit })
+  ok(r13220.pass && r13220.reasons.length === 0, '#13356: the same record with contra\'s exhibit set PASSes — animation/board/park/tricks cannot exhibit, cannot block')
+  ok(!applyPassRule({ pairVerdicts: { ...rec13220, look: { side: 'before' } }, target: 'look', strictness: 'low', exhibited: contraExhibit }).pass, '#13356: an EXHIBITED quality that really went worse still blocks — the gate is not opened')
+  const ar13220 = { before: { animation: 2, board: 5, park: 3, look: 4, camera: 4, momentum: 3, tricks: 2, effects: 3 }, after: { animation: 1, board: 1, park: 1, look: 5, camera: 4, momentum: 3, tricks: 1, effects: 3 } }
+  ok(!applyAbsoluteRule({ absScores: ar13220, target: 'look' }).pass, '#13356 fail-able: the absolute leg on the #13220 scores REJECTs without the set — the proof can fail')
+  ok(applyAbsoluteRule({ absScores: ar13220, target: 'look', exhibited: contraExhibit }).pass, '#13356: with the set the dropped THPS scores never block — look went UP')
+  // The routing reads the squad config: a fixture dir for the semantics, the
+  // REAL contra.json for the shipped pin.
+  const exDir = fs.mkdtempSync(path.join(os.tmpdir(), 'criticcheck-exhibit-'))
+  const exOpts = { squadsDir: exDir }
+  const writeSquad = (name, obj) => fs.writeFileSync(path.join(exDir, `${name}.json`), JSON.stringify(obj))
+  ok(squadExhibitKeys('nope-squad', exOpts) === null, '#13356: no config file = the standard eight (null, fail-closed)')
+  ok(squadExhibitKeys('', exOpts) === null, '#13356: no slug = no routing (null)')
+  writeSquad('plain', { game: 'plain', lanes: ['c'] })
+  ok(squadExhibitKeys('plain', exOpts) === null, '#13356: a config without "qualities" = the standard eight judge')
+  writeSquad('exh', { game: 'exh', lanes: ['c'], qualities: ['camera', 'look'] })
+  ok(squadExhibitKeys('exh', exOpts).join() === 'camera,look', '#13356: the config\'s set resolves to keys')
+  writeSquad('names', { game: 'names', lanes: ['c'], qualities: ['look', 'speed and momentum'] })
+  ok(squadExhibitKeys('names', exOpts).join() === 'look,momentum', '#13356: quality NAMES resolve to keys (the verdict format uses both)')
+  writeSquad('badkey', { game: 'badkey', lanes: ['c'], qualities: ['animaton'] })
+  let exThrow = ''
+  try { squadExhibitKeys('badkey', exOpts) } catch (e) { exThrow = e.message }
+  ok(/not one of the eight/.test(exThrow), '#13356: an unknown quality key throws — an ambiguous set never guesses')
+  writeSquad('empty', { game: 'empty', lanes: ['c'], qualities: [] })
+  exThrow = ''
+  try { squadExhibitKeys('empty', exOpts) } catch (e) { exThrow = e.message }
+  ok(/non-empty/.test(exThrow), '#13356: an empty set throws (it would judge nothing)')
+  fs.writeFileSync(path.join(exDir, 'broken.json'), '{oops')
+  exThrow = ''
+  try { squadExhibitKeys('broken', exOpts) } catch (e) { exThrow = e.message }
+  ok(/not valid JSON/.test(exThrow), '#13356: malformed JSON throws — the fire fails loudly, nothing is posted/stored/merged')
+  fs.rmSync(exDir, { recursive: true, force: true })
+  const realContra = squadExhibitKeys('contra')
+  ok(realContra && realContra.join() === 'camera,momentum,look,effects', `#13356: the REAL contra.json names its exhibit set (${(realContra || []).join(',')}) — the fix's data half ships with the engine`)
+  const fv13356 = formatVerdict({ verdict: 'PASS', pairVerdicts: rec13220, absScores: { before: {}, after: {} }, target: 'skater animation', strictness: 'low', routeChanged: false, gaps: null, meta: null, targetCant: true, lowWhy: '', run: '', exhibit: contraExhibit })
+  ok(/SQUAD EXHIBIT SET \(#13356\): judged camera, momentum, look, effects/.test(fv13356) && /never asked: animation \(skater animation\)/.test(fv13356), '#13356: the verdict states the routing on its face — what was judged, what was never asked')
+  ok(/the named quality "skater animation" is outside the squad's exhibit set/.test(fv13356), '#13356: a target outside the set says so and passes with the note (#8522)')
   // Pass rules (#8522, Jon 2026-12-17 — "that rule is clearly too strict.
   // Relax it."): the critic advises more than it blocks. It blocks ONLY when
   // a quality got WORSE (side 'before'); BETTER, SAME and "can't tell" pass
@@ -920,7 +982,11 @@ function sectionB() {
   {
     const s = buildSandbox('writer', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [], graphql: closingIssue(8367), issue: issueBody(8367, AUTO_META()) })
     // The writer's modules + the check itself live in the lane worktree.
-    for (const f of ['scripts/critic.mjs', 'scripts/lib/critic.mjs', 'scripts/lib/chromeboot.mjs', 'scripts/lib/scrub.mjs', 'scripts/lib/judgecache.mjs']) {
+    // #13356: lib/critic.mjs now imports lib/squads.mjs (the exhibit-set
+    // reader validates through parseSquadFile — one schema voice), and
+    // squads.mjs is a leaf over lib/laneNames.mjs; both ride the copy or the
+    // writer dies at import time in the sandbox.
+    for (const f of ['scripts/critic.mjs', 'scripts/lib/critic.mjs', 'scripts/lib/chromeboot.mjs', 'scripts/lib/scrub.mjs', 'scripts/lib/judgecache.mjs', 'scripts/lib/squads.mjs', 'scripts/lib/laneNames.mjs']) {
       fs.mkdirSync(path.dirname(path.join(s.lane, f)), { recursive: true })
       fs.copyFileSync(path.join(SRC, f), path.join(s.lane, f))
     }
@@ -1273,7 +1339,10 @@ function mockJudgeServer({ sick = false } = {}) {
   // the absolute question -> SCORE: 3, the gap question -> three numbered
   // gaps (and the image count is recorded: ours + EVERY frozen sheet).
   // sick: the #8462 window — /models answers, every chat call 500s.
-  const state = { gapImages: 0, calls: 0 }
+  // #13356: `asked` records the quality EVERY question names — the e2e proof
+  // that a squad's exhibit set keeps the judge off categories the game cannot
+  // exhibit (the question text carries the quality's name, verbatim).
+  const state = { gapImages: 0, calls: 0, asked: [] }
   const server = http.createServer((req, res) => {
     if (req.url === '/models') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ data: [{ id: 'mock-judge' }] })); return }
     let body = ''
@@ -1284,6 +1353,8 @@ function mockJudgeServer({ sick = false } = {}) {
       let answer = 'SAME'
       try {
         const text = JSON.stringify(JSON.parse(body).messages?.[0]?.content || [])
+        const q = /On (.+?), describe what differs/.exec(text) || /Score this sheet 1 to 5 on (.+?)\./.exec(text)
+        if (q) state.asked.push(q[1])
         if (/NORTH better, SOUTH better, or SAME/.test(text)) answer = 'SAME'
         else if (/Score this sheet 1 to 5/.test(text)) answer = 'SCORE: 3'
         else if (/biggest gaps/.test(text)) { state.gapImages = (text.match(/data:image\/png/g) || []).length; answer = '1. gap one\n2. gap two\n3. gap three' }
@@ -1296,7 +1367,7 @@ function mockJudgeServer({ sick = false } = {}) {
 }
 
 async function sectionD() {
-  say('D — #7995 + #8522 + #10490: native-layout judge, the run/bug law, the relaxed bar (only WORSE blocks), the notes, frozen-sheet gaps, store-backed marker, evidence-cache reuse (mock endpoint)')
+  say('D — #7995 + #8522 + #10490 + #13356: native-layout judge, the run/bug law, the relaxed bar (only WORSE blocks), the notes, frozen-sheet gaps, the squad exhibit set, store-backed marker, evidence-cache reuse (mock endpoint)')
   const s = buildSandbox('judgelaw', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
   const root = s.root
   const headOid = s.headOid
@@ -1396,6 +1467,28 @@ async function sectionD() {
     ok(v1 && /NAMED: park — SAME on run "rail"/.test(v1.body || ''), 'the verdict states the named quality and its word (#8294, kept by #8522 — the ten verdicts can be counted)')
     ok(v1 && (v1.gaps || []).length === 3 && mock.state.gapImages === 3, `the gap call carried ours + every frozen sheet (${mock.state.gapImages} images) and named three gaps (#7995 item 3)`)
     ok(v1 && v1.headSha === headOid && v1.headSha !== 'bbbb222', 'the record is stamped at the RECORDED head — baseline.json\'s sha (the sandbox head), never the dir name bbbb222 nor a fire-time read (#10515)')
+
+    // #13356: the squad exhibit set, end to end. A fire for a squad whose
+    // config names its exhibit set (the REAL scripts/squads/contra.json — a
+    // run-and-gun game: camera, momentum, look, effects) asks the judge ONLY
+    // those qualities: no record entry exists for a category the game cannot
+    // exhibit, the judge is never asked on one, and the named target (park —
+    // outside the set) says so on the face of the verdict and passes with the
+    // note (#8522). The mock's `asked` ledger is the proof: every question
+    // text carries the quality's name, verbatim.
+    mock.state.asked = []
+    const rExhibit = await judgeRun('vexhibit.json', ['--strictness', 'low', '--store', 'contra'])
+    const vExhibit = readRec('vexhibit.json')
+    ok(!!vExhibit, `the exhibit-set fire runs to a verdict (exit ${rExhibit.status})`)
+    ok(vExhibit && JSON.stringify(Object.keys(vExhibit.pairVerdicts || {}).sort()) === JSON.stringify(['camera', 'effects', 'look', 'momentum']), 'the record carries exactly the squad\'s exhibit set — no animation/board/park/tricks reads exist to block on')
+    ok(vExhibit && JSON.stringify(Object.keys(vExhibit.absScores?.after || {}).sort()) === JSON.stringify(['camera', 'effects', 'look', 'momentum']), 'the absolute leg scored exactly the exhibit set too')
+    ok(vExhibit && vExhibit.exhibit && vExhibit.exhibit.join() === 'camera,momentum,look,effects', 'the record carries the exhibit set beside the verdict (#13356)')
+    ok(vExhibit && vExhibit.verdict === 'PASS', 'the mock reads SAME everywhere — nothing went down -> PASS')
+    const askedNames = [...new Set(mock.state.asked)].sort()
+    ok(askedNames.length > 0 && askedNames.every((q) => ['camera', 'speed and momentum', 'look', 'feedback effects'].includes(q)), `the judge was NEVER asked on a category the game cannot exhibit — asked: ${askedNames.join(', ')}`)
+    ok(vExhibit && vExhibit.targetCant === true && /outside the squad's exhibit set/.test(vExhibit.body || ''), 'the named target (park) is outside the set — the verdict says so and passes with the note (#8522, #13356)')
+    ok(/SQUAD EXHIBIT SET \(#13356\)/.test(vExhibit.body || '') && /never asked: animation \(skater animation\)/.test(vExhibit.body || ''), 'the verdict body states the routing on its face (#13356)')
+    mock.state.asked = []
 
     // The store record + the marker — and the gate reading them back.
     const storeDir = path.join(storeRoot, 'grind-city', 'verdicts', headOid)

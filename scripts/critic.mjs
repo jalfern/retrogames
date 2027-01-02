@@ -105,7 +105,7 @@ import {
   QUALITIES, RUBRIC, pairQuestion, absoluteQuestion, pairCallParts, parseVerdict, parseScore,
   normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule, applyLegCoherence,
   resolveEndpoint, judgeCall, buildSheet, recordingFrames, recordingRuns, recordingCamSplit, recordedHeadFor,
-  simTracesIdentical, referenceSheets, formatVerdict,
+  simTracesIdentical, referenceSheets, formatVerdict, squadExhibitKeys,
   blockingSet, readPrVerdictHistory, sheetDiffPctMulti, stuckAssess, SHEET_STUCK_DIFF_PCT, ledgerSheetPairs,
   markerLine, postComment, pool,
 } from './lib/critic.mjs'
@@ -137,9 +137,13 @@ async function judge() {
   const routeChanged = has('route-changed')
   const refDir = arg('reference', '')
   const pr = arg('pr', '')
+  // #13356: the store slug is read here (the exhibit-set routing below needs
+  // it before the first judge call); storeRoot + the judge cache still form
+  // with it further down, next to the cache comment.
+  const slug = arg('store', '')
   const runs = Math.max(2, +arg('runs', 4))
   const only = arg('only', '').split(',').map((s) => s.trim()).filter(Boolean)
-  const quals = QUALITIES.filter((q) => !only.length || only.includes(q.key) || only.includes(q.name))
+  let quals = QUALITIES.filter((q) => !only.length || only.includes(q.key) || only.includes(q.name))
   if (!quals.length) die(`--only matched no quality (${only.join(', ')})`)
 
   // #7995 item 1: with --pr the judge reads the slice itself — the PR's
@@ -176,6 +180,29 @@ async function judge() {
     } catch (e) {
       console.error(`critic: PR context unread (${String(e.message).split('\n')[0].slice(0, 120)}) — strictness as given, no downgrade (#7995)`)
     }
+  }
+
+  // #13356: the squad exhibit set — the qualities this squad's game can
+  // exhibit. The engine's eight are the brief's GRIND CITY rubric; a squad
+  // whose game has no skater, board, park or tricks is not asked on them (the
+  // #13220 lesson: category noise reads WORSE and blocks a slice whose named
+  // quality passed). The set rides the squad config; --store's slug routes,
+  // the PR's `squad:<slug>` label routes a fire filed without --store. No
+  // config / no field = the standard eight judge exactly as before (fail-
+  // closed); a malformed config throws — the fire fails loudly, nothing is
+  // posted, stored or merged (an ambiguous set never guesses).
+  const exhibitSlug = slug || (prLabels.find((l) => l.startsWith('squad:')) || '').slice('squad:'.length)
+  let exhibited = null
+  try {
+    exhibited = squadExhibitKeys(exhibitSlug)
+  } catch (e) {
+    die(String(e.message))
+  }
+  if (exhibited) {
+    const skipped = quals.filter((q) => !exhibited.includes(q.key))
+    quals = quals.filter((q) => exhibited.includes(q.key))
+    if (!quals.length) die(`--only (${only.join(', ')}) intersects the squad exhibit set (${exhibited.join(', ')}) on nothing — nothing left to judge`)
+    if (skipped.length) console.error(`critic: squad exhibit set #13356 — not judging ${skipped.map((q) => q.key).join(', ')}; the squad config "${exhibitSlug}" names ${exhibited.join(', ')} as what this game can exhibit`)
   }
 
   // The run this slice is judged on: --run overrides the slice's `run:` line.
@@ -244,6 +271,7 @@ async function judge() {
     writeFileSync(staleOut, scrub(JSON.stringify({
       stamp, verdict: null, fireFailed: why,
       target, strictness, strictnessGiven, run: filterRun || null, routeChanged,
+      exhibit: exhibited || null,
       headSha: recordedHead || null, liveHead: liveHead || null, pr: pr || null,
       callMeta: { calls: 0, errors: 0, cached: 0, secs: 0, promptTokens: 0, completionTokens: 0 },
     }, null, 2)))
@@ -301,7 +329,8 @@ async function judge() {
   // "changed" is. A hit is not a judge call (no tokens, no seconds, counted
   // in meta.cached); errors are never cached. Fail-open: no --store (or
   // CRITIC_JUDGE_CACHE=0) -> judge fresh, exactly as before.
-  const slug = arg('store', '')
+  // (slug is read at the top of judge() — the #13356 exhibit-set routing
+  // needs it before the first judge call.)
   const storeRoot = process.env.FORGE_SQUAD_STORE || join(homedir(), 'Dev', 'forge-squads')
   const cache = judgeCacheEnabled(slug) ? makeJudgeCache(storeRoot, slug) : null
   const cacheGet = (parts, meta, evidence) => {
@@ -516,11 +545,13 @@ async function judge() {
   }
 
   // Pass rule (#8522: blocks ONLY on a quality that went WORSE).
+  // #13356: the exhibit set rides along — a quality the squad's game cannot
+  // exhibit never blocks, even if a read for it somehow rides the record.
   let rule
   if (routeChanged) {
-    rule = applyAbsoluteRule({ absScores, target, strictness })
+    rule = applyAbsoluteRule({ absScores, target, strictness, exhibited })
   } else {
-    rule = applyPassRule({ pairVerdicts, absScores, target, strictness })
+    rule = applyPassRule({ pairVerdicts, absScores, target, strictness, exhibited })
   }
   const targetKey = QUALITIES.find((q) => q.name === target || q.key === target)?.key || target
   // #8522: the target reading "can't tell" no longer sends anything to Jon —
@@ -564,7 +595,7 @@ async function judge() {
   // verdict record and the PR comment. The key stays in `ep`, in memory.
   const { key: _epKey, ...epSafe } = ep
   const meta = { ...epSafe, ...callMeta, machine: epSafe.machine }
-  let body = scrub(formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, targetCant, lowWhy, run: filterRun, barNote, reasons: rule.reasons }))
+  let body = scrub(formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, targetCant, lowWhy, run: filterRun, barNote, reasons: rule.reasons, exhibit: exhibited || null }))
   if (!camSplit) body += '\n\nnote: single-camera recording — the game-camera qualities judged from the judging camera (the recorder #7780 splits them).'
   // #10490: a fire that reused cached answers says so IN the verdict — the
   // record and the PR comment both carry it, so Jon reads what the gauge did
@@ -608,6 +639,7 @@ async function judge() {
     const failRec = {
       stamp, verdict: null, fireFailed: `zero successful judge calls (${callMeta.calls} made, ${callMeta.errors} errored, ${callMeta.cached} cached)`,
       target, strictness, strictnessGiven, run: filterRun || null, routeChanged,
+      exhibit: exhibited || null,
       headSha: recordedHead || null, liveHead: liveHead || null, pr: pr || null, callMeta,
       ep: ep ? { model: epFailSafe.model, machine: epFailSafe.machine, base: epFailSafe.base } : null,
     }
@@ -664,6 +696,7 @@ async function judge() {
   const record = {
     stamp, verdict, target, strictness, strictnessGiven, run: filterRun || null, lowWhy: lowWhy || null, barNote: barNote || null,
     routeChanged, targetCant, cantToJon: targetCant,
+    exhibit: exhibited || null,
     pairVerdicts, pairRuns, absScores, gaps, meta, headSha: recordedHead || null, liveHead: liveHead || null, pr: pr || null,
     criticLedger: ledger,
     body,
@@ -684,7 +717,8 @@ async function judge() {
       appendFileSync(join(storeRoot, slug, 'scores.jsonl'), JSON.stringify({
         stamp, pr: pr ? Number(pr) : null, head: recordedHead || null, verdict, target, strictness,
         run: filterRun || null, lowWhy: lowWhy || null, barNote: barNote || null,
-        routeChanged, targetCant, cantToJon: targetCant, calls: callMeta.calls, secs: callMeta.secs,
+        routeChanged, targetCant, cantToJon: targetCant, exhibit: exhibited || null,
+        calls: callMeta.calls, secs: callMeta.secs,
         promptTokens: callMeta.promptTokens, completionTokens: callMeta.completionTokens,
         machine: ep?.machine ?? null, model: ep?.model ?? null,
         // #8853: critic failures tracked separately from slice quality —
