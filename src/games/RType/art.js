@@ -810,13 +810,47 @@ export function drawBackground(ctx, camX, tick, leg = 1, loop = 0, routeSky = 0)
                 const mw = Math.round(m.w)
                 const mh = Math.round(m.h)
                 const by = 132 - mh
-                ctx.fillStyle = '#0c0604'
-                ctx.fillRect(bx, by, mw, mh)
-                ctx.fillStyle = '#171009'
-                ctx.fillRect(bx + 3, by, mw - 6, 1)
+                // #13275 rung-7: the ridge wore the frame's darkest flat value —
+                // a hole punched in the sky while the FARTHER opening silhouette
+                // carried the lift (#1a120c + #241a12 seam). Atmospheric
+                // perspective, restored: body one shade under the local sky
+                // (#1c0c07 mid), the silhouette's own seam as the crest line on
+                // an eroded 1px-notch profile so the top is not a UI slab,
+                // seeded grain in the body, a crest rim at half the mounds'
+                // strength (distance), and a base haze so the foot dissolves
+                // into the atmosphere instead of ending on a hard line.
+                const g0 = (m.x * 17 + mh * 5) | 0
+                for (let px = 0; px < mw; px++) {
+                    const drop = ((g0 + px * 7) % 11) < 2 ? 1 : 0
+                    const top = by + drop
+                    ctx.fillStyle = '#150a06'
+                    ctx.fillRect(bx + px, top, 1, 132 - top)
+                    ctx.fillStyle = drop ? '#1d1009' : '#241a12'
+                    ctx.fillRect(bx + px, top, 1, 1)
+                    if (!drop) {
+                        ctx.fillStyle = 'rgba(198,90,45,0.3)'
+                        ctx.fillRect(bx + px, top + 1, 1, 1)
+                    }
+                }
+                // grain in the body: two far umbers, keyed in ridge-local coords
+                // so the texture rides the scroll instead of shimmering (#11626)
+                for (let px = 2; px < mw - 2; px += 3) {
+                    const g = (px * 61 + g0) % 19
+                    ctx.fillStyle = g % 2 ? '#1d1009' : '#100704'
+                    ctx.fillRect(bx + px, by + 3 + ((g * 3) % Math.max(3, mh - 5)), 1, 1)
+                }
+                // base haze: the foot dissolves, a 2px veil of the sky's own air
+                ctx.fillStyle = 'rgba(170,92,60,0.1)'
+                ctx.fillRect(bx, 130, mw, 2)
                 if (m.spire) {
-                    ctx.fillStyle = '#0c0604'
-                    ctx.fillRect(bx + Math.round(mw / 2), by - Math.round(m.sh), 5, Math.round(m.sh))
+                    const sh = Math.round(m.sh)
+                    const sx = bx + Math.round(mw / 2)
+                    ctx.fillStyle = '#150a06'
+                    ctx.fillRect(sx, by - sh, 3, sh)
+                    ctx.fillStyle = '#241a12'
+                    ctx.fillRect(sx, by - sh, 1, sh)
+                    ctx.fillStyle = 'rgba(198,90,45,0.3)'
+                    ctx.fillRect(sx, by - sh, 2, 1)
                 }
             }
         }
