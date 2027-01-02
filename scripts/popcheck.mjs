@@ -1894,6 +1894,12 @@ const FLASK_KINDS = () => ({ r: 1, '+': 1, b: 1, f: 1, u: 1 })
     setGround(k, 34 * T + 16, 8 * T)
     run(k, 90, { right: true })
     ok('stairs: plain brick still blocks the walk (no auto-step on walls)', k.p.x < 36 * T)
+    // and back down: walking left off the landing is the safe descent, tread
+    // by tread, no jump — both directions walk, as in the original.
+    let t2 = 0
+    while (t2 < 160 && g.p.y < 8 * T - 0.5) { step(g, { left: true }); t2++ }
+    ok('stairs: walking left off the landing walks back down to the floor',
+        g.p.y >= 8 * T - 0.5 && g.p.onGround && g.p.hp === CFG.startHP)
 }
 
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)
