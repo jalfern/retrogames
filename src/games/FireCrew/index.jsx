@@ -19,7 +19,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, recordVoiceCmd, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, armLiveCapture, recordLiveTick, isRecording, hasAutoVoice } from '../../utils/gameContract'
 import { initAutoRecord, askConsent, beginRun, endRun, startBusy, setStartBusy } from '../../utils/autoRecord'
 import { audioController } from '../../utils/AudioController'
-import { makeRun, step, state, setSources, CLOCK, W, stepToward, inLoft, applyRadio, lightAt, windVoice, ladderCreak, windWhistle, crewTail, TANK_LOW, tankAlarm, CRY_BEATS, CRY_RANGE, helpCry, cryAt, WALL, OUT, LOFT_Y0, LOFT_Y1 } from './sim.js'
+import { makeRun, step, state, setSources, CLOCK, W, stepToward, inLoft, applyRadio, lightAt, windVoice, ladderCreak, windWhistle, crewTail, TANK_LOW, tankAlarm, CRY_BEATS, CRY_RANGE, helpCry, cryAt, collapseVoice, COLLAPSE_VOICE_GAP, WALL, OUT, LOFT_Y0, LOFT_Y1 } from './sim.js'
 import { parseRadio } from './voiceradio.js'
 import { askVoiceConsent, createVoiceSession } from '../../utils/voiceCapture'
 import { startSpeechListen, speechSupported } from '../../utils/speechListen'
@@ -31,6 +31,9 @@ const sfx = {
     start: () => { audioController.playSweep(220, 660, 0.25, 'square', 0.08); audioController.playTone(880, 0.12, 'square', 0.07, 0.18) },
     rescue: () => { audioController.playTone(784, 0.1, 'square', 0.09); audioController.playTone(1175, 0.16, 'square', 0.09, 0.09) },
     lost: () => audioController.playSweep(320, 90, 0.5, 'sawtooth', 0.1),
+    // scout r2 (#13510) — the floor giving way: a debris crack over the low
+    // groan, both from the sim's spec (the shell invents no numbers here).
+    collapse: (v) => { audioController.playNoise(v.crack.dur, v.crack.vol); audioController.playSweep(v.f0, v.f1, v.dur, 'sawtooth', v.vol) },
     knock: () => audioController.playNoise(0.12),
     slip: () => audioController.playSweep(600, 180, 0.35, 'sawtooth', 0.09),
     spray: () => audioController.playNoise(0.05),
@@ -110,6 +113,9 @@ export default function FireCrew() {
     const lastWhistleRef = useRef(null)
     // #2989 — what the tank alarm last fired (kind + tick), read by the browser gate.
     const lastTankRef = useRef(null)
+    // scout r2 (#13510) — the collapse voice's cadence and fired-spies
+    const collapseAtRef = useRef(0)
+    const lastCollapseRef = useRef(null)
     // #2994 — cry cadence (next allowed syllable pair) and the last fired cry,
     // read back by the browser gate (windBed/tank pattern).
     const cryNextAtRef = useRef(0)
@@ -244,10 +250,22 @@ export default function FireCrew() {
     })
 
     const listenEvents = useCallback((g) => {
-        const p = prevRef.current || { rescued: 0, lost: 0, knocks: g.crew.map((c) => c.knocks), msgT: 0, ladder: g.ladder, gust: g.wind.gust, tank: g.crew[0].tank, tick: g.tick }
+        const p = prevRef.current || { rescued: 0, lost: 0, knocks: g.crew.map((c) => c.knocks), msgT: 0, ladder: g.ladder, gust: g.wind.gust, tank: g.crew[0].tank, tick: g.tick, collapses: g.collapses }
         if (g.rescued > p.rescued) sfx.rescue()
         if (g.lost > p.lost) sfx.lost()
         g.crew.forEach((c, i) => { if (c.knocks > p.knocks[i]) sfx.knock() })
+        // scout r2 (#13510) — the structure speaks: a tile that burns out opens
+        // into a hole (4-25 per run, first at 5-11 s) and the moment was
+        // silent. The groan rides the sim's own counter and the sim's own gap —
+        // a run's collapses come in clusters, so one voice per cluster, not one
+        // per tile (the wind-bed cadence pattern). Environmental like the bed:
+        // a seated WATCH still hears the building fail.
+        if (g.collapses > p.collapses && g.tick >= collapseAtRef.current) {
+            const cv = collapseVoice()
+            sfx.collapse(cv)
+            lastCollapseRef.current = { tick: g.tick, ...cv }
+            collapseAtRef.current = g.tick + COLLAPSE_VOICE_GAP
+        }
         if (g.ladder < p.ladder - 0.5) sfx.slip()
         if (g.wind.gust > p.gust) sfx.wind()
         // #1744 — the sustained bed: gusts are heard, not just read off the
@@ -306,7 +324,7 @@ export default function FireCrew() {
             lastCryRef.current = { tick: g.tick, dist: nearestCry.dist, seat: nearestCry.seat, vol: cv.vol }
             cryNextAtRef.current = g.tick + CRY_BEATS
         }
-        prevRef.current = { rescued: g.rescued, lost: g.lost, knocks: g.crew.map((c) => c.knocks), msgT: g.messageT, ladder: g.ladder, gust: g.wind.gust, tank: g.crew[0].tank, tick: g.tick }
+        prevRef.current = { rescued: g.rescued, lost: g.lost, knocks: g.crew.map((c) => c.knocks), msgT: g.messageT, ladder: g.ladder, gust: g.wind.gust, tank: g.crew[0].tank, tick: g.tick, collapses: g.collapses }
     }, [])
 
     const spec = useRef(null)
@@ -693,6 +711,37 @@ export default function FireCrew() {
                         alarm: tankAlarm(g.crew[0].tank), lowAt: TANK_LOW,
                         fired: lastTankRef.current,
                     }
+                },
+                // scout r2 (#13510) — set up a collapse for the gate: a burning
+                // cell at minimum fuel opens on the next chemistry tick through
+                // the real law (fuel <= 0 => gone => the counter crosses), and
+                // the fired spy clears so the gate only sees what happens after
+                // the forcing (tankForce law). The cadence ref is NOT cleared —
+                // the throttle leg needs it to hold.
+                collapseForce: (fuel = 0.01) => {
+                    const g = gsRef.current
+                    if (!g) return { error: 'no run' }
+                    let target = null
+                    for (let i = 0; i < g.cell.length; i++) {
+                        const c = g.cell[i]
+                        if (c && c.burning && !c.gone) { target = c; break }
+                    }
+                    if (!target) {
+                        for (let i = 0; i < g.cell.length; i++) {
+                            const c = g.cell[i]
+                            if (c && !c.gone && c.fuel > 0) { target = c; target.burning = true; target.heat = 70; break }
+                        }
+                    }
+                    if (!target) return { error: 'no burnable cell' }
+                    target.fuel = Math.max(0, +fuel || 0.01)
+                    lastCollapseRef.current = null
+                    if (prevRef.current) prevRef.current = { ...prevRef.current, collapses: g.collapses }
+                    return { tick: g.tick, collapses: g.collapses, done: !!g.done }
+                },
+                collapseSpy: () => {
+                    const g = gsRef.current
+                    if (!g) return { error: 'no run' }
+                    return { collapses: g.collapses, fired: lastCollapseRef.current, gap: COLLAPSE_VOICE_GAP }
                 },
                 // #2994 — park the still-lost at a forced carried distance on
                 // seat 1's floor and clear the cry spies, so the gate sees only

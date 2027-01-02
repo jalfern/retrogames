@@ -355,6 +355,36 @@ tspy = await page.evaluate(() => window.__firecrewTest.tankSpy())
 ok(tspy.human && tspy.fired && tspy.fired.kind === 'low',
     'back in hand, the next fall names itself again — every crossing spoken once', JSON.stringify(tspy.fired))
 
+// scout r2 (#13510) — the structure speaks on real ticks. A forced collapse
+// (a burning cell at minimum fuel) opens through the real law and the groan
+// fires; a second collapse inside the sim's gap stays silent (a cluster is
+// one voice); past the gap the building speaks again. Seed 1's alarm burns at
+// t0, so collapseForce has a live front to spend; the gate window (~4 s)
+// closes before seed 1's first natural collapse at 7 s.
+await page.evaluate(() => window.__firecrewTest.start(1, 1))
+await page.waitForFunction(() => window.__firecrewTest.screen() === 'play', { timeout: 8000 })
+await nap(400)
+let colspy = await page.evaluate(() => window.__firecrewTest.collapseForce())
+ok(colspy && colspy.collapses === 0 && !colspy.done, 'collapseForce arms a burning cell at minimum fuel', JSON.stringify(colspy))
+await nap(600)
+colspy = await page.evaluate(() => window.__firecrewTest.collapseSpy())
+ok(colspy.fired && colspy.collapses === 1 && colspy.fired.f0 === 185 && colspy.fired.f1 === 70 && colspy.fired.crack.vol > 0,
+    'the first collapse fires the sim\'s groan + crack on the real tick', JSON.stringify(colspy.fired))
+const firstCollapseTick = colspy.fired.tick
+await page.evaluate(() => window.__firecrewTest.collapseForce())
+await nap(300) // inside the 90-tick gap: the cluster stays one voice
+colspy = await page.evaluate(() => window.__firecrewTest.collapseSpy())
+// the force cleared the spy (tankForce law), so silence IS the null: the
+// counter moved and the watcher stayed shut inside the gap.
+ok(colspy.collapses === 2 && colspy.fired === null,
+    'a second collapse inside the gap speaks nothing — the cluster is one groan', JSON.stringify(colspy))
+await nap(1400) // past the gap (90 ticks = 1.5 s of world time)
+await page.evaluate(() => window.__firecrewTest.collapseForce())
+await nap(600)
+colspy = await page.evaluate(() => window.__firecrewTest.collapseSpy())
+ok(colspy.collapses === 3 && colspy.fired && colspy.fired.tick > firstCollapseTick,
+    'past the gap the building speaks again — the throttle is a cadence, not a mute', JSON.stringify(colspy.fired))
+
 // #2994 — voices in the smoke on real ticks. The doorway band is lit (lightAt
 // is 1 on the street), so the hose must walk IN first; then a parked hidden
 // voice cries on the cadence and the arrival names it, out of the carry nothing

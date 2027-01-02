@@ -153,6 +153,7 @@ export function makeRun(seed) {
         searchSeen: new Set(),
         done: false, win: false, message: '', messageT: 0,
         tankStage: 0, // #2989 — the tank alarm's edge memory: 0 ok · 1 low · 2 dry
+        collapses: 0, // scout r2 (#13510) — the structure's toll: tiles burned out and opened
         // radio (#1361): external calls, like pads — never from the rng.
         // sweep: the flashlight call lights one side (the lightAt rule finds
         // what it reveals); voiceLadder/radioHoldT drive the CPU seats.
@@ -324,6 +325,21 @@ const tankAlarm = (level) => {
         dur: 0.14,
     }
 }
+// Scout r2 (#13510) — the structure speaks. A tile that burns out opens into a
+// hole (4-25 per run on the named seeds, first at 5-11 s), and until now that
+// moment — the game's headline threat — was silent and wordless while every
+// other event in the warehouse had a voice (wind #1744/#1749, tank #2989, cry
+// #2994, radio #1361). collapseVoice is the answer: a bright debris crack over
+// a low groan bending downward, the floor losing its fight. Pure and rng-free
+// like windVoice, and the shell throttles it by COLLAPSE_VOICE_GAP — a run's
+// collapses come in clusters and a groan per tile is a machine gun, not an
+// alarm. The counter g.collapses rides the sim (the single `gone = true` site
+// is the only writer) and is hash-invisible like battery and sweep: replays
+// stay byte-equal.
+export const COLLAPSE_VOICE_GAP = 90 // ticks between groans; a cluster stays one voice
+export function collapseVoice() {
+    return { dur: 0.5, vol: 0.1, f0: 185, f1: 70, crack: { dur: 0.09, vol: 0.12 } }
+}
 export { windVoice, ladderCreak, windWhistle, crewTail, tankAlarm }
 
 // #2994 — voices in the smoke (never-dry polish: the lost had voices). FIRE
@@ -390,6 +406,7 @@ function spreadAndBurn(g) {
             c.fuel -= 0.3 + g.wind.gust * 0.08
             if (c.fuel <= 0) {
                 c.burning = false; c.heat = 0; c.gone = true
+                g.collapses += 1 // scout r2 (#13510) — the shell hears the floor give way
                 g.tile[i] = g.tile[i] === FUEL ? EMPTY : g.tile[i]
             }
             const x = i % W; const y = (i / W) | 0
@@ -1033,7 +1050,7 @@ export function state(g) {
     return {
         tick: g.tick, score: g.score, done: g.done, win: g.win, seed: g.seed,
         players: g.sources.filter((s) => s === 'human').length,
-        rescued: g.rescued, lost: g.lost, doused: g.doused,
+        rescued: g.rescued, lost: g.lost, doused: g.doused, collapses: g.collapses,
         wind: { dir: g.wind.dir, gust: g.wind.gust }, ladder: Math.round(g.ladder * 100) / 100, ladderX: g.ladderX,
         sweep: g.sweep ? g.sweep.side : null,
         tank: Math.round(g.crew[0].tank), battery: Math.round(g.crew[0].battery),

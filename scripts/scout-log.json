@@ -925,11 +925,12 @@
     ]
   },
   "FireCrew": {
-    "last": "2026-12-27T16:37:18Z",
-    "found": 1,
-    "note": "scout (SCOUT FIRE CREW round 1, #11953, slot c): played as a player - attract over the live demo (title, PRESS ANY KEY / TAP, Y watch pill), crew select on real keys, a solo run on real keys (walk/soak/flare; CPU rescue+seats carried 6/6 by 33 s of world time, tank drained 100->0 needing the hydrant), the win card (EVERYONE OUT, SCORE 6000, ANY KEY - NEXT ALARM) and phone 390x844 with TRUSTED CDP touch (tap-to-select, tap-to-GO, d-pad hold walked, FLARE face lit 3 flares off 100 battery; the SOAK hold missed its face rect on the first pass - pad dispatch proven by d-pad+FLARE). Zero pageerrors on both legs. Found 1, BUILT same session: the fire never spread - measured 3-5.5 s of flame inside a 120 s clock on every seed probed (3 seeds, then 10): the spread loop won its 0.0034*windBias dice but handed each winner heat 40, which cooled under the 60 ignition bar, so the cascade died with the alarm cells; ground origins could land on a lone crate with no cell neighbour; the win screen read CELLS SOAKED 0 with a hose held open and no floor ever gave way. Fix: IGNITE_HEAT handoff (66), burn rate halved (0.3+gust*0.08) so the front lives long enough for the wind law to steer it, origins prefer fuel within reach; firecrewcheck +4 gates (handoff-ignites lab, downwind-runs/upwind-stalls lab, alive-at-20 s on named seeds) all red on a one-line IGNITE_HEAT=40 mutant; the two cry labs now quench their own fire and park extra voices out of earshot the way the smoke lab does (a live cascade moved the seeded victims into the band). Ruled out by play, not filed: attract/select/win flow, phone pad dispatch, radio/watch pills, stream+smoke+light art (the pale bands are advected smoke columns, #1411, not a flat water rect). First FireCrew round.",
+    "last": "2027-01-02T15:28:22Z",
+    "found": 3,
+    "note": "scout (SCOUT FIRE CREW round 2, #13510, slot c): played as a player — attract dwell + crew picker pressed press-by-press on real keys, a solo CPU-carried run to the WIN card (6/6, 6000), a seeded damage probe through the front doorway into the (12,11) fire on seed 1, and phone 390x844 + 844x390 on trusted CDP touch (tap-to-start, tap-to-GO, d-pad 8-way zone hold walked 14→28, SOAK/FLARE faces); zero pageerrors on every leg. Found 3: the structure falls in silence (top gap — 4-25 tiles a run burn out into holes, first at 5-11 s, no sound no message while wind/tank/cry/radio all speak; BUILT same session: g.collapses counter + collapseVoice spec + COLLAPSE_VOICE_GAP throttle, firecrewcheck +14 and firecrewplay +3 gates, mutants on file); the crew picker LEFT key is dead and RIGHT skips 1→3→2→1 against the promised LEFT/RIGHT (shot-proven, OPEN); the three-knock drag-out has no mid-run counter (OPEN). Ruled out by play, not re-filed (round-1 #11953 lists stand): attract/select/win flow, phone pad dispatch, radio/watch pills, stream+smoke+light art, hole readability (#11067).",
     "issues": [
-      "#11953"
+      "#11953",
+      "#13510"
     ]
   },
   "Hexwardens": {

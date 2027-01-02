@@ -88,7 +88,7 @@ see a different slice of the smoke. RETRO bar, 480x320, everything synthesized.
 ## Verify
 
 ```bash
-npm run firecrewcheck      # Node gate: boots, rules, wins 8/10 seeds, wiring, night art, model.js senses (241)
+npm run firecrewcheck      # Node gate: boots, rules, wins 8/10 seeds, wiring, night art, model.js senses (255)
 npm run attractcheck -- --mutate   # attract rules + 6 FIRE CREW mutants die
 npm run lint:firecrew
 npm run dev -- --port 5173 --strictPort   # then /retrogames/fire-crew
@@ -102,6 +102,32 @@ routes through the wind law"); restore afterwards.
 
 ## Honest gaps (first follow-ups)
 
+- **THE STRUCTURE FALLS IN SILENCE** — **CLOSED by the #13510 scout round-2
+  build (the PR that carries this bullet)**: a player measured it. Five named
+  seeds, no hands on the hose: 4-25 tiles burned out and opened into holes per
+  run (seed 1: 25, seed 1234: 20, seed 7: 6), the first collapse landing 5-11 s
+  into the shift — and the moment was silent AND wordless: no sound, no message,
+  only the pre-collapse telegraph (#1440) and the hole itself (#11067). Every
+  other event in the warehouse speaks — wind bed and pre-whistle (#1744/#1749),
+  the tank (#2989), the cry (#2994), the radio (#1361) — but the game's headline
+  threat ("FLOORS GIVE WAY") had no voice at the moment it happened (ART.md
+  bar 4: a sound on every action). Built same session: `g.collapses` rides the
+  sim's single `gone = true` site (hash-invisible like battery and sweep —
+  replays stay byte-equal), `collapseVoice()` is the pure rng-free spec (a
+  debris crack over a groan bending 185→70 Hz), and `COLLAPSE_VOICE_GAP = 90`
+  throttles the groan so a run's clusters stay one voice, not a machine gun.
+  `index.jsx` fires the spec on the counter crossing (the wind-bed cadence
+  pattern; environmental like the bed — a seated WATCH still hears the building
+  fail). `firecrewcheck` +14 gates (voice algebra, purity, gap shape, counter
+  vs the hole census on named seeds, state() toll, four src routing pins) and
+  `firecrewplay` +3 browser gates on real rAF ticks (forced collapse fires, a
+  second inside the gap stays silent, past the gap it speaks). Mutants on file:
+  - counter: `sed -i '' 's/g\.collapses += 1/void 0/' src/games/FireCrew/sim.js`
+    — the census pair + the state() toll (three) go red.
+  - gap: `sed -i '' 's/export const COLLAPSE_VOICE_GAP = 90/export const COLLAPSE_VOICE_GAP = 1/'
+    src/games/FireCrew/sim.js` — the cadence gate goes red.
+  - routing: swap `sfx.collapse(cv)` for a literal voice in `index.jsx` — the
+    two src pins go red.
 - **THE FIRE NEVER SPREAD — the cascade died with the alarm** — **CLOSED by the
   #11953 scout build (the PR that carries this bullet)**: a player measured it.
   Five named seeds, no hands on anything: the alarm's flame was gone 3.2-10.4 s
@@ -178,6 +204,18 @@ routes through the wind law"); restore afterwards.
     — the window and silence gates go red.
   - tails: `sed -i '' 's/win ? { dur: 1.2, vol: 0.05, freq: 520 }/win ? { dur: 1.8, vol: 0.06, freq: 300 }/' src/games/FireCrew/sim.js`
     — "the loss tail is darker and lingers longer" goes red.
+
+## Filed open (scout r2, #13510 — deliberately NOT on the shelf above)
+
+The shelf law (#2488/#3813/#7122: `parseGaps` scores this game at zero) keeps
+open findings off `## Honest gaps`; they live here and in the issues that own
+them, so the never-dry kick stays dry on FireCrew while the work is queued:
+
+- the crew picker's LEFT key is dead and RIGHT skips 1→3→2→1 against the
+  promised LEFT/RIGHT — **#13513** (shot-proven in play, slot c round 2)
+- the three-knock drag-out has no mid-run tell: hits are audible (0.33 s blink
+  + thud) but uncountable, and the rule lives only on the dispatch card —
+  **#13514**
 
 ## Shipped since the first pass
 
