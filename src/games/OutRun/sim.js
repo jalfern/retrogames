@@ -18,6 +18,9 @@
 //   car spins helplessly, you nearly stop, and you pay seconds. A traffic hit is
 //   lighter — you bog down. Both cost time; only the clock can end the run.
 // - THE FORK decides your column, and your column decides the country.
+// - THE SCORE PAYS LIKE THE CABINET (#13341): it ticks with speed on the
+//   tarmac, pays a fixed bonus per car cleanly overtaken, and pays nothing at
+//   all while a wheel is off the road.
 
 import { buildStage, SEG_LEN, ROAD_W, LANES, laneX } from './road.js'
 
@@ -36,6 +39,13 @@ export const OFFROAD_DRAG = 2600
 export const STEER = 2.4              // lateral fraction / second at full speed
 export const CENTRIF = 0.5
 export const KMH = (spd) => Math.round(spd / HIGH_TOP * 305)   // face plate: HIGH top ≈ 305 km/h
+
+// THE SCORE LEGS (#13341). The cabinet's manual score table pays a fixed
+// 20,000 per car overtaken — any vehicle type — and nothing at all while a
+// wheel is off the tarmac. 20,000 rescaled to this build's face: the arcade's
+// top-speed tick is 28,800/s, so 20,000 ≈ 0.7 s of wide-open driving; at this
+// build's ~300/s top-speed tick that is 200. The off-road zero is literal.
+export const OVERTAKE_BONUS = 200
 
 export const CFG = {
     START_TIME: 24,
@@ -182,11 +192,19 @@ export function step(g, inp = {}) {
             const b = g.stage.band
             c.spd = (b.lo + rand(g) * (b.hi - b.lo)) * HIGH_TOP
             c.hit = false
+            c.passed = false                     // a fresh car ahead is payable again (#13341)
         }
         if (!c.hit && Math.abs(c.pos - g.position) < SEG_LEN && Math.abs(laneX(c.lane) - g.playerX) < CAR_W) {
             c.hit = true
             c.pos = g.position - 600
             crash(g, 'traffic', false)
+        }
+        // the cabinet's overtake leg (#13341): a car cleanly passed — you cross
+        // it from ahead, it is not the one you hit — pays OVERTAKE_BONUS once;
+        // the margin keeps the nose-at-the-bumper start line from paying.
+        if (!c.hit && !c.passed && c.pos < g.position - 60) {
+            c.passed = true
+            g.score += OVERTAKE_BONUS
         }
     }
 
@@ -212,7 +230,9 @@ export function step(g, inp = {}) {
     g.position += move
     g.dist += move
     g.distanceKm = g.dist / 100000
-    g.score += speedFrac * move * 0.05
+    // the cabinet's off-road leg (#13341): wheels off the tarmac score nothing
+    // — the shortcut costs points, as the manual's score table law has it.
+    g.score += g.offroad ? 0 : speedFrac * move * 0.05
 
     // ---- the fork island opens on the run-in to a checkpoint ----
     if (g.position > g.stage.forkFrom * SEG_LEN && g.depth < 4) g.forkOpen = true
