@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { Kit, clay, mat, G, NOISE, PEEK, BELLRING, CLOUD } from './kit.js'
 import { makeHero, makePerson, makeFoe, PROP, THING } from './models.js'
+import { makeIslander } from './nell.js'
 import { getMap, SEA, WALL, STEP, MAT, EBB, FLOOD, GREAT, noise } from './world.js'
 import { shut } from './sim.js'
 import { FOES } from './data.js'
@@ -279,8 +280,8 @@ export function createRenderer(canvas, o = {}) {
         // things you can touch
         const thing = (kind, x, y, yy, extra, m0 = plain) => { const k = new Kit(); THING[kind](k); const m = new THREE.Mesh(k.geo(), m0); m.castShadow = m.receiveShadow = true; m.position.set(x + 0.5, yy, y + 0.5); if (extra) extra(m); grp.add(m); return m }
         for (const e of g.ents) {
-            const yy = g.top(e.x, e.y, -99) * STEP, across = g.at(e.x - 1, e.y) === WALL || g.at(e.x + 1, e.y) === WALL
-            if (e.type === 'npc') { const R = makePerson(e.who); R.root.position.set(e.x + 0.5, yy, e.y + 0.5); grp.add(R.root); world.people.push({ R, e, y: yy }) } else if (e.type === 'post') thing('post', e.x, e.y, yy)
+            const yy = g.top(floor(e.x), floor(e.y), -99) * STEP, across = g.at(e.x - 1, e.y) === WALL || g.at(e.x + 1, e.y) === WALL
+            if (e.type === 'npc' && e.who === 'nell') { const R = makeIslander(); R.dispose = () => R.root.traverse((o) => { if (o.material) o.material.dispose() }); R.root.position.set(e.x + 0.5, yy, e.y + 0.5); grp.add(R.root); world.people.push({ R, e, y: yy, nell: 1 }) } else if (e.type === 'npc') { const R = makePerson(e.who); R.root.position.set(e.x + 0.5, yy, e.y + 0.5); grp.add(R.root); world.people.push({ R, e, y: yy }) } else if (e.type === 'post') thing('post', e.x, e.y, yy)
             else if (e.type === 'rest') { thing('rest', e.x, e.y, yy, (m) => { m.rotation.y = PI / 4 }); world.lights.push([e.x + 0.5, yy + 1, e.y + 0.5, '#ffd27a', 2.6]) } else if (e.type === 'sign') thing('sign', e.x, e.y, yy, (m) => { m.rotation.y = PI / 4 })
             else if (e.type === 'chime') thing('chime', e.x, e.y, yy, (m) => { m.rotation.y = PI / 4 })
             else if (e.type === 'lamp') { thing('lampOff', e.x, e.y, yy); const on = thing('lampOn', e.x, e.y, yy); world.lamps.push({ e, on, y: yy }) } else if (e.type === 'chest') { const m = thing('chest', e.x, e.y, yy, (q) => { q.rotation.y = out ? PI / 4 : e.x < 3 ? PI / 2 : e.x > g.w - 5 ? -PI / 2 : 0 }, wood); const l = thing('lid', 0, 0, 0, null, wood); m.add(l); l.position.set(0, 0.4, -0.25); world.lids.push({ e, l }) } else if (e.type === 'door') { const m = thing(e.lock === 'bigkey' ? 'bigdoor' : 'door', e.x, e.y, yy, (q) => { q.rotation.y = across ? 0 : PI / 2 }); world.doors.push({ e, m, y: yy, k: shut(s, e) ? 0 : 1 }) } else if (e.type === 'gate' || e.type === 'shutter') { const m = thing('gate', e.x, e.y, yy, (q) => { q.rotation.y = across ? 0 : PI / 2 }); world.doors.push({ e, m, y: yy, k: shut(s, e) ? 0 : 1 }); if (e.type === 'gate') { const f = thing('float', e.x, e.y, yy); const near = [[0, 1], [0, -1], [1, 0], [-1, 0]]; f.position.x += across ? 0.62 : 0; f.position.z += across ? 0.1 : 0.62; world.rafts.push({ m: f, h: yy, off: 1.5, scale: 0.4, near }) } } else if (e.type === 'crack') { const m = thing('crack', e.x, e.y, yy, (q) => { q.rotation.y = e.x * 1.7 }); world.doors.push({ e, m, y: yy, crack: 1, k: 0 }) } else if (e.type === 'bottle' || e.type === 'cat') { const m = thing(e.type, e.x, e.y, yy, (q) => { q.rotation.y = PI / 4 }); world.things[e.id] = m } else if (e.type === 'warp') {
@@ -430,7 +431,7 @@ export function createRenderer(canvas, o = {}) {
         }
         for (const [id, R] of foes) if (!seen.has(id)) { scene.remove(R.root); R.dispose(); foes.delete(id) }
         blob(h.x, max(g.ground(h.x, h.y, s.sea), h.swim ? s.sea : -99) * STEP, h.y, 0.27); blobs.count = bi; blobs.instanceMatrix.needsUpdate = true
-        for (const p of world.people) if (hypot(p.e.x - h.x, p.e.y - h.y) < 22) { p.R.root.visible = true; p.R.root.position.y = p.y; p.R.update(s, p.e, dt, T + p.e.x, s.dlg && s.dlg.who === p.e.who && s.dlg.t < s.dlg.lines[s.dlg.i].length * 0.5) } else p.R.root.visible = false
+        for (const p of world.people) if (hypot(p.e.x - h.x, p.e.y - h.y) < 22) { p.R.root.visible = true; if (p.nell) { const gy = max(g.top(floor(p.e.x), floor(p.e.y), s.sea), s.sea) * STEP; p.R.root.position.set(p.e.x + 0.5, gy, p.e.y + 0.5); p.R.root.rotation.y = p.e.face; p.R.pose(T + p.e.x, p.e.mode === 'walk' ? 'walk' : 'idle') } else { p.R.root.position.y = p.y; p.R.update(s, p.e, dt, T + p.e.x, s.dlg && s.dlg.who === p.e.who && s.dlg.t < s.dlg.lines[s.dlg.i].length * 0.5) } } else p.R.root.visible = false
         // the furniture answers the tide
         for (const d of world.doors) { const open = !shut(s, d.e); d.k += ((open ? 1 : 0) - d.k) * min(1, dt * (d.crack ? 30 : 4)); d.m.visible = d.k < 0.985; if (!d.crack) d.m.position.y = d.y - d.k * (d.e.type === 'door' ? 2.4 : 1.95) }
         for (const r of world.rafts) { const y = r.off ? r.h + r.off + (s.sea - SEA[EBB]) / (SEA[FLOOD] - SEA[EBB]) * 0.5 - 0.35 : max(r.h, sy); r.m.position.y = y; if (!r.off) { r.m.rotation.z = sin(T * 1.1 + r.x) * 0.025; r.m.rotation.x = cos(T * 0.9 + r.y) * 0.025 } }
