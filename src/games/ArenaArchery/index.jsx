@@ -25,7 +25,7 @@ import { PRESS, MESSAGES } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { CFG, makeGame, step, botInput, recordMatch, replay, stateHash, cloneGame, heatWarnStep } from './sim.js'
+import { CFG, KITS, nextKit, makeGame, step, botInput, recordMatch, replay, stateHash, cloneGame, heatWarnStep } from './sim.js'
 import { ARENAS_COUNT, ARENA_NAMES, buildArena } from './levels.js'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -138,6 +138,11 @@ const ArenaArcheryGame = () => {
     const pausedRef = useRef(false)
     const overAtRef = useRef(0)
     const modeRef = useRef('1p')
+    // #13543 the roster: P1's archer kit, picked at the marquee (`3` or the
+    // chip) and carried into every match as SETUP (makeGame opts). The bot
+    // seat stays STANDARD — the pinned streams are the standard kit's.
+    const kitRef = useRef('standard')
+    const [kitName, setKitName] = useState('standard')
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const hudRef = useRef({})
     const setHud = (k) => (el) => { hudRef.current[k] = el }
@@ -145,6 +150,16 @@ const ArenaArcheryGame = () => {
     // call into the effect's startPlay closure — arenaIdx lives in there —
     // so the effect re-seats these thunks on every mount.
     const overRef = useRef({})
+
+    // #13543 cycle the roster at the marquee: refs carry the pick into the
+    // effect's startPlay closure, state repaints the chip. The tone is the
+    // only feedback until the match starts — the kit reads on the board
+    // (feet, draw, arrow) the moment the duel runs.
+    const cycleKit = useCallback(() => {
+        kitRef.current = nextKit(kitRef.current)
+        setKitName(kitRef.current)
+        audioController.playTone(kitRef.current === 'swift' ? 560 : kitRef.current === 'heavy' ? 330 : 440, 0.05, 'square', 0.04)
+    }, [])
 
     // #10967 item 4: track the sm boundary so the pill dock can move per
     // breakpoint (the gate pins one literal base rem — see the wrapper below).
@@ -176,7 +191,7 @@ const ArenaArcheryGame = () => {
         let bgDirty = true
 
         let arenaIdx = 0
-        let gs = makeGame(buildArena(0))
+        let gs = makeGame(buildArena(0), { kit1: kitRef.current })
         let mode = '1p'
         let raf = 0, last = 0, acc = 0
         let toast = 0, toastMsg = ''
@@ -1150,7 +1165,7 @@ const ArenaArcheryGame = () => {
             watchingRef.current = false; setWatching(false) // #1637 a new duel starts in your hands
             mode = m; modeRef.current = m
             arenaIdx = ((idx % ARENAS_COUNT) + ARENAS_COUNT) % ARENAS_COUNT
-            gs = makeGame(buildArena(arenaIdx))
+            gs = makeGame(buildArena(arenaIdx), { kit1: kitRef.current })
             held.clear()
             resetJuice()
             bgDirty = true
@@ -1161,7 +1176,13 @@ const ArenaArcheryGame = () => {
             // duplicate say() used to paint over it for the same 1.8 s — two
             // announcements of one moment. The duel-START toasts stay (2p/bot):
             // those starts carry no stage card, and the ceremony is theirs.
-            if (!nextGround) say(m === '2p' ? 'DUEL — FIRST TO 3' : 'YOU vs THE BOT — FIRST TO 3')
+            if (!nextGround) {
+                // #13543 the start toast names the archer when it is not the
+                // proven one — the pick is a minute old by the time the
+                // ceremony clears, and the board should say whose hands.
+                const kitTag = kitRef.current === 'standard' ? '' : ` — ${KITS[kitRef.current].name}`
+                say(m === '2p' ? `DUEL${kitTag} — FIRST TO 3` : `YOU vs THE BOT${kitTag} — FIRST TO 3`)
+            }
             if (nextGround) {
                 // #10967 item 5: the rotation is STAGED, not teleported — the
                 // new board sits built and painted under the ground card while
@@ -1331,6 +1352,9 @@ const ArenaArcheryGame = () => {
             if (sc === 'attract') {
                 if (e.code === 'Digit2') return startPlay('2p', 0)
                 if (e.code === 'Digit1') return startPlay('1p', 0)
+                // #13543 the roster cycles WITHOUT starting: `3` picks the
+                // archer, then 1/2/any key starts with it.
+                if (e.code === 'Digit3') { cycleKit(); return }
                 startPlay('1p', 0); return
             }
             if (sc === 'over') {
@@ -1388,6 +1412,8 @@ const ArenaArcheryGame = () => {
             window.__archeryTest = {
                 probe: () => ({
                     screen: screenRef.current, mode, arena: arenaIdx, tick: gs.tick, end: gs.end,
+                    // #13543 the roster: seat 1's archer kit, as the live game holds it
+                    kit: gs.p[0].kit.name,
                     scores: [gs.p[0].score, gs.p[1].score],
                     quiver: [gs.p[0].quiver, gs.p[1].quiver],
                     p1: { x: gs.p[0].x, y: gs.p[0].y, alive: gs.p[0].alive, charge: gs.p[0].charge, quiver: gs.p[0].quiver, receipts: gs.receipts[0] },
@@ -1507,7 +1533,7 @@ const ArenaArcheryGame = () => {
             canvas.remove()
             bg.width = 0; bg.height = 0
         }
-    }, [setMode])
+    }, [setMode, cycleKit])
 
     const handleResume = useCallback(() => { setPaused(false); pausedRef.current = false }, [])
 
@@ -1579,6 +1605,19 @@ const ArenaArcheryGame = () => {
                     {/* #2565 item 3 — the duel's seat keys, discoverable at the
                         marquee (the desktop-keyboard option per AGENTS.md). */}
                     <span className="block mt-2 text-red-300/80 font-mono font-bold tracking-wider">2 DUEL ON ONE KEYBOARD — P1 ARROWS+SPACE · P2 WASD+F</span>
+                    {/* #13543 the roster at the marquee: `3` cycles on desktop,
+                        the chip taps on phone (the pad never grows a button for
+                        this). stopPropagation keeps the window-level tap-to-start
+                        from firing under the chip — the #10928 result-button
+                        pattern. The kit is match SETUP; the bot seat stays the
+                        proven STANDARD archer. */}
+                    <div className="mt-3 flex items-center justify-center gap-2 pointer-events-auto">
+                        <span className="text-amber-200/60 font-mono font-bold tracking-wider text-sm">ARCHER</span>
+                        <button type="button" className="px-3 py-1 rounded border border-amber-300/60 text-amber-200 text-sm font-mono font-bold bg-black/40 hover:bg-amber-300/10 active:bg-amber-300/20"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={() => cycleKit()}>◂ {KITS[kitName].name} ▸</button>
+                        <span className="text-amber-200/40 font-mono font-bold text-xs">3 / TAP — CYCLE</span>
+                    </div>
                     {/* #10928 — the arena rotation is discoverable at the marquee
                         too (the result screen carries the buttons/keys). */}
                     <span className="block mt-2 text-amber-200/60 font-mono font-bold tracking-wider">N — NEXT ARENA AFTER A MATCH</span>
