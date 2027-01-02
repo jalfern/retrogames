@@ -68,6 +68,9 @@ const MOON_RIM = 'rgba(148,170,208,0.38)'
 const LIT_ROCK = '#202938'
 const SPEC_CHEVRON = 'rgba(255,244,214,0.85)' // reflective tip on the corner boards
 const POST_CORE = 'rgba(255,255,255,0.85)' // hot core in a lit reflector post
+const POST_POLE = '#333c4e' // the stake under a reflector head (#13303 gap 4): cool slate,
+// darker than the lit flank but off the olive ground hue, so a post reads as
+// hardware standing on the shoulder instead of a floating square
 const HEADLIGHT_RANGE = 110 // world units the cones genuinely reach
 const TAIL_FADE_NEAR = 14   // the ribbon stays solid this far behind the car…
 const TAIL_FADE_FAR = 80    // …and dissolves into the ground by its tail (#6713)
@@ -1337,6 +1340,12 @@ export default function RallyCoDriver() {
             // reflector posts (#1427): severity-scaled amber mouth warns,
             // exit count-markers past the apex, and matched pairs at true crests.
             // Pure data (postsFor, rallycheck-pinned); fog decides what exists.
+            // #13303 gap 4: the 2×2 square read as confetti — the same family as
+            // the edge studs, so the hardware meant to scale a corner never
+            // scaled anything on screen. Each post is now a stake standing on
+            // the shoulder with its reflector head on top, drawn up-from-the-
+            // ground like the pines (#4737), and the head is scaled by severity:
+            // a sev-3 mouth runs taller and wears a wider head than a sev-2.
             if (!g._posts) g._posts = postsFor(g.stage)
             for (const p of g._posts) {
                 const pd = distAhead(g.stage, car.s, p.s)
@@ -1346,20 +1355,23 @@ export default function RallyCoDriver() {
                 const p2 = stageAt(g.stage, p.s)
                 const nx = -Math.sin(p2.heading), ny = Math.cos(p2.heading)
                 const col = p.kind === 'amber' ? '#ffb03a' : p.kind === 'exit' ? '#dcd8cc' : '#8f9aab'
-                ctx.fillStyle = col
+                const h = p.kind === 'amber' ? 5 + 2.5 * p.sev : p.kind === 'exit' ? 3 + 1.5 * p.sev : 6
+                const hw = p.kind === 'amber' && p.sev >= 3 ? 3 : 2
                 const hlp = headLit(pd)
                 for (const sd of (p.side === 0 ? [-1, 1] : [p.side])) {
                     const [sx, sy] = worldToScreen(ctx, cam.x, cam.y, p2.x + nx * sd * (ROAD_HALF + 4), p2.y + ny * sd * (ROAD_HALF + 4))
                     const sa = a * seamFade(sy)
                     ctx.globalAlpha = sa
-                    ctx.fillRect(sx - 1, sy - 1, 2, 2)
+                    ctx.fillStyle = POST_POLE
+                    ctx.fillRect(sx - 0.5, sy - h, 1, h)             // stake off the ground plane
+                    ctx.fillStyle = col
+                    ctx.fillRect(sx - hw / 2, sy - h - hw, hw, hw)   // reflector head rides the top
                     if (hlp > 0.08) { // the reflector burns a hot core up close
                         ctx.globalAlpha = sa * hlp
                         ctx.fillStyle = POST_CORE
-                        ctx.fillRect(Math.round(sx) - 1, Math.round(sy) - 1, 1, 1)
-                        ctx.globalAlpha = sa
-                        ctx.fillStyle = col
+                        ctx.fillRect(sx - 0.5, sy - h - hw / 2 - 0.5, 1, 1)
                     }
+                    ctx.globalAlpha = sa
                 }
             }
             ctx.globalAlpha = 1
