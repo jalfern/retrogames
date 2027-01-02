@@ -4523,9 +4523,16 @@ if (!SKIP_BROWSER) {
         })
         ok(stall.dg.on && stall.dg.offSight,
             `the law runs at the seated stall — the kart column is past the clamp (kartLat ${stall.dg.kartLat} vs ${stall.dg.clampPx})`)
+        // #13431: rides is surface contact now, so at the stall seat the
+        // kart's sand floor is not a cull-list mesh and no slab reads
+        // rides:true there. The invariant is unchanged — the surface the
+        // kart rides survives the law — and the witness is the floor's own
+        // name: the contact ray must find it, and it (and any riding slab)
+        // must be visible.
         const stallRides = stall.dg.meshes.filter((m) => m.rides)
-        ok(stallRides.length > 0 && stallRides.every((m) => m.vis),
-            `the surface the kart rides is never culled at the stall (${stallRides.map((m) => m.name).join(',') || 'none riding'} — all visible)`)
+        const stallFloor = stall.dg.meshes.find((m) => m.name === stall.dg.surface)
+        ok(!!stall.dg.surface && (!stallFloor || stallFloor.vis) && stallRides.every((m) => m.vis),
+            `the surface the kart rides is never culled at the stall (floor ${stall.dg.surface || 'NONE FOUND'}, riders ${stallRides.map((m) => m.name).join(',') || 'none'} — all visible)`)
         ok(Math.abs(stall.ndc.x) < 1 && Math.abs(stall.ndc.y) < 1,
             `the kart stays in frame at the stall seat (ndc ${stall.ndc.x},${stall.ndc.y})`)
         // the escape seat: the kart driving back out — its own lat under the
