@@ -211,11 +211,12 @@
     ]
   },
   "GrindCity": {
-    "last": "2027-01-01T19:12:31Z",
-    "found": 4,
-    "note": "scout (FORGE round 28, slot c): desktop 1280x720 real keys — full 2:00 RUN end-to-end (attract browse, drop-in, play, TIME!, replay, flight, over card; 0 pageerrors), geometry probes of every bottom-band anchor, phone over card forced through the tick contract at 390x844 + 844x390. FOUND 4, all readability, all fixed same session: (1) cabinet footer band sat on the game bottom-centre text — coach chip 14px overlap with the JALFERN.COM band every teach hint, over-card prompt through the same band every run; route opts the watermark off (footer:none, #6872 law); (2) edge tell outlived the run — THE EDGE — STEER OFF lit over replay/over on both form factors; gated to screen=play; (3) over-card recap box clipped at 390px (nowrap lines wider than viewport); box caps 94vw, lines wrap below sm. Verified post-fix on all three legs. Ruled out: round 27 list + trick vocabulary, pause access, phone footer vs over card, 30 ticks/s frame floor (#7950), card concatenation reads, shout band.",
+    "last": "2027-01-02T06:00:42Z",
+    "found": 1,
+    "note": "scout (SCOUT GRIND CITY round 29, #13376, slot c): played as a player — desktop 1280x720 real keys through the whole chain (attract dwell over the live plaza, lobby seat, full 2:00 RUN to 63934 pts with chain x5, switch stance, SPECIAL spent at full, flow chips lit; TIME! -> earned tape -> skip -> over card), phones 390x844 + 844x390 on trusted CDP touch (tap-to-start, card tap, RUN chip, PUMP held under OLLIE taps and stick drags; a sustained 2 s drag steered 2.04 rad, so the portrait leg's pinned stretch was the driver's short pulses, not the pad); zero pageerrors on every leg. FOUND 1, built same session (#13376): the lobby picker walked the card grid BACKWARDS — v stepped to the PREVIOUS card and wrapped the first card to the last (STAGE 19/20 on this ride, STAGE 4/20 on r28's) instead of the card beneath it on the 4-across grid; the arrows now walk the rendered column (v = the card below at every viewport, wrap a whole column at the ends), step chime keyed off the sign. Proof: grindcheck wiring pin proved red on the old bytes and green after; browser legs at 1280x720 (v v ^ = 5/20 -> 9/20 -> 5/20) and a seven-across viewport (v = 8/20). Ruled out by play, not filed: the phone stick (sustained drag steered; edge tell lit the whole pinned stretch), the rotate-your-phone card on portrait attract (one-tap wrapper chrome), the earned tape before the over card (slice 75's law, one-key skip, card prints), the flat-ollie zero-pay drought (the trick economy is the spec; coach verbs and flow chip were moving), the end chain.",
     "issues": [
-      "#13197"
+      "#13197",
+      "#13376"
     ]
   },
   "SSX": {

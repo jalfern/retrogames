@@ -9053,8 +9053,17 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // Cabinet wiring: pick, tell, unlock — the ladder's three live sites.
     {
         const cab7 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-        ok('#3941 stage wiring: ↑/↓ pick on the lobby, the stage chip, crown→unlock in the loop, the rung rides startGame + the ghost',
-            /cycleStage\(c === 'ArrowUp' \? 1 : -1\)/.test(cab7) &&
+        ok('#3941 stage wiring: ↑/↓ walk the grid the way it reads (#13376 round 29), the stage chip, crown→unlock in the loop, the rung rides startGame + the ghost',
+            // #13376 round 29 — the arrows step a rendered COLUMN (▼ = the card
+            // below at every viewport), not the flat list backwards: the old
+            // law sent ▼ to the previous card, wrapping the first card to the
+            // grid's far corner. The walk reads the grid's own column count and
+            // the step tone keys off the sign, never the magnitude (a ±10 step
+            // must not drag the chime to a negative frequency).
+            /cycleStage\(\(c === 'ArrowDown' \? 1 : -1\) \* lobbyCols\(\)\)/.test(cab7) &&
+            /const lobbyCols = \(\) => \{/.test(cab7) &&
+            /getComputedStyle\(g\)\.gridTemplateColumns/.test(cab7) &&
+            /audioController\.playTone\(520 \+ Math\.sign\(d\) \* 160/.test(cab7) &&
             /data-q="stage-chip"/.test(cab7) &&
             /e\.startsWith\('stage:'\) && e\.endsWith\(':clear'\)/.test(cab7) &&
             /unlockStage\(Math\.min\(n \+ 1, STAGES\.length - 1\)\)/.test(cab7) &&

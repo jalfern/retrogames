@@ -17846,6 +17846,45 @@ scout (the honest source of the next meat gap) is the next round.
 
 ## Honest gaps
 
+Scout round 29 (2027-01-02, slot c — FORGE: GRIND CITY played as a player on
+both form factors. Desktop 1280x720 real keys through the whole chain: attract
+dwell over the live plaza (demo rides itself), lobby seat, a FULL 2:00 RUN to
+63934 pts (chain ×5, switch stance, SPECIAL spent at full, flow chips lit),
+TIME! → the earned tape → skip → the over card; and the phones 390x844 /
+844x390 on trusted CDP touch (tap-to-start, card tap, the RUN chip, PUMP held
+under OLLIE taps and stick drags; a sustained 2 s drag steered 2.04 rad, so
+the portrait leg's one pinned stretch was this driver's short pulses, not the
+pad). Zero pageerrors on every leg.):
+
+**FOUND 1 — the lobby picker walked the grid backwards. BUILT same session.**
+
+- **SHIPPED (#13376, scout r29, built this session): the lobby's ↑/↓ walked
+  the card list BACKWARDS — ▼ stepped to the PREVIOUS card, and from the
+  first card it wrapped to the last.** The seat line's own ▲▼ glyphs and every
+  list convention promise ▼ = next; on the four-across card grid ▼ from PLAZA
+  landed on CAMPUS — the grid's far corner, STAGE 19/20 on this scout's ride
+  (round 28's rider took the same wrap to STAGE 4/20) — instead of OVERTIME,
+  the card beneath it. Two sessions now stumbled on the same wrap, and the
+  desktop keyboard is the default input there. Fixed: the arrows now walk the
+  grid the way it reads — ▼ steps one rendered COLUMN forward (the card below
+  at every viewport: three/four/seven/ten across), ▲ back, wrapping a whole
+  column at the ends; the step chime keys off the sign of the step so a ±10
+  walk never drags it to a negative frequency. Tap-a-card and the ◀▶ mode
+  chips keep their law untouched. Verified: the grindcheck wiring pin proved
+  red on the old bytes and green after; browser legs at 1280x720 (▼ ▼ ▲ seats
+  5/20 → 9/20 → 5/20) and at a seven-across viewport (▼ seats 8/20), 0
+  pageerrors.
+
+**Ruled out, not re-filed:** round 28's list plus, measured this round: the
+phone stick (a sustained drag steered; the pinned stretch was the driver's
+240 ms pulses and "THE EDGE — STEER OFF" lit correctly the whole time), the
+rotate-your-phone card on portrait attract (one-tap wrapper chrome, PLAY
+ANYWAY rides it), the earned tape before the over card (slice 75's law — the
+skip is one key and the card's goals/gems/flow lines all print), the
+flat-ollie zero-pay drought (the trick economy is the spec; the coach card's
+verb list and the flow chip were both moving while the score waited), and the
+end chain itself (TIME! → tape → skip → flight → card, 0 pageerrors).
+
 Scout round 28 (2027-01-01, slot c — FORGE: a full 2:00 RUN on desktop real
 keys (attract browse → drop-in → play → TIME! → replay → flight → over card,
 0 pageerrors; the picker's ArrowDown wrap landed the ride on STAGE 4/20 ·

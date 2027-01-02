@@ -1886,12 +1886,28 @@ const GrindCityGame = () => {
         // crown still records (the store, the bonus, the ceremony) — the lobby
         // just no longer gates on it. The park the seat rides reads on the
         // branch line under the detail line, and the grade previews it.
+        // #13376 round 29 — THE ARROWS WALK THE GRID THE WAY IT READS: the
+        // lobby's card grid is row-major, so ▼ is the card BELOW (one rendered
+        // column across) and ▲ the card above, wrapping a whole column at the
+        // ends. The old law walked the flat list BACKWARDS (▼ = previous), so
+        // from the first card ▼ wrapped to the last — the grid's far corner
+        // (STAGE 19/20 in scout r29's ride, STAGE 4/20 in r28's), not the card
+        // beneath it. The column count is the grid's OWN computed style, so the
+        // walk follows the layout at every viewport (3/4/7/10 across).
+        const lobbyCols = () => {
+            const g = document.querySelector('[data-q="stage-grid"]')
+            if (!g) return 1
+            const n = getComputedStyle(g).gridTemplateColumns.split(' ').filter(Boolean).length
+            return n > 0 ? n : 1
+        }
         const cycleStage = (d) => {
             const n = (stageSelRef.current + d + STAGES.length) % STAGES.length
             stageSelRef.current = n
             setStageSel(n)
             lookGrade(n)   // #7814 — the lobby previews the district the card rides
-            audioController.playTone(520 + d * 160, 0.05, 'square', 0.07)
+            // the chime keys off the SIGN of the step: a ±10 column walk must
+            // not drag it to a negative frequency (the old ±1 law could not)
+            audioController.playTone(520 + Math.sign(d) * 160, 0.05, 'square', 0.07)
         }
         // #8321 — the select bridges: the grid's chips pick a card (the same
         // law as the arrows — seat, preview, tone), the mode buttons drop into
@@ -2257,7 +2273,9 @@ const GrindCityGame = () => {
                 // (or any other key) drops in. The skip law still holds — no
                 // key is swallowed, every key keeps a job.
                 if (c === 'ArrowLeft' || c === 'ArrowRight') { cycleMode(c === 'ArrowRight' ? 1 : -1); return }
-                if (c === 'ArrowUp' || c === 'ArrowDown') { cycleStage(c === 'ArrowUp' ? 1 : -1); return }   // #3941 slice 7: pick the rung
+                // #13376 round 29: ▼ = the card below (one column across the
+                // rendered grid), ▲ = above — the walk the glyphs promise
+                if (c === 'ArrowUp' || c === 'ArrowDown') { cycleStage((c === 'ArrowDown' ? 1 : -1) * lobbyCols()); return }   // #3941 slice 7: pick the rung
                 if (c === 'KeyR' && pendingRun) { resumePending(); return }   // #3470: the line waits no more
                 if (c === 'Space' || c.startsWith('Arrow') || /^Key/.test(c)) { startGame(modeRef.current); return }
             } else if (screenRef.current === 'replay') {
