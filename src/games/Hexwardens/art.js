@@ -565,16 +565,31 @@ function drawUnit(ctx, gs, u, now, anim) {
         ctx.translate(-x, -y)
     }
 
-    // shadow + puck — the shadow is plate-locked (y); the body rides (yb)
+    // shadow + puck — the shadow is plate-locked (y); the body rides (yb).
+    // The puck is a PIECE (#13547): a shaded side wall, a top face lit from
+    // the one lamp above, a chiselled ring and a glint on the lit rim — the
+    // same light language as the plate bevels, so pucks sit ON the table
+    // instead of floating as stickers. Draw-only; the sim never sees it.
     ctx.fillStyle = 'rgba(0,0,0,0.35)'
     ctx.beginPath(); ctx.ellipse(x, y + 5, 7.5, 3, 0, 0, Math.PI * 2); ctx.fill()
     ctx.globalAlpha = u.side === 0 && u.acted ? 0.5 : 1
+    const face = u.side === 0
+        ? { light: '#ffe27a', dark: '#9c7a14' }
+        : { light: '#f2777b', dark: '#8f2529' }
+    // side wall: the dark shade shows as a crescent under the top face
     ctx.beginPath(); ctx.arc(x, yb, 8, 0, Math.PI * 2)
-    ctx.fillStyle = col; ctx.fill()
-    ctx.strokeStyle = 'rgba(5,7,15,0.7)'; ctx.lineWidth = 1.5; ctx.stroke()
-    ctx.beginPath(); ctx.arc(x, yb, 6, 0, Math.PI * 2)
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1; ctx.stroke()
-    glyph(ctx, u.cls, x, yb, col)
+    ctx.fillStyle = face.dark; ctx.fill()
+    ctx.strokeStyle = 'rgba(5,7,15,0.8)'; ctx.lineWidth = 1.5; ctx.stroke()
+    // top face, raised 0.8px so the wall reads beneath it; lamp from above
+    const fg = ctx.createLinearGradient(x, yb - 8, x, yb + 8)
+    fg.addColorStop(0, face.light); fg.addColorStop(0.55, col); fg.addColorStop(1, face.dark)
+    ctx.beginPath(); ctx.arc(x, yb - 0.8, 6.8, 0, Math.PI * 2)
+    ctx.fillStyle = fg; ctx.fill()
+    ctx.strokeStyle = 'rgba(5,7,15,0.55)'; ctx.lineWidth = 1; ctx.stroke()
+    // glint on the lit rim, upper-left — the lamp's direction, twice
+    ctx.beginPath(); ctx.arc(x, yb - 0.8, 5.4, Math.PI * 1.05, Math.PI * 1.6)
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.2; ctx.stroke()
+    glyph(ctx, u.cls, x, yb - 0.8, col)
 
     // the general's banner
     if (u.cls === 'general') {
@@ -588,13 +603,17 @@ function drawUnit(ctx, gs, u, now, anim) {
         ctx.strokeStyle = 'rgba(5,7,15,0.7)'; ctx.lineWidth = 1; ctx.stroke()
     }
 
-    // hp bar
+    // hp bar — an inset well in the puck's light language: dark slot, fill
+    // with a lit upper edge, so health reads as carved into the piece
     const ratio = u.hp / u.maxHp
     const bw = 14
     ctx.fillStyle = 'rgba(5,7,15,0.85)'
     ctx.fillRect(x - bw / 2 - 1, yb - 14, bw + 2, 4)
     ctx.fillStyle = ratio > 0.6 ? '#5ad462' : ratio > 0.3 ? GOLD : CRIMSON
-    ctx.fillRect(x - bw / 2, yb - 13, Math.max(1, Math.round(bw * ratio)), 2)
+    const fw = Math.max(1, Math.round(bw * ratio))
+    ctx.fillRect(x - bw / 2, yb - 13, fw, 2)
+    ctx.fillStyle = 'rgba(255,255,255,0.3)'
+    ctx.fillRect(x - bw / 2, yb - 13, fw, 1)
 
     // selection ring / ready chevron
     if (sel) {
