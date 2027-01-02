@@ -860,6 +860,34 @@ export default function RallyCoDriver() {
             return d
         }
 
+        // #13303 gap 2: the shoulder pines above hug the road at ≤13px of
+        // canopy — at play scale they read as a few confetti triangles, not
+        // the look page's "night pines", and the field between them stays
+        // void. This is the companion grove: a second seeded layer just
+        // beyond the shoulder band with canopies 2-3x the height, so the
+        // forest STANDS in frame. Layout only — all drawing stays in the
+        // render loop, through the same projection + culling as the rest.
+        const groveCache = new Map()
+        const groveFor = (seed) => {
+            let d = groveCache.get(seed)
+            if (!d) {
+                const rng = mulberry32((seed ^ 0x3c7f11) | 0)
+                d = []
+                for (let i = 0; i < 1200; i++) {
+                    d.push({
+                        s: rng() * STAGE_L,
+                        side: rng() < 0.5 ? -1 : 1,
+                        kind: 'tree',
+                        off: ROAD_HALF + SHOULDER + 2 + rng() * 16,
+                        size: 1.5 + rng() * 1.7,
+                        tone: rng(),
+                    })
+                }
+                groveCache.set(seed, d)
+            }
+            return d
+        }
+
         // the horizon mass: seeded jagged silhouette peaks, stable per stage,
         // never the sim's rng. Atmosphere, not set-dressing.
         const ridgeCache = new Map()
@@ -1110,9 +1138,18 @@ export default function RallyCoDriver() {
                     const off = ROAD_HALF + SHOULDER + 3 + h * 26
                     const [sx, sy] = worldToScreen(ctx, cam.x, cam.y,
                         pts[i].cx + pts[i].ux * side * off, pts[i].cy + pts[i].uy * side * off)
-                    ctx.globalAlpha = a * (0.16 + h2 * 0.16) * seamFade(sy)
+                    // #13303 gap 2: 1px marks at alpha ≤0.32 read as nothing at
+                    // play scale — the look page's "dark but never empty" ground
+                    // needs marks that survive the upscale. Bigger specks, a
+                    // higher alpha floor, and a two-blade tuft on the densest
+                    // hashes; the dusk law holds (channels stay as they were).
+                    ctx.globalAlpha = a * (0.22 + h2 * 0.22) * seamFade(sy)
                     ctx.fillStyle = h2 > 0.62 ? 'rgba(74,62,44,1)' : 'rgba(88,102,64,1)'
-                    ctx.fillRect(sx, sy, h2 > 0.62 ? 2 : 1, 1)
+                    ctx.fillRect(sx, sy, h2 > 0.62 ? 3 : 2, h2 > 0.84 ? 2 : 1)
+                    if (h2 > 0.84) {
+                        ctx.fillRect(sx + 1, sy - 2, 1, 2)
+                        ctx.fillRect(sx + 2, sy - 1, 1, 1)
+                    }
                 }
             }
             ctx.globalAlpha = 1
@@ -1374,6 +1411,7 @@ export default function RallyCoDriver() {
                     ctx.globalAlpha = 1
                 }
                 // pines first (they hug the shoulder), the byte-frozen scatter over them
+                for (const it of groveFor(g.seed)) drawDeco(it)
                 for (const it of shoulderPines(g.seed)) drawDeco(it)
                 for (const it of decoFor(g.seed)) drawDeco(it)
                 // grandstand patch beside the start line + a beacon gantry across it
