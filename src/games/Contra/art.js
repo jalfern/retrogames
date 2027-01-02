@@ -33,7 +33,10 @@ const C = {
     ink: '#f4f2e6', gold: '#ffd23c',
     // #3057 score popups: the payout digits — gold on a warm near-black, the
     // cabinet two-tone read (same gold the HUD scores and the gold FX use).
-    popGold: '#ffd23c', popShadow: '#241804',
+    // #13088 the tier: the rank-and-file pays in a stepped-down gold of the
+    // same hue (the cabinet's own dim-gold idiom), so a cluster of small
+    // stamps sits UNDER the payout moments instead of shouting with them.
+    popGold: '#ffd23c', popShadow: '#241804', popDim: '#c99b2f',
     // S3 — the weapon wheel + the new roster
     letterM: '#2b6fd4', letterF: '#e23b2e', letterL: '#8a3ad4', letterS: '#ff8c1a',
     // #3060 the barrier reads cyan — a coolant glow no other object in the
@@ -83,10 +86,19 @@ const NUM = {
     '8': [0b11111, 0b10001, 0b11111, 0b10001, 0b11111],
     '9': [0b11111, 0b10001, 0b11111, 0b00001, 0b11111],
 }
+// #13088 the payout table's loud line: barrel/carrier chains pay +500, the
+// letter +1000, the gate core +5000 — those keep the full-gold shout. The
+// rank-and-file (soldier +100, sniper +150, turret/cannon +300) wear the
+// stepped-down popDim: same 5x5 idiom, same shadow legibility, same life —
+// only the tonal weight separates, so a cluster of small stamps sits UNDER
+// the payout moments instead of shouting with them.
+const POP_LOUD = 500
+
 // Drawn INSIDE the world transform (the caller's camera translate stands): the
 // digits ride the board where the point fell. One dark shadow pass, one gold
-// pass — the cabinet's two-tone read at 384x224. Returns false when the life
-// is spent (the caller retires it).
+// pass (the stepped-down popDim under the loud line, #13088) — the cabinet's
+// two-tone read at 384x224. Returns false when the life is spent (the caller
+// retires it).
 export function drawScorePop (ctx, x, y, v, t) {
     if (t >= POP_T) return false
     // blink out: the last eight ticks flicker, the board's own exit idiom
@@ -95,7 +107,7 @@ export function drawScorePop (ctx, x, y, v, t) {
     const w = (s.length + 1) * 6 - 1
     const bx = Math.round(x - w / 2)
     const by = Math.round(y - (t * 12) / POP_T)
-    const passes = [[bx + 1, by + 1, C.popShadow], [bx, by, C.popGold]]
+    const passes = [[bx + 1, by + 1, C.popShadow], [bx, by, v >= POP_LOUD ? C.popGold : C.popDim]]
     for (const [px, py, col] of passes) {
         ctx.fillStyle = col
         let cx = px
@@ -2809,6 +2821,40 @@ export function drawHullBackdrop (ctx, cam, tick) {
             ctx.globalAlpha = 1
         }
         ctx.fillStyle = HC.plate
+    }
+    // garrison silhouettes behind glass panels — the machine's populated interior
+    const garrisonX = -((cam * 0.45) % 128)
+    for (let x = garrisonX - 128; x < W + 128; x += 128) {
+        const px = Math.round(x)
+        // glass panel frame
+        ctx.fillStyle = HC.seam
+        ctx.fillRect(px + 8, 128, 48, 42)
+        // glass interior — dark void with faint cyan edge glow
+        ctx.fillStyle = HC.void
+        ctx.fillRect(px + 10, 130, 44, 38)
+        ctx.globalAlpha = 0.15 + 0.1 * pulse
+        ctx.fillStyle = HC.conduit
+        ctx.fillRect(px + 10, 130, 44, 1)
+        ctx.fillRect(px + 10, 167, 44, 1)
+        ctx.globalAlpha = 1
+        // garrison silhouettes — two standing figures, one kneeling
+        ctx.fillStyle = '#0a0408'
+        // left figure (standing)
+        ctx.fillRect(px + 16, 142, 6, 24)
+        ctx.fillRect(px + 17, 138, 4, 6)
+        // center figure (standing)
+        ctx.fillRect(px + 28, 140, 7, 26)
+        ctx.fillRect(px + 29, 135, 5, 7)
+        // right figure (kneeling)
+        ctx.fillRect(px + 40, 154, 8, 12)
+        ctx.fillRect(px + 41, 150, 6, 6)
+        // faint cyan rim light on the silhouettes (top-left per look law)
+        ctx.globalAlpha = 0.2 + 0.15 * pulse
+        ctx.fillStyle = HC.conduit
+        ctx.fillRect(px + 16, 142, 1, 24)
+        ctx.fillRect(px + 28, 140, 1, 26)
+        ctx.fillRect(px + 40, 154, 1, 12)
+        ctx.globalAlpha = 1
     }
 }
 
