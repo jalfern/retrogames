@@ -1137,6 +1137,11 @@ const PaperboyGame = () => {
                 const pal2 = P.wall2[Math.abs(Math.round(p.s / 60)) % P.wall2.length]
                 ctx.fillStyle = pal
                 ctx.fillRect(hx - w / 2, hy - hh, w, hh)
+                // clapboard siding (#13519 art pass, ART.md Rule 3 — texture,
+                // not flat fills): a shadow line every quarter wall so the
+                // facade reads as wood siding, not one blank slab
+                ctx.fillStyle = 'rgba(0,0,0,0.16)'
+                for (let f = 0.25; f <= 0.76; f += 0.25) ctx.fillRect(hx - w / 2, hy - hh * f, w, Math.max(0.8, 0.7 * k))
                 // sun-chased wall: a shaded right edge against the light side
                 ctx.globalAlpha = 0.3
                 ctx.fillStyle = '#000'
@@ -1158,6 +1163,14 @@ const PaperboyGame = () => {
                 ctx.fillRect(hx - w * 0.32 - 0.7 * k, hy - hh - 9.2 * k, 4.6 * k, 1.4 * k)
                 ctx.fillStyle = P.roof
                 ctx.beginPath(); ctx.moveTo(hx - w / 2 - 3 * k, hy - hh); ctx.lineTo(hx, hy - hh - 11 * k); ctx.lineTo(hx + w / 2 + 3 * k, hy - hh); ctx.closePath(); ctx.fill()
+                // shingle courses (#13519): two shadow lines clipped to the
+                // roof slope, so the triangle stops reading as flat paper
+                ctx.save()
+                ctx.beginPath(); ctx.moveTo(hx - w / 2 - 3 * k, hy - hh); ctx.lineTo(hx, hy - hh - 11 * k); ctx.lineTo(hx + w / 2 + 3 * k, hy - hh); ctx.closePath(); ctx.clip()
+                ctx.fillStyle = 'rgba(0,0,0,0.24)'
+                ctx.fillRect(hx - w / 2 - 3 * k, hy - hh - 7.4 * k, w + 6 * k, Math.max(0.8, 1 * k))
+                ctx.fillRect(hx - w / 2 - 3 * k, hy - hh - 3.7 * k, w + 6 * k, Math.max(0.8, 1 * k))
+                ctx.restore()
                 // ridge cap catching the light along the apex
                 ctx.fillStyle = 'rgba(255,255,255,0.3)'
                 ctx.fillRect(hx - 2.4 * k, hy - hh - 11 * k, 4.8 * k, 1.4 * k)
