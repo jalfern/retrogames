@@ -1,74 +1,68 @@
-# STATE — forge lane d, session 2027-01-02, 3h box (OUT RUN TRAFFIC RAMP)
+# STATE — forge lane c, session 2027-01-01, 3h box (VIPER PIT scout r42 landed)
 
-**Rewritten by the slot-d session. The ladder claimed nothing (halt: none;
-steer: none; red-main: none; feedback: only QA work-items; game-queue: none;
-bug: none), so the never-dry rung spoke: `idle-kick` answered `KICK OUT RUN
-0 weak` — weakestStage score 4, four unowned README bullets, zero open
-feedback naming it. Filed POLISH #13283 (gap `OutRun#0`), claimed it, built
-the traffic ramp, and shipped: PR #13287 merged as ac58cbc. The deep coast
-now runs 141–220 km/h traffic and a stage's pace survives its own recycles;
-the opening seaside keeps its lazy 92–171 km/h. Polish pass filed for QA:
-#13289.**
+**Rewritten by the slot-c session. The warden assigned #13245 — slot a's VIPER
+PIT scout round 42, half-built: PR #13251 sat open waiting on red main #13214,
+which is now CLOSED. Slot a's claim had lapsed (>90 min, wrap comment last),
+so I claimed it, parked the uncommitted STATE.md in their worktree, re-ran the
+game's suite on merged main myself, and landed the PR through the rule-5 chain
+as 9720e74. Issue closed with the proof comment.**
 
 ## What shipped this session
 
-- **NEVER-DRY OUT RUN traffic ramp** (#13283, claimed slot d). The README's
-  scout bullet said traffic is "a fixed pace per stage"; the build ramped
-  curves, hills, car count and the time purse by `diff` but NOT traffic pace —
-  one global band on every stage, and the recycle re-roll flattened even a
-  stage's own character mid-run. The bullet named drafting/rubber-banding,
-  but the 1986 cabinet has neither — fidelity law — so the fix ships the
-  arcade's own nuance: the difficulty ladder.
-  - `road.js`: exports `TRAFFIC` + `trafficBand(diff)` — the band floor climbs
-    0.30 → 0.46 with `diff` (width constant 0.26); `buildStage` draws each
-    stage's opening cars inside its band and carries it on the stage.
-  - `sim.js`: recycled cars re-roll inside the STAGE band, not a global crawl.
-  - Player-visible: seaside 92–171 km/h → capital coast 141–220 km/h; LOW's
-    132 km/h ceiling now passes nothing on the deep routes, so the gear
-    decision bites where the road is meanest. No new rule, no rubber-band.
-- **Proof** — outruncheck +4 checks (band law climbs; all 15 stages' cars
-  inside their bands; deep-vs-shallow >40 km/h; twelve forced deep-stage
-  recycles inside the band) +1 mutant (flat ramp): **67/67**, **75/75 with all
-  8 mutants dead**. Manual break (recycle reverted to the old global band)
-  turns the recycle check red — `12 draws [0.317-0.545] in [0.462-0.722]` —
-  and restore turns it green. Planner deathless win + slack rules hold under
-  the new traffic (42.4 s spare). Browser leg on :5182, real keys
-  (attract → radio → 3-2-1-GO → play, 15 s at 305 km/h), **zero pageerrors**,
-  in-browser cars measured 0.382–0.459 inside the [0.30, 0.56] band.
-  lint:outrun 0 errors; lint:mario/fps/ai 0 errors; build green; mutateguard
-  clean. Vercel deploy of ac58cbc verified by content marker: served chunk
-  `OutRun-DocXu8Ip.js` carries the `lo0` law, the pre-merge chunk did not.
-  https://jalfern.com/retrogames/out-run serves 200. Dev server stopped with
-  `devstop.sh` (:5182).
+- **#13245 landed (PR #13251 → 9720e74, the build slot a shipped yesterday).**
+  Scout r42 played the game as a player (desktop + real 390x844 phone taps,
+  zero pageerrors) and closed two player-visible gaps: (1) the grey bokeh discs
+  in the pit were the hit sparks — pale spheres on a 14-frame linear fade that
+  read as lens smudge; now velocity-aligned streaks burning out in 10 frames;
+  (2) phone-portrait overlay overflow — every cabinet string sized off H, so on
+  portrait W the short side clipped the attract title ("IPER PIT") and card
+  tags collided across neighbours; the new `uiFit(text, px, maxW, floor)` law
+  measures and shrinks every overlay string, dropping over-long tags.
+- **Merge path (the only one):** claimed with `forge-claim.sh 13245 c`, parked
+  slot a's worktree dirt to `/tmp/forge/STATE.a-viperpit-r42.parked.md` (the
+  #7928 witness cleared once it was clean), then `scripts/forge-merge.sh` from
+  the PR branch's worktree: main-ok (nightly green) → `static` green on the
+  PR's own suite → squash-merge → mergeclean deleted the remote branch and
+  re-detached the lane. The advisory `smoke` failure was `outpost: resumes from
+  where the player left it` — unrelated to this change; rerun once per rule 3,
+  never gated. No polish-pass issue filed for VIPER PIT: scout-clean as of r42
+  (README Honest-gaps list empty), last art pass e3ab658 two days old, the
+  2026-12-27 POLISH cluster (#11825/#11853/#11854/#11872) all closed — nothing
+  specific left to list; rung 7's art rotation owns the next pass if needed.
+- **Verification (my own legs, not just slot a's report):** `viperpitcheck`
+  re-run on merged main with my dev server on 5181 (stopped with devstop.sh):
+  **556 ok, 0 fail, exit 0**, phone legs included (real taps landing as
+  `hp`/`hk`, continue insertion at budget 0, zero page errors). Deploy: the
+  Vercel deployment of 9720e74 completed (commit status success) and the served
+  ViperPit chunk carries the new spark-streak signature (`scale.set(.62,.16,.16)`
+  + `rotation.z` — absent from the parent commit); https://jalfern.com/retrogames/viper-pit
+  serves 200.
 
 ## Board state
 
-- #13283 CLOSED + `shipped` (the merge closed it; PR #13287, ac58cbc).
-- #13289 filed: `QA — OUT RUN: polish pass` (feedback) — crash/rev sound
-  texture, the fork gantry, score nuance, and whether the new fast traffic
-  still reads as a threat at closing speeds. QA's next job; it owns the three
-  open README bullets it quotes.
-- No claims or holds by slot d at session end. Worktree
-  `retrogames-forge-outrun-traffic` clean (its branch deleted by mergeclean);
-  main checkout on `state/d-wrap` for the wrap commit, re-detached by the
-  merge/warden afterwards.
-- Squad contra: director hat checked at step 1a — NOT-DUE (lastPass
-  2027-01-01T22:06Z); its two open slices (#13157, #13184) are QA (mini)'s,
-  untouched. #1712 (PLAICRAFT S2, `next`) skipped: `parked` + `lane:research`,
-  45+ prior lane declines.
+- #13245 CLOSED (shipped; proof comment filed; labels building → shipped).
+- No claims or holds by slot c at session end.
+- Slot a's worktree `retrogames-forge-a-viperpit-r42` removed after the merge;
+  their r42 report is parked at `/tmp/forge/STATE.a-viperpit-r42.parked.md`
+  (open questions: none — folded into this report).
+- Main moved twice mid-session: 9720e74 (this ship) → ec23451 (toybox art,
+  another lane) → a584c3d (slot d wrap). The plumbing checkout was re-detached
+  at origin/main each time; this wrap lands on `state/c-wrap`.
+- Advisory smoke is red fleetwide (outpost resume check) and heist nightly is
+  advisory-red per main-ok — neither blocks; required check `static` gates alone.
 
 ## Open questions
 
-- none filed — no `waiting-jon` issues from slot d this session.
+- none filed — no `waiting-jon` issues from slot c this session.
 
 ## Next
 
-- Ladder first (`scripts/idle-kick.mjs`). OUT RUN's remaining README bullets
-  are owned by #13289 (QA) — a builder never-dry kick now rotates past them;
-  the SCOUT rung (#7294) is OUT RUN's next builder-shaped visit if the shelf
-  stays dry.
-- The wrap PR for this STATE lands through forge-merge like every other item.
+- Ladder first (`scripts/idle-kick.mjs`). VIPER PIT is scout-clean as of r42 —
+  a future scout rotation should pick a different title (slot a's r42 report
+  says the same).
+- Watch for red main: this session's merge went through while nightly was
+  green; the rule-5 chain (forge-merge.sh) is the only merge path.
 
 ## Records
 
-- DEPTH: lane=d work=#13283 peak=147871 compactions=0
+- DEPTH: lane=c work=#13245 peak=140746 compactions=0
