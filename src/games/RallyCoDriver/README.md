@@ -215,6 +215,13 @@ different seed → different state.
   pure sim data, rallycheck-pinned (86 → 127): S-splits sit inside their laps,
   the clock rides the determinism digest, exit markers live on the inside,
   crest posts only on real terrain reversals.
+- #13303 gap 4: posts render as hardware, not confetti — each post is a
+  cool-slate stake (`POST_POLE`, off the olive ground hue) standing on the
+  shoulder with its reflector head riding the top, drawn up-from-the-ground
+  like the pines (#4737); the head is severity-scaled (amber stake
+  `5 + 2.5*sev` world units tall with a 3px head at sev 3, exits `3 + 1.5*sev`,
+  crests 6) so a sev-3 mouth visibly out-ranks a sev-2. `POST_CORE` still
+  burns the hot core up close; the `postsFor` data law is untouched.
 - #1427 model seat shipped: seat 1 runs the docs/AI.md spine —
   `sensors/pacecard.js` (`senseRally` → Percept: pace card as the message
   channel, corners only through `vis`, ego pose, laps) and `agent/pacebrain.js`
