@@ -31,7 +31,8 @@ original's full height: twelve levels, the real duel, the look.
   on the raise button and races the closing gate, blocks the lunge and strikes
   the recoil. `popcheck` runs this exact code.
 - `art.js` — every pixel in code: mortar-grained blue-grey stone; floors read
-  as ledges (lit top, dark front face); rooms without torches sit in shadow;
+  as ledges (lit top, front face coursed in the wall's own mortar language at
+  lower contrast, #13449); rooms without torches sit in shadow;
   torches pool trembling light. Portcullis bars lift into the ceiling, chomper
   teeth rise from the floor as a blade drops, loose tiles tremble, crack and
   pile into rubble. HUD: health as little flasks bottom-left, the duel guard's
