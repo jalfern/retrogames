@@ -2210,6 +2210,60 @@ class AudioController {
 
     hasWindBed() { return !!this._wind }
 
+    // ---- persistent tyre-squeal bed (#13319) ----
+    // The loop-noise bed's sibling for RUBBER rather than weather or air: a
+    // tyre screech is narrow-band NOISE — a bandpass, not a lowpass — so the
+    // bed gets its own slot instead of borrowing the rain/air graphs, and it
+    // never yields the engine's voice (the storm bed's law, one bed higher).
+    // Same opt-in law: titles that never call it keep every other title's
+    // graph untouched, and it rides the ambience bus so a muffle dims it with
+    // the rest of the world. setLoopSqueal(gain, center, q) per frame:
+    // OUT RUN's corner law (squealVoice.js) drives all three — loudness is
+    // the cornering load, the centre climbs as the tyres bite harder, Q stays
+    // a narrow screaming band. The buffer is the same long 2.4 s seam (a
+    // re-seam reads as another gust, not a click).
+    startLoopSqueal(maxGain = 0.05) {
+        if (!this.ctx) this.init()
+        if (!this.ctx || this._squeal) return !!this._squeal
+        if (this.ctx.state === 'suspended') this.ctx.resume()
+        const bus = this.ensureAmb()
+        if (!bus) return false
+        const sr = this.ctx.sampleRate
+        const buffer = this.ctx.createBuffer(1, Math.floor(sr * 2.4), sr)
+        const data = buffer.getChannelData(0)
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+        const src = this.ctx.createBufferSource(); src.buffer = buffer; src.loop = true
+        const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 9
+        const gain = this.ctx.createGain()
+        gain.gain.setValueAtTime(0, this.ctx.currentTime)
+        src.connect(bp); bp.connect(gain); gain.connect(bus)
+        src.start()
+        this._squeal = { src, bp, gain, maxGain: Math.max(0, maxGain) }
+        return true
+    }
+
+    setLoopSqueal(gain, center, q) {
+        if (!this._squeal || !this.ctx) return
+        const t = this.ctx.currentTime
+        const target = this.muted ? 0 : Math.max(0, Math.min(this._squeal.maxGain, Number.isFinite(gain) ? gain : 0))
+        this._squeal.gain.gain.setTargetAtTime(target, t, 0.10)
+        if (Number.isFinite(center) && center > 0) this._squeal.bp.frequency.setTargetAtTime(center, t, 0.10)
+        if (Number.isFinite(q) && q > 0) this._squeal.bp.Q.setTargetAtTime(q, t, 0.10)
+    }
+
+    stopLoopSqueal() {
+        if (!this._squeal || !this.ctx) return
+        const { src, bp, gain } = this._squeal
+        this._squeal = null
+        try {
+            gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.10)
+            src.stop(this.ctx.currentTime + 0.8)
+            setTimeout(() => { try { src.disconnect(); bp.disconnect(); gain.disconnect() } catch { /* already gone */ } }, 1000)
+        } catch { /* already stopped */ }
+    }
+
+    hasSquealBed() { return !!this._squeal }
+
     // ---- music engine (lookahead scheduler) ----
     _note(freq, t, dur, type = 'square', vol = 0.5, vib = null) {
         if (!this.ctx || !this.musicGain) return
@@ -2337,6 +2391,7 @@ class AudioController {
         this.stopLoopVoice()
         this.stopLoopEngine() // #3300 — a fanfare outranks the motor too
         this.stopLoopWind()
+        this.stopLoopSqueal() // #13319 — and the screech too
         if (this.music) { if (this.music.timer) clearInterval(this.music.timer); this.music.playing = false; this.music = null }
         // the held level belongs to the bed that just stopped — a later title
         // must never inherit another game's swell

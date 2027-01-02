@@ -20,6 +20,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { SEG_LEN, ROAD_W, CAM_H, CAM_DEPTH, DRAW, SCENES, asphaltGrain } from './road.js'
 import { makeGame, step, stateHash, KMH, HIGH_TOP, LOW_TOP, W, H } from './sim.js'
 import { engineVoice, ENGINE_MAX_GAIN } from './engineVoice.js'
+import { squealVoice, SQUEAL_MAX_GAIN } from './squealVoice.js'
 import { crashVoice } from './crashSfx.js'
 import { attractFrame, DIM } from './attract.js'
 import { plan, decideTick } from './planner.js'
@@ -68,6 +69,7 @@ const OutRunGame = () => {
     const watchPendingRef = useRef(false)
     const watchLaneRef = useRef(1) // the planner's committed-lane memory, live
     const engOnRef = useRef(false) // #13222: is the sustained engine voice live?
+    const squealOnRef = useRef(false) // #13319: is the tyre-squeal bed live?
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const hud = useRef({})
     const setHud = (k) => (el) => { hud.current[k] = el }
@@ -95,7 +97,7 @@ const OutRunGame = () => {
         const held = new Set()
         const evLog = []
         let gearEdge = false
-        let lastInp = { gas: 0, brake: 0 } // #13222: the last pedals, for the engine voice
+        let lastInp = { gas: 0, brake: 0, steer: 0 } // #13222: the last pedals, for the engine voice; #13319: the wheel for the squeal
         let sfxQ = [] // #13289: queued crash-voice steps, drained on the sim clock
 
         /* #13222: toasts QUEUE instead of overwrite. The checkpoint tick fires
@@ -595,6 +597,7 @@ const OutRunGame = () => {
                 // sustained voice stops with the world (the early return skips the
                 // drive below, so the stop has to happen here).
                 if (engOnRef.current) { audioController.stopLoopEngine(); engOnRef.current = false }
+                if (squealOnRef.current) { audioController.stopLoopSqueal(); squealOnRef.current = false } // #13319: and the screech stops with it
                 return
             }
             acc += dt
@@ -613,6 +616,22 @@ const OutRunGame = () => {
             } else if (engOnRef.current) {
                 audioController.stopLoopEngine()
                 engOnRef.current = false
+            }
+            // #13319: the tyre-squeal bed — the cabinet's screech under hard
+            // cornering, the audio half of the centrifugal fight the sim already
+            // models. It rides a bandpass noise bed (the loop-noise #3272 / wind
+            // #3300 siblings, its own slot so it never yields the engine); the
+            // numbers are pure in squealVoice.js — load × grip, silent offroad
+            // and mid-spin — so outruncheck pins the law without a browser. Same
+            // discipline as the engine: play-only, dies on pause / over / unmount.
+            if (screenRef.current === 'play') {
+                const sq = squealVoice(lastInp.steer, gs.speed, gs.offroad, gs.spin, gs.tick / 60)
+                audioController.startLoopSqueal(SQUEAL_MAX_GAIN)
+                audioController.setLoopSqueal(sq.gain, sq.freq, sq.q)
+                squealOnRef.current = true
+            } else if (squealOnRef.current) {
+                audioController.stopLoopSqueal()
+                squealOnRef.current = false
             }
             // smooth the visual lean toward the current steer/curve
             const steerVis = (held.has('ArrowRight') ? 1 : 0) - (held.has('ArrowLeft') ? 1 : 0)
@@ -686,6 +705,7 @@ const OutRunGame = () => {
                 gear: () => { gearRef.current = gearRef.current ? 0 : 1 },
                 watching: () => watchingRef.current, // #1637 watchcheck: is the autopilot driving?
                 engineLive: () => !!audioController._engine, // #13222: is the sustained engine voice up?
+                squealLive: () => !!audioController._squeal, // #13319: is the tyre-squeal bed up?
                 setGear: (g) => { gearRef.current = g ? 1 : 0 },
                 start: () => goPlay(),
                 radio: (i) => { radioRef.current = i ? Math.min(2, Math.max(0, i)) : 0 },
@@ -732,6 +752,7 @@ const OutRunGame = () => {
             window.removeEventListener('keydown', onKeyDown)
             window.removeEventListener('keyup', onKeyUp)
             audioController.stopMusic()
+            audioController.stopLoopSqueal() // #13319: leave no screech ringing
             audioController.stopLoopEngine() // #13222: leave no engine idling behind
             if (import.meta.env.DEV) { unmountDbg(); delete window.__outrunTest }
         }

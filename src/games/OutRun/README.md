@@ -95,12 +95,27 @@ merge-back lattice; per-stage scenery; a three-station radio.
   km/h gap, and a dozen forced recycles that go red on a flattened ramp
   (manual break: `[0.317-0.545]` draws in `[0.462-0.722]` → FAIL); the
   deathless win and the slack rules still hold under the new traffic.
-- Engine-brake / overrun feel now exists (the note drops on lift-off and on
-  the brake), and past the two gears a rev limiter stutters the howl against
-  the ceiling (#13289, `ENGINE_RULES.limiter*`). Crash voices now have
-  variety — what-you-hit colours them (wood knocks / stone thuds / metal
-  clangs) and the crash counter picks the variant, so no crash repeats
-  (#13289, `crashSfx.js`, pinned by outruncheck); still no tyre-squeal.
+- **CLOSED (#13222, #13289, #13319): engine-brake feel, crash-voice
+  variety and the tyre-squeal.** Engine-brake / overrun feel exists (the
+  note drops on lift-off and on the brake), and past the two gears a rev
+  limiter stutters the howl against the ceiling (#13289,
+  `ENGINE_RULES.limiter*`). Crash voices have variety — what-you-hit
+  colours them (wood knocks / stone thuds / metal clangs) and the crash
+  counter picks the variant, so no crash repeats (#13289, `crashSfx.js`,
+  pinned by outruncheck). The last open clause of this bullet — the
+  tyre-squeal — closed in #13319, the next bullet.
+- **CLOSED (#13319): the tyres now squeal under hard cornering.** The
+  cabinet screeched its rubber at the edge of grip, and the corner was
+  silent. `squealVoice.js` is a pure law — load × grip: nothing at rest or
+  under the load speed, nothing straight, nothing off the tarmac (grass
+  bogs, it does not screech — the offroad voice is the engine's job),
+  nothing mid-spin (the crash voice owns that moment); past the load speed
+  it rises with |steer| × road speed and a stick-slip wobble keeps it off a
+  pure tone. It rides its own bandpass noise bed in AudioController
+  (`startLoopSqueal` / `setLoopSqueal` / `stopLoopSqueal`, the loop-noise
+  #3272 / wind #3300 siblings on their own slot), so the screech never
+  yields the engine's voice. Play-only wiring that dies on pause, over and
+  unmount; outruncheck pins the law and both mutants go red.
 - **CLOSED (#13289): the fork now carries the cabinet's literal signpost
   gantry.** A render-only `seg.gantry` flag stands on the fork nose (the first
   segment of the fork zone, where the median's zero-width point opens and the
