@@ -1673,6 +1673,58 @@ export function drawDrone (ctx, dr, tick) {
     ctx.restore()
 }
 
+// #13146 kill juice: the pod's death spin. The sensor pod tumbles out of the
+// sky in the courier/hull grammar — tick-phased frames, zero rng, the tumble
+// stepping a quarter-turn every four ticks (#3064's one-spin law, at kill
+// scale): the armour slab rotates through its frames with the scorch the
+// rounds already landed, the wings shed at fixed bearings, debris flickers
+// off a fixed set, the sensor eye goes dark (the telegraph is spent), and a
+// spark flickers the last ticks before the ghost is gone (tick 14).
+export function drawPodDeath (ctx, x, y, t) {
+    if (t >= 14) return false
+    const frame = Math.floor(t / 4) % 4
+    const ang = frame * (Math.PI / 2) + Math.PI / 8
+    ctx.save()
+    ctx.translate(Math.round(x), Math.round(y))
+    ctx.globalAlpha = t < 10 ? 1 : 1 - (t - 10) / 4
+    // the spinning slab — the pod's own armour, mid-tumble
+    ctx.save(); ctx.rotate(ang)
+    ctx.fillStyle = '#a03428'
+    ctx.fillRect(-8, -4, 16, 8)
+    ctx.fillStyle = '#c65440'
+    ctx.fillRect(-8, -4, 16, 2)
+    ctx.fillStyle = '#5e1f18'
+    ctx.fillRect(-8, 3, 16, 2)
+    ctx.fillStyle = '#171c26'
+    ctx.fillRect(-5, -1, 3, 2); ctx.fillRect(1, 1, 2, 2)
+    ctx.fillStyle = '#20242c'
+    ctx.fillRect(3, 0, 4, 4)
+    ctx.restore()
+    // wings shedding — two slabs at fixed bearings, flickering on tick phase
+    ctx.fillStyle = '#39424e'
+    if (frame % 2 === 0) {
+        ctx.fillRect(-13 - t, -7, 6, 3)
+        ctx.fillRect(8 + t, 5, 6, 3)
+    } else {
+        ctx.fillRect(-10 - t, 6, 6, 3)
+        ctx.fillRect(6 + t, -8, 6, 3)
+    }
+    // debris flicker — fixed bearings, tick-phased visibility, zero rng
+    const deb = [[-9, -6], [10, -4], [3, 8], [-5, 7]]
+    ctx.fillStyle = '#8a5a3a'
+    for (let i = 0; i < deb.length; i++) {
+        if ((t + i) % 3 === 0) continue
+        ctx.fillRect(deb[i][0] * (1 + t * 0.15), deb[i][1] * (1 + t * 0.15), 2, 2)
+    }
+    // the last ticks: a spark flicker where the eye was
+    if (t >= 11 && Math.floor(t / 2) % 2 === 0) {
+        ctx.fillStyle = '#ff8c1a'
+        ctx.fillRect(-1, -1, 3, 2)
+    }
+    ctx.restore()
+    return true
+}
+
 export function drawCapsule (ctx, c, tick) {
     const recoil = c.recoil || 0   // #2852: jettison snap (freshly-cut pod only)
     const puff = c.puff || 0       // #2852: sand kick on touchdown

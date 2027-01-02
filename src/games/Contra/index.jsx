@@ -18,7 +18,7 @@ import { askVoiceConsent, acquireListenBadge } from '../../utils/voiceCapture'
 import { startSpeechListen, speechSupported } from '../../utils/speechListen'
 import { W, H, CFG, BRIDGE, PLATFORMS, JL_SHELVES, FALLS_LEDGES, makeGame, step, autopilot, stateHash, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, vineTheta, vineTip, loopK, arcadeLoop, LOOP_FX, loopVoice, bedFor, liftStep, applyCall, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, contPhase, contBeat, hallAdd, hallRead, whoOk, namePhase, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_HOLD, BOARD_HOLD } from './sim.js'
 import { parseCall, intentKey, intentLabel } from './voicecalls.js'
-import { drawBackground, drawFringe, drawGround, drawBridge, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawSocket, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawBastionStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, drawHullBackdrop, drawHullWorld, drawDrone, POP_T, seatTagState, outNotice } from './art.js'
+import { drawBackground, drawFringe, drawGround, drawBridge, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawSocket, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawBastionStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, drawHullBackdrop, drawHullWorld, drawDrone, drawPodDeath, POP_T, seatTagState, outNotice } from './art.js'
 
 const SIM_MS = 1000 / 60
 
@@ -362,6 +362,10 @@ export default function ContraGame () {
         // +500) lands a few world ticks after the trigger's — one pop, then
         // the neighbour answers. World-tick countdown, never setTimeout.
         const chainFx = []
+        // #13146 kill juice: the pod's death spin rides a render-local ghost
+        // list (the chainFx/blastFx grammar) — the sim's kill is instant
+        // (dr.dead, boom, pop); the ghost is presentation only, zero sim.
+        const killFx = []
         const CHAIN_STAGGER = 5
         const keys = { l: false, r: false, u: false, d: false, j: false, f: false }
         let jumpQ = false, fireQ = false
@@ -511,6 +515,9 @@ export default function ContraGame () {
                     // queued a few ticks out so the pair reads as pop-then-answer
                     if (e.link > 0) chainFx.push({ ev: 'boom', x: e.x, y: e.y, kind: e.kind, link: e.link, t: e.link * CHAIN_STAGGER })
                     else blastFx(e.x, e.y, e.kind, 0)
+                    // #13146 the pod's kill gets the death spin — the ghost is
+                    // keyed off the kill boom alone (kind 'kill' is the drone's)
+                    if (e.kind === 'kill') killFx.push({ x: e.x, y: e.y, t: 0 })
                 } else if (e.type === 'bridgeboom') {
                     // #12992 the bridge chain rides the same blast beat — the
                     // section index escalates the report like a chain link (#6444),
@@ -602,6 +609,7 @@ export default function ContraGame () {
             fire.length = 0
             pops.length = 0
             chainFx.length = 0
+            killFx.length = 0
             wasGround = true
             heli = null; warnArmed = false; lastEnterT = 0
             demoHold = 0
@@ -802,6 +810,7 @@ export default function ContraGame () {
             fire.length = 0
             pops.length = 0
             chainFx.length = 0
+            killFx.length = 0
             wasGround = true
             heli = null; warnArmed = false; lastEnterT = 0
             // #1712: the hotter stage opens with a CPU wingman; a friend who held
@@ -825,14 +834,14 @@ export default function ContraGame () {
         const attractReset = () => {
             demoLoop = 0; demoHold = 0
             gs = makeGame((gs.seed + 7) >>> 0)
-            part.length = 0; fire.length = 0; pops.length = 0; chainFx.length = 0
+            part.length = 0; fire.length = 0; pops.length = 0; chainFx.length = 0; killFx.length = 0
             wasGround = true; heli = null
             // #3018: a fresh loop-1 demo re-arms the radio teach
             demoShout = false; demoCallFx = null
         }
         const attractLoop = () => {
             gs = arcadeLoop(gs) // #1712: the demo learns the same loop law the takes replay
-            part.length = 0; fire.length = 0; pops.length = 0; chainFx.length = 0
+            part.length = 0; fire.length = 0; pops.length = 0; chainFx.length = 0; killFx.length = 0
             wasGround = true; heli = null; demoHold = 0
             demoLoop = 1; demoUntil = 900            // ~15 s of the hot stage, then attract again
             loopFx = { t: 0, n: gs.loop, k: gs.lk }
@@ -996,6 +1005,11 @@ export default function ContraGame () {
             for (let i = fire.length - 1; i >= 0; i--) {
                 if (!drawFireball(ctx, fire[i])) fire.splice(i, 1)
                 else fire[i].t += 1
+            }
+            // #13146 the pod's death spin rides the same cosmetic clock —
+            // tick-phased, zero rng, gone by tick 14 (the ghost self-ages)
+            for (let i = killFx.length - 1; i >= 0; i--) {
+                if (!drawPodDeath(ctx, killFx[i].x, killFx[i].y, killFx[i].t++)) killFx.splice(i, 1)
             }
             // particles (cosmetic layer)
             for (let i = part.length - 1; i >= 0; i--) {
