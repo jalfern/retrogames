@@ -463,14 +463,27 @@ const CivilizationVGame = () => {
         }
         const reinitView = (g) => { destroyView(view); view = createView(g); return view }
 
+        // #13240 — the card lives only while the sword waits. The turn's fateSweep
+        // speaks an unanswered fate at the turn's close (a player's defaults to the
+        // yoke — the harness never waits on a modal), and a realm that dies beneath
+        // the card can never answer at all. So the card closes with the truth the
+        // moment the sim's fate moves, instead of offering a fate that no longer
+        // exists (its buttons would be silent no-ops against the sim's guard).
+        // The ref clears first so a same-frame re-entry cannot double-fire.
+        const syncKneelCard = () => {
+            const kc = kneelChoiceRef.current
+            if (kc && (gs.civs[kc.civ].fate !== 'pending' || !gs.civs[kc.civ].alive)) { kneelChoiceRef.current = null; setKneelChoice(null) }
+        }
+
         const doFrameSim = () => {
             const sc = screenRef.current
             if (sc === 'attract') { tickAttract(); return }
             if (sc !== 'play') return
             // #1637 WATCH: the same witness brain the attract demo paces, at full speed.
-            if (watchingRef.current) { doSim(decide(gs)); return }
+            if (watchingRef.current) { doSim(decide(gs)); syncKneelCard(); return }
             const inp = { ...pending }; pending = {}
             doSim(inp)
+            syncKneelCard()   // #13240: the card tracks the sword, not the memory of it
         }
 
         const applyCam = () => {
@@ -1211,6 +1224,7 @@ const CivilizationVGame = () => {
             attackPreview = null   // #13343: a new empire arms nothing
             ransomArm = null   // #13369: and ransoms nothing
             watchingRef.current = false; setWatching(false) // #1637 a new empire starts in your hands
+            kneelChoiceRef.current = null; setKneelChoice(null)   // #13240: a new empire inherits no kneel card — the old run's sword is spent
             hintFound = false; hintBuilt = false; hintEnded = false; startTurnRef = gs.turn
             setHelpOpen(true)
             setMode('play')

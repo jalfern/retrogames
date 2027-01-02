@@ -808,6 +808,130 @@ for (const shape of [{ w: 760, h: 620, tag: 'desktop' }, { w: 390, h: 844, tag: 
     await kx.close()
 }
 
+// ---- 12. #13240 — the card tracks the sword, not the memory of it. Two residual
+//      defects of the kneel card after #13322 fixed the click path: (A) the turn's
+//      fateSweep speaks an unanswered fate at the turn's close, but the card stayed
+//      open offering a fate that no longer exists — its clicks were silent no-ops
+//      against the sim's guard; the frame loop now closes the card with the truth.
+//      (B) startPlay never reset the card, so a run that ended with the sword
+//      unanswered resurrected a phantom card over the brand-new empire ----
+{
+    // -- A: the unanswered fate is spoken by the turn, and the card closes with it
+    const ka = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })
+    ka.setDefaultTimeout(180000)
+    const aErrors = []
+    ka.on('pageerror', (e) => aErrors.push(`[pageerror] ${e.message}`))
+    ka.on('console', (m) => { if (m.type() === 'error' && !relayNoise(m.text(), m.location())) aErrors.push(`[console.error] ${m.text()}`) })
+    await ka.goto(URL, { waitUntil: 'domcontentloaded' })
+    for (let i = 0; i < 120; i++) { if (await ka.evaluate(() => !!window.__civTest)) break; await wait(200) }
+    const paceA = await ka.evaluate(async () => {
+        try {
+            const m = await import('/retrogames/src/games/CivilizationV/sim.js')
+            Object.assign(m.CFG, { capitalSizeToWin: 99, turnLimit: 999, cultureWin: 1e9, tourismWin: 1e9, arkShields: 1e9 })
+            return m.CFG.capitalSizeToWin === 99
+        } catch { return false }
+    })
+    r.check('#13240A the storm run is paced past the golden age', paceA === true)
+    await ka.keyboard.press('Enter')
+    await wait(400)
+    await ka.keyboard.press('KeyE')          // settle the capital: a live realm, and the help overlay bows out
+    await wait(400)
+    let stormA = null
+    for (let i = 0; i < 40 && !stormA; i++) {
+        const t = await ka.evaluate(() => window.__civTest.turn())
+        if (t.end) break
+        for (const civ of [1, 2, 3]) {
+            const res = await ka.evaluate((c) => window.__civTest.forceKneel(c), civ)
+            if (res.ok) { stormA = res; break }
+        }
+    }
+    r.check('#13240A a realm kneels at the sword (original capital taken by assault)', !!stormA && stormA.pending === true,
+        stormA ? JSON.stringify(stormA) : 'no realm knelt within 40 turns')
+    if (stormA) {
+        await wait(400)   // React paints the card
+        const cardA = ka.locator('button', { hasText: 'KNEEL AS PUPPET' })
+        r.check('#13240A the KNEEL card rises', (await cardA.count()) > 0)
+        // leave the choice UNANSWERED: the turn's close speaks it (the yoke by default)
+        await ka.keyboard.press('Space')
+        await wait(900)
+        const goneA = (await cardA.count()) === 0
+        r.check('#13240A the unanswered card closes when the turn speaks the fate — no stale offer left to click', goneA)
+        const afterA = await ka.evaluate(() => window.__civTest.fates())
+        const kneelerA = afterA[stormA.civ]
+        r.check('#13240A the sweep\'s fate lands without a click: the realm kneels as a puppet',
+            !!kneelerA && kneelerA.vassal === 0 && kneelerA.fate === null, JSON.stringify(kneelerA))
+        const bodyA = await ka.evaluate(() => document.body.innerText)
+        r.check('#13240A the outcome is announced — SUBMITS speaks the yoke', /SUBMITS/.test(bodyA))
+    } else {
+        r.check('#13240A the unanswered card closes when the turn speaks the fate', false, 'no storm')
+        r.check('#13240A the sweep\'s fate lands without a click', false, 'no storm')
+        r.check('#13240A the outcome is announced', false, 'no storm')
+    }
+    r.check('#13240A the sweep run is error-free', aErrors.length === 0, aErrors.slice(0, 2).join(' | '))
+    await ka.close()
+
+    // -- B: a run that ends with the sword unanswered resurrects no phantom card
+    const kb = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })
+    kb.setDefaultTimeout(180000)
+    const bErrors = []
+    kb.on('pageerror', (e) => bErrors.push(`[pageerror] ${e.message}`))
+    kb.on('console', (m) => { if (m.type() === 'error' && !relayNoise(m.text(), m.location())) bErrors.push(`[console.error] ${m.text()}`) })
+    await kb.goto(URL, { waitUntil: 'domcontentloaded' })
+    for (let i = 0; i < 120; i++) { if (await kb.evaluate(() => !!window.__civTest)) break; await wait(200) }
+    await kb.evaluate(async () => {
+        const m = await import('/retrogames/src/games/CivilizationV/sim.js')
+        Object.assign(m.CFG, { capitalSizeToWin: 99, turnLimit: 999, cultureWin: 1e9, tourismWin: 1e9, arkShields: 1e9 })
+    })
+    await kb.keyboard.press('Enter')
+    await wait(400)
+    await kb.keyboard.press('KeyE')
+    await wait(400)
+    let stormB = null
+    for (let i = 0; i < 40 && !stormB; i++) {
+        const t = await kb.evaluate(() => window.__civTest.turn())
+        if (t.end) break
+        for (const civ of [1, 2, 3]) {
+            const res = await kb.evaluate((c) => window.__civTest.forceKneel(c), civ)
+            if (res.ok) { stormB = res; break }
+        }
+    }
+    r.check('#13240B a realm kneels at the sword (original capital taken by assault)', !!stormB && stormB.pending === true,
+        stormB ? JSON.stringify(stormB) : 'no realm knelt within 40 turns')
+    if (stormB) {
+        await wait(400)
+        const cardB = kb.locator('button', { hasText: 'KNEEL AS PUPPET' })
+        r.check('#13240B the KNEEL card rises', (await cardB.count()) > 0)
+        // end the run with the sword UNANSWERED: the clock is the fastest end
+        const turnB = await kb.evaluate(() => window.__civTest.probe().turn)
+        await kb.evaluate(async (t) => {
+            const m = await import('/retrogames/src/games/CivilizationV/sim.js')
+            m.CFG.turnLimit = t - 1   // checkEnd: gs.turn > turnLimit at the turn's close
+        }, turnB)
+        await kb.keyboard.press('Space')
+        await wait(900)
+        const endedB = await kb.evaluate(() => window.__civTest.probe())
+        r.check('#13240B the clock ends the run with the sword unanswered', endedB.end === 'lose' && /turn limit/.test(endedB.why || ''),
+            JSON.stringify({ end: endedB.end, why: endedB.why }))
+        await wait(1200)   // the over screen's 900ms key guard
+        await kb.keyboard.press('Enter')   // over -> attract
+        await wait(400)
+        await kb.keyboard.press('Enter')   // attract -> a new empire
+        await wait(600)
+        const freshB = await kb.evaluate(() => ({ probe: window.__civTest.probe(), fates: window.__civTest.fates() }))
+        r.check('#13240B the fresh empire stands on the play screen, turn one, no end',
+            freshB.probe.screen === 'play' && freshB.probe.turn === 1 && !freshB.probe.end,
+            JSON.stringify({ screen: freshB.probe.screen, turn: freshB.probe.turn, end: freshB.probe.end }))
+        r.check('#13240B no phantom card rises over the new empire — the old run\'s sword is spent',
+            (await cardB.count()) === 0 && freshB.fates.every((f) => f.fate == null), JSON.stringify(freshB.fates))
+    } else {
+        r.check('#13240B the clock ends the run with the sword unanswered', false, 'no storm')
+        r.check('#13240B the fresh empire stands on the play screen, turn one, no end', false, 'no storm')
+        r.check('#13240B no phantom card rises over the new empire', false, 'no storm')
+    }
+    r.check('#13240B the restart run is error-free', bErrors.length === 0, bErrors.slice(0, 2).join(' | '))
+    await kb.close()
+}
+
 const clean = errors.filter((e) => !/favicon|Download the React DevTools|WebGL|GPU stall|Automatic fallback|SwiftShader/i.test(e))
 r.check('zero page errors', clean.length === 0, clean.slice(0, 3).join(' | '))
 
