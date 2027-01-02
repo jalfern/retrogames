@@ -236,13 +236,32 @@ export function drawVictim(ctx, v, _t, sim) {
     const panic = heat > 30
     const lift = panic && jitter ? -1 : 0 // the panicked hop
     const y0 = py + lift
+    // Silhouette law (#13255): the person must read against ANY wash — the
+    // smoke-and-glow tan, the lit planks, the dark. A 1 px charcoal rim sits
+    // behind torso, head and wave arm; the hair is a darker block so the head
+    // separates from the torso; two 1 px eyes give the figure a front. The
+    // safety-yellow arm keeps its own dark rim so it never melts into the
+    // torso at play scale. fillRect only, in-era palette, original code.
+    ctx.fillStyle = '#1a0f08'
+    ctx.fillRect(px + 3, y0 + 3, 10, 11) // rim behind the torso
+    ctx.fillRect(px + 4, y0 + 1 - bob, 8, 6) // rim behind the head
     ctx.fillStyle = '#e8dcc8'
     ctx.fillRect(px + 4, y0 + 4, 8, 9)
-    ctx.fillStyle = '#b8ac98'
-    ctx.fillRect(px + 5, y0 + 2 - bob, 6, 4) // head, hair — bobbing
+    ctx.fillStyle = '#6b5a44'
+    ctx.fillRect(px + 5, y0 + 2 - bob, 6, 3) // hair — a darker block, bobbing
+    ctx.fillStyle = '#241408'
+    ctx.fillRect(px + 6, y0 + 4 - bob, 1, 1) // eyes — the figure has a front
+    ctx.fillRect(px + 8, y0 + 4 - bob, 1, 1)
+    ctx.fillStyle = '#1a0f08'
+    ctx.fillRect(side ? px + 10 : px + 1, (side ? y0 - 2 : y0) - jitter, 5, 7) // rim behind the wave arm
     ctx.fillStyle = '#ffe66b' // waving arm(s)
     ctx.fillRect(side ? px + 11 : px + 2, (side ? y0 - 1 : y0 + 1) - jitter, 3, 5)
-    if (panic) ctx.fillRect(side ? px + 2 : px + 11, y0 - 2 + jitter, 3, 5) // both arms up
+    if (panic) {
+        ctx.fillStyle = '#1a0f08'
+        ctx.fillRect(side ? px + 1 : px + 10, y0 - 3 + jitter, 5, 7) // rim behind the second arm
+        ctx.fillStyle = '#ffe66b'
+        ctx.fillRect(side ? px + 2 : px + 11, y0 - 2 + jitter, 3, 5) // both arms up
+    }
 }
 
 // --- fire, water, smoke --------------------------------------------------------
