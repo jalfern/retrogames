@@ -161,7 +161,7 @@ faster heat.
 
 ## Honest gaps
 
-- **CLOSED by #13338 (item 2, 2027-01-02):** SCOUT ROUND 4's
+- **CLOSED (#13338 item 2, scout r4 PR, 2027-01-02):** SCOUT ROUND 4's
   phone gap — **the course readout sat under the thumbs.** Item 1's strip was
   pinned at `bottom-24` (96 px) on every viewport; on a 390×844 phone the pad
   band climbs ~122 px off the bottom (measured `--vcpad-h: 122px`), so the

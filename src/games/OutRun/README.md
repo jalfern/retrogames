@@ -63,7 +63,9 @@ Faithful: segment pseudo-3D (not Mode 7) with real hiding hills; checkpoint
 clock that only loses; LOW/HIGH gears; centrifugal push; slower traffic whose
 pace RAMPS with the route's difficulty (#13283); a roadside object that flips
 the car; the fork at the end of every stage over a 15-stage / 5-goal
-merge-back lattice; per-stage scenery; a three-station radio.
+merge-back lattice; per-stage scenery; a three-station radio; the
+white/green/red rev counter and the manual's dead-stop rev-launch
+(#13350).
 
 ## Honest gaps (scout round 2 — #13222, 2027-01-01)
 
@@ -143,8 +145,28 @@ merge-back lattice; per-stage scenery; a three-station radio.
   recomputed from the post-tick state), the scale pin (a silent rescale
   goes red), hit-pays-nothing, recycle-re-pays, off-road zero + edge
   boundary — fail-proven by hand (zero stripped → red; pay line cut →
-  red). The rev-launch boost the research turned up is scout material
-  for the next round, not this law.
+  red). The rev-launch boost the research turned up shipped the next round
+  (#13350, next bullet).
+- **CLOSED (#13350): the cabinet's tachometer and its dead-stop rev-launch.**
+  The manual's HUD is "a set of blocks which will rise and fall according to
+  your speed generated engine pressure" in white, green and red — the green
+  band is the ~160 km/h shift cue ("three green bars") — and its start-line
+  law pays a launch boost to the run that keeps the revs near green until the
+  car moves. `sim.js` now exports `TACH` and carries `rpm` / `revHold` /
+  `launch`: from rest the pedal winds the ENGINE (the clutch holds the car)
+  until the revs pass the band top (`breakaway` 0.67); green time banked at
+  rest (≥ 0.25 s inside [0.45, 0.65] — which brackets 119–186 km/h on the
+  HIGH face, straddling the cabinet's ~160 cue) pays a 0.75 s ×1.5 launch
+  window, while a flat-floor launch —
+  which sweeps the band in ~0.13 s — pays nothing. Rolling, the tach is
+  absolute (`0.1 + 0.9 · speed/HIGH_TOP`), so the km/h cue holds and the
+  blocks ride to redline at the face plate's top. The renderer draws the
+  blocks under SCORE on the left (the right corner is the WATCH pill's
+  perch), green pulsing while the charge is live at rest, and the launch
+  toasts REV LAUNCH! with a sweep. `outruncheck` pins the whole law —
+  clutch-at-rest, no-boost-flat-floor, boost-when-hovered, the hovered car
+  outrunning the floored one off the line, the cue bracket, redline, and
+  `CFG.revLaunch` as the kill-switch — plus a mutant that mutes the rule.
 - **CLOSED (#5968): "no hair-flap frames" was stale.** art.js ships the
   suspension/hair-flap cycle — the body rides a pixel of bounce against the
   planted wheels and the passenger's hair streams harder per frame. The couple
