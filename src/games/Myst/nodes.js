@@ -318,7 +318,7 @@ export const NODES = {
       // (+90 — the water's own direction).
       { id: 'atruss', label: 'Atrus at the dock of the deep', yaw: 180, w: 52, h: 84, act: 'meet' },
       { id: 'dniRing', label: 'the ring of carved stone', yaw: -80, w: 84, h: 42, msg: 'Ten stones stand in a ring on the black shore, each cut with a word of the Art — and the words are warm, the way a hand-warm stone is warm after the fire has left it. The ring was here before the city, and it will outlast it.' },
-      { id: 'dniCity', label: 'the city glowing in the deep', yaw: 153, w: 96, h: 56, msg: 'Across the still water the city burns low and gold-green in the rock — towers cut into the living stone, windows like banked embers. No smoke rises. D\'ni does not burn; it endures.' },
+      { id: 'dniCity', label: 'the city glowing in the deep', yaw: 153, w: 50, h: 56, msg: 'Across the still water the city burns low and gold-green in the rock — towers cut into the living stone, windows like banked embers. No smoke rises. D\'ni does not burn; it endures.' },
       { id: 'dniWater', label: 'the black water', yaw: 90, w: 110, h: 24, msg: 'The water of the deep is black and utterly still — no swell, no foam, no ship. It reflects the ring\'s carved words one by one, the way a held breath reflects a face.' },
     ],
   },
