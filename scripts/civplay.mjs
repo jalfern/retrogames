@@ -861,7 +861,11 @@ for (const shape of [{ w: 760, h: 620, tag: 'desktop' }, { w: 390, h: 844, tag: 
         r.check('#13240A the sweep\'s fate lands without a click: the realm kneels as a puppet',
             !!kneelerA && kneelerA.vassal === 0 && kneelerA.fate === null, JSON.stringify(kneelerA))
         const bodyA = await ka.evaluate(() => document.body.innerText)
-        r.check('#13240A the outcome is announced — SUBMITS speaks the yoke', /SUBMITS/.test(bodyA))
+        // the toast band is last-wins: the fall (SUBMITS) or the puppet's first
+        // payment uphill (TRIBUTE ARRIVES — same turn's city resolution) speaks it
+        const yoke = /SUBMITS[^\n]*/.exec(bodyA)?.[0] || /TRIBUTE ARRIVES[^\n]*/.exec(bodyA)?.[0] || null
+        r.check('#13240A the outcome is announced — the yoke speaks (SUBMITS, or the tribute that follows)', !!yoke,
+            yoke || 'neither SUBMITS nor TRIBUTE on the band')
     } else {
         r.check('#13240A the unanswered card closes when the turn speaks the fate', false, 'no storm')
         r.check('#13240A the sweep\'s fate lands without a click', false, 'no storm')
