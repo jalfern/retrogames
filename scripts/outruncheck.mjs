@@ -20,7 +20,7 @@
 //                yet DIES at 4 — so the winning is load-bearing, not padding.
 
 import { readFileSync } from 'node:fs'
-import { buildStage, stageById, SCENES, SEG_LEN, ROAD_W, CAM_DEPTH, CAM_H, LANES, laneX, projectPoint, TOTAL_STAGES, GOALS, asphaltGrain } from '../src/games/OutRun/road.js'
+import { buildStage, stageById, SCENES, SEG_LEN, ROAD_W, CAM_DEPTH, CAM_H, LANES, laneX, projectPoint, TOTAL_STAGES, GOALS, asphaltGrain, TRAFFIC, trafficBand } from '../src/games/OutRun/road.js'
 import { makeGame, step, stateHash, CFG, HIGH_TOP, LOW_TOP, KMH } from '../src/games/OutRun/sim.js'
 import { engineVoice, GEAR_LAWS, ENGINE_RULES, ENGINE_MAX_GAIN } from '../src/games/OutRun/engineVoice.js'
 import { plan } from '../src/games/OutRun/planner.js'
@@ -167,6 +167,41 @@ section('THE RULES')
     gR.position = gR.stage.length - 1; gR.playerX = 0.5
     step(gR, { steer: 0, gas: true, brake: false, gear: 1 })
     ok('crossing the line RIGHT takes the harder column', gR.col === 1 && gR.depth === 1, `depth ${gR.depth} col ${gR.col}`)
+}
+
+section('TRAFFIC RAMP (#13283) — the road gets faster the deeper you go')
+{
+    // The cabinet's difficulty ramp: deeper, further-right routes run faster
+    // traffic. One law, two readers — buildStage's opening pace and the sim's
+    // recycle re-roll both draw from the STAGE's band, so a stage's traffic
+    // character survives the whole stage instead of flattening on first recycle.
+    const b0 = trafficBand(0), bDeep = trafficBand(5.4)
+    ok('the pace band climbs with the route', bDeep.lo > b0.lo && bDeep.hi > b0.hi && Math.abs((bDeep.hi - bDeep.lo) - (b0.hi - b0.lo)) < 1e-9, `diff0 [${b0.lo.toFixed(2)}-${b0.hi.toFixed(2)}] → diff5.4 [${bDeep.lo.toFixed(2)}-${bDeep.hi.toFixed(2)}]`)
+    let inside = true, nCars = 0
+    for (let id = 1; id <= TOTAL_STAGES; id++) {
+        const st = stageById(id)
+        for (const c of st.cars) { nCars++; if (c.spd < st.band.lo - 1e-9 || c.spd > st.band.hi + 1e-9) inside = false }
+    }
+    ok('every stage’s opening traffic sits inside its band', inside, `${nCars} cars across ${TOTAL_STAGES} stages`)
+    const shallow = stageById(1), deep = stageById(15)
+    ok('the capital coast outpaces the opening seaside (km/h, player-visible)', KMH(deep.band.hi * HIGH_TOP) > KMH(shallow.band.hi * HIGH_TOP) + 40, `${KMH(shallow.band.hi * HIGH_TOP)} → ${KMH(deep.band.hi * HIGH_TOP)} km/h top traffic`)
+    // the recycle keeps the stage's band — a deep stage's traffic must not
+    // flatten to the global crawl the moment the first car is passed. Force a
+    // dozen recycles on the deepest stage and read every draw: the old global
+    // band [0.30-0.56] overlaps the deep band only up to 0.56, so a flattened
+    // recycle almost surely draws below the deep band's floor (P ≈ 0.38^12).
+    const gB = makeGame(0)
+    const deepSt = buildStage(4, 4)
+    gB.stage = deepSt; gB.depth = 4; gB.col = 4; gB.position = 0
+    gB._rs = (deepSt.id * 2654435761 + 99991) >>> 0
+    gB.cars = []
+    for (let k = 0; k < 12; k++) gB.cars.push({ pos: gB.position - 600 - k, lane: k % 3, spd: 100, hue: k % 6, hit: false })
+    step(gB, { steer: 0, gas: true, brake: false, gear: 1 })
+    const bb = deepSt.band
+    const draws = gB.cars.map((c) => c.spd / HIGH_TOP)
+    const allIn = draws.every((s) => s >= bb.lo - 1e-9 && s <= bb.hi + 1e-9)
+    const ahead = gB.cars.every((c) => c.pos > gB.position)
+    ok('recycled traffic keeps the stage’s pace band', allIn && ahead, `12 draws [${Math.min(...draws).toFixed(3)}-${Math.max(...draws).toFixed(3)}] in [${bb.lo.toFixed(3)}-${bb.hi.toFixed(3)}]`)
 }
 
 section('BRAKE LIGHTS')
@@ -465,6 +500,12 @@ if (process.argv.includes('--mutate')) {
         const over = engineVoice(1, HIGH_TOP * 0.8, 0, 0, false, 0)
         ENGINE_RULES.coastR = keep
         return cruise.freq > over.freq          // normally the overrun drops the note; muted, they level → mutant dies
+    })
+    expectRed('flat traffic ramp (every stage crawls the same pace — the #13283 ramp dies)', () => {
+        TRAFFIC.ramp = 0                        // the pre-ramp world: one band for the whole country
+        const holds = trafficBand(5.4).hi > trafficBand(0).hi
+        TRAFFIC.ramp = 0.030
+        return holds                            // normally the deep band outpaces the shallow one; flattened, they level → mutant dies
     })
 }
 

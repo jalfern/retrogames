@@ -177,7 +177,10 @@ export function step(g, inp = {}) {
         if (c.pos < g.position - 500) {          // fell behind: recycle to fresh traffic ahead
             c.pos = g.position + SEG_LEN * (140 + rand(g) * 90)
             c.lane = Math.floor(rand(g) * LANES)
-            c.spd = (0.30 + rand(g) * 0.26) * HIGH_TOP
+            // the recycled car keeps the STAGE's pace band (#13283) — a deep
+            // stage's traffic no longer flattens to the global crawl on recycle
+            const b = g.stage.band
+            c.spd = (b.lo + rand(g) * (b.hi - b.lo)) * HIGH_TOP
             c.hit = false
         }
         if (!c.hit && Math.abs(c.pos - g.position) < SEG_LEN && Math.abs(laneX(c.lane) - g.playerX) < CAR_W) {
