@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { makeGame, step, CFG, cloneGame, stateHash, chompDown, GUARD_STYLE, gateOpenHere, platePressed } from '../src/games/PrinceOfPersia/sim.js'
 import { decide, P } from '../src/games/PrinceOfPersia/planner.js'
-import { LEVEL_COUNT, makeLevel, RW, FH, GROUND, roomOf, SOLID, SPIKE, LOOSE, GATE, EXITPLATE } from '../src/games/PrinceOfPersia/levels.js'
+import { LEVEL_COUNT, makeLevel, RW, FH, GROUND, roomOf, SOLID, EMPTY, SPIKE, LOOSE, GATE, EXITPLATE } from '../src/games/PrinceOfPersia/levels.js'
 import { POSES, poseOf, RUN_FRAMES, DEATH_ANIMS, PALETTES, guardLook, gateBottom, gateDrawOpen, GATE_CLEAR, lightAt, torchGlow, facet, darkAlpha, LIGHT_AMBIENT, TORCH_RADIUS, LIGHT_DIR, escortSilhouettes, DOOR_ZONE, LIGHT_AMBIENT_LITE, HUD_LINE, torchSum, wallLightStep, tempAt, bounceAt, poolVisibleAt, ambientFor, coolGlow, coolAt, moonSources, rimColor, bandAt, propShade, MOON_RADIUS, MOON_STRENGTH, VW, MOON_DILUTE, moonTint, coolBandAt, rimAlpha, paneKeyY, paneShift, WINDOW_ROW_PX, cloudCross, SKY_DRIFT, starField, skyTwinkle, shaftMotes, SHAFT_MOTES, archPath, fitAttractFont, moonSpot, skyline, HORIZON_F, cloudPhase, cloudBank, SKY_CLOUDS, CLOUD_DIM, moonDrift, MOON_DRIFT, moonPane, moonShade } from '../src/games/PrinceOfPersia/art.js'
 import { SFX, trackFor, TRACKS, duckFor, DUCK_LEVEL, DUEL_DUCK, ROOM_DUCK, BED_VOICE, CHASE_CUES, stepFor, PRESSURE_MIN, FINAL_MIN, duelHold, DUEL_HELD, DUEL_CUES } from '../src/games/PrinceOfPersia/music.js'
 import { MUSIC, MUSIC_BUS } from '../src/utils/AudioController.js'
@@ -86,6 +86,34 @@ const mkGuard = (x, y, room, hp = 3) => ({
     ok('two floors down costs a point of blood', f2.p.hp === CFG.startHP - 1 && hasEv(f2, 'hurtoffall'))
     const f3 = fall(250)
     ok('three floors down is death', f3.status === 'dying' && f3.deathReason === 'fall')
+
+    // walking off an edge is a fall too: the sim marks the leave-ground point
+    // itself, no clause sets fallFrom by hand
+    const walkOff = (px) => {
+        const g = makeGame(0)
+        g.p.x = 1.5 * T; g.p.y = 8 * T - px; g.p.vx = 0; g.p.vy = 0; g.p.onGround = true
+        g.p.hang = null; g.p.noGrabUntil = g.tick + 60
+        let t = 0
+        do { step(g, {}) } while (!g.p.onGround && g.status === 'play' && t++ < 240)
+        return g
+    }
+    const w1 = walkOff(100)
+    ok('walking off one floor lands safe', w1.status === 'play' && w1.p.hp === CFG.startHP)
+    const w2 = walkOff(200)
+    ok('walking off two floors costs blood', w2.p.hp === CFG.startHP - 1 && hasEv(w2, 'hurtoffall'))
+    const w3 = walkOff(250)
+    ok('walking off three floors is death', w3.status === 'dying' && w3.deathReason === 'fall')
+    // a stand-jump keeps its own mark; the ground mark never stacks on it
+    {
+        const g = makeGame(0)
+        setGround(g, 1.5 * T, 8 * T)
+        clearEv(g)
+        step(g, { jump: true })
+        let t = 0
+        while (!g.p.onGround && g.status === 'play' && t++ < 120) step(g, {})
+        ok('a stand-jump lands as safe as ever', g.p.hp === CFG.startHP && g.status === 'play'
+            && !hasEv(g, 'hurtoffall'))
+    }
 }
 
 // ---- 4. held grab: Shift catches ledges, nothing else does ------------------
@@ -498,6 +526,33 @@ const FLASK_KINDS = () => ({ r: 1, '+': 1, b: 1, f: 1, u: 1 })
         ok('the shadow drinks the poison and dies alone',
             hasEv(g, 'shadowDrink', (e) => e.kind === 'b') && hasEv(g, 'shadowDown', (e) => e.why === 'poison')
             && s.dead && g.status === 'play' && g.p.hp === CFG.startHP)
+    }
+
+    // shafts are its death: it never jumps, so a drop must be measured without
+    // a jump mark — the fall itself records where it left the ground
+    {
+        const g = makeGame(4)
+        const s = g.shadow
+        const lv = makeLevel(4)
+        const shaft = (() => {
+            for (let c = 1; c < lv.W - 1; c++) for (let r = 9; r < lv.H; r++) {
+                if (lv.grid[r * lv.W + c] !== SOLID) continue
+                let clear = true
+                for (let k = r - 8; k <= r - 1; k++) if (lv.grid[k * lv.W + c] !== EMPTY) { clear = false; break }
+                if (clear && Math.abs((c + 0.5) * T - g.p.x) > 60) return { x: (c + 0.5) * T, y: r * T - 250 }
+            }
+            return null
+        })()
+        ok('level 5 carries a shaft the shadow can fall down', !!shaft)
+        g.tick = s.bornAt + CFG.shadowDelay + 1
+        for (const pot of g.pots) pot.shadowTaken = true
+        s.x = shaft.x; s.y = shaft.y; s.vx = 0; s.vy = 1; s.onGround = false
+        clearEv(g)
+        let t = 0
+        while (!s.dead && g.status === 'play' && t++ < 120) step(g, {})
+        ok('the shadow dies in a shaft it never jumped from',
+            s.dead && s.dieWhy === 'fall' && hasEv(g, 'shadowDown', (e) => e.why === 'fall')
+            && g.status === 'play' && g.p.hp === CFG.startHP)
     }
 
     // its touch kills — outside the lair

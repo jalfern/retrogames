@@ -217,6 +217,9 @@ function moveY(g, b) {
             }
         }
         b.y = ny; b.onGround = false
+        // leave the ground and the fall is on: mark where we left it, unless a
+        // jump or a hang-release already did — a walk-off used to measure zero
+        if (b.fallFrom === null) b.fallFrom = ny - b.vy
     } else if (b.vy < 0) {
         const h = b === g.p && b.crouch ? CFG.CH : CFG.PH
         const rh = Math.floor((ny - h) / T)
@@ -536,7 +539,7 @@ export function step(g, inp = {}) {
             if ((edge || under) && p.y > handR * T + 12 && p.y < (handR + 2) * T) {
                 p.hang = { side, c: col, r: handR }
                 p.x = side > 0 ? col * T - CFG.HW - 0.01 : (col + 1) * T + CFG.HW + 0.01
-                p.vy = 0; p.climb = 0; p.hangT = 0; p.anim = 'hang'
+                p.vy = 0; p.climb = 0; p.hangT = 0; p.fallFrom = null; p.anim = 'hang'
                 g.events.push({ t: g.tick, type: 'grab' })
                 break
             }
