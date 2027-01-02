@@ -260,6 +260,86 @@ section('THE RULES')
     ok('a full four-wave campaign pays its wave bonuses', r.score >= (1 + 2 + 3 + 4) * WAVE_BONUS, `score ${r.score}`)
 }
 
+section('THE SUPERZAPPER (#13386)')
+{
+    // the first wipe: every enemy on the field dies, nothing banks, one charge spent
+    const g = sandbox()
+    g.enemies = [
+        { id: 911, type: 'flip', A: 4.5, t: 0.5, spd: 0.05, flipDir: 1, stage: 0, stageT: 0, diving: false },
+        { id: 912, type: 'pulse', A: 8.5, t: 0.4, spd: 0.05, flipDir: 1, stage: 1, stageT: 0, diving: false },
+        { id: 913, type: 'spin', A: 12.5, t: 0.3, spd: 0.05, flipDir: 1, stage: 0, stageT: 0, diving: false },
+    ]
+    const score0 = g.score
+    step(g, { left: false, right: false, fire: false, zap: true })
+    ok('the first SuperZapper wipes the whole field', g.enemies.length === 0, `${g.enemies.length} left`)
+    ok('the wipe banks nothing (the cabinet law)', g.score === score0, `score ${g.score}`)
+    ok('the wipe spends one of two charges', g.zapCharges === CFG.zapUses - 1, `${g.zapCharges}`)
+    ok('the wipe is heard as one superzap of three', g.events.some((e) => e.kind === 'superzap' && e.kills === 3 && !e.second))
+}
+{
+    // edge trigger: a held zap key cannot drain the bank
+    const g = sandbox()
+    g.enemies = [{ id: 914, type: 'flip', A: 4.5, t: 0.5, spd: 0.05, flipDir: 1, stage: 0, stageT: 0, diving: false }]
+    for (let i = 0; i < 30; i++) step(g, { left: false, right: false, fire: false, zap: true })
+    ok('a held SuperZapper fires once, not per tick', g.zapCharges === CFG.zapUses - 1 && g.enemies.length === 0, `${g.zapCharges}`)
+}
+{
+    // the second zap takes one enemy, banks its value, and empties the bank
+    const g = sandbox()
+    g.zapCharges = 1
+    g.enemies = [
+        { id: 915, type: 'flip', A: 4.5, t: 0.5, spd: 0.05, flipDir: 1, stage: 0, stageT: 0, diving: false },
+        { id: 916, type: 'flip', A: 8.5, t: 0.4, spd: 0.05, flipDir: 1, stage: 0, stageT: 0, diving: false },
+    ]
+    step(g, { left: false, right: false, fire: false, zap: true })
+    ok('the second SuperZapper takes exactly one', g.enemies.length === 1, `${g.enemies.length} left`)
+    ok('the single kill banks the enemy value', g.score === SCORE.flip, `score ${g.score}`)
+    ok('the bank empties', g.zapCharges === 0)
+    step(g, { left: false, right: false, fire: false, zap: false })
+    step(g, { left: false, right: false, fire: false, zap: true })
+    ok('an empty bank is a misfire, not a crash', g.zapCharges === 0 && g.enemies.length === 1)
+}
+{
+    // recharge: a cleared wave and a death restart both bring the bank back
+    const g = sandbox()
+    g.enemies = []
+    g.spawned = 999
+    step(g, { left: false, right: false, fire: false })
+    ok('a cleared wave recharges the SuperZapper', g.zapCharges === CFG.zapUses, `${g.zapCharges}`)
+    const g2 = sandbox()
+    g2.enemies = [{ id: 917, type: 'flip', A: (g2.p + 2) % g2.faces, t: 0.995, spd: 0.2, flipDir: 1, stage: 0, stageT: 0, diving: false }]
+    for (let i = 0; i < 20 && g2.lives === 4; i++) step(g2, { left: false, right: false, fire: false })
+    ok('a death restarts the wave with a full bank', g2.zapCharges === CFG.zapUses, `${g2.zapCharges}`)
+}
+{
+    // a zap on an empty field is a misfire: the charge stays in the bank
+    const g = sandbox()
+    step(g, { left: false, right: false, fire: false, zap: true })
+    ok('a zap on an empty field keeps its charge', g.zapCharges === CFG.zapUses)
+}
+{
+    // determinism: the zap lives in the hash, so seeded replays stay bit-exact
+    const mk = () => {
+        const g = makeGame(7)
+        g.spawned = 3; g.spawnT = 1e9
+        g.enemies = [{ id: 918, type: 'flip', A: 4.5, t: 0.5, spd: 0.05, flipDir: 1, stage: 0, stageT: 0, diving: false }]
+        return g
+    }
+    const a = mk(), b = mk()
+    for (let i = 0; i < 5; i++) { step(a, { left: false, right: false, fire: false }); step(b, { left: false, right: false, fire: false }) }
+    step(a, { left: false, right: false, fire: false, zap: true })
+    step(b, { left: false, right: false, fire: false, zap: true })
+    ok('the zap is in the state hash (replays stay bit-exact)', stateHash(a) === stateHash(b))
+}
+{
+    // the pad declares the ZAP face and the shell hears its code
+    const reg = readFileSync(new URL('../src/config/games.js', import.meta.url), 'utf8')
+    const at = reg.indexOf("path: '/tempest'")
+    ok('the Tempest pad declares the ZAP face on the cabinet key', at >= 0 && reg.slice(at, at + 400).includes("label: 'ZAP', code: 'KeyX'"))
+    const src = readFileSync(new URL('../src/games/Tempest/index.jsx', import.meta.url), 'utf8')
+    ok('the shell hears KeyX as the zap', src.includes("zap: held.has('KeyX')"))
+}
+
 section('PILOT HONESTY')
 {
     const g = makeGame(3)
