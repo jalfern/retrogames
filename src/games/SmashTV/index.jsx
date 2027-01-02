@@ -15,7 +15,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { CW, CH, HUD_H, CELL, GW, GH, exitsOf, ENEMIES, WEAPONS, TOTAL_ROOMS, PRIZE_PTS, POWER_PTS } from './levels.js'
+import { CW, CH, HUD_H, CELL, GW, GH, exitsOf, ENEMIES, WEAPONS, TOTAL_ROOMS, PRIZE_PTS, POWER_PTS, BLADE_R } from './levels.js'
 import { makeGame, step, stateHash, CFG, comboColor, flickerPhase, FLAME_LIFE, MISSILE_LIFE } from './sim.js'
 import { plan, decidePad, padToInp } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
@@ -225,8 +225,18 @@ const SmashTVGame = () => {
                         pop(q.x, q.y - 12, `+${POWER_PTS}`, col)
                         burst(e.x ?? q.x, e.y ?? q.y, 6, col, 1.6)
                     }
+                    else if (e.t === 'blades') {
+                        // #13238: the ring's own voice — a spin-up shimmer under the
+                        // +5010 floater, in the manual's steel-blue.
+                        audioController.playSweep(660, 1980, 0.2, 'triangle', 0.06)
+                        audioController.playTone(2640, 0.1, 'sine', 0.03)
+                        const q = gs.players[e.pi || 0] || gs.player
+                        pop(q.x, q.y - 12, `+${POWER_PTS}`, '#c8d8e8')
+                        burst(e.x ?? q.x, e.y ?? q.y, 6, '#c8d8e8', 1.6)
+                    }
                     else { audioController.playSweep(220, 880, 0.25, 'triangle', 0.08) }
                 } else if (e.type === 'wallHit') burst(e.x, e.y, 2, '#8d99b5', 1.2)
+                else if (e.type === 'bladepop') { audioController.playTone(1760, 0.05, 'square', 0.04); burst(e.x, e.y, 4, '#c8d8e8', 1.4) }
                 else if (e.type === 'missileHit') { audioController.playNoise(0.12, 0.09); burst(e.x, e.y, 8, '#ffb04f', 2.4); shake = Math.max(shake, 2) }
                 else if (e.type === 'missileFizzle') burst(e.x, e.y, 4, '#8d99b5', 1)
                 else if (e.type === 'eshoot') audioController.playSweep(300, 140, 0.06, 'sawtooth', 0.03)
@@ -580,6 +590,27 @@ const SmashTVGame = () => {
                     ctx.globalAlpha = 1
                 }
                 if (firing) { ctx.fillStyle = mf.col; ctx.beginPath(); ctx.arc(bar.flash.x, bar.flash.y, mf.r, 0, Math.PI * 2); ctx.fill() }
+            }
+        }
+
+        // #13238: the manual's ninja blades — a ring of spun cutters orbiting
+        // each seat that wears the ring; a worn blade is simply not drawn.
+        const drawBlades = () => {
+            for (const q of gs.players) {
+                if (!q.blades) continue
+                for (let i = 0; i < q.blades.n; i++) {
+                    if (q.blades.hits[i] <= 0) continue
+                    const a = q.blades.ang + (i * Math.PI * 2) / q.blades.n
+                    const bx = q.x + Math.cos(a) * BLADE_R
+                    const by = q.y + Math.sin(a) * BLADE_R
+                    ctx.save()
+                    ctx.translate(bx, by)
+                    ctx.rotate(a + gs.tick * 0.25)
+                    ctx.fillStyle = '#9fb4c8'; ctx.fillRect(-3, -1, 6, 2)
+                    ctx.fillStyle = '#5dc8ff'; ctx.fillRect(-3, -1, 6, 1)
+                    ctx.fillStyle = '#e8f7ff'; ctx.fillRect(2, -1, 1, 2)
+                    ctx.restore()
+                }
             }
         }
 
@@ -980,6 +1011,7 @@ const SmashTVGame = () => {
             drawShots()
             drawContestant(0)
             if (gs.players.length > 1) drawContestant(1)
+            drawBlades()
             drawBonusLights()
             drawCombo()
             for (const p of parts) {

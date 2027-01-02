@@ -469,7 +469,12 @@ stream, so the pinned threat ids moved with it; ticks and answers unchanged.
 The power floor (#11680) shifted the stream again — one item per room at
 loadRoom — so the ids moved with the rooms entered: seed 1 in room 7 (+8)
 pins heavy#889, seed 2 in room 5 (+6) pins heavy#331, re-measured
-2026-12-27; ticks, answers and the 62970 line are untouched.)
+2026-12-27; ticks, answers and the 62970 line are untouched. The blades
+crate (#13238 scout r2) adds one crate to each bonus board: seed 2 shifts
+ids again (+1: heavy#332, tick 1775 still inside its window), but seed 1's
+approach re-laid — the duel now drives ~3445-3460 on heavy#892, pinned at
+3450 (re-measured through the gate's own path 2027-01-01, slot c scout r2;
+ticks, answers and the 62970 line untouched.)
 
 Gates: rules-section pins (spawn unshielded, entry round kills, solo + co-op
 respawn exposed, open-door landing), pilot pins above, slack pins 0–2. Four
@@ -537,6 +542,44 @@ its fade, the dome's arm/save/fade, the heart's life and chime, and
 death-strips-the-burst. Four mutants must die: the multiplier removed, the
 burst that never fades, the dome that never arms, the heart that pays no life.
 
+## THE RING — the manual's ninja blades (#13238 scout r2)
+
+The manual's pick-up table closed with a weapon the floor never carried: the
+ninja blades — "five blades that circle around you and wipe out enemies;
+individual blades eventually go away after hitting so many targets." Scout
+round 2 (#13238) played the show against the table and found it missing;
+this section ships it.
+
+- **Where it lives:** one blades crate on each bonus board (`levels.js`),
+  the #2032 law — the specials hide on the loot floors, where a stray shot
+  cannot equip a combat route. Combat boards never carry it (smashcheck
+  pins both halves, four seeds).
+- **The grab:** the crate's drop is a `weapon` item with `w: 'blades'`; the
+  seat's ring fills to five cutters at `BLADE_HITS = 3` cuts each and the
+  grab pays the table's 5010 under a spin-up shimmer (`sim.js updateItems`,
+  `index.jsx` pickup voice). Re-grabbing refreshes the ring.
+- **The ring rides on top of the gun** — the manual's own class for
+  power-ups ("can be used simultaneously with all weapons"): the shot never
+  changes, the ring never replaces it. Five cutters orbit at `BLADE_R = 13`
+  px, spinning `BLADE_SPIN = 0.11` rad/tick off the seat's own clock; each
+  live blade cuts the first enemy it reaches this tick (`BLADE_CUT_R = 9`,
+  one damage through `damageEnemy`) and flies off after its third cut with a
+  `bladepop` tick and a steel burst. A heavy parked on the orbit loses a hp
+  per tick; the ring is a shield that also kills.
+- **Death strips it** with the quick-steps burst and everything else
+  (#11680's law rides along), and `stateHash` carries the ring — hits and
+  angle — only while a seat wears it, so every pre-blades hash stays
+  byte-identical and the pilot's replay pins hold.
+- **The look:** one 6×2 px spun slash per blade — steel body, equipment-cyan
+  edge, white glint — inside the #8577 stroke language (1 px, the studio
+  lamp's glint, no outline); a worn blade is simply not drawn.
+- **Gates:** eight in smashcheck — crate placement and determinism on the
+  bonus boards, combat-board cleanliness, the grab (five cutters + 5010 +
+  gun untouched), the orbit cut, the wear, the strip, and the digest.
+  Mutation guide: drop the `updateBlades` call → the cut and wear gates die;
+  drop the bonus crate → the placement gates die; drop the respawn strip →
+  the strip gate dies.
+
 ## Honest gaps vs the cabinet
 - ~~THE ANNOUNCER keeps his screen-sized stage on purpose (a boss half off-screen
   reads as a bug); every other room runs the 24-column pan board.~~ CLOSED by
@@ -578,6 +621,14 @@ burst that never fades, the dome that never arms, the heart that pays no life.
   (`CFG.extraLife`); the manual's extra-life prize is not on the floor.~~
   SHIPPED by #11680: **THE HEART** — the manual's 1UP prize lies on the floor
   and pays a life under the 1UP chime (above).
+- ~~**No NINJA BLADES** — the manual's pick-up table carried the orbiting
+  cutter ring ("five blades that circle around you and wipe out enemies;
+  individual blades eventually go away after hitting so many targets") and the
+  port's floor never modelled it. Scout round 2 (#13238, slot c) found it
+  missing against the table while the other three manual pick-ups were
+  already shipped.~~ SHIPPED same session: **THE RING** — five cutters orbit
+  the seat and cut what they touch, each blade wearing out after three cuts;
+  the bonus boards' crates carry them (#2032's law, below).
 
 ## #2507 item 2 — the open-door landing BEAT (QA studio)
 
