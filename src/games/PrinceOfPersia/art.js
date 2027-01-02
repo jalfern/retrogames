@@ -652,6 +652,41 @@ function floorLedge(ctx, x, y, top, front, crack, seed) {
     ctx.fillStyle = face
     ctx.fillRect(x, y + 4, T, T - 4)
     grain(ctx, x, y + 5, T, T - 5, (seed || 1) * 7.3, 6)
+    // #13449: the face was one gradient wash — a flat dark band hung where the
+    // back wall read as cut stone. It now carries the room's mortar language at
+    // LOWER contrast (the face stays in the lip's shadow, so it must not compete
+    // with the wall): below the cast shadow the face breaks into courses, each
+    // with its own tone step, a recessed bed joint, a lit lip under the joint,
+    // a shadow band above the joint below, and a running-bond perpend. The
+    // gradient stays underneath, so the face keeps its mass and depth cue.
+    // Render only; deterministic hashes, no flicker.
+    const fs = seed || 1
+    const courseH = 8
+    let ci = 0
+    for (let cy = y + 7; cy + courseH <= y + T; cy += courseH, ci++) {
+        const cseed = fs * 17.3 + ci * 29.7
+        const tone = hash(cseed * 1.7)
+        // tone step inside the face's value range — a shade darker or a hair
+        // lighter per course, so the band stops averaging to one flat value
+        const dr = tone < 0.28 ? -4 : tone < 0.55 ? -1 : tone < 0.82 ? 2 : 5
+        ctx.fillStyle = dr < 0
+            ? `rgba(6,6,16,${(-dr * 0.011).toFixed(3)})`
+            : `rgba(214,216,244,${(dr * 0.009).toFixed(3)})`
+        ctx.fillRect(x + 1, cy, T - 2, courseH)
+        // bed joint: the recessed mortar line between courses
+        ctx.fillStyle = 'rgba(8,8,20,0.28)'
+        ctx.fillRect(x + 1, cy, T - 2, 1)
+        // lit lip: the block's top edge catching the key light under the joint
+        ctx.fillStyle = 'rgba(206,208,238,0.11)'
+        ctx.fillRect(x + 1, cy + 1, T - 2, 1)
+        // shadow band above the joint below
+        ctx.fillStyle = 'rgba(5,5,14,0.16)'
+        ctx.fillRect(x + 1, cy + courseH - 2, T - 2, 1)
+        // running-bond perpend: one vertical joint per course, alternating side
+        const perpX = x + 4 + ((ci & 1) ? (T - 12) : 4) + Math.floor(hash(cseed * 3.1) * 6)
+        ctx.fillStyle = 'rgba(8,8,20,0.20)'
+        ctx.fillRect(perpX, cy + 1, 1, courseH - 1)
+    }
     ctx.fillStyle = 'rgba(0,0,0,0.35)'
     ctx.fillRect(x, y + 4, T, 3)
     ctx.fillStyle = 'rgba(255,236,200,0.08)'
