@@ -806,7 +806,9 @@ function stepGuards(g, dueling) {
         else if (gd.wind > 0) {
             gd.wind--
             const inHit = gd.wind <= gd.windT - CFG.guardHit0 && gd.wind >= gd.windT - CFG.guardHit1
-            if (inHit && Math.abs(gd.x - p.x) <= CFG.reach + 4 && !p.hang) {
+            // the blade only reaches inside the duel's floor band (|dy| < FH, the
+            // same term `dueling` requires) — a jump over the lunge is a dodge
+            if (inHit && Math.abs(gd.x - p.x) <= CFG.reach + 4 && !p.hang && Math.abs(gd.y - p.y) < FH) {
                 if (p.block) { gd.recoil = CFG.parryStun; gd.wind = 0; g.events.push({ t: g.tick, type: 'parry' }); gd.anim = 'recoil' }
                 else if (p.invuln === 0) {
                     p.hp -= 1; p.invuln = 48; p.hurtT = 24
@@ -872,9 +874,10 @@ function stepGuards(g, dueling) {
             }
         }
 
-        // the prince's strike lands when the sword is out and the guard is close
+        // the prince's strike lands when the sword is out and the guard is close,
+        // inside the duel's floor band — no blade reaches through stone (#13464)
         if (g.sword && p.atk > 0 && !p.atkHitDone && p.atk <= CFG.strikeDur - CFG.strikeHit0 && p.atk >= CFG.strikeDur - CFG.strikeHit1) {
-            if (Math.abs(gd.x - p.x) <= CFG.reach) {
+            if (Math.abs(gd.x - p.x) <= CFG.reach && Math.abs(gd.y - p.y) < FH) {
                 p.atkHitDone = true
                 gd.hp -= 1; gd.hurtT = 24; gd.x += sign(gd.x - p.x) * 8; g.shake = 7
                 g.events.push({ t: g.tick, type: 'hit' })
