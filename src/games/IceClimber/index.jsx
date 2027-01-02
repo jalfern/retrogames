@@ -118,6 +118,11 @@ const provenRun = () => {
 // sim steps (the metroidplay cadence lesson — the engine must admit the key).
 const pad = () => ({ l: false, r: false, u: false, d: false, j: false, jEdge: false })
 
+// #13470 course height: the massif is stacked courses of ice, so every
+// STRATA_COURSE rows carries a seam and its own tone — horizontal plate
+// language under the diagonal fracture scratches. Deterministic.
+const STRATA_COURSE = 4
+
 // #10107 coherent strata noise: value noise on a ~3x4-cell lattice with a
 // smoothstep between corners, so the massif carries patches of lighter and
 // deeper ice drifting across it — large-scale form under the micro-texture,
@@ -620,11 +625,26 @@ const IceGame = () => {
                         // right faces fall into shade, so the column reads as a
                         // mass with a light direction, not a quilt of equal snow.
                         const fm = (0.9 + strata(x / 3, y / 4) * 0.16) * (1.06 - 0.14 * (x / (W - 1)))
-                        const _r = Math.min(255, Math.round((_a[1][0] + (_b[1][0] - _a[1][0]) * _t) * fm))
-                        const _g = Math.min(255, Math.round((_a[1][1] + (_b[1][1] - _a[1][1]) * _t) * fm))
-                        const _bl = Math.min(255, Math.round((_a[1][2] + (_b[1][2] - _a[1][2]) * _t) * fm))
+                        // #13470 per-course tone: every STRATA_COURSE-row plate
+                        // carries its own ice, so the courses read one by one
+                        // instead of blending into a single sheet.
+                        const cf = 0.94 + (((y / STRATA_COURSE) | 0) * 37 + 11) % 23 / 23 * 0.12
+                        const _r = Math.min(255, Math.round((_a[1][0] + (_b[1][0] - _a[1][0]) * _t) * fm * cf))
+                        const _g = Math.min(255, Math.round((_a[1][1] + (_b[1][1] - _a[1][1]) * _t) * fm * cf))
+                        const _bl = Math.min(255, Math.round((_a[1][2] + (_b[1][2] - _a[1][2]) * _t) * fm * cf))
                         ctx.fillStyle = `rgb(${_r},${_g},${_bl})`
                         ctx.fillRect(px, py, CELL, CELL)
+                        // #13470 course seam: a dark groove with a lit lower lip
+                        // on every course boundary — the stacked-ice read the
+                        // diagonal fractures alone never gave. Same dark/lit pair
+                        // the frost streaks wear, but horizontal and on the
+                        // course lattice, so the plate language leads.
+                        if (y % STRATA_COURSE === 0) {
+                            ctx.fillStyle = 'rgba(28,48,104,0.34)'
+                            ctx.fillRect(px, py, CELL, 2)
+                            ctx.fillStyle = 'rgba(234,246,255,0.30)'
+                            ctx.fillRect(px, py + 2, CELL, 1)
+                        }
                         // #5574 interior depth: a block sealed by ice on all four
                         // sides sits in the column's core and falls a step darker;
                         // exposed faces stay bright, so the massif gains volume
@@ -660,8 +680,9 @@ const IceGame = () => {
                             else if (fq === 2) { ctx.moveTo(px + CELL, py + CELL); ctx.lineTo(px + CELL - fw, py + CELL); ctx.lineTo(px + CELL, py + CELL - fw) }
                             else { ctx.moveTo(px, py + CELL); ctx.lineTo(px + fw, py + CELL); ctx.lineTo(px, py + CELL - fw) }
                             ctx.closePath(); ctx.fill()
-                            // the split's lit lip — one pixel of moonlight on the plane
-                            ctx.strokeStyle = 'rgba(234,246,255,0.55)'
+                            // the split's lit lip — a whisper of moonlight on the
+                            // plane; dimmed in #13470 so the course seams lead
+                            ctx.strokeStyle = 'rgba(234,246,255,0.30)'
                             ctx.lineWidth = 1
                             ctx.beginPath()
                             if (fq === 0) { ctx.moveTo(px + fw, py); ctx.lineTo(px, py + fw) }
