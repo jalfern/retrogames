@@ -249,6 +249,73 @@ export const FRISK = { ticks: 120 }
 // words); a clean answer comes almost at once. The answer then holds for
 // QUOTE's window, like every booth statement.
 export const ASK = { lie: 55, clean: 14, hold: QUOTE.hold }
+// #13278 THE ROOM — the second phase of a detain. The original's detention is
+// not a door: the guards take the head to a room, the guard asks, the detainee
+// confesses or lies, and the inspector chooses release or the brig. This table
+// is the room's whole authored content — timing, the two verbs, the four
+// question families, the twin-law answer banks and the disposition lines —
+// kept HERE (not in index.jsx) because layout.js is the one content module
+// paperscheck imports and the mutant family can target. Zero rnd(): every line
+// is chosen by the applicant's own pic hash (the askAnswer formula), so the
+// same detain always hears the same answer, on every replay and every phone.
+// TWIN LAW: a detainee confesses iff the detain was justified (gs.last.ok —
+// the WANTED sheet hit or the completed frisk), and denies or lies on a
+// forfeit. The banks are keyed by family so the law is structural: CONFESS
+// holds the justified families, DENY the forfeit families, and paperscheck
+// pins the disjointness — a lie that confesses is a broken room.
+export const ROOM = {
+    enter: 26,           // the door swings: the room rises over the booth
+    ask: 46,             // the guard's question speaks
+    answer: QUOTE.hold,  // the detainee's reply holds like every booth statement
+    out: 34,             // the disposition line before the door closes
+    // the two verbs, as wall enamel — the room's only inputs (A/Space/left leg
+    // = RELEASE, D/right leg = IMPRISON, or a tap; every other key waits while
+    // the door is open). The red is the DETAIN plate's own enamel: the room
+    // and the plate are the same call, one step further in.
+    release: { x: 96, y: 352, w: 216, h: 56, field: '#14532d', edge: '#0b3a1d', hi: '#3fae63', ink: '#d3f5dd' },
+    imprison: { x: 368, y: 352, w: 216, h: 56, field: '#8f1712', edge: '#5c0e0a', hi: '#d84a3d', ink: '#ffd9d0' },
+    // the guard's question, keyed by WHY the booth took them — the witness is
+    // public record, and the room states it flat.
+    question: {
+        wanted: 'THE WANTED SHEET CARRIES YOUR NAME. TALK.',
+        contraband: "THE GUARDS' HANDS FOUND IT ON YOU. TALK.",
+        innocent: 'YOU CARRIED NOTHING. THE BOOTH TOOK YOU ANYWAY.',
+        papers: 'YOUR PAPERS ARE NOT IN ORDER. THE BOOTH TOOK YOU ANYWAY.',
+    },
+    // the twin law's two banks. No line sits in both worlds.
+    confess: {
+        wanted: [
+            'YES. THE NAME IS TRUE. I RAN.',
+            'THE MONEY WAS GOOD. I TOOK IT. I RAN.',
+            'I ONLY CROSSED ONCE. THE SHEET HAD ME BEFORE.',
+        ],
+        contraband: [
+            "IT WASN'T MINE. ... OK. IT WAS MINE.",
+            'I CARRIED IT FOR A FRIEND. THE FRIEND PAID.',
+            'YOU FOUND IT. I WONT LIE ABOUT THAT.',
+        ],
+    },
+    deny: {
+        innocent: [
+            'I CARRIED NOTHING. CHECK ME AGAIN.',
+            'I HAVE CROSSED THIS GATE TEN TIMES. TEN.',
+            'MY GIRL IS SICK. I WAS ONLY BUYING MEDICINE.',
+        ],
+        papers: [
+            'MY PAPERS ARE FINE. COUNT THEM AGAIN.',
+            'THE STAMP IS WRONG. I HAVE SEEN IT WRONG.',
+            'IVE CROSS THIS GATE EVERY WEEK FOR A YEAR.',
+        ],
+    },
+    // the disposition: what the inspector's hand says after the answer. The
+    // room records it for the Ministry's read-back at week's end; no ledger
+    // field moves — the bounty, the write-up and the quota were settled at
+    // the booth, and the room never re-opens them.
+    outLine: {
+        release: 'THE DOOR OPENS. THE BOOTH REMEMBERS.',
+        imprison: 'THE BRIG TAKES THEM. THE BOOTH REMEMBERS.',
+    },
+}
 // #1966 THE PAY ECONOMY — the end-of-day deduction slip, pinned under the
 // ID card: below the stamp's witness line (y=296 baseline), above the strip,
 // clear of the right margin. paperscheck's WALL section re-pins all three.

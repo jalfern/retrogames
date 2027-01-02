@@ -28,7 +28,7 @@ import { dirname, join } from 'node:path'
 import { RULES, DAY_RULES, decide, judge, dnum, dadd, dfmt, dshow, MON, FEATURES, stampLines, portraitDiffs, isAdult } from '../src/games/PapersPleaseMin/rules.js'
 import { genWeek, genDay, viewOf, CITY2C, COUNTRIES, TRAPS, GREY, REGULARS, arcForWeek, firstVisitDay, memoryKind, accFor, mutterFor, familyFor, MUTTERS, VISIT_WINDOW, WALL_POOL, wallNameAt, weekWallNames, weekDecoyCount, crowdedDay, repChapter, turnLineFor, againLineFor, TURN_CANONICAL, trapSchedule, day7Demote, neighbourTrapWeek, CONTRABAND, contrabandFor, weekEndScene, bribeFor } from '../src/games/PapersPleaseMin/gen.js'
 import { CFG, newRun, step, tick, stateHash, current, autopilot, dayTicks, gameClock, settle, rentDue, weekCharges, monthTurn, isMoneyDeath } from '../src/games/PapersPleaseMin/sim.js'
-import { CW, CHS, STRIP_H, WALL, CHAR, SCALE, PORTRAIT, PAPERS, CLOCK, SLIP, RENT, PAYFX, ID, PHOTO, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DRAG, RAIL_W, RAIL_MQ_W, fitScale, wallFit, ruleLines, bulletinRows, noticeRect } from '../src/games/PapersPleaseMin/layout.js'
+import { CW, CHS, STRIP_H, WALL, CHAR, SCALE, PORTRAIT, PAPERS, CLOCK, SLIP, RENT, PAYFX, ID, PHOTO, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, ROOM, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DRAG, RAIL_W, RAIL_MQ_W, fitScale, wallFit, ruleLines, bulletinRows, noticeRect } from '../src/games/PapersPleaseMin/layout.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SRC = join(HERE, '../src/games/PapersPleaseMin')
@@ -1586,6 +1586,96 @@ section('DETAIN — the guard button: bounty on the sheet, never the badge')
         step(ga, { action: 'deny' })
         step(gb, { action: 'detain' })
         ok(stateHash(ga) !== stateHash(gb), 'stateHash cannot tell deny from detain on a wanted head')
+    }
+}
+
+// ------------------------------------------------------------ ROOM ----
+section("ROOM — the detain's second phase: the twin law of the door")
+{
+    // #13278 THE ROOM. The original's detention is not a door that shuts: the
+    // guards take the head to a room, the guard asks, the detainee confesses
+    // or lies, and the inspector chooses release or the brig. The room lives
+    // ENTIRELY in the shell (sim.js never sees it — detain stays atomic, so
+    // every pinned attract hash, every mutant and every ledger law above
+    // stays byte-stable) and its whole authored content is ROOM in layout.js.
+    // Three laws:
+    // 1 THE TWIN LAW — a detainee confesses iff the detain was justified (the
+    //   WANTED sheet hit or the completed frisk: gs.last.ok), and denies or
+    //   lies on a forfeit. The banks are keyed by family so the law is
+    //   structural: ROOM.confess holds ONLY the justified families and
+    //   ROOM.deny ONLY the forfeit families — disjoint, and together the
+    //   full four. A lie that confesses is a broken room.
+    // 2 ZERO RND — every line rides the applicant's own pic hash (the
+    //   askAnswer formula), so the same detain always hears the same answer
+    //   on every replay and every phone (#2087 doctrine).
+    // 3 THE DOOR NEVER RE-JUDGES — the room reads the witness the booth
+    //   already earned and records a week-local disposition; decide/rules
+    //   never read a room answer and no ledger field (credits/strikes/score/
+    //   caught) ever moves because of it.
+
+    // the family split, derived from sim.js's detain law: okCall for a detain
+    // is the hit flag — WANTED row (why 'WANTED') or the guards' hands
+    // (why 'CONTRABAND') justify; everything else the booth takes (bad
+    // papers, or nothing at all) is a forfeit.
+    const JUSTIFIED = ['wanted', 'contraband']
+    const FORFEIT = ['innocent', 'papers']
+
+    // LAW 1 — the banks are keyed by family: disjoint, and together the four
+    const confessFams = Object.keys(ROOM.confess)
+    const denyFams = Object.keys(ROOM.deny)
+    ok(confessFams.length === 2 && confessFams.every((f) => JUSTIFIED.includes(f)),
+        `ROOM.confess must hold exactly the justified families (wanted/contraband), found ${confessFams.join(',') || 'nothing'}`)
+    ok(denyFams.length === 2 && denyFams.every((f) => FORFEIT.includes(f)),
+        `ROOM.deny must hold exactly the forfeit families (innocent/papers), found ${denyFams.join(',') || 'nothing'}`)
+    ok(!confessFams.some((f) => denyFams.includes(f)),
+        'ROOM.confess and ROOM.deny share a family — the twin law has a crossover')
+    // LAW 2 — every family asks its own question, both banks speak, and the
+    // two dispositions are exactly the room's two verbs
+    ok(Object.keys(ROOM.question).sort().join(',') === [...JUSTIFIED, ...FORFEIT].sort().join(','),
+        `ROOM.question must cover exactly the four families, found ${Object.keys(ROOM.question).join(',') || 'nothing'}`)
+    for (const f of JUSTIFIED) ok((ROOM.confess[f] || []).length >= 2, `ROOM.confess.${f} is silent — a justified detainee has nothing to confess`)
+    for (const f of FORFEIT) ok((ROOM.deny[f] || []).length >= 2, `ROOM.deny.${f} is silent — a forfeit detainee has nothing to deny`)
+    ok(Object.keys(ROOM.outLine).sort().join(',') === 'imprison,release',
+        'ROOM.outLine must carry exactly the two dispositions — release and the brig')
+    // LAW 2b — zero rnd(): the ROOM source text carries no dice
+    {
+        const layoutSrc = readFileSync(join(SRC, 'layout.js'), 'utf8')
+        const i0 = layoutSrc.indexOf('export const ROOM')
+        const i1 = layoutSrc.indexOf('// #1966 THE PAY ECONOMY')
+        const roomSrc = layoutSrc.slice(i0, i1)
+        ok(i0 >= 0 && i1 > i0 && roomSrc.length > 200, 'the ROOM block is findable in layout.js — the content check needs its text')
+        ok(!/rnd\s*\(|Math\.random/.test(roomSrc),
+            'ROOM content must be rnd-free — every line rides the pic hash (#2087)')
+    }
+    // LAW 3 — the wiring is shell-only: the door is a beat of the frame loop
+    // that freezes the world, the scene takes over the canvas, the booth's
+    // verbs wait while it is open, and the sim/rules never see a room
+    {
+        const idxSrc = readFileSync(join(SRC, 'index.jsx'), 'utf8')
+        ok(idxSrc.includes('ASK, ROOM, RECOGNITION'),
+            'index.jsx must import ROOM from layout.js — the room content is authored, not inline')
+        ok(idxSrc.includes('return\n            }\n            simTick++'),
+            'index.jsx: the open room must return BEFORE simTick++ — the world clock freezes while the door is up')
+        ok(idxSrc.includes("if (stamp.action === 'detain' && !gs.end) openRoom(stamp)"),
+            'index.jsx: a detain hold that ticks out is the door — openRoom at the stamp-hold end, never at the stamp')
+        ok(idxSrc.includes('if (room) { paintRoom(ctx, room); return }'),
+            'index.jsx: the room takes the canvas (scene takeover, the paintWeekEnd pattern)')
+        ok(idxSrc.includes("e.code === 'ArrowLeft') doRoomChoice('release')") && idxSrc.includes("e.code === 'ArrowRight') doRoomChoice('imprison')"),
+            'index.jsx: the room\'s two verbs ride the pad legs (A/Space/left = release, D/right = imprison)')
+        ok(idxSrc.includes('const bank = ok ? ROOM.confess[fam] : ROOM.deny[fam]'),
+            'index.jsx: roomPick reads the twin law — confess bank for the justified, deny bank for the forfeit')
+        ok(idxSrc.includes('room = null; roomTally = { confess: 0, deny: 0, release: 0, imprison: 0 }'),
+            'index.jsx: a fresh week opens no door and remembers no disposition')
+        ok(idxSrc.includes('room: () =>') && idxSrc.includes('roomRect: () =>') && idxSrc.includes('roomTally: () =>'),
+            'index.jsx: the room probes (state, verb rects, tally) are exposed for papersplay')
+        ok(idxSrc.includes('THE ROOM HEARD'),
+            'index.jsx: the week\'s read-back counts what the door heard')
+        // the sim stays atomic: no room identifier crosses into sim/rules/gen
+        for (const f of ['sim.js', 'rules.js', 'gen.js']) {
+            const src = readFileSync(join(SRC, f), 'utf8')
+            ok(!/openRoom|roomTally|doRoomChoice|paintRoom|roomPick|roomPhase/.test(src),
+                `${f} must never see the room — detain stays atomic and the room is shell-only`)
+        }
     }
 }
 
@@ -3183,6 +3273,22 @@ if (MUT) {
                 if (gs.credits !== c) return false // paid without an earned witness — the audit catches it
             }
             return true
+        })
+
+    // 78. the twin law crossed at the bank: the innocent deny family moves
+    // under a justified key — the room would DENY a wanted criminal (and lose
+    // the innocent question's family with it). The ROOM law above sees the
+    // crossover: a room that crosses the law is a broken room.
+    await tryMut('ROOM deny bank crosses the twin law (forfeit family under a justified key)',
+        mutMod('layout.js', '    deny: {\n        innocent: [', '    deny: {\n        wanted: [', 'm72'),
+        (m) => {
+            const R = m.layout.ROOM
+            const JUSTIFIED = ['wanted', 'contraband'], FORFEIT = ['innocent', 'papers']
+            for (const f of Object.keys(R.confess)) if (!JUSTIFIED.includes(f)) return false
+            for (const f of Object.keys(R.deny)) if (!FORFEIT.includes(f)) return false
+            for (const f of JUSTIFIED) if (!(R.confess[f] || []).length) return false
+            for (const f of FORFEIT) if (!(R.deny[f] || []).length) return false
+            return true // the law still holds — but the mutant crossed it, so it cannot
         })
 }
 

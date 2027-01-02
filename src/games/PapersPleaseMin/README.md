@@ -546,7 +546,7 @@ The fix is variety as construction, not hope — this generator's own doctrine:
   row day — 10px rows since #1943), no name repeats across the seven walls,
   and no row names anyone in the line.
 
-## Mutants (77, all die under `npm run paperscheck -- --mutate`)
+## Mutants (78, all die under `npm run paperscheck -- --mutate`)
 
 
 
@@ -633,7 +633,10 @@ adds m69, which rolls the aftershock breadth back to arc-only (#2109). The
 hand year added two: m59 drops the upper bounds of the desk clamp (a released
 card lands over the wall or below the controls — the extremes law names it);
 m60 stretches the desk over the glass (a laid document becomes a blindfold
-over the entrant — the face-clearance law bites) (#2120).
+over the entrant — the face-clearance law bites) (#2120). The room year adds
+one: m72 crosses the twin law at the bank — a forfeit deny family moved under
+a justified key, so the room would DENY a wanted criminal (the ROOM
+family-disjointness law in the same suite kills it) (#13278).
 
 ## Gates
 
@@ -868,12 +871,13 @@ paints the month-name comparison on the strip verbatim, serial-free (134/134).
 
 ## Honest gaps
 
-- **OPEN (scout round 3, 2027-01-01, #13260):** DETAIN is a door, not a room —
-  the head vanishes the instant the guards take them, while the original's
-  detention opens a second phase: a room, questions, a confession or a lie,
-  then release or imprison. The counter verbs (ASK #11296, the guard button
-  #5345, the frisk #11285) carry the witness, but the phase is missing: a
-  player of the original reaches for a room on entrant one with a story.
+- **CLOSED (#13278, 2027-01-01):** DETAIN was a door, not a room — the head
+  vanished the instant the guards took them, while the original's detention
+  opens a second phase: a room, questions, a confession or a lie, then release
+  or imprison. The room now exists (THE ROOM section below): the twin law of
+  the door, authored in `layout.js`, shell-only so the ledger and every pinned
+  hash stay byte-stable, proven structurally (paperscheck + m72) and live
+  (papersplay 2b/2c).
 - **OPEN (scout round 3, 2027-01-01, #13260):** the wrapper footer paints over
   the booth's own testimony — the evidence strip ("NO PASSPORT PRESENTED"),
   the week-end plate's closing lines and "TAP / PRESS ANY KEY", and the
@@ -1414,6 +1418,62 @@ calls the guards. This port shipped only the stamps; this pass ships the button.
   is unmeasured (#2080 family — measurement, not a code change); and the
   guards are still never SEEN as figures — the slide-out is the head's exit,
   not an escort walk.
+
+## THE ROOM (#13278) — the detain's second phase: a confession or a lie, then the hand
+
+The original's detention is not a door that shuts: the guards take the head to
+a room, the guard asks, the detainee confesses or lies, and the inspector
+chooses release or the brig. PAPERS, PLEASE-MIN had the first half only —
+DETAIN (#5345) was a stamp and the line moved on. The room is the second
+half, and it lives ENTIRELY in the shell: `sim.js` never sees it, detain stays
+atomic, and every pinned attract hash, every mutant and every DETAIN-ledger
+law stays byte-stable (the `paintWeekEnd` precedent — a scene takeover, not a
+sim phase). All authored content rides `ROOM` in `layout.js`: timing (enter /
+ask / answer / out), the two verb rects and their enamel, one question per
+family, the confess and deny banks, and the two disposition lines.
+
+- **THE TWIN LAW** — a detainee confesses iff the detain was justified
+  (`gs.last.ok`: the WANTED sheet hit or the completed frisk), and denies or
+  lies on a forfeit. The banks are keyed by family so the law is structural:
+  `ROOM.confess` holds ONLY the justified families (wanted, contraband) and
+  `ROOM.deny` ONLY the forfeit families (innocent, papers) — disjoint, and
+  together the full four. A lie that confesses is a broken room, and
+  paperscheck's family-disjointness law plus mutant **m72** (a deny family
+  moved under a justified key) kill it structurally.
+- **ZERO RND** — every line rides the applicant's own pic hash (the
+  `askAnswer` formula), so the same detain always hears the same answer on
+  every replay and every phone (#2087 doctrine). The ROOM block carries no
+  dice; paperscheck reads its source text and refuses `rnd(`/`Math.random`.
+- **THE DOOR** — opens at the stamp-hold END (`stamp.ticks === 0` on a detain
+  hold, `!gs.end`): the world clock freezes before `simTick++`, the scene
+  takes the canvas, and the booth's verbs wait while it is open (`act()`
+  carries the room invariant, so DEV hooks cannot reach the booth through the
+  door either). Phases: enter (the lamp warms) → ask (the guard's question,
+  one per family) → answer (the twin law speaks; a confession lands low and
+  flat at 196Hz, a lie rises and hurries — the ear hears the law early) →
+  choice (the two verbs) → out (the inspector's hand speaks the disposition).
+- **THE HAND** — A/Space/pad-left = RELEASE, D/pad-right = IMPRISON; a real
+  tap on either enamel plate rides the same verb. Everything else waits while
+  the door is open. The choice records a week-local `roomTally`
+  (confess/deny/release/imprison) appended to the week's review as
+  `THE ROOM HEARD N — …` — a DOM `<p>` the Ministry reads back, layout-safe
+  and unpinned by any gate. No ledger field (credits/strikes/score/caught)
+  ever moves because of a room answer; `decide`/rules never read a room
+  answer; the bounty was settled at the booth.
+- **Gates** — paperscheck's ROOM section proves the twin law (family
+  disjointness + coverage, question coverage, both banks speak, the two
+  dispositions), the zero-rnd text law, and the shell-only wiring (freeze
+  return, scene takeover, verb routing, probes, review read-back, and
+  `sim.js`/`rules.js`/`gen.js` never see the room); mutant m72 crosses the
+  law and dies. papersplay proves both paths live: 2b resolves the day-1
+  forfeit rooms state-verified (`waitForFunction`, never fixed waits) before
+  the wrong-call press, and 2c walks the earned witness — frisk, reveal,
+  detain, the hands' question, the confession, RELEASE — and checks the
+  week-local tally while the bounty stands.
+- **Honest gaps left:** the line choice per detain is hash-picked from a small
+  bank (three lines a family), so a player could hear the same confession
+  twice in one week — widening the banks is the honest next rung; and the
+  room inherits the wrapper-footer gap (#13260) like every other scene.
 
 ## THE FRISK (#11285) — the guards' hands are the third witness
 

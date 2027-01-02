@@ -19,7 +19,7 @@ import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../..
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { decide, RULES, dfmt, dshow, isAdult, stampLines, wrapQuote } from './rules.js'
-import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, PERMIT, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, FRISK, ASK, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DETAIN, CHAR, DRAG, HOME, SLIDE, POCKET, WATCH, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
+import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, PERMIT, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, FRISK, ASK, ROOM, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DETAIN, CHAR, DRAG, HOME, SLIDE, POCKET, WATCH, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
 
 const SIM_MS = 1000 / 60
 
@@ -149,6 +149,16 @@ const PapersPleaseMinGame = () => {
         let raf = 0, last = 0, acc = 0
         let simTick = 0           // #1473: play-frame counter for the feedback report
         let stamp = null            // {ok, why, ticks}
+        // #13278 THE ROOM — the detain's second phase lives ENTIRELY here: the
+        // sim never sees it (detain stays atomic, so every mutant, every pinned
+        // attract hash, the fairness prover and the DETAIN ledger laws stay
+        // byte-stable), and while the door is open doFrameSim returns before
+        // tick(gs) — the shift clock, the stamp hold and every beat freeze.
+        // roomTally is the week-local disposition record the Ministry reads
+        // back at week's end; no ledger field (credits/strikes/score/caught)
+        // ever moves because of it.
+        let room = null             // {fam, ok, person, name, pic, phase, ticks, line, answer}
+        let roomTally = { confess: 0, deny: 0, release: 0, imprison: 0 }
         // #1976 EVIDENCE AUDIO — a correct PORTRAIT deny that names a brow or
         // mouth break gets its own tick (the coin-clack+wail doctrine of #1966:
         // each verdict family earns its own sound). Counted by papersplay.
@@ -314,7 +324,10 @@ const PapersPleaseMinGame = () => {
         }
 
         const act = (action) => {
-            if (screenRef.current !== 'play' || pausedRef.current || gs.end) return
+            // #13278: the room's door is up — no verb reaches the booth while
+            // the guards hold the head (input routing already waits; this is
+            // the invariant the DEV hooks and any future caller inherit).
+            if (screenRef.current !== 'play' || pausedRef.current || gs.end || room) return
             // #11285 THE FRISK — the one action that is NOT a ruling: the
             // guards' hands sweep the head and bring back what the body
             // carries. The head stays at the counter; the witness lives until
@@ -472,6 +485,42 @@ const PapersPleaseMinGame = () => {
             drainEvents()
         }
 
+        // #13278 THE ROOM — the door machinery. The family is read OFF the
+        // witness the booth already earned (gs.last: the WANTED hit, the
+        // guards' hands, or the papers' own clause) — the room never re-judges
+        // the head, and decide()/rules never read a room answer. The answer
+        // bank is chosen by the head's own pic hash (the askAnswer formula):
+        // zero rnd(), so a filed replay hears the same confession twice.
+        const roomPick = (fam, pic, ok) => {
+            const bank = ok ? ROOM.confess[fam] : ROOM.deny[fam]
+            return bank[(Math.imul(pic ^ 0x9e3779b1, 0x85ebca6b) >>> 9) % bank.length]
+        }
+        const openRoom = (st) => {
+            const last = gs.last || {}
+            const fam = last.ok
+                ? (/WANTED/.test(st.why || '') ? 'wanted' : 'contraband')
+                : (st.why === 'INNOCENT' ? 'innocent' : 'papers')
+            room = {
+                fam, ok: !!last.ok, person: st.person, name: last.name || 'NO PAPERS',
+                pic: (st.person && st.person.pic) || 0,
+                phase: 'enter', ticks: ROOM.enter, line: '', q: '', answer: null,
+            }
+            // the door: a low swing under the guard call — the booth's tone
+            // ladder stays whole (nothing here is a new fixed tone)
+            audioController.playSweep(120, 55, 0.32, 'square', 0.085)
+        }
+        const doRoomChoice = (which) => {
+            if (!room || room.phase !== 'choice') return
+            room.phase = 'out'; room.ticks = ROOM.out
+            room.line = ROOM.outLine[which]
+            if (which === 'release') roomTally.release++
+            else roomTally.imprison++
+            // release — the door lifts (a rising sweep, no fixed tone); the
+            // brig — the cell door falls on the frisk's own thud
+            if (which === 'release') audioController.playSweep(330, 660, 0.22, 'sine', 0.05)
+            else audioController.playTone(160, 0.10, 'square', 0.075)
+        }
+
         const finish = (res) => {
             watchingRef.current = false; setWatching(false); watchScript = null // #1637 the week ends in your hands
             const money = isMoneyDeath(gs.endWhy) // #1968 badge death vs purse death
@@ -487,7 +536,15 @@ const PapersPleaseMinGame = () => {
                     ? 'THE MINISTRY READS THE WEEK BACK: A CLEAN HAND, AN OPEN GATE, NOT ONE NOTE IN THE LEDGER.'
                     : 'THE MINISTRY READS THE WEEK BACK: THE HAND STAYED CLEAN — THE ERRORS ARE ENTERED WITHOUT PITY.')
                 : `THE MINISTRY READS THE WEEK BACK: ${gs.bribes} NOTE${gs.bribes === 1 ? '' : 'S'} CROSSED YOUR HAND — THE BOOTH IS FILED UNDER DEBT.`
-            setEnd({ win: res === 'win', why: gs.endWhy, score: gs.score, caught: gs.caught, day: gs.day, credits: gs.credits, money, scene, review })
+            // #13278 the room's read-back: the Ministry counts what the door
+            // heard — who talked, who denied, and where the inspector sent
+            // them. Shell-local (the sim never saw a room); zero detentions
+            // means zero words, and the week's plate reads exactly as before.
+            const roomHeld = roomTally.confess + roomTally.deny
+            const reviewRoom = roomHeld > 0
+                ? ` THE ROOM HEARD ${roomHeld} — ${roomTally.confess} TALKED, ${roomTally.deny} DENIED; ${roomTally.release} RELEASED, ${roomTally.imprison} TO THE BRIG.`
+                : ''
+            setEnd({ win: res === 'win', why: gs.endWhy, score: gs.score, caught: gs.caught, day: gs.day, credits: gs.credits, money, scene, review: review + reviewRoom })
             if (res === 'win') audioController.playSweep(400, 1500, 0.9, 'square', 0.08)
             else if (money) {
                 // #1968 the landlord, not the badge: a heavier, duller slam
@@ -511,6 +568,7 @@ const PapersPleaseMinGame = () => {
             demoSeed = seed
             evLog.length = 0
             stamp = null; banner = null; insp = null; payFx = 0; search = null; searchPin = null; askBeat = null // #11285 a fresh week frisks nothing — #11296 questions nothing
+            room = null; roomTally = { confess: 0, deny: 0, release: 0, imprison: 0 } // #13278 a fresh week opens no door and remembers no disposition
             noteSlide = null; takeIntent = false; pocket = null; watchFx = 0; nodFx = 0 // #11393 a fresh week carries no beat over from the last
             settle = SETTLE.ticks // #1891 the first papers of the week drop onto the counter
             clearDesk() // #2120 a new week opens with an empty desk
@@ -555,6 +613,40 @@ const PapersPleaseMinGame = () => {
                 }
                 return
             }
+            // #13278 THE ROOM — while the door is open the booth waits: the
+            // room owns its own clock and the world never ticks (no applicant
+            // steps up, the shift clock holds, the gate cannot fall). The
+            // witness pin underneath keeps its ticks for the read-back when
+            // the door closes; drainEvents has nothing to drain (the room
+            // never calls the sim).
+            if (room) {
+                if (room.phase === 'enter') {
+                    room.ticks--
+                    if (room.ticks === 0) { room.phase = 'ask'; room.ticks = ROOM.ask; room.q = ROOM.question[room.fam] }
+                } else if (room.phase === 'ask') {
+                    room.ticks--
+                    if (room.ticks === 0) {
+                        room.phase = 'answer'; room.ticks = ROOM.answer
+                        // the twin law: a justified detain is confessed, a
+                        // forfeit is denied or lied through — the bank is
+                        // keyed by family, so the law cannot cross over here
+                        room.answer = roomPick(room.fam, room.pic, room.ok)
+                        if (room.ok) roomTally.confess++
+                        else roomTally.deny++
+                        // the tell: a confession lands low and flat; a lie
+                        // rises and hurries — the ear hears the law early
+                        if (room.ok) audioController.playTone(196, 0.09, 'square', 0.05)
+                        else audioController.playSweep(240, 330, 0.18, 'sine', 0.045)
+                    }
+                } else if (room.phase === 'answer') {
+                    room.ticks--
+                    if (room.ticks === 0) { room.phase = 'choice'; room.ticks = 0 }
+                } else if (room.phase === 'out') {
+                    room.ticks--
+                    if (room.ticks === 0) room = null
+                }
+                return
+            }
             simTick++
             if (stamp && stamp.ticks > 0) {
                 stamp.ticks--
@@ -562,7 +654,13 @@ const PapersPleaseMinGame = () => {
                 // (the stamp hold ticks out), the next applicant's papers drop.
                 // #2021: unless there is a case to read — then the pin rides
                 // first and the pickup waits for the read window to close.
-                if (stamp.ticks === 0 && !insp) { settle = SETTLE.ticks; clearDesk() } // #2120 the drop lays fresh papers home
+                // #13278: a DETAIN hold that ticks out is a DOOR, not a drop —
+                // the room takes the canvas (the witness pin and the settling
+                // resume underneath it when the inspector answers).
+                if (stamp.ticks === 0) {
+                    if (stamp.action === 'detain' && !gs.end) openRoom(stamp)
+                    else if (!insp) { settle = SETTLE.ticks; clearDesk() } // #2120 the drop lays fresh papers home
+                }
             } else if (insp && insp.ticks > 0 && stamp) {
                 // #2021 THE INSPECTOR STAYS — the original keeps the violation
                 // inspector on screen. The judged document holds the counter
@@ -1277,11 +1375,83 @@ const PapersPleaseMinGame = () => {
             }
         }
 
+        // #13278 THE ROOM — the scene takeover: while the door is open the
+        // canvas IS the interrogation room, painted pure over the shell's room
+        // state (the same pattern paintWeekEnd runs over gs at week's end).
+        // The booth underneath never moves — the world clock is frozen and the
+        // witness pin keeps its ticks for the read-back when the door closes.
+        const paintRoom = (c, rm) => {
+            const fade = rm.phase === 'enter' ? 1 - rm.ticks / ROOM.enter : 1
+            // walls and floor — the booth's gray turned inward, the same
+            // floor edge the week-end room sits on
+            c.fillStyle = '#191c26'
+            c.fillRect(0, 0, CW, CHS)
+            c.fillStyle = '#12141c'
+            c.fillRect(0, 340, CW, CHS - 340)
+            c.fillStyle = 'rgba(122,136,172,0.10)'
+            c.fillRect(0, 340, CW, 1)
+            // the lamp: a cone over the table that brightens as the door settles
+            const lg = c.createRadialGradient(340, 96, 8, 340, 210, 250)
+            lg.addColorStop(0, `rgba(255,224,150,${(0.15 * fade).toFixed(3)})`)
+            lg.addColorStop(1, 'rgba(255,224,150,0)')
+            c.fillStyle = lg
+            c.fillRect(90, 0, 500, 340)
+            c.fillStyle = '#2a2d38'
+            c.fillRect(332, 0, 16, 24)
+            // the header: what the room is, and who is in it
+            text('INTERROGATION ROOM', 340, 38, 13, '#c8d0e0', 'center')
+            text(`SUBJECT: ${String(rm.name).slice(0, 30)}`, 340, 56, 10, '#7a8098', 'center')
+            // the subject at the table — the booth's own drawFace, the same
+            // descriptor the counter showed (the room never redraws a face)
+            const fs = 1.05
+            if (rm.person) drawFace(c, rm.person.face, 340 - PORTRAIT.headCx * fs, 128, fs)
+            // the table: slab and legs, painted over the bust so the subject
+            // sits behind it (the week-end room's own trick)
+            c.fillStyle = '#3a2c20'
+            c.fillRect(190, 262, 300, 8)
+            c.fillStyle = '#241c14'
+            c.fillRect(202, 270, 6, 70)
+            c.fillRect(472, 270, 6, 70)
+            // the guard's question — public record, stated flat
+            if (rm.phase !== 'enter') {
+                text('THE GUARD ASKS', 340, 92, 9, '#7a8098', 'center')
+                text(rm.q, 340, 108, 11, '#c8d0e0', 'center')
+            }
+            // the detainee's answer — a warmer voice than the guard's ink,
+            // held like every booth statement (QUOTE's window)
+            if ((rm.phase === 'answer' || rm.phase === 'choice') && rm.answer) {
+                text('THE SUBJECT', 340, 292, 9, '#7a8098', 'center')
+                text(rm.answer, 340, 308, 12, '#e8dcc8', 'center')
+            }
+            // the disposition: the two verbs while the choice is up, the
+            // record-line once the hand has chosen
+            if (rm.phase === 'choice') {
+                const btn = (b, label) => {
+                    c.fillStyle = b.field; c.fillRect(b.x, b.y, b.w, b.h)
+                    c.fillStyle = b.hi; c.fillRect(b.x, b.y, b.w, 3)
+                    c.strokeStyle = b.edge; c.lineWidth = 2; c.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2)
+                    text(label, b.x + b.w / 2, b.y + b.h / 2 + 4, 12, b.ink, 'center')
+                }
+                btn(ROOM.release, 'RELEASE  [A]')
+                btn(ROOM.imprison, 'IMPRISON  [D]')
+            } else if (rm.phase === 'out') {
+                text(rm.line, 340, 382, 12, '#c8d0e0', 'center')
+            }
+            // the door: the room rises over the frozen booth
+            if (fade < 1) {
+                c.fillStyle = `rgba(10,11,16,${(1 - fade).toFixed(3)})`
+                c.fillRect(0, 0, CW, CHS)
+            }
+        }
+
         const paint = () => {
             // #11296 the week ends in a scene: over the frozen booth, the
             // apartment at week's end takes the canvas (pure over gs — the
             // same week always ends the same way).
             if (screenRef.current === 'over' && gs.end) { paintWeekEnd(ctx, gs); return }
+            // #13278 the room takes the canvas while the door is open (the
+            // booth underneath is frozen — the world never ticks here).
+            if (room) { paintRoom(ctx, room); return }
             // #4289 booth structure: the wall and the room were ONE flat fill —
             // the "booth" read as a dark panel. The ruled wall now keeps its own
             // panel tone, the void goes a step darker (the room behind the glass),
@@ -2553,6 +2723,18 @@ const PapersPleaseMinGame = () => {
             }
             if (sc === 'over') { if (performance.now() - overAtRef.current > 900) setMode('attract'); return }
             if (pausedRef.current || sc !== 'play') return
+            // #13278 THE ROOM — while the door is open the booth's verbs wait:
+            // only the room's two answer (A/Space/left leg = RELEASE, D/right
+            // leg = IMPRISON), and only while the choice is on the table. The
+            // watch keys wait too: the room is never watched, and a seat taken
+            // here would outlive the door.
+            if (room) {
+                if (room.phase === 'choice') {
+                    if (e.code === 'KeyA' || e.code === 'Space' || e.code === 'ArrowLeft') doRoomChoice('release')
+                    else if (e.code === 'KeyD' || e.code === 'ArrowRight') doRoomChoice('imprison')
+                }
+                return
+            }
             // #1637 WATCH: Y seats the perfect inspector at any live booth it
             // can still survive; any real input takes over; Y re-seats from HERE.
             if (isWatchKey(e)) {
@@ -2599,6 +2781,18 @@ const PapersPleaseMinGame = () => {
             const sx = ((e.clientX - r.left) / r.width) * CW
             const sy = ((e.clientY - r.top) / r.height) * CHS
             const dyNow = settle > 0 ? SETTLE.dy(settle) : 0
+            // #13278 THE ROOM — the door swallows the counter: a tap lands on
+            // the room's two verbs while the choice is up, and nowhere else.
+            // The plate intercept below never sees a tap while the door is open.
+            if (room) {
+                if (room.phase === 'choice') {
+                    const rel = ROOM.release
+                    const imp = ROOM.imprison
+                    if (sx >= rel.x && sx <= rel.x + rel.w && sy >= rel.y && sy <= rel.y + rel.h) doRoomChoice('release')
+                    else if (sx >= imp.x && sx <= imp.x + imp.w && sy >= imp.y && sy <= imp.y + imp.h) doRoomChoice('imprison')
+                }
+                return
+            }
             // DETAIN — the wall plate is a button, not a stamp zone: a press
             // on it calls the guards instead of ruling the papers. The rect is
             // clear of both cards' home cells (paperscheck pins it), so this
@@ -2777,6 +2971,12 @@ const PapersPleaseMinGame = () => {
                 // and drives real taps into it) — and the last ruling's verb is
                 // already carried by probe().last.action.
                 detainRect: () => ({ ...DETAIN }),
+                // #13278 THE ROOM probes: the live door state (papersplay drives
+                // the room by real keys and taps), the two verb rects, and the
+                // week-local disposition tally the Ministry reads back.
+                room: () => (room ? { phase: room.phase, fam: room.fam, ok: room.ok, line: room.line, q: room.q, answer: room.answer, name: room.name } : null),
+                roomRect: () => ({ release: { x: ROOM.release.x, y: ROOM.release.y, w: ROOM.release.w, h: ROOM.release.h }, imprison: { x: ROOM.imprison.x, y: ROOM.imprison.y, w: ROOM.imprison.w, h: ROOM.imprison.h } }),
+                roomTally: () => ({ ...roomTally }),
                 hairShadow: () => HAIR_SHADOW,
                 // #1979 cast pixel proof — render each authored regular through
                 // the SAME drawFace and count its signature mark's own ink (all
