@@ -720,8 +720,24 @@ const PolarityGame = () => {
                 h.pol.textContent = gs.player.pol === 'L' ? 'LIGHT' : 'DARK'
                 h.pol.style.color = gs.player.pol === 'L' ? '#bfe9ff' : '#e08aff'
             }
-            if (h.charge) h.charge.style.width = `${Math.round((gs.charge / CFG.chargeMax) * 100)}%`
-            if (h.nova) h.nova.style.opacity = gs.charge >= CFG.chargeMax ? '1' : '0'
+            // #13335 leg 1: the flux meter reads in a still — count beside the
+            // segmented bar, white-hot fill + glow at full (the canvas orb's
+            // language). The nova/chain chip hides entirely when both children
+            // are hidden, so the left stack never shows a dead grey box.
+            const fluxFull = gs.charge >= CFG.chargeMax
+            if (h.charge) {
+                h.charge.style.width = `${Math.round((gs.charge / CFG.chargeMax) * 100)}%`
+                h.charge.style.background = fluxFull ? '#eaffff' : ''
+            }
+            if (h.chargeN) {
+                h.chargeN.textContent = `${gs.charge}/${CFG.chargeMax}`
+                h.chargeN.style.color = fluxFull ? '#eaffff' : ''
+            }
+            if (h.fluxChip) {
+                h.fluxChip.style.boxShadow = fluxFull ? '0 0 10px rgba(125,235,255,0.65)' : 'none'
+                h.fluxChip.style.borderColor = fluxFull ? 'rgba(125,235,255,0.7)' : 'rgba(255,255,255,0.1)'
+            }
+            if (h.nova) h.nova.style.opacity = fluxFull ? '1' : '0'
             if (h.chain) {
                 const on = gs.chainN >= 2
                 h.chain.style.opacity = on ? '1' : '0'
@@ -732,6 +748,7 @@ const PolarityGame = () => {
                     h.chain.style.textShadow = `0 0 6px ${col}`
                 }
             }
+            if (h.novaChip) h.novaChip.style.opacity = (fluxFull || gs.chainN >= 2) ? '1' : '0'
             if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
             // #8621: the CORE strip — the win condition's own readout, persistent
             // instead of a 1.25 s toast: the chip wears the shell colour (the
@@ -956,17 +973,32 @@ const PolarityGame = () => {
                     <span className="text-xl font-bold text-white" style={{ textShadow: '0 2px 5px #000' }}><span ref={setHud('score')}>000000</span></span>
                     <span className="text-[10px] text-yellow-200/70"><span ref={setHud('hiscore')}>000000</span></span>
                 </div>
-                <div className="absolute bg-black/50 border border-white/10 rounded p-1" style={{ top: 'calc(7rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))' }}>
-                    <div className="w-28 h-1.5 bg-white/15 rounded overflow-hidden">
-                        <div ref={setHud('charge')} className="h-full bg-cyan-300 transition-all duration-150" style={{ width: '0%' }} />
-                    </div>
+                {/* #13335 leg 1: the flux meter was a bare grey track under the
+                    LIGHT chip — in a still at play scale it read as dead chrome,
+                    nothing said what it held or how full. It now wears the CORE
+                    strip's own language (#8621): a FLUX tag, a bar segmented into
+                    CFG.chargeMax cells (one cell = one absorbed bullet), and the
+                    count beside it. Full = white-hot fill + cyan glow, the same
+                    white-hot the charge orb wears on the canvas (#327). */}
+                <div ref={setHud('fluxChip')} className="absolute flex items-center gap-1.5 bg-black/50 border border-white/10 rounded px-2 py-1 font-mono text-[10px] font-bold transition-all duration-200" style={{ top: 'calc(7rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))' }}>
+                    <span className="text-cyan-200/70 tracking-widest">FLUX</span>
+                    <span className="relative inline-block w-24 h-1.5 bg-white/15 rounded-sm overflow-hidden">
+                        <span ref={setHud('charge')} className="block h-full bg-cyan-300 transition-all duration-150" style={{ width: '0%' }} />
+                        <span className="absolute inset-0" style={{ background: 'repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 1px), rgba(0,0,0,0.55) calc(10% - 1px), rgba(0,0,0,0.55) 10%)' }} />
+                    </span>
+                    <span ref={setHud('chargeN')} className="text-cyan-200/80">0/10</span>
                 </div>
                 {/* #10796: the pulse rides an INNER span. A running CSS
                     animation outranks the inline opacity gate syncHud writes,
                     so with animate-pulse on this div the hint pulsed on screen
                     at charge 0/10 — the HUD claimed the nova was ready while
                     the meter sat empty. Gate the wrapper, pulse the child. */}
-                <div className="absolute flex items-center gap-2 bg-black/50 border border-white/10 rounded px-2 py-0.5 font-mono text-[10px] font-bold" style={{ top: 'calc(8.2rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))' }}>
+                {/* #13335 leg 1: the chip now owns the whole row's visibility — with
+                    both children hidden it used to render as an empty grey box, the
+                    second "dead track" of the critique. syncHud gates the wrapper;
+                    the pulse still rides the inner span (#10796). Dropped a row
+                    lower so the taller flux chip never shares its anchor. */}
+                <div ref={setHud('novaChip')} className="absolute flex items-center gap-2 bg-black/50 border border-white/10 rounded px-2 py-0.5 font-mono text-[10px] font-bold transition-opacity duration-200" style={{ top: 'calc(8.6rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))', opacity: 0 }}>
                     <div ref={setHud('nova')} className="text-cyan-200 transition-opacity" style={{ opacity: 0 }}><span className="animate-pulse">NOVA READY — FLIP</span></div>
                     {/* CHAIN (#10820): Ikaruga's engine of mastery, made visible —
                         consecutive same-colour kills compound the score. Shown from
