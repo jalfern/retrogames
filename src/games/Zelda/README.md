@@ -56,7 +56,7 @@ files, each doing one job:
   and the attract/watch demos replay the planner's own proven tick stream
   through it.
 - `CFG`: `spd 1.05`, `dmgBig 2` / `dmgSmall 1`, `iframe 72`, `swingDur 12`,
-  `bombFuse 70`, `bombR 26`, `shopPrice 8`.
+  `bombFuse 70`, `bombR 26`, `shopPrice 20`.
 - Start: hearts 6/6, rupees 0, bombs 0, keys 0. Flags: `sword, crack, switch,
   keyDoor, swordTaken, bombsTaken, bought, bossDead, triforce, container{}`.
 - `stateHash` — FNV-1a over screen, position (×4 sub-pixel), dir, hearts,
@@ -75,8 +75,11 @@ files, each doing one job:
 
 ## The economy (as authored)
 
-- BOMB SHOP: **4 bombs for 8 rupees** (`CFG.shopPrice`); slack mode prices it
-  at 5. The shop refuses (and thuds, #6981) when you can't pay.
+- BOMB SHOP: **4 bombs for 20 rupees** (`CFG.shopPrice`) — the original
+  cabinet's price; #13524 rebuilt the whole economy around it. Slack mode
+  prices it at 5: the thin world is a port-only mode and its price is its
+  own, not a discount off the cabinet's. The shop refuses (and thuds,
+  #6981) when you can't pay.
 - `CAVE_BOMBS` gift: 5 bombs (4 in slack).
 - **The purse law (#13126):** every bomb grant runs through `giveBombs`,
   which clamps at `CFG.bombCap` — the 1986 manual's "Link can carry at most
@@ -90,13 +93,19 @@ files, each doing one job:
   The key is purse (`s.keys`), not a HUD row: the 1986 cabinet
   shows no key counter either; the drop, the pickup chime and the keyhole
   door carry the loop.
-- The planner's proven route earns exactly the 8 rupees it needs before the
-  shop phase — income and price are one design, not two.
-- **Fidelity note:** the original NES sold 4 bombs for 20 rupees. This economy
-  is authored around 8 end-to-end (route income, slack price, cave gift,
-  registry text), so retuning to 20 is a whole-economy rebuild — parked for a
-  scope decision (#6981 item 4, recorded in #6977). zeldacheck 6b pins only
-  that the shop tells the truth about its own price.
+- The planner's proven route earns exactly the 20 rupees it needs before the
+  shop phase: the four pay tiles it walks (START (5,8) and (14,1), graveyard
+  (6,6), yard (8,3)) each carry a five. Income and price are one design, not
+  two — and no planner waypoint was added to pay for it, so the route's tick
+  stream (and every timing-pinned test) is untouched.
+- **Fidelity note:** the original NES sold 4 bombs for 20 rupees. #13524 moved
+  this economy to that price end-to-end (route income = 4 × 5 on the walked
+  route, cave gift, drop tables). Where we differ from the cabinet and why:
+  the original's start screen pays 1-rupee pickups and the player farms kills
+  or explores for the rest; this port's deterministic autopilot must reach the
+  trade with the fare in hand, so the four route tiles carry fives instead.
+  Slack mode prices bombs at 5 — a port-only mode with its own price, not a
+  discount off the cabinet's (#6981 item 4, #6977).
 
 ## The planner — the autopilot (`planner.js`)
 

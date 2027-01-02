@@ -71,8 +71,11 @@ export const SCREENS = {
             { type: 'octorok', x: 2, y: 9, i: 0 },
             { type: 'octorok', x: 14, y: 9, i: 1 },
             { type: 'blueoc', x: 2, y: 1, i: 2 },
-            { type: 'rupee', x: 5, y: 8, worth: 1 },
-            { type: 'rupee', x: 14, y: 1, worth: 1 },
+            // #13524: both START placements carry a five now — the walked
+            // route (phases 3/4/6/8) steps on all four pay tiles and the
+            // four fives ARE the 20-rupee bomb fare, end to end, no farming.
+            { type: 'rupee', x: 5, y: 8, worth: 5 },
+            { type: 'rupee', x: 14, y: 1, worth: 5 },
         ],
     },
     '1,0': {
@@ -243,7 +246,12 @@ export const SCREENS = {
         enemies: [
             { type: 'octorok', x: 10, y: 5, i: 0 },
             { type: 'blueoc', x: 12, y: 7, i: 1 },
-            { type: 'rupee', x: 8, y: 3, worth: 1 },
+            // #13524: the yard pays the last installment before the counter —
+            // its placement was a single rupee when bombs cost 8; at the
+            // original's 20 it carries a five, and a second five waits east as
+            // exploration slack for players who leave the walked route.
+            { type: 'rupee', x: 8, y: 3, worth: 5 },
+            { type: 'rupee', x: 13, y: 8, worth: 5 },
         ],
     },
     '1,2': {
@@ -270,6 +278,11 @@ export const SCREENS = {
             { type: 'keese', x: 12, y: 5, i: 2 },
             { type: 'zol', x: 7, y: 7, i: 3 },
             { type: 'rupee', x: 6, y: 6, worth: 5 },
+            // #13524: the price of bombs is the original's 20 now, and the
+            // graveyard is the first pay screen on the route — a second
+            // five-rupee placement (the original's screens carry several) so
+            // the walked route earns the trade without farming kills.
+            { type: 'rupee', x: 13, y: 2, worth: 5 },
         ],
     },
     '2,2': {
@@ -384,10 +397,13 @@ export const INTERIORS = {
         exit: { to: '0,2', c: 5, r: 2 },
         // #6977: the shopkeeper quotes the price the sim actually charges
         // (CFG.shopPrice in sim.js) — it said "15 RUPEES" while the trade ran
-        // at 8, so a player holding the full 8 rupees the authored route earns
-        // walked away from an affordable trade. zeldacheck now pins spoken ===
+        // at 8, so a player holding the rupees the authored route earns walked
+        // away from an affordable trade. zeldacheck now pins spoken ===
         // charged so the text and the mechanic can never drift again.
-        talk: { at: [6, 3], who: 'shop', lines: ['BUY BOMBS!', '8 RUPEES.'], gives: 'buy' },
+        // #13524: the price is the original's 20 — the whole economy was
+        // rebuilt around it: the four route placements (START ×2, graveyard,
+        // yard) each carry a five, so the walked route pays the fare exactly.
+        talk: { at: [6, 3], who: 'shop', lines: ['BUY BOMBS!', '20 RUPEES.'], gives: 'buy' },
         // #11245: the arrow trade — the cabinet sells arrows for 80 rupees and
         // then spends one rupee per shot. The original's menu shows both goods
         // at once; this port's merchant trades in sequence (the bomb trade was

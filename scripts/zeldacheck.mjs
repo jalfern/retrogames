@@ -172,7 +172,9 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
 // at 8 from the game's first commit — the pin below is the only thing that
 // keeps text and mechanic married. (The original NES asked 20 for four bombs;
 // this game's economy — planner route income, slack proof, cave gift — is
-// authored around 8, and the sign must say so.)
+// authored around the charged price. #13524 moved the bomb trade to the
+// original's 20 rupees end-to-end (the four walked-route placements each pay
+// a five), so the sign and the sim must keep saying 20 together.)
 {
     const line = INTERIORS.SHOP.talk.lines.find((l) => /RUPEES/.test(l))
     const stated = line != null ? Number((line.match(/(\d+)/) || [])[1]) : NaN
@@ -582,14 +584,14 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
         step(s, {})
         ok(s.talk && s.talk.gives === 'buy', 'the merchant opens with the bomb trade')
         step(s, { a: true }); step(s, {}); step(s, { a: true })
-        ok(s.rupees === 192 && s.bombs === 4 && s.flags.bought, 'the bomb trade charges 8 and pays 4 bombs')
-        ok(s.ledger.rupeeSpent === 8, 'the bomb trade books its rupees')
+        ok(s.rupees === 180 && s.bombs === 4 && s.flags.bought, 'the bomb trade charges 20 and pays 4 bombs')
+        ok(s.ledger.rupeeSpent === 20, 'the bomb trade books its rupees')
         ok(s.talk === null, 'the bomb trade closes the talk')
         step(s, {})
         ok(s.talk && s.talk.gives === 'arrows', 'with bombs bought the merchant offers the arrows')
         step(s, { a: true }); step(s, {}); step(s, { a: true })
-        ok(s.rupees === 112 && s.flags.arrows, 'the arrow trade charges the spoken 80 and flags the arrows')
-        ok(s.ledger.rupeeSpent === 88, 'both trades book 88 rupees')
+        ok(s.rupees === 100 && s.flags.arrows, 'the arrow trade charges the spoken 80 and flags the arrows')
+        ok(s.ledger.rupeeSpent === 100, 'both trades book 100 rupees')
         step(s, {})
         // #11245: the candle is the third shelf of the same sequence — the
         // counter no longer closes after two trades; §14(b) pins the full
@@ -791,8 +793,8 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
         step(s, {})
         ok(s.talk && s.talk.gives === 'candle', 'with arrows bought the merchant offers the candle')
         step(s, { a: true }); step(s, {}); step(s, { a: true })
-        ok(s.rupees === 52 && s.flags.candle, 'the candle trade charges the spoken 60 and flags the candle')
-        ok(s.ledger.rupeeSpent === 148, 'all three trades book 148 rupees (8 + 80 + 60)')
+        ok(s.rupees === 40 && s.flags.candle, 'the candle trade charges the spoken 60 and flags the candle')
+        ok(s.ledger.rupeeSpent === 160, 'all three trades book 160 rupees (20 + 80 + 60)')
         step(s, {})
         ok(s.talk === null, 'with all three trades done the counter closes')
         s.px = 200; step(s, {}); s.px = 88; s.py = 50; step(s, {})
@@ -1477,7 +1479,7 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     const r = s.items.find((it) => it.x === 5 * 16 && it.y === 8 * 16)
     s.px = r.x; s.py = r.y - 2
     for (let i = 0; i < 6; i++) step(s, {})
-    ok(s.rupees === 1 && s.ledger.rupeeGot === 1, 'the fresh-start rupee books into the purse like any other')
+    ok(s.rupees === 5 && s.ledger.rupeeGot === 5, 'the fresh-start rupee books into the purse like any other')
     // parity: wakeAtHome rebuilds the same cast (the law it already claims)
     const w = makeGame()
     w.hearts = 0; w.dieT = 1
