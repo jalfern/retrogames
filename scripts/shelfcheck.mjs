@@ -5,7 +5,7 @@
 // models sit on the ground, consumers' loader paths are wired), and the shelf
 // can be *used* — the model ids that #638 (SSX mountain) and #639 (Comet
 // trackside) declared as dependencies are all present and loadable.
-import { readFileSync, existsSync, readdirSync } from 'node:fs'
+import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { deriveFacing } from './_glb.mjs'
@@ -310,6 +310,24 @@ for (const plate of plates) {
     check(/source:\s*<?https?:\/\/[^\s>]+>?/i.test(txt), `${plate}: README records its source URL`)
     check(CC0.test(txt), `${plate}: recorded licence is CC0 / public domain`)
 }
+
+// Byte ratchet (#12128): the set is phone-compressed — colour 512² JPEG q85,
+// normal and roughness 512² WebP — and the surface directory is capped at what
+// the set needs, never above it. asphalt_02/concrete_floor_02 predate the rule
+// (lossless PNG normals, ~630 KB each); recompressing them is a GRIND CITY asset
+// change outside #12128's scope, so they are grandfathered by name. The GLB shelf
+// cap (4.25 MB) does NOT move: textures are not shelf entries, so grindcheck's
+// copy of that ratchet stays in sync untouched — #11842's divergence trap needs a
+// moved number to bite, and none moved here.
+const GRANNY = new Set(['asphalt_02', 'concrete_floor_02'])
+const plateBytes = (p) => readdirSync(join(TEXTURES, p)).reduce((a, f) => a + statSync(join(TEXTURES, p, f)).size, 0)
+let texBytes = 0
+for (const plate of plates) {
+    const b = plateBytes(plate)
+    texBytes += b
+    check(GRANNY.has(plate) || b <= 256 * 1024, `${plate}: ≤256 KB compressed (${(b / 1024).toFixed(0)} KB)`)
+}
+check(texBytes < 3.75 * 1024 * 1024, `textures/ ≤3.75 MB (${(texBytes / 1024 / 1024).toFixed(2)} MB)`)
 
 console.log(`\nshelfcheck: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
