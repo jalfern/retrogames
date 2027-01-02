@@ -13,7 +13,7 @@ const r = new Report('mystviewcheck')
 const page = await openGame(browser, { url: URL, hook: '__mystTest', start: false, viewport: { width: 960, height: 540 } })
 
 const v = await page.evaluate(() => window.__mystTest.views())
-r.check('every node framed', v && Object.keys(v).length === 28, `${Object.keys(v || {}).length}/28`)
+r.check('every node framed', v && Object.keys(v).length === 29, `${Object.keys(v || {}).length}/29`)
 let worst = 0
 for (const [id, s] of Object.entries(v || {})) {
   r.check(`${id}: camera outside all solids`, !s.buried, s.buriedMesh || '')
@@ -259,7 +259,7 @@ r.check('mouse: no spot is tagged on a geometry-less mesh', geoless.length === 0
   const motion = await page.evaluate((ids) => window.__mystTest.motion(ids), Object.keys(NODES))
   const frozen = Object.entries(motion || {}).filter(([, m]) => !m.moved).map(([id]) => id)
   r.check('views: every view breathes (motion census)', frozen.length === 0,
-    frozen.length ? `frozen at t+1.3s vs t+3.6s — e.g. ${frozen.slice(0, 5).join(', ')}` : 'all 28 views move between the census instants')
+    frozen.length ? `frozen at t+1.3s vs t+3.6s — e.g. ${frozen.slice(0, 5).join(', ')}` : 'all 29 views move between the census instants')
 }
 // #10390 round 23 — the phone HUD read law, on its own 390×844 page. The
 // late-game carry + age-chip row is a run of adjacent <span>s with no

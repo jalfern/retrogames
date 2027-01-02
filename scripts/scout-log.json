@@ -229,9 +229,9 @@
     ]
   },
   "Myst": {
-    "last": "2027-01-01T22:05:00Z",
-    "found": 1,
-    "note": "Round 43 (#13229, slot c): walked the two legs round 42 owed — the Spectator panel leg and in-game panel operation, desktop (real mouse cursor-only sweep to the sphere, keyboard focus-cycle to the safe and the red book, trusted Space turned the focused dial 0->1, book no-controls law) and phone (real touch through the #1211 letterbox reached the sphere, dpad emits arrows, direct dial tap works, focus ring visible on synthetic focus). Found 1: the pad could walk the panel controls but never press them — the #11798 card law delegates the press to native activation, which no browser runs on the pad's synthetic KeyboardEvents, so pad A on a focused dial did nothing and could not even close the panel (a focus trap; every dial panel auto-opens on match, so no pad-only solve existed). BUILT same session: pure cardKeyPress law — synthetic Space/Enter on a focused control presses it by hand, trusted keeps native, unfocused closes; mystcheck [card key law] pins the table, fail-proved by flipping the synthetic-press cell.",
+    "last": "2027-01-02T07:58:00Z",
+    "found": 0,
+    "note": "Round 44 (#13380, slot d): played the whole route as a player on desktop (1280x720 real mouse+keys) and phone (390x844 real touch) — book act + cursor contract, markers + count panel, four Ages and their pages, cabin safe + Stoneship, the pedestal flight, the trap, the rocket, and the new walkable D'ni on both form factors. Found 0 new player-visible gaps: every recorded anomaly triaged by hand to a driver artifact — three spots walked from the wrong node (sound book, note shelf, ship's deck), the rocket seam's reveal->open->enter pull count, an open panel owning the keyboard while the driver kept walking (#13229's law, not a gap), and the safe's dials taking input that never landed twice inside the full-route driver (a middle dial on mouse, then an outer dial on mouse and on trusted key) while six isolated probes answered every click and the pure dial law stays pinned by mystcheck — unresolved watch item for the next rotation, not a player-visible gap; the route's last leg (safe, Stoneship, pedestal) was walked by a targeted desktop probe at the phone leg's standard and by the phone touch walk, not by one unbroken driver route. Built same session: round 39's unshipped follow-up — the good flight now lands on dniDocks (black water, ring of carved stone, the city gold-green in the rock) and the meeting with Atrus is the last step the player takes.",
     "issues": [
       "#10011",
       "#10012",
@@ -259,7 +259,8 @@
       "#12734",
       "#12855",
       "#12986",
-      "#13229"
+      "#13229",
+      "#13380"
     ]
   },
   "BigLoop": {

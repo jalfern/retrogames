@@ -105,6 +105,10 @@ export const SKIES = {
   channelwood: [[12, 44, 52], [140, 220, 210], [60, 110, 110]],
   // the rocket shaft: a slit of dusk far overhead, no sunset floor wash
   silo: [[14, 10, 22], [48, 30, 54], [22, 15, 28]],
+  // D'ni, deep under the earth: no sky at all — the dome IS the cavern, a
+  // green-black rock haze with the city's gold-green glow banked at the
+  // horizon. No stars: the ceiling is stone, and stone does not twinkle.
+  dni: [[3, 10, 7], [16, 52, 34], [5, 18, 12]],
 }
 
 // QA art pass (#6780) — the sky was a 3-stop gradient with radial smudges:

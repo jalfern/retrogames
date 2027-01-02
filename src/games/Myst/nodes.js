@@ -301,6 +301,27 @@ export const NODES = {
       { id: 'lookRocket', label: 'the rocket itself', yaw: 20, w: 40, h: 40, msg: 'Riveted silver, three grey fins, a porthole like a wide unblinking eye. A caption on the fuel line, in Atrus\'s careful hand: "for the surface, if ever you need it."' },
     ],
   },
+  // The walkable D'ni — where the good flight lands. The 1993 original carries
+  // the white page to Atrus in D'ni and the meeting is the game's only "true"
+  // ending; this repo narrated it over a cleared field (#12619). Now the
+  // delivery sets the player down on the docks themselves, and the meeting is
+  // the last step the player takes. There is no door back: the journey ends
+  // here, as it does in the book.
+  dniDocks: {
+    pos: [0, 2.0, 16], yaw: 180, sky: 'dni', amb: 'drip',
+    caption: 'D\'ni, deep under the earth — black water, a ring of carved stone, and a figure waiting on the dock',
+    expect: ['atruss'],
+    spots: [
+      // The yaws ARE the bearings (#10214 law), measured from this camera
+      // [0, 2, 16]: the figure ahead at -Z (180), the ring's centre left
+      // (-80), the city right across the water (153), the open deep right
+      // (+90 — the water's own direction).
+      { id: 'atruss', label: 'Atrus at the dock of the deep', yaw: 180, w: 52, h: 84, act: 'meet' },
+      { id: 'dniRing', label: 'the ring of carved stone', yaw: -80, w: 84, h: 42, msg: 'Ten stones stand in a ring on the black shore, each cut with a word of the Art — and the words are warm, the way a hand-warm stone is warm after the fire has left it. The ring was here before the city, and it will outlast it.' },
+      { id: 'dniCity', label: 'the city glowing in the deep', yaw: 153, w: 50, h: 56, msg: 'Across the still water the city burns low and gold-green in the rock — towers cut into the living stone, windows like banked embers. No smoke rises. D\'ni does not burn; it endures.' },
+      { id: 'dniWater', label: 'the black water', yaw: 90, w: 110, h: 24, msg: 'The water of the deep is black and utterly still — no swell, no foam, no ship. It reflects the ring\'s carved words one by one, the way a held breath reflects a face.' },
+    ],
+  },
   mechanical: {
     pos: [0, 1.7, -14], yaw: 0, sky: 'mechanical', amb: 'gears',
     caption: 'MECHANICAL — the book rests on its pedestal; the tower looms to the north',

@@ -49,13 +49,14 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
   never a model sheet; every mesh, texture and voice is generated here.
 
 ## Engine notes
-- `nodes.js` — the node graph: 28 camera poses (island, clock tower, cave,
+- `nodes.js` — the node graph: 29 camera poses (island, clock tower, cave,
   cabin, four Ages; Mechanical is a 5-node walkable set: landing, tower base,
   cage, gantry, control room; Selenitic is a 5-node walkable set: landing,
   sounding path, throne chamber, terraces, summit ledge; Channelwood is a
   4-node walkable set: landing, channels, star terrace, observatory;
   Stoneship is a 3-node walkable set: pier, ship's quarterdeck, ridge
-  observatory) with hot spots.
+  observatory; D'ni is the docks node `dniDocks` — the landing of the good
+  flight, round 44) with hot spots.
   A spot with `to:` travels; `act:` runs a puzzle verb; `need:` gates it behind
   a flag; `reveal:` turns an illusion into a lever/door the first time you
   touch it; `visits:` hints the reachability audit about node changes an
@@ -91,8 +92,11 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
   five). Pages red/blue x four Ages; returning pages to
   a book clears its brother's corrupted message line by line; eight pages make
   the WHITE page appear. Freeing a brother requires the white page to exist —
-  and then it traps you. Seating the white page carries it to D'ni and meets
-  Atrus there (`atrus`, #12619).
+  and then it traps you. Seating the white page flies to D'ni and SETS YOU DOWN
+  on its docks: the landing tick wears the node `dniDocks` (round 44 — #12619
+  narrated the meeting over a cleared field), and the meeting with Atrus is the
+  `atruss` spot's own act, the last step the player takes. Mid-flight the
+  meeting is refused exactly as the trap flight refuses everything.
   `solveScript(codes)` is the canonical winning route — the attract tour and the
   harness share it; it reads the save's codes, so it solves any seeded island.
   The ROCKET (#1010): the metal seam in the cave opens only after you read the
@@ -155,7 +159,7 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
   to per-visit play, exactly like the seed notebook. `mystcheck` proves the
   round-trip, the moment-stripping, the seed law, the corruption and
   degradation laws, and the watcher's junction from a resumed state.
-- `scene.js` — builds all 27 views as sibling groups spaced `GAP` apart on X;
+- `scene.js` — builds all 28 views as sibling groups spaced `GAP` apart on X;
   the camera teleports. Conventions: a node's camera faces world +z at
   `yaw 0`; spot bearings are relative degrees from there. Sea, fire, gears,
   waterfall offsets, steam and the illusion palm animate on every frame;
@@ -338,7 +342,7 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
 npm run mystcheck            # Node: graph, every gate, all 8 pages, 4 endings, seeded locks, the ride, the wheel, the lenses, the linking starfield, the expedition notebook
 npm run mystcheck -- --mutate # the interlocks must be able to fail (214 mutants)
 npm run mystplay             # browser (needs npm run dev): keys, travel, full win, seed wire-up, the wheel + the Spectator lenses live
-npm run mystviewcheck        # browser: every one of the 28 views framed
+npm run mystviewcheck        # browser: every one of the 29 views framed
 npm run lint:myst
 ```
 `mystcheck` was proven to fail: forcing the tower-door gate open (deleting the
@@ -391,6 +395,53 @@ drifting past the fog, or floating 60 units up like a boulder, and a scene that 
 mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
+
+Scout notes (SCOUT MYST rotation #44, #13380, slot d, 2027-01-02): found: 0
+
+Played as a player on desktop (1280×720, real mouse + keys) and phone
+(390×844, real touch). Desktop walked the book act and the 1993 cursor
+contract, the seven markers and the forechamber count, all four Ages and
+their pages, the sound book, the spectator, the trap flight (Sirrus) and
+the rocket to the surface; phone walked the same book act by touch and
+then the new walkable D'ni end to end — arrival, the focus-walk to Atrus,
+the meeting — and desktop met the same node at the same standard: the
+arrival frame, the ring, the city and the black water each named by the
+real focus-walk, and the meeting taken by its ArrowUp. Every anomaly the
+runs recorded was triaged by hand before this note was written; none
+survived as a player-visible gap:
+
+- The run's own driver walked three spots from the wrong node (the sound
+  book is bound into a stump on the Selenitic landing, the note shelf lives
+  in the library, the ship's deck is aboard the Stoneship) and pulled the
+  rocket seam twice when the seam takes three touches — reveal, open,
+  enter. The game answered each of those exactly as designed; the driver
+  learned.
+- One run left the iron safe open and its focus-walk dead for the rest of
+  the route: an open panel owns the keyboard (the #13229 card law), so the
+  world focus-cycle has nothing to walk while a panel is up. A player sees
+  the panel and closes it with A / Enter as it says; the driver now closes
+  any open panel before walking.
+- The iron safe's dials took input that never landed twice inside the
+  full-route driver (a middle dial on mouse, then an outer dial on mouse
+  and on trusted key), while six isolated probes — focus-walk open,
+  coordinate clicks at the button's own rect, a DOM click, a post-
+  Spectator session, trusted-key presses, a keyboard-dial loop — answered
+  every click, and the pure dial law is pinned by mystcheck. Unresolved
+  and recorded here as a watch item for the next rotation: the stall lives
+  in the long driver session, not in the panel, and no player or probe
+  ever met a dead dial. The route's last leg (safe → Stoneship → the
+  pedestal) was therefore walked on desktop by the targeted probe above
+  and on phone by the touch walk, not by one unbroken driver route.
+- The phone's early pad taps landed while the book act still owned the
+  world (#11978 — the book is the whole world until its page is touched);
+  pads inert there is the law, and the walk resumed once the page fell.
+
+What this round shipped instead is round 39's unshipped follow-up, re-
+confirmed as the top player-visible gap on the walk: the true ending was a
+card narrated over a cleared field. The white page now SETS THE PLAYER DOWN
+on D'ni — `dniDocks`, a walkable node of black water, a ring of carved
+stone and the city burning low and gold-green in the rock — and the meeting
+with Atrus is the last step the player takes, as the 1993 original plays it.
 
 Scout notes (SCOUT MYST rotation #43, #13229, slot c, 2027-01-01): found: 1
 

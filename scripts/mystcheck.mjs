@@ -27,7 +27,7 @@ let pass = 0, fail = 0
 const ok = (cond, name) => { if (cond) { pass++; console.log(`  ok ${name}`) } else { fail++; console.error(`  FAIL ${name}`) } }
 
 console.log('MYST — graph')
-ok(Object.keys(NODES).length === 28, '28 nodes: island, tower, cave, cabin, rocket silo, four Ages, walkable Mechanical (4), walkable Selenitic (4), walkable Channelwood (3), walkable Stoneship (2)')
+ok(Object.keys(NODES).length === 29, '29 nodes: island, tower, cave, cabin, rocket silo, walkable D\'ni, four Ages, walkable Mechanical (4), walkable Selenitic (4), walkable Channelwood (3), walkable Stoneship (2)')
 ok(NODES.dock && NODES.dock.spots.some((s) => s.to === 'cliffPath'), 'the dock connects up the path')
 for (const [id, n] of Object.entries(NODES)) {
   for (const s of n.spots) {
@@ -497,11 +497,19 @@ console.log('MYST — pages, books, endings')
   }
   let gf = gr.state
   for (let i = 0; i < LINK_TICKS - 1; i++) gf = dispatch(gf, { t: 'tick' }).state
-  ok(gf.ending === null && gf.pending === 'atrus' && gf.linkT === 1, 'the green field still flies one tick before the meeting')
-  const gend = dispatch(gf, { t: 'tick' })
-  ok(gend.state.ending === 'atrus' && gend.state.pending === null && gend.state.link === null, 'the starfield clears exactly as the meeting lands')
-  ok(gend.events.includes('endGood') && !gend.events.includes('endBad'), "the meeting announces itself with the good fanfare, not the trap's")
-  ok(gend.state.message.includes("D'ni") && gend.state.message.includes('Atrus'), "the card reads as the meeting in D'ni, not a dockside narration")
+  ok(gf.ending === null && gf.pending === 'atrus' && gf.linkT === 1, 'the green field still flies one tick before the landing')
+  const gland = dispatch(gf, { t: 'tick' })
+  ok(gland.state.node === 'dniDocks' && gland.state.pending === null && gland.state.link === null, 'the starfield clears ON D\'ni — the delivery lands on the docks, not on a card')
+  ok(gland.events.includes('landDni') && !gland.events.includes('endGood'), 'the landing announces the place, and saves the fanfare for the meeting')
+  ok(gland.state.message.includes("D'ni") && gland.state.message.includes('Atrus'), 'the arrival reads as the docks of the deep — black water, the ring, the waiting figure')
+  const gmeet = dispatch(gland.state, { t: 'click', id: 'atruss' })
+  ok(gmeet.state.ending === 'atrus' && gmeet.state.pending === null, 'the meeting is the last step the player takes — and it is the good ending')
+  ok(gmeet.events.includes('endGood') && !gmeet.events.includes('endBad'), "the meeting announces itself with the good fanfare, not the trap's")
+  ok(gmeet.state.message.includes('Atrus'), 'the card reads as the meeting in D\'ni, not a dockside narration')
+  const gmid = dispatch(gr.state, { t: 'click', id: 'atruss' })
+  ok(gmid.state.ending === null && gmid.events.length === 0, 'mid-flight the meeting is refused — the page is already under')
+  const gwhere = Object.entries(NODES).filter(([, n]) => n.spots.some((s) => s.id === 'atruss')).length
+  ok(gwhere === 1, 'the meeting happens at the docks only — one node wears the figure')
 }
 { // no page is unreachable given its doors
   const needed = { pageMechanicalRed: 'switchPanel' }
@@ -2213,8 +2221,9 @@ console.log('MYST — the Ages sing their own colour (#7200 item 2: a slow bed p
     'every node\'s sky wears an Age bed — no Age stands silent')
   ok(bedFor('') === null && bedFor('nowhere') === null,
     'an unknown view is silent (never a fallback hum)')
-  // — seven skies, seven beds: no two Ages agree
-  ok(Object.keys(BEDS).length === 7 && Object.keys(SKY_TUNE).every((s) => BEDS[s]),
+  // — eight skies, eight beds: no two Ages agree (round 44: D'ni's own,
+  // the deepest voice in the score — composed at its final pitch, no tuning)
+  ok(Object.keys(BEDS).length === 8 && Object.keys(SKY_TUNE).every((s) => BEDS[s]),
     'every sky family has a bed of its own')
   ok(new Set(Object.keys(BEDS).map((s) => JSON.stringify(bedForSky(s)))).size === Object.keys(BEDS).length,
     'no two Ages share a bed — each sings its own colour', Object.keys(BEDS).join(' '))

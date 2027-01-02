@@ -339,14 +339,24 @@ export function dispatch(st, a) {
       // #838 — a parked fate lands on the tick the field clears, so the overlay's
       // last frame and the fate screen agree: no cut, no dead beat between them.
       if (s.pending && !s.link) {
-        s.ending = s.pending
-        s.pending = null
-        s.message = s.ending === 'sirrus'
-          ? 'You speak the words of freeing. SIRRUS steps out of the leaf into the light — and your hand is already closing on the cover from the inside.'
-          : s.ending === 'achenar'
-            ? 'ACHENAR smiles as the book closes around you. Both Brothers are free — and you have a page to stay.'
-            : 'The field clears on black water and a ring of carved stone — D\'ni, deep under the earth. Atrus waits at the dock of the deep, older than his books, and takes the white page with both hands. Far above, at dawn, a boat touches the island — and Myst finally exhales.'
-        ev.push(s.ending === 'atrus' ? 'endGood' : 'endBad')
+        if (s.pending === 'atrus') {
+          // The good flight is a delivery, and a delivery lands somewhere: the
+          // field clears ON D'NI — black water, a ring of carved stone, the
+          // city burning low in the rock — and the player stands there. The
+          // meeting itself is the last step the player takes (the atruss spot),
+          // as the 1993 original plays it, not a narration over a dark room.
+          s.node = 'dniDocks'; s.turn = 0
+          s.pending = null
+          s.message = 'The field clears on black water and a ring of carved stone — D\'ni, deep under the earth. A dock of black wood stands in the still water, and on it a figure in a deep-green robe waits with a lamp raised, facing the door you came through. Atrus.'
+          ev.push('landDni')
+        } else {
+          s.ending = s.pending
+          s.pending = null
+          s.message = s.ending === 'sirrus'
+            ? 'You speak the words of freeing. SIRRUS steps out of the leaf into the light — and your hand is already closing on the cover from the inside.'
+            : 'ACHENAR smiles as the book closes around you. Both Brothers are free — and you have a page to stay.'
+          ev.push('endBad')
+        }
       }
       break
     }
@@ -441,6 +451,16 @@ function act(s, spot, ev) {
         ev.push('link:dni')
       }
       else { s.message = 'An empty slot on the pedestal, sized for a single white page.'; ev.push('look') }
+      break
+    }
+    case 'meet': {
+      // The walkable D'ni's last step — the meeting with Atrus at the dock of
+      // the deep. Only from the docks, only before the ending: the journey ends
+      // here, as it does in the book.
+      if (s.node !== 'dniDocks' || s.ending || s.pending) { ev.push('blocked'); break }
+      s.ending = 'atrus'
+      s.message = 'Atrus takes the white page with both hands, older than his books, and the lamp in his other hand does not gutter. "You walked it down," he says. "Every age, every door, and you walked it down." Far above, at dawn, a boat touches the island — and Myst finally exhales.'
+      ev.push('endGood')
       break
     }
     case 'takePage': {
@@ -870,6 +890,11 @@ export function drainFlight(s) {
   for (let i = 0; i < LINK_TICKS + 4 && (s.pending || s.link); i++) {
     s = dispatch(s, { t: 'tick' }).state
   }
+  // The good flight lands ON D'NI (the landing tick sets the node); the proven
+  // route completes itself with the meeting — the solver's win assertion is
+  // still "the player met Atrus", one act later than #12619 made it. The
+  // meeting is the atruss spot's own act, so it is taken as the click it is.
+  if (s.node === 'dniDocks' && !s.ending && !s.pending) s = dispatch(s, { t: 'click', id: 'atruss' }).state
   return s
 }
 
@@ -904,5 +929,9 @@ export function watchResume(st) {
     if (i === full.length) break
     s = dispatch(s, full[i]).state
   }
+  // The proven route ends with the flight; the meeting is the step after it.
+  // A player standing in D'ni — landed, unmet — matches the drained route, and
+  // the suffix that completes it is the click that meets Atrus.
+  if (canon(drainFlight(s)) === target) return { suffix: [{ t: 'click', id: 'atruss' }] }
   return null
 }
