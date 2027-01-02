@@ -10,7 +10,7 @@
 // and every run must be hash-for-hash deterministic.
 
 import {
-    makeGame, step, stateHash, WAVES, CFG, LAVA_TOP,
+    makeGame, step, stateHash, WAVES, CFG, LAVA_TOP, padsOf,
 } from '../src/games/Joust/sim.js'
 import { plan, simCourse, bestCourse } from '../src/games/Joust/planner.js'
 import { SFX, SFX_IDS } from '../src/games/Joust/sounds.js'
@@ -127,7 +127,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     Object.assign(foe, { state: 'hunt', x: 100, y: 120, vx: 0, vy: 0 })
     play(gs)
     r.check('the higher lance wins: foe dies', foe.state === 'dead')
-    r.check('winner scores 200 for a bounder', gs.players[0].score === 200, `score=${gs.players[0].score}`)
+    r.check('winner scores 500 for a bounder (the cabinet table, #13317)', gs.players[0].score === 500, `score=${gs.players[0].score}`)
     r.check('the dead rider drops an egg', gs.eggs.length === 1 && gs.eggs[0].kind === 'bounder')
     r.check('the winner bounces (vy < 0)', gs.players[0].rider.vy < 0)
     // lower loses
@@ -272,9 +272,21 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     // dead-even ceiling meeting (2 wipeout deaths); the lane negotiation turns
     // it into a win, so the bound tightens from ≤2 to exactly 0.
     const gs = makeGame({ players: 2 })
+    // #13317: freeze the roster in wait state — the law under test is the two
+    // seats' negotiation (look-ahead pricing of the rival mount), not the
+    // wave's crash-out geometry; a frozen roster blocks the clear and stays
+    // out of the seats' way.
+    for (const e of gs.riders) e.delay = 1e9
     let unseats = 0
     let wipeouts = 0
-    for (let t = 1; t <= 1100 && !gs.end; t++) {
+    // #13317: the window grew 1100 -> 2600. The pad-spawned roster (frozen
+    // here) changed the seats' early avoidance: the first meeting at t≈150
+    // still falls inside the spawn invuln, and the seats' seam-orbit now
+    // banks at t≈1127 / 2187 / 2504 instead of the old world's two by t<1100.
+    // The law is unchanged — EACH seat climbs above and banks the 2000; the
+    // sim is deterministic, so the extended window is exact (next event at
+    // t≈4052 leaves the bound clear).
+    for (let t = 1; t <= 2600 && !gs.end; t++) {
         step(gs, plan(gs))
         for (const e of gs.events) {
             if (e.t === 'unseat') unseats++
@@ -282,7 +294,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
         }
         gs.events.length = 0
     }
-    r.check('two CPU seats joust: EACH seat climbs above, wins the clash, banks the unseat (#11035)', unseats >= 2, `unseats=${unseats} wipeoutDeaths=${wipeouts} in 1100 ticks`)
+    r.check('two CPU seats joust: EACH seat climbs above, wins the clash, banks the unseat (#11035)', unseats >= 2, `unseats=${unseats} wipeoutDeaths=${wipeouts} in 2600 ticks`)
     r.check('the ceiling mirror trap is broken — no dead-even meeting in the window (#11041)', wipeouts === 0, `wipeoutDeaths=${wipeouts}`)
 }
 
@@ -338,7 +350,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     sh.kind = 'shadow'
     Object.assign(sh, { state: 'hunt', x: 30, y: 80, vx: 0, vy: 0 })
     play(gs3)
-    r.check('a shadow lord drops NO egg (the chain ends)', sh.state === 'dead' && gs3.eggs.length === 0 && gs3.players[0].score === 800, `score=${gs3.players[0].score}`)
+    r.check('a shadow lord drops NO egg (the chain ends)', sh.state === 'dead' && gs3.eggs.length === 0 && gs3.players[0].score === 1500, `score=${gs3.players[0].score}`)
 }
 
 // --------------------------------------------- the egg's bounce (#10915) ----
@@ -462,7 +474,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     play(gs) // joust win, egg drops
     // freeze the wave roster: the hatch timeline must see ONLY the buzzard's
     // mount as a new rider (wait-riders still block the wave clear — foes)
-    for (const e of gs.riders) if (e.state === 'wait') e.delay = 1e9
+    for (const e of gs.riders) { if (e.state === 'wait') e.delay = 1e9; if (e.state === 'mate') e.mateT = 1e9 } // #13317: freeze mat-ing riders too — the hatch timeline must see ONLY the buzzard's mount as a new rider (wait/mate-riders still block the wave clear — foes)
     Object.assign(gs.players[0].rider, { x: 220, y: 100, invuln: 100000 })
     let guard = 0
     while (gs.eggs.length && !gs.eggs[0].rest && guard++ < 400) { play(gs); Object.assign(gs.players[0].rider, { x: 220, y: 100 }) }
@@ -831,6 +843,45 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
 // ------------------------------------------------ waves as data + ledger ----
 r.check('the schedule is the cabinet\'s first ten wave types, cycled for ever (#10911)', WAVES.length === 10)
 r.check('every wave has ground and spawns; every wave fields 3+ riders or eggs', WAVES.every((w) => w.segs.some((s) => s.y === 204) && w.spawns.length >= 1) && WAVES.every((w) => w.roster.length + (w.eggs ? w.eggs.length : 0) >= 3))
+
+// -------------------------------- gray spawn pads + the materialize beat (#13317) ----
+// The cabinet's riders appear "at one of four gray 'spawn points' … noted by
+// the gray platforms" and "materialize … in the gray spaces on top of the
+// ledges", protected from attack until fully materialized (7800 manual). The
+// pads derive from the wave's terrain; the roster materializes on them instead
+// of descending from off-screen top; the joust path refuses a mate rider.
+{
+    // every wave definition yields 2-4 pads, each centred on a live slab top
+    let padBad = 0
+    for (const def of WAVES) {
+        const pads = padsOf(def)
+        if (pads.length < 2 || pads.length > 4) { padBad++; continue }
+        for (const [px, py] of pads) {
+            if (!def.segs.some((s) => px >= s.x0 && px < s.x1 && s.y === py)) padBad++
+        }
+    }
+    r.check('every wave derives 2-4 gray pads, each on a slab top (#13317)', padBad === 0, `${padBad} bad pads`)
+    // the live wave fields the pads, and the first roster rider waits ON pad 0
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    r.check('wave 1 fields its pads (2-4, on the terrain)', gs.pads.length >= 2 && gs.pads.length <= 4, `pads=${gs.pads.length}`)
+    const foe0 = gs.riders[0]
+    r.check('the first roster rider waits ON the first pad, not in the sky', foe0.state === 'wait' && Math.abs(foe0.x - gs.pads[0][0]) <= 1 && Math.abs(foe0.y - (gs.pads[0][1] - 12)) <= 1 && foe0.y > 0, `x=${foe0.x} y=${foe0.y} pad=${gs.pads[0]}`)
+    // run the delay out: the rider materializes on the pad
+    let guard = 0
+    while (guard++ < 120 && foe0.state === 'wait') play(gs)
+    r.check('the delay expires into the materialize beat, not a sky-fall', foe0.state === 'mate' && foe0.mateT > 0 && foe0.mateT <= CFG.mate, `state=${foe0.state} mateT=${foe0.mateT}`)
+    // a player lance parked on the mat-ing rider is refused: dead-even would
+    // be a DRAW, so the draw branch firing is the tell that the skip failed
+    Object.assign(gs.players[0].rider, { x: foe0.x, y: foe0.y, vx: 0, vy: 0, invuln: 0 })
+    const lives0 = gs.players[0].lives
+    play(gs)
+    r.check('a materializing knight refuses the joust (#13317)', !gs.events.some((e) => e.t === 'joustwin' || e.t === 'joustdraw') && gs.players[0].lives === lives0 && foe0.state === 'mate', `ev=${gs.events.map((e) => e.t).join(',')} lives=${gs.players[0].lives} state=${foe0.state}`)
+    // the beat runs out and the knight starts flying
+    guard = 0
+    while (guard++ < CFG.mate + 5 && foe0.state === 'mate') play(gs)
+    r.check('the materialize beat ends in flight', foe0.state === 'hunt' && foe0.mateT <= 0, `state=${foe0.state} mateT=${foe0.mateT}`)
+}
 r.check('later waves bring the crumble, the third hand and the Shadow Lord (wave 5 fields it through hunter eggs)', WAVES[2].segs.some((s) => s.crumble) && WAVES[2].hands.length === 3 && WAVES[4].eggs.some((e) => e.kind === 'hunter'))
 r.check('the P wave is the one wave that fields its own pterodactyl (#10911)', WAVES.filter((w) => w.ptero).length === 1 && WAVES[7].letter === 'P' && WAVES[7].ptero === 1)
 { // pit audit: every wave's pits sit inside the screen and lava is below all ground
@@ -865,7 +916,7 @@ function waveRun(maxTick = 60 * 60 * 15) {
             // the target (killRider's cred rule) — the event's pts is the
             // honest amount actually credited (#4206: a bounder walking into
             // lava during a respawn pays nobody, popup included).
-            if (e.t === 'kill') ledger += e.cause === 'terrain' ? e.pts : ({ bounder: 200, hunter: 400, shadow: 800, ptero: 1000 }[e.kind] || 0)
+            if (e.t === 'kill') ledger += e.cause === 'terrain' ? e.pts : ({ bounder: CFG.score.bounder, hunter: CFG.score.hunter, shadow: CFG.score.shadow, ptero: CFG.score.ptero }[e.kind] || 0) // #13317: the audit reads the SAME table the tab prices with — a hard-coded copy here is how the 200/400/800 drift hid
             if (e.t === 'death') ledger += e.pts // the death mercy pays 50 (#10913)
             if (e.t === 'eggget') { ledger += e.pts; collected++ }
             if (e.t === 'hatchkill') ledger += e.pts // the touch-kill pays through the chain (#10951)
@@ -1061,6 +1112,13 @@ r.check('the autopilot run is hash-for-hash deterministic', B.hash === A.hash, `
         const gs = makeGame({ players: 1 })
         toPlay(gs)
         gs.players[0].rider.invuln = 9999
+        // #13317: the pad-spawned roster materializes on the ledges and
+        // crashes out faster than the sky-fall did — a cleared wave resets
+        // the stall clock. Freeze the roster in wait state: wait riders block
+        // the clear (they are foes), so the wave stays alive and the stall
+        // clock is the only thing that moves — the law under test is the
+        // clock, not the roster.
+        for (const e of gs.riders) e.delay = 1e9
         return gs
     }
     const hold = (gs) => {

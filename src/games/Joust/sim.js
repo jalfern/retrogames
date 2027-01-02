@@ -59,6 +59,11 @@ export const CFG = {
     ry: 13,
     deadT: 90,
     invuln: 120,
+    // #13317 item 3: the materialize beat — the cabinet's riders appear on the
+    // gray spawn pads and are protected from attack until fully materialized
+    // (7800 manual: "materialize for the first time in the gray spaces on top
+    // of the ledges"); 45 ticks (~0.75 s) is the port's pacing.
+    mate: 45,
     banner: 100,
     eggV: 1.8,
     // #10915/Joust#0 — the cabinet's egg BOUNCES off a ledge (Mastering
@@ -91,7 +96,12 @@ export const CFG = {
     // the seat-vs-seat unseat prices (#10914): the manual rates unseating
     // another PLAYER at 2000, and 3000 in a Gladiator wave (AtariAge manual,
     // label 253 — the G waves are WAVES[3] and WAVES[8])
-    score: { bounder: 200, hunter: 400, shadow: 800, ptero: 1000, terrain: 50, death: 50, unseat: 2000, unseatGladiator: 3000 },
+    // #13317 item 2: the cabinet's enemy score table — every documented table
+    // reads 500 / 750 / 1500 for Bounder / Hunter / Shadow Lord (Atari 7800
+    // manual scoring; StrategyWiki). The port's old 200/400/800 disagreed
+    // with the cabinet by a factor of 2-2.5; the ptero/terrain/death/unseat
+    // prices are the port's own and stay.
+    score: { bounder: 500, hunter: 750, shadow: 1500, ptero: 1000, terrain: 50, death: 50, unseat: 2000, unseatGladiator: 3000 },
     // the stall punisher (#10982): the cabinet fields its pterodactyl after a
     // predetermined time on any wave — 20 s of play, then one more every 10 s,
     // at most three in one wave (TV Tropes / the arcade FAQs agree on the cap)
@@ -155,8 +165,17 @@ function startWave(gs, w) {
     // field cap's currency.
     gs.pteroLeft = def.ptero || 0
     gs.pteroDue = CFG.pteroWaveFirst
-    def.roster.forEach((r) => {
-        gs.riders.push(spawn(gs, r.kind, r.x, -14, 0.55, false, r.delay))
+    // #13317 item 3: the cabinet's gray spawn pads — "enemy knights appear at
+    // one of four gray 'spawn points' … noted by the gray platforms" (the
+    // arcade walkthrough). The pads are DERIVED from the wave's own terrain:
+    // ground slabs first, then floating ledges, up to four, centred on each
+    // slab's top. Roster riders materialize on them in order (cycling) instead
+    // of descending from off-screen top — the 'enter' sky-fall stays only for
+    // recorded fixtures and the hatch mount path.
+    gs.pads = padsOf(def)
+    def.roster.forEach((r, i) => {
+        const pad = gs.pads[i % gs.pads.length] || [r.x, GROUND_Y]
+        gs.riders.push(spawn(gs, r.kind, pad[0], pad[1] - 12, 0, false, r.delay))
     })
     // #10982: the cabinet's egg wave — the fifth wave fields no roster, just
     // pre-placed eggs (waves.js). They sit resting on the ledge they are
@@ -184,7 +203,7 @@ function makeRider(gs, x, y, isPlayer) {
         x, y, vx: 0, vy: 0, a: 0, onGround: false,
         state: isPlayer ? 'alive' : 'enter',
         deadT: 0, invuln: isPlayer ? CFG.invuln : 0,
-        flapT: 0, flapCd: 0, kind: null, sitT: 0, delay: 0, entryVY: 0,
+        flapT: 0, flapCd: 0, kind: null, sitT: 0, delay: 0, entryVY: 0, mateT: 0,
         gripT: 0, gripPress: 0, gripHand: -1, prevF: false, joustGrace: 0,
     }
 }
@@ -197,6 +216,20 @@ function spawn(gs, kind, x, y, vy, hunting, delay) {
     r.delay = delay || 0
     if (hunting) r.state = 'hunt'
     return r
+}
+
+// #13317 item 3: the gray spawn pads of a wave definition — up to four, ground
+// slabs first then floating ledges, each centred on its slab's top surface.
+// Deterministic in the wave data, so the audit reads the same pads the painter
+// draws and the spawner uses.
+export function padsOf(def) {
+    const order = def.segs.slice().sort((a, b) => (a.y === GROUND_Y ? 0 : 1) - (b.y === GROUND_Y ? 0 : 1))
+    const pads = []
+    for (const s of order) {
+        if (pads.length >= 4) break
+        pads.push([Math.round((s.x0 + s.x1) / 2), s.y])
+    }
+    return pads
 }
 
 // The stall punisher (#10982): a riderless pterodactyl that slides in from the
@@ -436,7 +469,20 @@ export function step(gs, input = {}) {
     for (const e of gs.riders) {
         if (e.state === 'dead') continue
         if (e.joustGrace > 0) e.joustGrace--
-        if (e.state === 'wait') { if (--e.delay <= 0) e.state = 'enter'; continue }
+        if (e.state === 'wait') {
+            // #13317 item 3: the delay expires ON the pad — the cabinet's
+            // knights materialize in the gray spaces on top of the ledges,
+            // they do not rain from the sky.
+            if (--e.delay <= 0) { e.state = 'mate'; e.mateT = CFG.mate }
+            continue
+        }
+        if (e.state === 'mate') {
+            // protected from attack until fully materialized (7800 manual):
+            // the joust path skips 'mate' riders, and the timer is the whole
+            // of the protection — no separate invuln field to drift.
+            if (--e.mateT <= 0) e.state = 'hunt'
+            continue
+        }
         if (e.state === 'enter') {
             e.y += e.entryVY
             if (e.y >= 40) e.state = 'hunt'
@@ -706,7 +752,7 @@ export function step(gs, input = {}) {
         const rd = p.rider
         if (!rd || rd.state !== 'alive') continue
         for (const e of gs.riders) {
-            if (e.state === 'dead' || e.state === 'wait' || e.state === 'enter') continue
+            if (e.state === 'dead' || e.state === 'wait' || e.state === 'enter' || e.state === 'mate') continue // #13317 item 3: a materializing knight cannot be joust-ed
             if (Math.abs(wrapDelta(rd.x - e.x)) > CFG.rx + CFG.rx) continue
             if (Math.abs(rd.y - e.y) > CFG.ry + CFG.ry) continue
             const diff = rd.y - e.y
@@ -1006,7 +1052,7 @@ const wrapX = (x) => {
 
 const harvest = (gs) => { if (gs.events.length > 300) gs.events.splice(0, gs.events.length - 300); return gs }
 
-const RSTATE = { wait: 0, enter: 1, hunt: 2, dead: 3, grip: 4 }
+const RSTATE = { wait: 0, enter: 1, hunt: 2, dead: 3, grip: 4, mate: 5 }
 
 export function stateHash(gs) {
     const nums = [gs.tick, gs.wave, gs.total, gs.phase === 'play' ? 1 : 0, gs.end ? 1 : 0, gs.pending ? gs.pending.t : 0, gs.eggs.length, gs.hatchlings.length, gs.buzzards.length, gs.waveTick, gs.pteroN]
