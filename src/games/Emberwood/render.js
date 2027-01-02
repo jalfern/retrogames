@@ -131,6 +131,8 @@ export function createRenderer(canvas, { lite = false, width = 480, height = 288
     // #12149 dusk-amber pass: 1.35 left the workbench margin near-black and
     // the grass at dark-moss luminance under the low sun; 1.45 lifts the whole
     // diorama a stop so the amber grade reads on green, not just on roofs.
+    // #13476 rung-7 pass: exposure stays 1.45 (the cave torch pins ride it);
+    // the dusk-amber carrier is delivered by the per-leg key/fill table below.
     renderer.toneMappingExposure = 1.45
     const gl2 = renderer.capabilities.isWebGL2
 
@@ -159,6 +161,7 @@ export function createRenderer(canvas, { lite = false, width = 480, height = 288
     // trees and rock into one murky band. Warm the sky to dusk rose-amber and
     // let the amber sun be the key: deeper shadow separation, warm light, the
     // mood the palette already promises. Intensity trimmed so the sun leads.
+    // (These are fallbacks — the per-leg table at setScreen owns the values.)
     const hemi = new THREE.HemisphereLight(0xd8b49a, 0x463422, 1.02)
     scene.add(hemi)
     const sun = new THREE.DirectionalLight(0xffc987, 2.5)
@@ -690,9 +693,15 @@ void main(){
         // (raised, brighter) sun leads instead of sharing the frame — the murk
         // was ambient ≈ sun on every overworld leg. Colours stay declared:
         // town its dusk sky, the snowline its cold blue-white, dark its lantern.
-        hemi.intensity = town ? 0.95 : summit ? 1.2 : snow ? 0.9 : dark ? 0.62 : 1.0
+        // #13476 rung-7 pass: the table still left the carrier prop-only —
+        // town's key:fill was 2.7:1 with no grade on its green (the #10504
+        // vale-only gate), so the home screen read night-olive under the
+        // margin. Town and the open vale now both carry the dusk amber: key
+        // leads (town 3.4/0.72, vale 3.6/0.78), town wears a lighter dusk
+        // grade than the vale's. Snowline and dark legs untouched (cold pin).
+        hemi.intensity = town ? 0.72 : summit ? 1.2 : snow ? 0.9 : dark ? 0.62 : 0.78
         sun.color.set(town ? 0xff9e52 : summit ? 0xffd9a0 : snow ? 0xdde6f2 : 0xffc987)
-        sun.intensity = town ? 2.6 : summit ? 3.1 : snow ? 0.85 : dark ? 0.12 : 3.0
+        sun.intensity = town ? 3.4 : summit ? 3.1 : snow ? 0.85 : dark ? 0.12 : 3.6
         // #10504 gap 2: the look page declares "dusk amber on green", but the
         // open overworld legs read green-at-midday — warm light alone was
         // cancelled by the green palette under the noon exposure. The grade
@@ -700,12 +709,14 @@ void main(){
         // raw so no color-space conversion touches it); town wears its own dusk
         // sky, dark legs their torch-orange, snowline its cold blue-white and
         // the summit its pale sun, so only the open vale takes the amber.
+        // #13476: town joins the carrier at a lighter mix — its green is the
+        // first green a player sees and the look page names dusk amber on it.
         const vale = !town && !dark && !summit
         const gu = compMat.uniforms.grade.value
-        gu.r = vale ? 1.16 : 1
-        gu.g = vale ? 0.9 : 1
-        gu.b = vale ? 0.68 : 1
-        compMat.uniforms.gradeMix.value = vale ? 0.6 : 0
+        gu.r = vale ? 1.16 : town ? 1.12 : 1
+        gu.g = vale ? 0.9 : town ? 0.95 : 1
+        gu.b = vale ? 0.68 : town ? 0.8 : 1
+        compMat.uniforms.gradeMix.value = vale ? 0.6 : town ? 0.45 : 0
         // #9644: the cave's hero lantern carries the room — at 4 with decay 1.4
         // its pool never reached the floor, so the diorama read as a black
         // field. Physical falloff (intensity/d^decay) needs tens, not single
