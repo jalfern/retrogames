@@ -1,0 +1,481 @@
+<!doctype html>
+<!--
+  Arcade OS • round one — controller choice + fullscreen prototype.
+  Self-contained: index.html + run.js (the fixed test course, verbatim).
+  Nothing here touches the live arcade or shared production code (#9725).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#100d27">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%81%3C/text%3E%3C/svg%3E">
+<title>Arcade OS • Round 1 — pick your controller</title>
+<style>
+  :root{
+    --ink:#0d0a1e; --panel:#16103099; --line:#74fff1; --hot:#ff376f;
+    --txt:#e8e4ff; --dim:#9a8fc7; --app-h:100%;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;background:#000;overflow:hidden;overscroll-behavior:none}
+  body{position:fixed;inset:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);
+       touch-action:none;user-select:none;-webkit-user-select:none}
+  #stage{position:absolute;left:0;top:0;right:0;height:var(--app-h);background:var(--ink)}
+  #game{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+  /* ---------- HUD ---------- */
+  .hud{position:absolute;left:0;right:0;display:flex;gap:8px;align-items:center;pointer-events:none;
+       padding-left:calc(10px + env(safe-area-inset-left));padding-right:calc(10px + env(safe-area-inset-right))}
+  #hudTop{top:0;padding-top:calc(6px + env(safe-area-inset-top));justify-content:space-between}
+  .chip{background:var(--panel);border:1px solid #74fff12e;border-radius:10px;padding:5px 10px;
+        font:600 13px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.4px;
+        backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap}
+  .chip b{color:var(--line);font-weight:700}
+  .chip .hot{color:var(--hot)}
+  #prog{position:absolute;top:0;left:0;height:2px;width:0%;background:linear-gradient(90deg,var(--line),#fff);
+        box-shadow:0 0 8px #74fff1aa;transition:width .2s linear}
+  #hudBottom{bottom:0;padding-bottom:calc(8px + env(safe-area-inset-bottom));justify-content:space-between;pointer-events:none}
+  .btnRow{display:flex;gap:8px;pointer-events:auto}
+  button{font:600 13px/1 system-ui,sans-serif;color:var(--txt);background:var(--panel);
+         border:1px solid #74fff12e;border-radius:12px;min-height:44px;min-width:44px;padding:0 14px;
+         backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer;touch-action:none}
+  button:active{background:#74fff122;border-color:var(--line)}
+  button.wide{min-width:64px}
+  #ctrlChip{pointer-events:auto;display:flex;align-items:center;gap:8px}
+  #ctrlChip .dot{width:8px;height:8px;border-radius:50%;background:var(--line);box-shadow:0 0 8px var(--line)}
+  #rotHint{position:absolute;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);
+           background:var(--panel);border:1px solid #ff376f55;border-radius:10px;padding:6px 12px;font-size:12px;
+           color:var(--dim);opacity:0;transition:opacity .5s;pointer-events:none}
+  #rotHint.show{opacity:1}
+
+  /* ---------- overlays ---------- */
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+           gap:14px;background:#0d0a1ee6;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+           padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+                   calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+           overflow-y:auto;touch-action:pan-y}
+  .overlay[hidden]{display:none}
+  .card{width:min(420px,92vw);background:#161030cc;border:1px solid #74fff12e;border-radius:16px;padding:16px}
+  h1{margin:0;font-size:19px;letter-spacing:1.5px;color:var(--line);text-shadow:0 0 14px #74fff166}
+  h1 .sub{display:block;font-size:11px;color:var(--dim);letter-spacing:.6px;margin-top:4px;font-weight:500}
+  .seg{display:flex;gap:6px;margin:12px 0 4px}
+  .seg button{flex:1;min-height:36px;font-size:12px;border-radius:9px;padding:0 6px}
+  .seg button.on{background:#74fff11f;border-color:var(--line);color:var(--line)}
+  .schemes{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .scheme{display:flex;gap:12px;align-items:center;text-align:left;width:100%;min-height:64px;padding:10px 12px;
+          border-radius:12px;position:relative}
+  .scheme.on{border-color:var(--line);background:#74fff114}
+  .scheme .glyph{font-size:22px;width:34px;text-align:center;flex:none}
+  .scheme .meta{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .scheme .name{font-size:15px;font-weight:700;letter-spacing:1px}
+  .scheme .for{font-size:11.5px;color:var(--dim);line-height:1.35}
+  .scheme .rec{position:absolute;top:-7px;right:10px;background:var(--hot);color:#fff;font-size:9.5px;
+               font-weight:800;letter-spacing:1px;border-radius:6px;padding:2px 7px;display:none}
+  .scheme.rec-on .rec{display:block}
+  .row{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:12px;flex-wrap:wrap}
+  .remember{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--dim);cursor:pointer;min-height:44px}
+  .remember input{width:18px;height:18px;accent-color:var(--line)}
+  #startBtn{background:#74fff11a;border-color:var(--line);color:var(--line);font-size:15px;font-weight:800;
+            letter-spacing:2px;min-height:52px;flex:1}
+  .fine{font-size:10.5px;color:#6f659b;line-height:1.5;margin-top:10px}
+  .resultNums{display:flex;gap:18px;justify-content:center;margin:6px 0 2px}
+  .resultNums div{text-align:center}
+  .resultNums .big{font:800 26px/1.1 ui-monospace,Menlo,monospace;color:var(--line)}
+  .resultNums .lbl{font-size:10px;color:var(--dim);letter-spacing:1px;margin-top:3px}
+  #fsHint{font-size:12px;color:var(--dim);line-height:1.5;background:#ff376f14;border:1px solid #ff376f44;
+          border-radius:10px;padding:10px 12px;width:min(420px,92vw)}
+  #fsHint[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game"></canvas>
+  <div id="prog"></div>
+
+  <div id="hudTop" class="hud">
+    <div class="chip">GATES <b id="hGates">0/20</b> · HIT <b id="hScore">0</b></div>
+    <div class="chip" id="hTime">0:00.0</div>
+    <div class="chip"><span class="hot" id="hSpeed">0</span> KM/H</div>
+  </div>
+
+  <div id="rotHint">⟳ landscape gives the road more room</div>
+
+  <div id="hudBottom" class="hud">
+    <button id="ctrlChip" title="Change controller"><span class="dot"></span><span id="ctrlName">FLOW</span></button>
+    <div class="btnRow">
+      <button id="brakeBtn" class="wide" title="Brake">BRAKE</button>
+      <button id="boostBtn" class="wide" title="Boost">BOOST</button>
+      <button id="pauseBtn" title="Pause">⏸</button>
+      <button id="fsBtn" title="Fullscreen">⛶</button>
+    </div>
+  </div>
+
+  <!-- controller picker -->
+  <div id="picker" class="overlay" hidden>
+    <div class="card">
+      <h1>CHOOSE YOUR CONTROLLER<span class="sub">Arcade OS round 1 · fixed test course · the game fills the screen around you</span></h1>
+      <div class="seg" id="profileSeg">
+        <button data-p="racer">RACER</button>
+        <button data-p="lane">LANE RUNNER</button>
+        <button data-p="precision">PRECISION</button>
+      </div>
+      <div class="schemes" id="schemeList">
+        <button class="scheme" data-m="flow">
+          <span class="rec">SUGGESTED</span><span class="glyph">🛞</span>
+          <span class="meta"><span class="name">FLOW</span>
+          <span class="for">Continuous steering. Drag anywhere, twist the wheel, tilt the phone, or hold ← →. The road bends with your hand.</span></span>
+        </button>
+        <button class="scheme" data-m="step">
+          <span class="rec">SUGGESTED</span><span class="glyph">🎚</span>
+          <span class="meta"><span class="name">STEP</span>
+          <span class="for">Lane by lane. Swipe or tap a side, flick the d-pad, tap ← →. One thumb, no looking down.</span></span>
+        </button>
+        <button class="scheme" data-m="point">
+          <span class="rec">SUGGESTED</span><span class="glyph">🎯</span>
+          <span class="meta"><span class="name">POINT</span>
+          <span class="for">Where you touch is where the wheels go. Drag your finger, move the mouse. Exact, for tight lines.</span></span>
+        </button>
+      </div>
+      <div class="row">
+        <label class="remember"><input type="checkbox" id="rememberChk" checked> remember my choice</label>
+        <button id="startBtn">START ▶</button>
+      </div>
+      <div class="fine" id="tiltLine" hidden>
+        <button id="tiltBtn" style="min-height:36px;font-size:12px">Enable tilt steering</button>
+        <span id="tiltState">iPhone asks permission once; Android Chrome usually just works.</span>
+      </div>
+      <div class="fine">Every controller keeps its own run of the course — switch any time (C) and pick up where that run left off.
+      Prototype: course is the fixed <code>run.js</code> test track; no production code touched.</div>
+    </div>
+    <div id="fsHint" hidden></div>
+  </div>
+
+  <!-- pause -->
+  <div id="pause" class="overlay" hidden>
+    <div class="card" style="text-align:center">
+      <h1>PAUSED</h1>
+      <div class="row" style="justify-content:center;margin-top:16px">
+        <button id="resumeBtn" class="wide">RESUME</button>
+        <button id="restartBtn" class="wide">RESTART</button>
+        <button id="pauseCtrlBtn" class="wide">CONTROLLER</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- finish -->
+  <div id="done" class="overlay" hidden>
+    <div class="card" style="text-align:center">
+      <h1 id="doneTitle">FINISH<span class="sub" id="doneSub">course complete</span></h1>
+      <div class="resultNums">
+        <div><div class="big" id="dGates">0</div><div class="lbl">GATES HIT</div></div>
+        <div><div class="big" id="dTime">0:00</div><div class="lbl">TIME</div></div>
+        <div><div class="big" id="dScore">0</div><div class="lbl">SCORE</div></div>
+      </div>
+      <div class="row" style="justify-content:center;margin-top:14px">
+        <button id="againBtn" class="wide">RUN AGAIN ↻</button>
+        <button id="doneCtrlBtn" class="wide">CONTROLLER</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="run.js"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id), clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
+const stage=$('stage'), canvas=$('game');
+
+/* one run per scheme, sharing the canvas — switching keeps progress */
+const runs={};
+for(const m of ['flow','step','point']) runs[m]=createRun(canvas,m);
+let run=runs.flow;
+
+/* ---------------- state ---------------- */
+const PROFILES={racer:{def:'flow',label:'Racer'},lane:{def:'step',label:'Lane Runner'},precision:{def:'point',label:'Precision'}};
+let profile='racer', controller='flow', picked=false, remember=true;
+let running=false, paused=false, finished=false;
+let tiltOn=false, tiltGamma=0;
+const keys={}, prevKeys={};
+let touchFlowX=0, touchFlowing=false, stepPulse=0, pointTarget=0;
+let touchBoost=false, touchBrake=false;
+
+try{
+  const s=JSON.parse(localStorage.getItem('aos-round1')||'{}');
+  if(PROFILES[s.profile]) profile=s.profile;
+  if(['flow','step','point'].includes(s.controller)){controller=s.controller;picked=true;remember=s.remember!==false}
+  if(remember!==undefined) $('rememberChk').checked=remember;
+}catch(e){}
+$('rememberChk').checked=remember;
+run=runs[controller];
+
+function persist(){ try{localStorage.setItem('aos-round1',JSON.stringify({profile,controller,remember}))}catch(e){} }
+
+/* ---------------- viewport / safe areas ---------------- */
+/* visualViewport is the honest height on iOS (dynamic toolbars) and Android */
+function fit(){
+  const vv=window.visualViewport;
+  const h=vv?vv.height:window.innerHeight, w=vv?vv.width:window.innerWidth;
+  stage.style.height=h+'px'; stage.style.width=w+'px';
+  if(matchMedia('(pointer:coarse)').matches && h>w){ $('rotHint').classList.add('show');
+    clearTimeout(fit._t); fit._t=setTimeout(()=>$('rotHint').classList.remove('show'),4000); }
+}
+addEventListener('resize',fit); addEventListener('orientationchange',fit);
+if(window.visualViewport) visualViewport.addEventListener('resize',fit);
+fit();
+
+/* ---------------- fullscreen ---------------- */
+const fsApi = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+function fsElement(){ return document.fullscreenElement||document.webkitFullscreenElement||null }
+function toggleFS(){
+  const el=fsElement();
+  if(el){ (document.exitFullscreen||document.webkitExitFullscreen).call(document); return }
+  const req=stage.requestFullscreen||stage.webkitRequestFullscreen;
+  if(req){ const p=req.call(stage);
+    if(p&&p.then) p.then(()=>{ try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')}catch(e){} }).catch(()=>{});
+  } else showIOSHint();
+}
+function showIOSHint(){
+  const h=$('fsHint'); h.hidden=false;
+  h.innerHTML='<b>iPhone Safari has no fullscreen API.</b> True edge-to-edge here means launching from the Home Screen: Share → <b>Add to Home Screen</b>, then open <b>Arcade OS</b> from the icon — it starts chromeless (standalone). In a normal tab this page already claims every pixel the browser grants (dynamic toolbars + safe areas included).';
+}
+function syncFS(){ fit() }
+document.addEventListener('fullscreenchange',syncFS);
+document.addEventListener('webkitfullscreenchange',syncFS);
+$('fsBtn').addEventListener('click',toggleFS);
+if(!fsApi && isIOS){ /* keep the button; it explains the home-screen path */ }
+
+/* ---------------- input: keyboard ---------------- */
+const GAME_KEYS=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS','Space']);
+addEventListener('keydown',e=>{
+  if(GAME_KEYS.has(e.code)){ e.preventDefault(); keys[e.code]=true }
+  if(e.repeat) return;
+  if(e.code==='KeyP'||e.code==='Escape'){ if(running&&!finished) togglePause() }
+  if(e.code==='KeyR'&&running){ restart() }
+  if(e.code==='KeyF'){ toggleFS() }
+  if(e.code==='KeyC'){ openPicker() }
+});
+addEventListener('keyup',e=>{ keys[e.code]=false });
+
+/* edge detect for STEP (a fresh press = one lane change, run.js handles the latch) */
+function edge(code){ const n=!!keys[code], w=!!prevKeys[code]; prevKeys[code]=n; return n&&!w }
+
+/* ---------------- input: touch / pointer ---------------- */
+let tStart=null; // {x,y,t,id,mode}
+stage.addEventListener('touchstart',e=>{
+  if(!running||paused||finished) return;
+  const t=e.changedTouches[0];
+  tStart={x:t.clientX,y:t.clientY,t:performance.now(),id:t.identifier};
+  if(controller==='point'){ setTargetFromX(t.clientX) }
+  if(controller==='flow'){ touchFlowing=true; touchFlowX=0 }
+},{passive:true});
+stage.addEventListener('touchmove',e=>{
+  if(!tStart) return;
+  for(const t of e.changedTouches){ if(t.identifier!==tStart.id) continue;
+    if(controller==='flow'){ touchFlowX=clamp((t.clientX-tStart.x)/(stage.clientWidth*0.22),-1,1) }
+    if(controller==='point'){ setTargetFromX(t.clientX) }
+    if(controller==='step'){ const dx=t.clientX-tStart.x;
+      if(Math.abs(dx)>36){ stepPulse=Math.sign(dx); tStart=null } }
+    e.preventDefault();
+  }
+},{passive:false});
+function endTouch(e){
+  if(!tStart) return;
+  for(const t of e.changedTouches){ if(t.identifier!==tStart.id) continue;
+    if(controller==='step'){
+      const dx=t.clientX-tStart.x, dt=performance.now()-tStart.t;
+      if(Math.abs(dx)<=36 && dt<260) stepPulse = t.clientX < stage.clientWidth/2 ? -1 : 1; // tap a side
+    }
+    tStart=null; touchFlowing=false; touchFlowX=0;
+  }
+}
+stage.addEventListener('touchend',endTouch,{passive:true});
+stage.addEventListener('touchcancel',endTouch,{passive:true});
+function setTargetFromX(px){ pointTarget=clamp((px/stage.clientWidth*2-1)*0.98,-0.91,0.91) }
+
+/* ---------------- input: mouse (desktop) ---------------- */
+let mouseDown=false;
+stage.addEventListener('mousemove',e=>{
+  if(!running||paused||finished) return;
+  if(controller==='point' && !tStart) setTargetFromX(e.clientX);
+  if(controller==='flow' && mouseDown){ touchFlowing=true; touchFlowX=clamp((e.clientX-mouseX0)/(stage.clientWidth*0.22),-1,1) }
+});
+let mouseX0=0;
+stage.addEventListener('mousedown',e=>{
+  if(!running||paused||finished||e.target!==stage&&e.target!==canvas) return;
+  mouseDown=true; mouseX0=e.clientX;
+  if(controller==='flow'){ touchFlowing=true; touchFlowX=0 }
+  if(controller==='point') setTargetFromX(e.clientX);
+});
+addEventListener('mouseup',()=>{ mouseDown=false; if(controller==='flow'){touchFlowing=false;touchFlowX=0} });
+
+/* hold buttons */
+function holdBtn(el,prop){
+  const on=e=>{e.preventDefault();e.stopPropagation();if(prop==='boost')touchBoost=true;else touchBrake=true};
+  const off=e=>{e.preventDefault();e.stopPropagation();if(prop==='boost')touchBoost=false;else touchBrake=false};
+  el.addEventListener('touchstart',on,{passive:false}); el.addEventListener('touchend',off);
+  el.addEventListener('mousedown',on); el.addEventListener('mouseup',off); el.addEventListener('mouseleave',off);
+}
+holdBtn($('boostBtn'),'boost'); holdBtn($('brakeBtn'),'brake');
+
+/* ---------------- input: gamepad ---------------- */
+let gpStepL=false, gpStepR=false;
+function pollGamepad(out,dt){
+  const pads=navigator.getGamepads?navigator.getGamepads():[];
+  const gp=pads&&[...pads].find(g=>g&&g.connected);
+  if(!gp) return;
+  const ax=gp.axes[0]||0;
+  if(controller==='flow' && Math.abs(ax)>0.18) out.x=ax;
+  if(controller==='point' && Math.abs(ax)>0.12) pointTarget=clamp(ax*0.91,-0.91,0.91);
+  const L=gp.buttons[14]&&gp.buttons[14].pressed, R=gp.buttons[15]&&gp.buttons[15].pressed;
+  if(controller==='step'){ if(L&&!gpStepL) stepPulse=-1; if(R&&!gpStepR) stepPulse=1 }
+  gpStepL=L; gpStepR=R;
+  if(gp.buttons[0]&&gp.buttons[0].pressed) out.boost=true;
+  if(gp.buttons[1]&&gp.buttons[1].pressed) out.brake=true;
+}
+
+/* ---------------- input: tilt (FLOW option) ---------------- */
+function bindTilt(){ addEventListener('deviceorientation',e=>{ tiltGamma=clamp(e.gamma||0,-30,30) }) }
+$('tiltBtn').addEventListener('click',()=>{
+  const D=window.DeviceOrientationEvent;
+  if(D&&typeof D.requestPermission==='function'){
+    D.requestPermission().then(r=>{ if(r==='granted'){tiltOn=true;bindTilt();$('tiltState').textContent='Tilt steering on — twist gently.'} })
+      .catch(()=>{ $('tiltState').textContent='Permission refused — drag still works.' });
+  } else if(D){ tiltOn=true; bindTilt(); $('tiltState').textContent='Tilt steering on.' }
+});
+
+/* ---------------- gather one frame ---------------- */
+function gather(dt){
+  const out={x:0,boost:false,brake:false};
+  if(controller==='flow'){
+    if(touchFlowing) out.x=touchFlowX;
+    else{ const L=keys.ArrowLeft||keys.KeyA, R=keys.ArrowRight||keys.KeyD;
+      if(L&&!R) out.x=-1; else if(R&&!L) out.x=1; }
+    if(tiltOn) out.x=clamp(out.x+tiltGamma/26,-1,1);
+  } else if(controller==='step'){
+    // edge() always runs so prevKeys stays honest even when a touch pulse wins this frame
+    const eL=edge('ArrowLeft')||edge('KeyA'), eR=edge('ArrowRight')||edge('KeyD');
+    if(stepPulse){ out.x=stepPulse; stepPulse=0 }
+    else if(eL) out.x=-1; else if(eR) out.x=1;
+  } else { // point — keyboard integrates the target while held
+    const L=keys.ArrowLeft||keys.KeyA, R=keys.ArrowRight||keys.KeyD;
+    if(L&&!R) pointTarget=clamp(pointTarget-dt*1.5,-0.91,0.91);
+    else if(R&&!L) pointTarget=clamp(pointTarget+dt*1.5,-0.91,0.91);
+    out.target=pointTarget;
+  }
+  if(keys.ArrowUp||keys.KeyW) out.boost=true;
+  if(keys.ArrowDown||keys.KeyS||keys.Space) out.brake=true;
+  if(touchBoost) out.boost=true;
+  if(touchBrake) out.brake=true;
+  pollGamepad(out,dt);
+  return out;
+}
+
+/* ---------------- HUD ---------------- */
+function fmt(t){ const m=Math.floor(t/60),s=t-m*60; return m+':'+(s<10?'0':'')+s.toFixed(1) }
+let lastHud='';
+function hud(){
+  const s=run.state;
+  const sig=s.passed+'/'+s.score+'|'+s.seconds.toFixed(1)+'|'+Math.round(s.speed)+'|'+(s.progress*100|0);
+  if(sig!==lastHud){ lastHud=sig;
+    $('hGates').textContent=s.passed+'/'+s.total;
+    $('hScore').textContent=s.score;
+    $('hTime').textContent=fmt(s.seconds);
+    $('hSpeed').textContent=Math.round(s.speed);
+    $('prog').style.width=(s.progress*100)+'%';
+  }
+}
+
+/* ---------------- loop ---------------- */
+let last=performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if(running&&!paused&&!finished){
+    run.tick(dt,gather(dt));
+    if(run.state.done&&!finished){ finished=true; showDone() }
+  }
+  run.draw();
+  hud();
+}
+requestAnimationFrame(frame);
+
+/* ---------------- overlays & flow ---------------- */
+function setSchemeUI(){
+  document.querySelectorAll('.scheme').forEach(b=>{
+    b.classList.toggle('on',b.dataset.m===controller);
+    b.classList.toggle('rec-on',b.dataset.m===PROFILES[profile].def);
+  });
+  document.querySelectorAll('#profileSeg button').forEach(b=>b.classList.toggle('on',b.dataset.p===profile));
+  $('ctrlName').textContent=controller.toUpperCase();
+  $('tiltLine').hidden=controller!=='flow';
+}
+function openPicker(){ paused=true; $('picker').hidden=false; setSchemeUI() }
+function closePicker(){ $('picker').hidden=true; if(running) paused=false }
+function start(){
+  if(remember){ persist() } else { picked=true; try{localStorage.removeItem('aos-round1')}catch(e){} }
+  run=runs[controller];
+  if(!running||finished){ running=true; finished=false; run.reset(controller) }
+  paused=false; setSchemeUI(); $('picker').hidden=true; $('pause').hidden=true; $('done').hidden=true;
+}
+function restart(){ run.reset(controller); finished=false; paused=false;
+  $('done').hidden=true; $('pause').hidden=true }
+function togglePause(){ paused=!paused; $('pause').hidden=!paused }
+function showDone(){
+  const s=run.state;
+  $('dGates').textContent=s.score+'/'+s.total;
+  $('dTime').textContent=fmt(s.seconds);
+  $('dScore').textContent=s.score;
+  $('doneTitle').firstChild.textContent = s.score>=s.total?'PERFECT LINE':'FINISH';
+  $('doneSub').textContent = PROFILES[profile].label+' profile · '+controller.toUpperCase()+' controller';
+  $('done').hidden=false;
+}
+$('startBtn').addEventListener('click',start);
+$('pauseBtn').addEventListener('click',()=>{ if(running&&!finished) togglePause() });
+$('resumeBtn').addEventListener('click',togglePause);
+$('restartBtn').addEventListener('click',restart);
+$('againBtn').addEventListener('click',restart);
+$('pauseCtrlBtn').addEventListener('click',()=>{ $('pause').hidden=true; openPicker() });
+$('doneCtrlBtn').addEventListener('click',()=>{ $('done').hidden=true; openPicker() });
+$('ctrlChip').addEventListener('click',openPicker);
+document.querySelectorAll('.scheme').forEach(b=>b.addEventListener('click',()=>{
+  controller=b.dataset.m; run=runs[controller]; picked=true; setSchemeUI();
+}));
+document.querySelectorAll('#profileSeg button').forEach(b=>b.addEventListener('click',()=>{
+  profile=b.dataset.p; setSchemeUI();
+}));
+$('rememberChk').addEventListener('change',e=>{ remember=e.target.checked });
+
+/* pause when the tab hides — the course pauses by not being ticked */
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&running&&!finished) paused=true });
+
+/* prevent iOS pinch-zoom / double-tap zoom on the play surface */
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('dblclick',e=>e.preventDefault());
+
+/* ---------------- test hook (mirrors exposeGame: deterministic capture) ---------------- */
+window.__proto={
+  version:'aos-round1/gpu3090',
+  start(m){ if(m){controller=m;run=runs[m]} start() },
+  reset(){ run.reset(controller) },
+  setController(m){ controller=m; run=runs[m]; setSchemeUI() },
+  setProfile(p){ if(PROFILES[p]){profile=p;setSchemeUI()} },
+  tick(sec){ const n=Math.max(1,Math.round(sec*60)); for(let i=0;i<n;i++) run.tick(1/60,gather(1/60)); run.draw(); hud() },
+  press(c){ keys[c]=true }, release(c){ keys[c]=false },
+  setTarget(v){ pointTarget=clamp(v,-0.91,0.91) },
+  pause(){ if(running&&!finished) togglePause() },
+  fullscreen(){ return !!fsElement() },
+  state(){ return {...run.state,controller,profile,running,paused,finished,fullscreen:!!fsElement()} },
+};
+
+/* first run: show the picker unless a choice is remembered */
+setSchemeUI();
+if(!picked) openPicker(); else { running=true; run.reset(controller) }
+})();
+</script>
+</body>
+</html>
