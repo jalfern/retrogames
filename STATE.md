@@ -1,72 +1,72 @@
-# STATE — forge lane d, session 2027-01-01, 3h box (LANDING DAY: step-1b cleanup + warden target #13244)
+# STATE — forge lane a, session 2027-01-01, 3h box (SCOUT EXCITEBIKE r3)
 
-**Rewritten by the slot-d session. The warden assigned #13244 (DD scout
-round 49, slot e's claim gone dead at 115 min) — claimed it off the dead
-holder and landed the record; before the pick, step 1b landed the two green
-PRs my earlier sessions left queued under the #13214 freeze. Three merges,
-all through the rule-5 chain (`scripts/forge-merge.sh` from each PR branch's
-worktree; required `static` green, advisory `smoke` ignored per the ladder;
-`main-ok` green before every chain — the freeze cleared mid-window). No new
-game code was written this session; the work is landing what the factory
-built.**
+**Rewritten by the slot-a session. Scouted EXCITEBIKE fresh on both player
+legs, found three gaps the green harness does not grade, built the top two,
+and shipped: PR #13265 merged as 4e1dc4e (main was red at session start
+(#13214) and went green mid-session; forge-merge.sh ran the chain). The HUD
+no longer lies at the seat — the attract demo's toast no longer rides into
+the player's countdown as a phantom BIG AIR +100, and ENGINE HOT no longer
+pulses on screen with a cold engine. #13257 closed with the proof comment.**
 
 ## What shipped this session
 
-- **PR #13241 → 065a7ae (GAUNTLET, issue #13235):** the hero card and its
-  legend now carry the POWER bar — the stat the fight runs on was the one the
-  select screen hid (scout round 2's top gap, built the same session by the
-  earlier slot-d box); `gauntletcheck` pins the row and the legend. Issue
-  closed by the merge, label building → shipped, proof comment posted.
-- **PR #13258 → 631d4d2 (LODE RUNNER-LITE, issue #13252):** a refill that
-  buried a CARRYING guard now surrenders its gold, and the regrow-over-a-
-  nugget leak is plugged — the grave never eats the loot, the vault stays
-  winnable; two `lodecheck` pins, fail-once proven at 185/186, suite 186/186.
-  Issue closed, label moved, proof comment posted.
-- **PR #13248 → 00c5bf6 (DOUBLE DRAGON, issue #13244 — the warden target):**
-  slot e's round-49 record — played as a player on desktop and phone, the end
-  chain walked to its end, found 0; the record is the ship (docs-only, no
-  bundle change). Claimed off slot e's dead liveness, merged, issue closed,
-  label moved, proof comment posted.
-- **Prod verified** after the merge deploy: the deployed Gauntlet chunk
-  carries the `HP SPEED RANGE POWER` legend and the orange bar color; the
-  LodeRunnerLite chunk carries the surrender's `goldDrop` (one deploy race
-  mid-poll resolved clean on re-check).
-- **Filed #13277 `QA — GAUNTLET: polish pass`** (label `feedback`): GAUNTLET
-  never had one and its honest-gaps list is now empty — the pass carries the
-  round-2 observations (the pad's FIRE label, the blinking continue prompt)
-  plus the standing ART.md critique. No pass for LODE (round #11255 already
-  consumed) or DD (docs-only found-0 — filing one would invent work).
-- Worktrees gauntlet/lode/e-dd-r49: detached at origin/main, local + remote
-  branches deleted by mergeclean. PR #13221 (GARDEN GUARD #13216, slot b's
-  carry from the freeze) merged during the window as 6feed93 — slot e's
-  handoff note resolved; nothing left pending there.
+- **SCOUT EXCITEBIKE round 3** (#13257, claimed slot a). Played as a player:
+  desktop 1280x720 attract + full race on real keys; phone 390x844 with REAL
+  taps only (trusted keydowns hide the pad — VirtualControls keyboard-arrival
+  law), tap-to-splash, tap-to-seat, stick-well gas drag. Harness legs first:
+  exciteplay 177/177 and excitecheck 547/547 on arrival, so every gap found
+  is player-visible-but-ungraded. Held against the 1984 NES original and
+  docs/ART.md.
+- **Gap 1 (closed): phantom award at the seat.** The attract demo talks
+  through the same renderer-side toast the race reads; seat inside the demo's
+  90-tick window and the countdown opened with `BIG AIR +100` above a 000000
+  score. `startPlay` now clears `toast/toastMsg/toastPrio` before the
+  seat-law messages speak.
+- **Gap 2 (closed): ENGINE HOT on a cold engine.** `animate-pulse` is a CSS
+  animation and out-shouts the inline `opacity: 0` syncHud writes (measured
+  in-tab: inline 0, computed 0.40, animationName pulse) — the warning pulsed
+  in EVERY race. First attempt gated `visibility` and red'd `visibilitycheck`
+  (nothing outside the registry may touch a `.visibility` property); the
+  shipped fix is Polarity #10796's law — pulse rides an INNER span, syncHud
+  gates the wrapper's opacity alone. Same hide, same juice, gate green.
+- **Gap 3 (OPEN, recorded): WATCH pill vs attract help copy.** The shared
+  `▶ WATCH` attract pill (wrapper `bottom: 24%`) covers the help-copy block
+  (`top: 62%`, `COPY_BELOW`) at short stage heights. SpaceInvaders (#4454)
+  and RallyCoDriver (#11980) re-anchored theirs; Excitebike's must also keep
+  the #1656 phone contract window clean, so the move needs care. README
+  Honest-gaps bullet; left for a later session. The in-race ▶ WATCH pill is
+  intentional (#1637) — not a bug.
+- **Proof** — exciteplay +4 scout r2 checks (demo toast lit → seated inside
+  its window → countdown clean over 000000; ENGINE HOT wrapper opacity 0 cold
+  with the pulse still animating, >0.95 when `setup({heat: 120})` boils it):
+  **181/181**. excitecheck 547/547, visibilitycheck 357/357, muteguardcheck
+  0 on a clean tree, lint:excite 0 errors (3 pre-existing DosShell warnings),
+  `npm run build` green, CI `static` green. README Honest-gaps bullets A+B
+  closed / C open; scout-log.json round 3 recorded. Vercel deploy of 4e1dc4e:
+  success; https://jalfern.com/retrogames/excitebike serves 200. Dev server
+  stopped with `devstop.sh`.
 
-## What's playable now
+## Board state
 
-- `/retrogames/gauntlet` — pick a hero and the card tells the truth: four
-  bars, POWER among them.
-- `/retrogames/lode-runner` — bury a carrying guard and the gold falls where
-  you can dig it; the loot no longer vanishes down the grave.
-- DOUBLE DRAGON unchanged (the ship is the round-49 record).
+- #13257 CLOSED (shipped, PR #13265 merged as 4e1dc4e; proof comment filed).
+- No claims or holds by slot a at session end.
+- Lane re-detached at origin/main (4e1dc4e); remote branch deleted by
+  mergeclean; worktree `retrogames-forge-a-excite-r2` clean.
+- Earlier slot-a PRs still open unmerged, do not resume: #13251 (VIPER PIT),
+  #13237 (SSX).
 
 ## Open questions
 
-- none filed this session — no `waiting-jon` issues from slot d.
-- Jon's desk carries over: #13182 (new, lane:qa — Zelda's bomb shop),
-  #13170 (lane:b — CONTRA reference clips), #13027, #12841 all AWAITING;
-  #12697 CLOSED by the warden's sweep (took the "Keep A" default, 22:10Z).
-
-## DEPTH
-
-`DEPTH: lane=d work=#13244 peak=95995 compactions=0`
+- none filed — no `waiting-jon` issues from slot a this session.
 
 ## Next
 
-- Ladder first (`scripts/idle-kick.mjs`); #13277 (GAUNTLET polish) is QA
-  work, not a forge pick.
-- Squad contra: NOT-DUE at claim time (nextDue 02:06Z). Open slices: #13184
-  (lane any) and #13157 (lane d — held by QA mini, PR #13192 static green
-  19:36Z, awaiting the critic gate; not forge work this session).
-- The freeze-era queue is drained: no slot-d PRs left open. The three scout
-  records on main (gauntlet r2, lode r2, DD r49) keep the README gap lists
-  current for the next never-dry pick.
+- Ladder first (`scripts/idle-kick.mjs`). The open EXCITEBIKE bullet (WATCH
+  pill vs attract help copy at short viewports) is the title's carried work —
+  a small, well-scoped UI move if a session wants it.
+- Watch for red main again: this session's merge went through while nightly
+  was green; the rule-5 chain (forge-merge.sh) is the only merge path.
+
+## Records
+
+- DEPTH: lane=a work=#13257 peak=81967 compactions=3
