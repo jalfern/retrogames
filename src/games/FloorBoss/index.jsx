@@ -2148,7 +2148,8 @@ const FloorBossGame = () => {
         // no sim writes, no taps (pointer-events:none), no hash, no banked rows;
         // the canvas keeps every verb and the tap law of taps.js is untouched.
         // #11821 item 3 adds the price band to the mirror (chip text, read-only).
-        // Hidden above 520 CSS px of canvas (desktop and landscape read fine).
+        // Hidden above 520 CSS px of canvas (desktop and landscape read fine),
+        // and below 580 CSS px of height — see the on-rule for why (#13426).
         const railHost = railRef.current
         let railCache = ''
         let railOn = false
@@ -2157,7 +2158,17 @@ const FloorBossGame = () => {
         const syncPhoneRail = () => {
             if (!railHost) return
             const cw = canvas.getBoundingClientRect().width
-            const on = cw > 0 && cw < 520
+            // #13426: the mirror needs VERTICAL room as well as narrow width. The
+            // shell's chrome column (ARCADE/FEEDBACK left, PAUSE/PADS right) owns
+            // y12-70 of the viewport, fixed (GameChrome #437), while this rail+stage
+            // column centres — so on a short viewport (a 440x420 window leaves 29 px
+            // of slack, and an open order card pushes the band further up) the rail
+            // rides up under the pills and row 1 prints through ARCADE: the critique's
+            // garbled stack above the canvas. The mirror is for PORTRAIT phones; under
+            // 580 CSS px of height the canvas HUD is the only surface. Measured from
+            // the host's own container, not the window, so a letterboxed wrapper counts.
+            const hBox = railHost.parentElement?.clientHeight || window.innerHeight
+            const on = cw > 0 && cw < 520 && hBox >= 580
             if (on !== railOn) { railOn = on; railHost.style.display = on ? 'flex' : 'none' }
             if (!on) return
             let html = ''
