@@ -386,7 +386,7 @@ export function makeFallFX(lite) {
 // (#7149 item 2): at chase-cam distance the tags used to read identical — one
 // smooth ribbon per shelf. Now each tag carries its own grain, sheen and wear,
 // lit by the sky it hangs in (envMapIntensity per tag):
-//   satin  — the shipped brushed sheen, mid roughness, soft env catch
+//   satin  — the brushed sheen, high roughness, dim env catch (#13285 gap 5)
 //   gravel — matte, pebbled, edges worn down by the rails, chipped joints
 //   ice    — bright, slick, hairline cracks, joints frost bright, sky mirror
 // The tile holds TWO plate cells (A/B): each carries a seam treatment at its
@@ -399,7 +399,12 @@ export function makeFallFX(lite) {
 // rollercheck imports buildStage in Node, which has no canvas — the floor then
 // keeps its vertex colors alone.
 const PLATE_LOOK = {
-    satin: { roughness: 0.55, metalness: 0.16, envMapIntensity: 0.5 },
+    // #13285 gap 5: the satin deck's env catch was a broad specular leg — the
+    // PMREM sky's sun glint and cloud bands mirrored at grazing chase angles,
+    // stretching into radial wedge fans over the plates. Roughness up and the
+    // catch dimmed: the sheen stays a sheen, the wedges die. The chrome marble
+    // keeps its own envMapIntensity 2.0 — the look page's care goes to the roll.
+    satin: { roughness: 0.8, metalness: 0.16, envMapIntensity: 0.25 },
     gravel: { roughness: 0.93, metalness: 0.02, envMapIntensity: 0.2 },
     ice: { roughness: 0.16, metalness: 0.34, envMapIntensity: 0.95 },
 }
