@@ -1311,6 +1311,20 @@ export function buildSeaMesh(sea) {
                 col = mix(col, foamCol, foam * 0.66);
                 gl_FragColor = vec4(col, 1.0);
                 #include <fog_fragment>
+                // (#13368 gap 1) horizon seam: the sea mesh ends 1000 m out
+                // while the fog far plane sits at 1250, so the last water only
+                // reaches ~75% fog and the foam/glitter light left on it
+                // encoded to a hard bright band (~#65727D) against the dark
+                // scud the sky actually paints at y=0 (~#172029 — the sky
+                // shader writes raw values, the sea rides the sRGB chunk).
+                // A distance haze takes the far water to the measured sky
+                // horizon colour (linear 0.0085/0.0144/0.0222 encodes to
+                // 23/32/41) so the two meet continuously. Fragment-only: the
+                // sea law (SEA_GLSL swell, vertex displacement, sim
+                // seaHeight) is untouched, and rigs/wrecks keep their fog
+                // fade — no global fog recolour.
+                float hz = smoothstep(500.0, 980.0, dDist);
+                gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.0085, 0.0144, 0.0222), hz);
                 // The sea writes its own colour (ShaderMaterial, no built-in
                 // output chunk): without this the linear palette values land in
                 // the 8-bit buffer raw and the whole water reads as a black
