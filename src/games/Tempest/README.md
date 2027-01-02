@@ -36,7 +36,11 @@ faces, and stop everything before it reaches you. Original by Dave Theurer.
   10,000; wave-clear bonus 1000×level; four waves cycle 16·16·32·96 faces
   (the 96 ring keeps its wave sparse — travel is the tax there). The player wraps
   at a constant angular rate (¾ rev/s), so the 96-ring whips past exactly like the
-  cabinet's. `CFG` holds every load-bearing constant for the harness.
+  cabinet's. The **SuperZapper** (#13386): `CFG.zapUses` charges a wave — the
+  first wipe kills every enemy on the field and banks nothing, the second takes
+  one seeded enemy and banks its value; the bank refills on every wave reset and
+  death restart, and a zap on an empty field is a misfire. `CFG` holds every
+  load-bearing constant for the harness.
 - `planner.js` — the autopilot / attract pilot. Schedules by **slack** (time until
   an arrival beats time-to-kill), commits to a target until it dies, seizes the
   newest imminent arrival, leads flippers and orbiting spinners by bullet flight
@@ -58,7 +62,9 @@ faces, and stop everything before it reaches you. Original by Dave Theurer.
 
 ◀ ▶ (or A/D, or the D-pad) slide the rim — it wraps all the way around.
 SPACE / Z / A fires down the face you stand on; stand on an edge line for the
-super bullet. `?` pauses. Tap the screen starts and restarts.
+super bullet. X / the ZAP face fires the SuperZapper — two charges a wave:
+the first wipes the field for no points, the second takes one enemy.
+`?` pauses. Tap the screen starts and restarts.
 
 ## Verify
 
@@ -111,6 +117,19 @@ throughput scheduling, so the harness handicaps the whole economy at once.
   loops the level table with growing speed.
 - Multiplayer: none — two-player mode existed on the cabinet as alternating
   turns; single craft keeps the phone build honest.
+- The rim law is ours, not the cabinet's (#13386 scout round 2): this sim kills
+  on ANY arrival at t=1 at ANY longitude (the pinned "cabinet rule"), but the
+  1981 cabinet's rim enemies HUNT — the flipper flips onto the blaster, the
+  pulsar electrifies the rails you share, the tanker shoots you — and a rim
+  enemy is a dodgeable, killable threat, not an automatic death from across
+  the ring (TM-190 manual enemy table; arcade-history). Rebuilding the hunt is
+  a rim-chase state machine + rim art + new pins: multi-session, left open.
+- The roster is three of the cabinet's seven species (#13386 scout round 2):
+  no Tanker (rides up carrying flippers/fuseballs/pulsars and spills them when
+  shot or at the rim), no Spiker/Spike (builds the lane blockers that also
+  block the warp), no Fuseball (hops rails seeking you); and no enemy fires
+  back — the cabinet's Tanker/Pulsar shots kill you. Pulsars also never
+  electrify their rails here (they only home). Roster rebuild is multi-session.
 
 ## #298 polish pass (QA, 2026-10-20)
 
@@ -261,3 +280,38 @@ as ArenaArchery #10928); the band is shell-level, not this game's.
 Ruled out by play, not filed: death flow and wave restart, pause freeze, lives
 pips vs DOM SHIPS (they agree), WATCH takeover, the campaign's terminal state,
 pad-on-touch, and the colorizer march / far-ring core at every depth band.
+
+## #13386 — scout round 2 (forge, 2027-01-02)
+
+Rung-6 rotation scout (warden's picker, slot e): played as a player — desktop
+1280x720 cold attract (demo alive, no HUD-strip ghosting), an organic real-keys
+run that cleared wave 1 by flailing and reached wave 3 mid-sweep, a rim-rule
+death observed at the OPPOSITE longitude (the pinned law, re-confirmed),
+state-nudged shots of the 32- and 96-face waves (the 96-ring whips at 72
+faces/s), the pause card, an honest game over, and phone 390x844 + 844x390 on
+trusted CDP touch (tap-to-start on the canvas band, stick both ways, FIRE tap,
+a real death, landscape stick). Zero pageerrors on every leg.
+
+Found 3 player-visible; one BUILT this session:
+
+- **The SuperZapper was missing** — the cabinet's panic weapon: two charges a
+  level, the first wiping every enemy on the field for no points, the second
+  taking one; recharged per level. Our build had no panic button at all: a
+  full tube was a death sentence with no out. BUILT: the `CFG.zapUses` bank in
+  the sim (edge-triggered so a held button cannot drain it, seeded single
+  pick, misfire on an empty field, recharge on wave reset and death restart),
+  KeyX on the keyboard and the ZAP face on the phone pad, HUD bank pips under
+  FACES, flash + shake + rising saw + toast on the fire. Proof: tempestcheck
+  78/78 (+15 pins, fail-proven by letting the wipe bank points), contractcheck
+  1193/1193, browser-proven on both legs (desktop wipe + single kill +
+  misfire; phone ZAP-face wipe).
+- **The rim law kills at any longitude** — logged open in the honest-gaps list
+  above (multi-session rebuild, sources named there).
+- **The roster is three of seven species, nothing fires back** — logged open in
+  the honest-gaps list above (multi-session rebuild, sources named there).
+
+Ruled out by play, not filed: tap-to-start and the stick/FIRE pad on phone
+(both land at the live rects), pause (the card pages and resumes), the
+game-over card and its wall-clock blink, the attract HUD strip (round 1's fix
+holds), the 96-ring traverse speed (the cabinet's constant wrap rate), and the
+colorizer march at every depth band.

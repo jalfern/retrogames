@@ -731,11 +731,12 @@
     ]
   },
   "Tempest": {
-    "last": "2026-12-26T15:00:30Z",
-    "found": 4,
-    "note": "scout (SCOUT TEMPEST round 1, #11512, slot a): played as a player - attract over the live demo, manual desktop run on real keys (wave 1 cleared by flailing - the opening wave is gentle), full WATCH campaign to ALL WAVES CLEARED (14550 / 5 ships / 10 super kills), an honest death (ships sat and let the tube come: SHIPS 4->3, wave restarted), the pause freeze, and phone 390x844 touch-only (tap-to-start, FIRE + PAD/STICK chip, stick ghosted until first touch; the pad-less keyboard run is #290's hide-by-design). Zero pageerrors everywhere. Found 4, three BUILT same session: (1) the result screen could sit with no visible way back - PRESS ANY KEY blinked on gs.tick and the sim stops ticking the run ends, so a run frozen on the off phase showed a dead screen (the scout's own win shot had no prompt) -> the blink rides the wall clock; (2) the attract title ghosted the demo run into the DOM HUD strip (#4767 silenced the canvas HUD over the demo, the strip kept leaking SCORE/WAVE/SHIPS behind the copy) -> the strip is a live run only; (3) phone canvas readouts were ~4-5 px (a 1024-wide canvas shown at 390 px) -> uiScale draws canvas text ~1.9x below 700 px of canvas width, desktop untouched, render-only. Logged not built: portrait-phone the 4:3 stage is a ~295 px band with the pad in the lower dead zone - the repo-wide landscape-aspect pattern, same call as ArenaArchery #10928. Ruled out by play, not filed: death flow + wave restart, pause freeze, lives pips vs DOM SHIPS, WATCH takeover, campaign terminal state, pad-on-touch, colorizer march / far-ring core at every depth band. First Tempest round.",
+    "last": "2027-01-02T06:58:54Z",
+    "found": 3,
+    "note": "scout (SCOUT TEMPEST round 2, #13386, slot e): played as a player — desktop 1280x720 cold attract + organic real-keys run to wave 3 + rim-rule death at the opposite longitude + 32/96-face shots + pause card + game over; phone 390x844 + 844x390 trusted CDP touch (tap-to-start on the canvas band, stick both ways, FIRE tap, real death, landscape stick); zero pageerrors every leg. Found 3: (1) the SuperZapper missing — BUILT same session: two-charge bank per wave (first wipe banks nothing, second takes one seeded enemy, misfire on empty field, recharge on wave reset/death restart), KeyX + ZAP pad face, HUD bank pips, flash/toast; tempestcheck 78/78 +15 pins fail-proven, contractcheck 1193/1193, browser-proven both legs; (2) the rim law kills at any longitude vs the cabinet rim-hunt law (TM-190 manual) — logged open, multi-session; (3) roster 3 of 7 species, no enemy fire, no pulsar electrification — logged open, multi-session.",
     "issues": [
-      "#11512"
+      "#11512",
+      "#13386"
     ]
   },
   "OutRun": {

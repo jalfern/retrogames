@@ -14,7 +14,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { makeGame, step, stateHash, TARGET_WAVES, LEVELS } from './sim.js'
+import { makeGame, step, stateHash, TARGET_WAVES, LEVELS, CFG } from './sim.js'
 import { plan, decide } from './planner.js' // decide = #1637 WATCH: the rim defender, live
 import { W, H, CX, CY, makeStars, drawStars, drawTube, drawPlayer, drawEnemies, drawBullets, drawZaps, drawRimWarn, posAt } from './art.js'
 import { attractFrame, DIM } from './attract.js'
@@ -94,12 +94,20 @@ const TempestGame = () => {
                 } else if (e.kind === 'super') {
                     audioController.playSweep(1700, 220, 0.16, 'sawtooth', 0.06)
                     zaps.push({ A: Math.round(gs.faces + e.A) % gs.faces, life: 12 })
+                } else if (e.kind === 'superzap') {
+                    // #13386 — the cabinet flashed the playfield when the SuperZapper
+                    // fired; the wipe is a flash, a shake and a rising saw, not a bark.
+                    audioController.playSweep(240, 1900, 0.22, 'sawtooth', 0.09)
+                    audioController.playNoise(0.3, 0.07)
+                    flash = 20; shake = 9
+                    say(e.second ? 'SUPERZAP — ONE DOWN' : `SUPERZAP — ${e.kills} ZAPPED`)
                 } else if (e.kind === 'kill') {
                     const p = posAt(gs, e.A, e.t)
                     audioController.playNoise(0.1, 0.045)
                     audioController.playTone(e.type === 'flip' ? 300 : e.type === 'spin' ? 220 : 520 + (e.t < 0.5 ? 120 : 0), 0.09, 'square', 0.05)
                     if (e.super) audioController.playTone(980, 0.12, 'square', 0.05)
-                    burst(p.x, p.y, e.super ? 26 : 14, e.super ? '#fff2a0' : '#ffb050', 40, 26)
+                    if (e.zap) audioController.playTone(1500, 0.07, 'square', 0.04)
+                    burst(p.x, p.y, e.super ? 26 : 14, e.zap ? '#aef4ff' : e.super ? '#fff2a0' : '#ffb050', 40, 26)
                 } else if (e.kind === 'death') {
                     audioController.playDeath()
                     audioController.playNoise(0.55, 0.12)
@@ -154,6 +162,7 @@ const TempestGame = () => {
             left: held.has('ArrowLeft') || held.has('KeyA'),
             right: held.has('ArrowRight') || held.has('KeyD'),
             fire: held.has('Space') || held.has('KeyZ') || held.has('ArrowUp'),
+            zap: held.has('KeyX'), // #13386 — the SuperZapper on the cabinet's panic key
         })
 
         const doFrameSim = () => {
@@ -243,6 +252,17 @@ const TempestGame = () => {
             const cfg = LEVELS[Math.max(0, gs.level - 1) % LEVELS.length]
             text(`WAVE ${gs.level}/${TARGET_WAVES}`, W - 12, 22, 12 * u, '#ffd76b', 3, 'right')
             text(`${cfg.faces} FACES`, W - 12, 40, 11 * u, '#8fa3d8', 0, 'right')
+            // #13386 — the SuperZapper bank: two pips under FACES, lit while a
+            // charge stays in the bank. The cabinet drew no HUD for the zap, but
+            // a panic button the player cannot see is a missing mechanic.
+            text('ZAP', W - 12, 60, 10 * u, gs.zapCharges > 0 ? '#aef4ff' : '#3a4664', 0, 'right')
+            for (let i = 0; i < CFG.zapUses; i++) {
+                const x = W - 46 + i * 15
+                ctx.beginPath()
+                ctx.moveTo(x, 52); ctx.lineTo(x + 5, 57); ctx.lineTo(x, 62); ctx.lineTo(x - 5, 57)
+                ctx.closePath()
+                if (i < gs.zapCharges) { ctx.fillStyle = '#aef4ff'; ctx.fill() } else { ctx.strokeStyle = '#3a4664'; ctx.lineWidth = 1; ctx.stroke() }
+            }
             for (let i = 0; i < gs.lives; i++) {
                 ctx.fillStyle = '#7df0ff'
                 ctx.beginPath()
@@ -370,7 +390,7 @@ const TempestGame = () => {
                     tick: gs.tick, screen: screenRef.current,
                     score: Math.round(gs.score), lives: gs.lives, level: gs.level,
                     faces: gs.faces, p: +gs.p.toFixed(2), enemies: gs.enemies.length,
-                    bullets: gs.bullets.length, end: gs.end, hash: stateHash(gs),
+                    bullets: gs.bullets.length, zap: gs.zapCharges, end: gs.end, hash: stateHash(gs),
                 }),
                 gameTime: () => gs.tick / 60,
             }
@@ -393,7 +413,7 @@ const TempestGame = () => {
                     tick: gs.tick, score: gs.score, done: gs.end !== null,
                     level: gs.level, loop: gs.loop, lives: gs.lives, faces: gs.faces, p: gs.p,
                     enemies: gs.enemies.length, bullets: gs.bullets.length, spawned: gs.spawned,
-                    superKills: gs.superKills, seed: gs.seed, hash: stateHash(gs),
+                    superKills: gs.superKills, zap: gs.zapCharges, seed: gs.seed, hash: stateHash(gs),
                 }),
                 canvas: () => canvas,
                 snapshot: () => JSON.parse(JSON.stringify(gs)),
