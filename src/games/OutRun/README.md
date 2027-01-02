@@ -124,7 +124,27 @@ merge-back lattice; per-stage scenery; a three-station radio.
   never reads the flag — the fork law, the planner's LEFT-take and the
   determinism hash are untouched, and outruncheck proves all of it (including
   a mutant that strips the flag). Depth-4 stages keep the goal gantry.
-- No bonus-time-per-rev; the arcade pays a bit more nuance to the score.
+- **CLOSED (#13341): the score pays like the cabinet — traffic is income,
+  and the shortcut costs points.** The manual's score table pays a fixed
+  20,000 per car overtaken (any vehicle type) and nothing at all while a
+  wheel is off the tarmac; this build paid neither. `sim.js` now exports
+  the law — `OVERTAKE_BONUS = 200`: the arcade's 20,000 rescaled to this
+  build's face (20,000 / the 28,800-per-second top-speed tick ≈ 0.7 s of
+  wide-open driving ≈ 200 at this build's ~300/s tick). A car cleanly
+  passed — you cross it from ahead, it is not the one you hit — pays once
+  (the -60 margin keeps the nose window out); the sim's own recycle resets
+  the payable flag, so a respawned car pays again on its next approach.
+  Off the tarmac the per-tick score adds 0 — the grass drag and the prop
+  flips are untouched; the boundary is the tarmac's edge (|x| > 1, "either
+  wheel"). The checkpoint extend — this game's only bonus time — was
+  already route-shaped (`timeBonus` tightens with `diff = col + depth ×
+  0.35`) and toasted; the nuance this bullet owed was the score's legs.
+  `outruncheck` pins all of it: the exact-amount pass tick (income
+  recomputed from the post-tick state), the scale pin (a silent rescale
+  goes red), hit-pays-nothing, recycle-re-pays, off-road zero + edge
+  boundary — fail-proven by hand (zero stripped → red; pay line cut →
+  red). The rev-launch boost the research turned up is scout material
+  for the next round, not this law.
 - **CLOSED (#5968): "no hair-flap frames" was stale.** art.js ships the
   suspension/hair-flap cycle — the body rides a pixel of bounce against the
   planted wheels and the passenger's hair streams harder per frame. The couple
