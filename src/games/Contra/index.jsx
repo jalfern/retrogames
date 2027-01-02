@@ -16,7 +16,7 @@ import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedb
 import { initAutoRecord, askConsent, beginRun, endRun } from '../../utils/autoRecord'
 import { askVoiceConsent, acquireListenBadge } from '../../utils/voiceCapture'
 import { startSpeechListen, speechSupported } from '../../utils/speechListen'
-import { W, H, CFG, BRIDGE, PLATFORMS, JL_SHELVES, FALLS_LEDGES, FALLS_SPANS, makeGame, step, autopilot, stateHash, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, vineTheta, vineTip, loopK, arcadeLoop, LOOP_FX, loopVoice, bedFor, liftStep, applyCall, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, contPhase, contBeat, hallAdd, hallRead, whoOk, namePhase, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_HOLD, BOARD_HOLD } from './sim.js'
+import { W, H, CFG, BRIDGE, PLATFORMS, JL_SHELVES, FALLS_LEDGES, FALLS_SPANS, makeGame, step, autopilot, stateHash, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, vineTheta, vineTip, loopK, arcadeLoop, LOOP_FX, loopVoice, bedFor, liftStep, applyCall, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, contPhase, contBeat, hallAdd, hallRead, whoOk, namePhase, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_HOLD, BOARD_HOLD, droneBandPick } from './sim.js'
 import { parseCall, intentKey, intentLabel } from './voicecalls.js'
 import { drawBackground, drawFringe, drawGround, drawBridge, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawSocket, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawFallsSpan, drawWater, drawGateStructure, drawBastionStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, drawHullBackdrop, drawHullWorld, drawDrone, drawPodDeath, drawShaftRoom, drawShaftSeal, POP_T, seatTagState, outNotice } from './art.js'
 
@@ -1621,6 +1621,7 @@ export default function ContraGame () {
                     volley: gs.vc.length,
                     carriers: gs.carriers.length,
                     pods: gs.pods.map((c) => ({ x: +c.x.toFixed(1), y: +c.y.toFixed(1), kind: c.kind, r: c.recoil || 0, pf: c.puff || 0 })),
+                    drones: gs.drones.filter((d) => !d.dead).map((d) => ({ x: +d.x.toFixed(1), y: +d.y.toFixed(1), hp: d.hp, tele: d.tele })),   // #13146 item 6: the air war is observable — the damage leg needs the wounded state, not a race with the sortie
                     depot: gs.depot ? { hp: gs.depot.hp, dead: gs.depot.dead } : null,
                     gateGuns: gs.boss ? gs.boss.guns.map((g) => ({ hp: g.hp, dead: g.dead })) : null, // #2880
                     cascadeDying: gs.boss ? gs.boss.dying : null, // #2885 scripted finale countdown
@@ -1676,6 +1677,20 @@ export default function ContraGame () {
                 // (waiting 60 s for the demo to clear stage 1 by itself is not
                 // a leg) — only ever fires from the attract screen.
                 attractLoopNow: () => { if (screen !== 'attract' || gs.end) return false; attractLoop(); return true },
+                // #13146 item 6: pose one pod over the current honest band — the
+                // damage-readability leg needs the wounded state on screen NOW,
+                // not a race with the sortie cadence. Zero sim law bent: the pod
+                // rides the band table, the bounded oscillation and the nose law
+                // verbatim; t is held far out so the lane stays quiet.
+                woundPod: (hp = 1) => {
+                    if (screen !== 'play') return 'no run on screen'
+                    if (gs.phase !== 'falls') warpFalls(gs)
+                    const m = droneBandPick(gs)
+                    if (m < 0) return 'no honest band at this height'
+                    gs.drones.length = 0
+                    gs.drones.push({ x: gs.cam + 150, y: m, m, vx: 0, hp, t: 1e9, tele: 0, n: 999, ph: 0, dead: false, flash: 0 })
+                    return `pod ${hp > 1 ? 'healthy' : 'wounded'} over band y=${m}`
+                },
                 hash: () => stateHash(gs),
                 setup: (opts = {}) => {
                     if (screen !== 'play') return false

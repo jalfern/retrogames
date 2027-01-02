@@ -369,7 +369,41 @@ Three laws survive it untouched, all pinned in `contracheck`:
   tier). Zero `gs.r` — schedule, band, jitter and oscillation ride the hash,
   so the tuned autopilot stream byte-stands; the 12-seed sweep clears 12/12
   under the air war, and the courier law holds verbatim (these are enemy
-  drones, never cargo — carriers and pods stay zero below the falls).
+  drones, never cargo — carriers and pods stay zero below the falls). The
+  crossing also rides the ATTRACT demo line the way the vine ride does
+  (#13146 item 2, measured 2027-01-02): the demo runs the honest brain from
+  the cycle seed with no warp, and every cycle seed that reaches the gorge
+  catches a pod on screen — 13 of the 16 cycle seeds (1987 +7k) get there,
+  all 13 show the crossing for 32–96 ticks (half a second to a second and a
+  half, one pod per pass at the `drEvery` cadence). The band law is what
+  makes "reaches the falls" and "shows the pods" the same promise: a whole
+  crossing stays inside the view. A contracheck leg pins it — a cadence
+  change that lets the climb outrun the sortie reddens the check instead of
+  silently making the mechanic invisible until a human climbs. The
+  rifle-vs-pod window is `drHW` wide (±8 px, the sprite's own half-width) and
+  it is honest: a straight-up round fired from inside the window always
+  connects, from outside never (#13146 item 1 follow-up, pinned and measured
+  2027-01-02 — ±8/0 → 3/3 hits, ±9/±12 → 0/3, every round fired). One trap
+  the pin documents: a seat that STANDS STILL in the gorge drowns — the
+  ratchet camera (`rise` 0.22/tick) carries the torrent to a standing seat in
+  ~60 ticks, the death freeze eats the following shots, and the respawn fires
+  from off the pod's line; a browser leg that parks and fires reads "1 hit in
+  10" against an honest window. Legs that measure the air war stall the
+  torrent (pin `camY`, the #13123 scripted-leg idiom) and let the seat stand.
+  The +300 purse pops ON the pod — the kill pop carries the pod's own
+  coordinates at the kill tick (`dr.y - 10`, exact: dx 0.00, dy 0.00
+  measured) — "the purse lands where the eye was", pinned next to the window.
+  The cadence itself keeps time (#13146 item 3, the tempo work — the clip's
+  "bound in pairs over the gap" feel bought with tempo alone): the
+  one-at-a-time gate never bends, but the re-arm now speaks in pairs —
+  after an ODD pod its WING (`drWing` 64, ~1.1–1.5 s at loop 1) closes up
+  from the other mouth, the bound pair's second scout, and after an EVEN
+  pod the BEAT (`drEvery` 200, ~3.3–3.7 s) resumes; the jitter window is
+  narrow (`drJit` 24) so arrivals read as a patrol's heartbeat, not
+  weather. Both ride the `sortieK` half-ramp and the same seed-keyed
+  jitter (zero `gs.r`; speeds never move). The 12-seed sweep still clears
+  12/12 under the denser air war, and a contracheck leg pins the re-arm
+  windows (wing after odd, beat after even, never two pods in the sky).
 - **#3035 the somersault (ART bar 2 — falls animate)**: the arcade jump is a
   forward roll, and it now rolls here. `seatStep` carries a presentation clock
   `rollT` on each seat (precedent: `walk`): the jump line arms it at 1, the head
@@ -617,6 +651,21 @@ page errors.
 
 ## Honest gaps
 
+- **OPEN — #13146 item 2 record: the demo line dies before the gorge on three
+  of sixteen cycle seeds.** The attract demo's own seed cycle (1987 +7k, the
+  shell's `attractReset` law) was never swept — measured 2027-01-02 with the
+  honest brain, no warp: seeds 1994, 2001 and 2071 die in the jungle (ticks
+  877–986), so a viewer on those passes sees the demo die, the two-beat hold,
+  and a reset — the falls, the vines AND the pods never show on that pass.
+  The other thirteen all reach the gorge and thirteen of thirteen show a pod
+  crossing (the pin above). This is a demo-line quality gap, not an air-war
+  gap: the mechanic advertises wherever the line gets, and the line gets there
+  13/16. Owner paths, both bigger than a polish bullet: presentation-side demo
+  seed choice (the cabinet may pick a seed the honest brain clears — the
+  player's own run keeps its Date/query seed, so this never touches fairness)
+  or autopilot robustness over the jungle (the tuned-brain law — the fairness
+  spine, do not nudge it lightly). A death is legitimate variance; three of
+  sixteen passes showing nothing but a death is the part that reads as a flaw.
 - **CLOSED by #13436**: scout round 5 (slot c, squad contra) played the run and
   held it against clip `jungle-run-8way-fire` — the stage-1 jungle had no wall:
   the backdrop was tonal bands over a sky gradient (the #9839 note's own

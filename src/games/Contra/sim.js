@@ -152,8 +152,18 @@ export const CFG = {
     drGate: 24,              // never fire straight down: |dx| at least this wide (rapGate law)
     drFirst: 50,             // ticks into the falls before the first pod enters (the climb is
                              //   fast: a late first pod would find every honest band behind it)
-    drEvery: 260,            // gap between pods (+ seed jitter), / sortieK half-ramp
-    drJit: 90,               // jitter window — (seed ^ n·K) >>> M % drJit
+    drEvery: 200,            // the BEAT between sweeps (+ seed jitter), / sortieK half-ramp
+    drJit: 24,               // jitter window — (seed ^ n·K) >>> M % drJit. Narrow on
+                              //   purpose (#13146 item 3): a patrol keeps time — arrivals
+                              //   read as a heartbeat, not weather. The window is still
+                              //   seed-keyed, so no two seeds march in lockstep.
+    drWing: 64,              // the WING (#13146 item 3): after an ODD pod (the one that
+                              //   crossed left), its wing — the next pod, from the other
+                              //   mouth — closes up at this gap instead of the full beat.
+                              //   The clip's "bound in pairs over the gap" feel, bought
+                              //   with TEMPO alone: the one-at-a-time law never bends (the
+                              //   wing spawns only once the lead is gone), the pair sweeps
+                              //   the gorge in echelon, then the beat resumes. / sortieK.
     drRetry: 10,             // a closed mouth re-checks this often (the honest windows are
                              //   20-40 px tall and the climbing camera crosses one in ~30)
     drScore: 300,            // the pod's purse — the turret tier (the cabinet pays a burst)
@@ -1119,8 +1129,15 @@ export function droneBandPick (gs) {
 function updateDrones (gs) {
     if (gs.drones.length === 0) {
         if (gs.droneT < 0) {
-            // the sky emptied: re-arm on the sortie cadence (+ seed jitter)
-            gs.droneT = gs.tick + Math.round(CFG.drEvery / sortieK(gs.lk)) + (((gs.seed ^ (gs.droneN * 2654435761)) >>> 21) % CFG.drJit)
+            // the sky emptied: re-arm on the patrol cadence (#13146 item 3). The
+            // BEAT (drEvery) is the measure between sweeps; after an ODD pod the
+            // WING (drWing) closes up — the bound pair's second scout, from the
+            // other mouth, ~1 s behind its lead. Both ride the sortieK half-ramp
+            // and the same seed-keyed jitter window (zero gs.r): the gorge keeps
+            // time like a patrol, never like weather, and the sky still holds
+            // exactly one pod (the gate above is untouched).
+            const base = gs.droneN % 2 === 1 ? CFG.drWing : CFG.drEvery
+            gs.droneT = gs.tick + Math.round(base / sortieK(gs.lk)) + (((gs.seed ^ (gs.droneN * 2654435761)) >>> 21) % CFG.drJit)
         }
         if (gs.tick >= gs.droneT) {
             const m = droneBandPick(gs)
