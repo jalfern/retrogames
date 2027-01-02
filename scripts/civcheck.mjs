@@ -2,7 +2,7 @@
 // boots, its core rules hold, and it can be won. No browser, no three.
 // Run: npm run civcheck. Proven red-able (mutant) by hand — see README.
 
-import { CFG, T, newGame, step, canFound, cityYield, hexDist, neighbors, stateHash, CIVS, tileAt, unitAt, spawnUnit, doAttack, BARB, atWar, declareWar, makePeace, UNIT, defenseBonus, cityDefense, TECH, TECH_IDS, ERAS, hasTech, availableTechs, setResearch, canQueue, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, startImprove, connectedResources, resourceNetwork, resRevealed, queueDeny, roadCost, tileOwnedBy, tileYield, cityWorkedTiles, workedTileYield, workedYieldMap, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, adoptPolicy, unitCost, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, hasWonder, gpReady, gpThreshold, gpCost, canRecruit, recruitGP, canUseGP, spendGP, canDeclareWar, canMakePeace, makeTrade, canTrade, cityStates, csInfo, applyKneelChoice, canGift, giftCS, CS_IDS, CS0, isCS, coastalTile, coastalCityOf, isWater, findPath, orderMove, tileBlocked, inEnemyZoc, reachTiles, canEmbark, embark, canLand, land, transportFor, portsOfRealm, suppliedSea, hullSupplied, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, BUILDINGS, BUILDING_IDS, bldKind, bldDeny, hasBuilding, BLD_PREFIX, vetLevel, grantXp, VET_XP_PER_LEVEL, VET_MAX_LEVEL } from '../src/games/CivilizationV/sim.js'
+import { CFG, T, newGame, step, canFound, cityYield, hexDist, neighbors, stateHash, CIVS, tileAt, unitAt, spawnUnit, doAttack, forecastAttack, BARB, atWar, declareWar, makePeace, UNIT, defenseBonus, cityDefense, TECH, TECH_IDS, ERAS, hasTech, availableTechs, setResearch, canQueue, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, startImprove, connectedResources, resourceNetwork, resRevealed, queueDeny, roadCost, tileOwnedBy, tileYield, cityWorkedTiles, workedTileYield, workedYieldMap, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, adoptPolicy, unitCost, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, hasWonder, gpReady, gpThreshold, gpCost, canRecruit, recruitGP, canUseGP, spendGP, canDeclareWar, canMakePeace, makeTrade, canTrade, cityStates, csInfo, applyKneelChoice, canGift, giftCS, CS_IDS, CS0, isCS, coastalTile, coastalCityOf, isWater, findPath, orderMove, tileBlocked, inEnemyZoc, reachTiles, canEmbark, embark, canLand, land, transportFor, portsOfRealm, suppliedSea, hullSupplied, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, BUILDINGS, BUILDING_IDS, bldKind, bldDeny, hasBuilding, BLD_PREFIX, vetLevel, grantXp, VET_XP_PER_LEVEL, VET_MAX_LEVEL } from '../src/games/CivilizationV/sim.js'
 import { decide, plan, RESEARCH_ORDER } from '../src/games/CivilizationV/planner.js'
 import { readFileSync } from 'fs'
 
@@ -3123,6 +3123,220 @@ console.log('48. the veteran ladder — a veteran fights measurably better than 
             'the promotion toast names the veteran and the panel carries the VET readout')
         ok(/type: 'promote'/.test(SRC('sim.js')), 'the sim emits the promote event the UI listens for')
         ok(/grantXp\(gs, u, took \? 2 : 1\)/.test(SRC('sim.js')), 'the beach assault banks the same XP as the field')
+    }
+}
+
+// ---- 49. the combat-odds forecast — the forecast IS the sim (#13343) ----
+console.log('49. the combat-odds forecast — point at a target and the cabinet answers with the exact exchange (#13343)')
+{
+    // (a) the golden pin: forecast the exchange, then fire it for real — the
+    // numbers the panel showed must be the numbers the strike delivered. Three
+    // matchups cover the branches: the kill, the grind (4-strike cap, both live),
+    // the walk-back (the attacker falls to retaliation).
+    const agree = (label, f, at, df) => {
+        ok(f.legal, `${label}: the forecast is legal`)
+        eq(f.kind, 'unit', `${label}: the forecast reads the unit branch`)
+        if (f.killTo) ok(!df.alive, `${label}: forecast kill — the target really falls`)
+        else eq(df.hp, f.hpTo1, `${label}: forecast target hp is the target hp`)
+        if (f.killSelf) ok(!at.alive, `${label}: forecast death — the attacker really falls`)
+        else eq(at.hp, f.hpMe1, `${label}: forecast own hp is the own hp`)
+        if (!f.killTo) eq(f.dmgTo, f.hpTo0 - f.hpTo1, `${label}: damage dealt adds up`)
+        else ok(f.dmgTo >= f.hpTo0, `${label}: the killing blow counts its overkill`)
+        if (!f.killSelf) eq(f.dmgFrom, f.hpMe0 - f.hpMe1, `${label}: retaliation adds up`)
+    }
+    const mkPair = (seed, atOpts, dfOpts) => {
+        const g = newGame(seed, 0)
+        const pair = twoFreeAdjacent(g)
+        ok(!!pair, 'map offers two adjacent free tiles')
+        const [ac, ar] = pair[0]
+        const [dc, dr] = pair[1]
+        const at = spawnUnit(g, 0, 'WARRIOR', ac, ar)
+        const df = spawnUnit(g, BARB, 'WARRIOR', dc, dr)
+        Object.assign(at, atOpts)
+        Object.assign(df, dfOpts)
+        at.moves = 2
+        return { g, at, df, dc, dr }
+    }
+    {
+        // the kill: a fresh warrior against a wounded, weak band
+        const { g, at, df, dc, dr } = mkPair(5, {}, { str: 4, hp: 30 })
+        const f = forecastAttack(g, at, dc, dr)
+        doAttack(g, at, dc, dr)
+        agree('the kill', f, at, df)
+        ok(f.killTo && !f.killSelf, 'the forecast calls the kill and the walk-away')
+    }
+    {
+        // the grind: even strength — the exchange runs to the 4-strike cap, both live
+        const { g, at, df, dc, dr } = mkPair(6, {}, {})
+        const f = forecastAttack(g, at, dc, dr)
+        doAttack(g, at, dc, dr)
+        agree('the grind', f, at, df)
+        ok(!f.killTo && !f.killSelf, 'the forecast calls the grind — nobody falls in four strikes')
+        ok(f.dmgTo > 0 && f.dmgFrom > 0, 'the grind bleeds both sides')
+    }
+    {
+        // the walk-back: a rookie against a chieftain — retaliation kills him
+        const { g, at, df, dc, dr } = mkPair(7, { str: 2 }, { str: 16 })
+        const f = forecastAttack(g, at, dc, dr)
+        doAttack(g, at, dc, dr)
+        agree('the walk-back', f, at, df)
+        ok(f.killSelf, 'the forecast calls the attacker\u2019s death')
+    }
+    // (b) ranged: no retaliation rides an arrow — the forecast says dmgFrom 0
+    // and the strike delivers it (the archer stands at distance 2, the law's
+    // own ranged line).
+    {
+        const g = newGame(8, 0)
+        const pair = pairAtDist(g, 2)
+        ok(!!pair, 'map offers two tiles at distance 2')
+        if (pair) {
+            const [ac, ar] = pair[0]
+            const [dc, dr] = pair[1]
+            const arch = spawnUnit(g, 0, 'ARCHER', ac, ar)
+            const foe = spawnUnit(g, BARB, 'WARRIOR', dc, dr)
+            arch.moves = 2
+            const f = forecastAttack(g, arch, dc, dr)
+            ok(f.legal && f.kind === 'unit', 'the archer\u2019s forecast is legal')
+            eq(f.dmgFrom, 0, 'an arrow draws no retaliation')
+            ok(!f.killSelf, 'the forecast keeps the archer alive')
+            const hp0 = foe.hp
+            doAttack(g, arch, dc, dr)
+            eq(arch.hp, f.hpMe1, 'the arrow costs the archer nothing')
+            if (!foe.alive) ok(f.killTo, 'the arrow\u2019s kill was forecast')
+            else eq(foe.hp, f.hpTo1, 'the arrow lands where the forecast said')
+            ok(hp0 === foe.maxHp || hp0 < foe.maxHp, 'the target\u2019s ledger started where the sim put it')
+        }
+    }
+    // (c) the siege: a city forecast runs the same ≤4-strike law — the walls
+    // and the guns both answer, and a battered city\u2019s forecast calls the capture.
+    {
+        const g = newGame(4, 0)
+        g.units.find((u) => u.civ === 0 && u.kind === 'SETTLER').alive = false
+        step(g, { endTurn: true })
+        const city = g.cities.find((c) => c.alive && c.civ > 0 && c.civ < CS0)
+        ok(!!city, 'an AI city stands for the siege forecast')
+        if (city) {
+            const garrison = unitAt(g, city.c, city.r)
+            if (garrison) garrison.alive = false   // clear the tile — the siege must read the city branch, not a defender
+            declareWar(g, 0, city.civ)
+            const w = g.units.find((u) => u.civ === 0 && u.kind === 'WARRIOR')
+            const near = adjOf(g, [city.c, city.r])[0]
+            ok(!!near, 'the city has an assault tile')
+            w.c = near[0]; w.r = near[1]; w.moves = 2; w.hp = 100
+            const f = forecastAttack(g, w, city.c, city.r)
+            ok(f.legal && f.kind === 'city', 'the siege forecast is legal and reads the city branch')
+            ok(f.tName === city.name, 'the forecast names the target city')
+            doAttack(g, w, city.c, city.r)
+            if (f.killTo) eq(city.civ, 0, 'forecast capture — the city really flips')
+            else eq(city.hp, f.hpTo1, 'forecast walls are the walls')
+            if (f.killSelf) ok(!w.alive, 'forecast death — the besieger really falls')
+            else eq(w.hp, f.hpMe1, 'forecast own hp is the own hp after the siege')
+            // a battered city: one forecast blow takes it, and the forecast called it.
+            // Reforge a fresh foe city so the capture is the forecast's, not ours.
+            const g1 = newGame(4, 0)
+            g1.units.find((u) => u.civ === 0 && u.kind === 'SETTLER').alive = false
+            step(g1, { endTurn: true })
+            const cityB = g1.cities.find((c) => c.alive && c.civ > 0 && c.civ < CS0)
+            if (cityB) {
+                const garB = unitAt(g1, cityB.c, cityB.r)
+                if (garB) garB.alive = false
+                declareWar(g1, 0, cityB.civ)
+                const wb = g1.units.find((u) => u.civ === 0 && u.kind === 'WARRIOR')
+                const nb = adjOf(g1, [cityB.c, cityB.r])[0]
+                wb.c = nb[0]; wb.r = nb[1]; wb.moves = 2; wb.hp = 100
+                cityB.hp = 6
+                const f2 = forecastAttack(g1, wb, cityB.c, cityB.r)
+                ok(f2.legal && f2.killTo, 'a battered city\u2019s forecast calls the capture')
+                doAttack(g1, wb, cityB.c, cityB.r)
+                eq(cityB.civ, 0, 'the battered city falls as forecast')
+            }
+        }
+    }
+    // (d) the camp raid: one blow, no return fire — the forecast reads the raid law.
+    {
+        const g = newGame(2, 0)
+        const camp = g.camps[0]
+        ok(!!camp, 'a camp stands for the raid forecast')
+        if (camp) {
+            const w = g.units.find((u) => u.civ === 0 && u.kind === 'WARRIOR')
+            const spot = campLanding(g, camp) || adjOf(g, [camp.c, camp.r])[0]
+            ok(!!spot, 'the camp has a landing tile')
+            w.c = spot[0]; w.r = spot[1]; w.moves = 2; w.hp = 100
+            const f = forecastAttack(g, w, camp.c, camp.r)
+            ok(f.legal && f.kind === 'camp', 'the raid forecast is legal and reads the camp branch')
+            eq(f.dmgFrom, 0, 'a raid draws no return fire')
+            const hp0 = camp.hp
+            doAttack(g, w, camp.c, camp.r)
+            ok(!camp.alive || camp.hp === f.hpTo1, 'the raid lands where the forecast said')
+            ok(hp0 - f.dmgTo === Math.max(0, f.hpTo1) || !camp.alive, 'the raid\u2019s arithmetic holds')
+        }
+    }
+    // (e) the purity pin: the forecast reads, it never writes — the replay hash
+    // is untouched by every forecast above, and one more proves it directly.
+    {
+        const g = newGame(9, 0)
+        const pair = twoFreeAdjacent(g)
+        const [ac, ar] = pair[0]
+        const [dc, dr] = pair[1]
+        const at = spawnUnit(g, 0, 'WARRIOR', ac, ar)
+        spawnUnit(g, BARB, 'WARRIOR', dc, dr)
+        at.moves = 2
+        const h0 = stateHash(g)
+        forecastAttack(g, at, dc, dr)
+        forecastAttack(g, at, ac, ar)          // his own tile — illegal, still pure
+        forecastAttack(g, at, ac + 3, ar)      // out of reach — illegal, still pure
+        eq(stateHash(g), h0, 'forecasts mutate nothing — the replay hash stands')
+    }
+    // (f) the legality gate: the cabinet only answers a strike the cursor may
+    // actually commit — bands never forecast (#13232 plunder law), peace never
+    // forecasts, and an unarmed or spent unit never forecasts.
+    {
+        const g = newGame(10, 0)
+        const pair = twoFreeAdjacent(g)
+        const [ac, ar] = pair[0]
+        const [dc, dr] = pair[1]
+        const at = spawnUnit(g, 0, 'WARRIOR', ac, ar)
+        const foe = spawnUnit(g, BARB, 'WARRIOR', dc, dr)
+        at.moves = 2
+        ok(forecastAttack(g, at, dc, dr).legal, 'a fresh warrior forecasts the band')
+        ok(!forecastAttack(g, at, ac, ar).legal, 'his own tile is no target')
+        ok(!forecastAttack(g, at, dc + 3, dr).legal, 'out of reach is no target')
+        at.moves = 0
+        ok(!forecastAttack(g, at, dc, dr).legal, 'a spent unit forecasts nothing')
+        at.moves = 2; at.str = 0
+        ok(!forecastAttack(g, at, dc, dr).legal, 'an unarmed unit forecasts nothing')
+        at.str = 8
+        const bandSpot = adjOf(g, [dc, dr])[0]
+        ok(!!bandSpot, 'a free tile stands beside the target')
+        if (bandSpot) {
+            const band = spawnUnit(g, BARB, 'WARRIOR', bandSpot[0], bandSpot[1])
+            ok(!forecastAttack(g, band, dc, dr).legal, 'a barb band never forecasts — its city law is plunder')
+        }
+        // peace: an AI city before any war is not a target
+        const g2 = newGame(11, 0)
+        const city = g2.cities.find((c) => c.alive && c.civ > 0 && c.civ < CS0)
+        if (city && !atWar(g2, 0, city.civ)) {
+            const w = g2.units.find((u) => u.civ === 0 && u.kind === 'WARRIOR')
+            const near = adjOf(g2, [city.c, city.r])[0]
+            w.c = near[0]; w.r = near[1]; w.moves = 2
+            ok(!forecastAttack(g2, w, city.c, city.r).legal, 'a city at peace forecasts nothing')
+        }
+    }
+    // (g) source pins: the forecast is wired to every surface the player reads —
+    // the sim export, the hover tip, the arming toast, the armed banner, and the
+    // tap-again-to-strike beat that keeps the DEV attack hook direct.
+    {
+        const SRC = (f) => readFileSync(new URL(`../src/games/CivilizationV/${f}`, import.meta.url), 'utf8')
+        const jsxSrc = SRC('index.jsx')
+        const simSrc = SRC('sim.js')
+        ok(/import \{[^}]*forecastAttack[^}]*\} from '\.\/sim\.js'/.test(jsxSrc), 'the UI imports the forecast law')
+        ok(/export function forecastAttack/.test(simSrc), 'the sim exports the forecast')
+        ok(/u\.civ >= BARB\) return \{ legal: false \}/.test(simSrc), 'the forecast refuses bands — plunder is not a forecast')
+        ok(/const reArm = /.test(jsxSrc) && /if \(reArm\) \{\s*pending = \{ attack/.test(jsxSrc), 'the first tap arms, the second commits')
+        ok(/TAP AGAIN TO STRIKE/.test(jsxSrc), 'the arming toast tells the player the strike is armed')
+        ok(/setHud\('forecast'\)/.test(jsxSrc), 'the armed-strike banner exists as a HUD surface')
+        ok(/⚔ \$\{forecastLine\(f\)\}/.test(jsxSrc), 'the hover tip carries the forecast line')
+        ok(/attack: \(c, r\) => \{ pending = \{ \.\.\.pending, attack: \[c, r\] \} \}/.test(jsxSrc), 'the DEV attack hook stays direct — the harness never sees the confirm beat')
     }
 }
 
