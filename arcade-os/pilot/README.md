@@ -56,13 +56,17 @@ cd arcade-os/round-two && node test.cjs     # integrity + sim gates
 
 ```bash
 npm run pilotcheck    # 20 Node checks: response math, gates, registry, store, emitter
-node scripts/pilotevidence.mjs   # 28 browser checks, needs `npm run dev` (DEV_PORT)
+node scripts/pilotevidence.mjs   # 59 browser checks, needs `npm run dev` (DEV_PORT)
 ```
 
 `pilotcheck` was proven failable by hand (the Curved cubic term broken → red,
 restored → green). The evidence run drives real CDP touch and keyboard events
 on a 390x844 phone viewport and writes `evidence.json` + screenshots to
-`$FORGE_SCRATCH/pilot-evidence/`; its table is posted on #9840.
+`$FORGE_SCRATCH/pilot-evidence/`; its table is posted on #9840. The interrupt
+leg sends `blur` + hidden + `pagehide` together on all six games (Claude's
+review, #9840) and was shown red on the frozen `12b5fb3` (8 fails: three
+pause presses per triple signal, the player-paused toggle, the tilt
+first-reading push) before the state-not-toggle fix.
 
 ## Rollback
 
@@ -83,5 +87,14 @@ ever reaches `main`, the catalog, or a default.
 - **Response recommendations are provisional**: the blind stick-vs-ribbon
   trial is pending; nothing in the pilot may be read as a universal
   preference.
-- The interrupt pause assumes the game was unpaused when the interrupt hit
-  (a game the player had already paused toggles back on behind the overlay).
+- ~~The interrupt pause assumes the game was unpaused when the interrupt hit
+  (a game the player had already paused toggles back on behind the overlay).~~
+  **Fixed (#9840, Claude's review):** pause is a state, not a toggle — one
+  interrupt at a time (a ref; the signals land pre-render), the game's own
+  pause state is probed before pressing `?`, and resume only un-pauses what
+  the pilot paused. The evidence leg (triple signal, all six games, press
+  count) was shown red on `12b5fb3` and green on the fix.
+- **The interrupt signals are scripted in the evidence run** (headless Chrome
+  cannot truly background a tab). The handlers, the pause and the resume are
+  real; the number and order of real-device signals still varies by platform —
+  which is exactly why the layer no longer depends on it.

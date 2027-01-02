@@ -2,6 +2,13 @@
 // (390x844, CDP touch = trusted pointerType:'touch' events), six games plus
 // the cross-cutting proofs (inert elsewhere, interrupt, fullscreen, rollback).
 //
+// The interrupt leg (section 8) is the one Claude's review forced (#9840):
+// blur + hidden + pagehide sent TOGETHER on all six games, proving pause is a
+// STATE, not a toggle — exactly one pause press per interrupt, the game's own
+// pause overlay up, the sim stopped (tick bank / frozen canvas), then resume.
+// The old single-blur, overlay-only check passed on 12b5fb3 while the game
+// ran on behind the overlay; the new check must be shown RED on 12b5fb3.
+//
 // It reads the DEV-only window.__pilot hook (held codes, the padState write,
 // the resolved layout) and screenshots every leg into $FORGE_SCRATCH. Every
 // row carries its device class — emulated vs unverified is reported separately,
@@ -151,10 +158,18 @@ try {
   let granted = await page.evaluate(() => !!document.querySelector('[data-pilot-tilt-recenter]'))
   row('marble-madness', 'permission flow completes on this platform (no prompt on Chrome desktop)', granted, granted ? 'granted path' : 'not granted', DEVICE_EMULATED + ' — the iOS prompt itself is UNVERIFIED (no real device here)')
   try {
-    await cdp.send('DeviceOrientation.setDeviceOrientationOverride', { alpha: 0, beta: 30, gamma: 20 })
+    // Zero on the first reading (#9840, Claude's review): hold the phone
+    // still at 45° — the first sensor reading IS the zero, so there is no
+    // push. On 12b5fb3 the base stayed unset (the sensor is only listened to
+    // after permission) and this held gave full downward push, y = 1.
+    await cdp.send('DeviceOrientation.setDeviceOrientationOverride', { alpha: 0, beta: 45, gamma: 0 })
+    await page.waitForTimeout(500)
+    p = await pilot()
+    row('marble-madness', 'held still at 45° -> ZERO push (the first reading is the zero)', Math.abs(p.pad.x) < 0.05 && Math.abs(p.pad.y) < 0.05, JSON.stringify(p.pad), DEVICE_EMULATED + ' — CDP sensor override, not a real device')
+    await cdp.send('DeviceOrientation.setDeviceOrientationOverride', { alpha: 0, beta: 45, gamma: 20 })
     await page.waitForTimeout(400)
     p = await pilot()
-    row('marble-madness', 'tilt gamma 20° -> padState.x > 0.2 (sensor override)', p.pad.x > 0.2, JSON.stringify(p.pad), DEVICE_EMULATED + ' — CDP sensor override, not a real device')
+    row('marble-madness', 'tilt 20° right of zero -> padState.x > 0.2 (sensor override)', p.pad.x > 0.2, JSON.stringify(p.pad), DEVICE_EMULATED + ' — CDP sensor override, not a real device')
     const rc = await rectOf('[data-pilot-tilt-recenter]')
     await tap(rc.cx, rc.cy)
     await page.waitForTimeout(300)
@@ -219,32 +234,128 @@ try {
   row('ssx (no ?pilot=1, fresh browser)', 'existing path only: no layer, no chrome', !stock.pilot && !stock.gear, JSON.stringify(stock))
   await fp.close(); await fresh.close()
 
-  // --- 8. cross-cutting: the interrupt law ----------------------------------
-  await boot('/ssx'); await waitPilot('/ssx', 'ssx')
-  r = await rectOf('[data-pilot-surface="analog"]')
-  await touch('touchStart', [{ x: r.cx, y: r.cy }])
-  await touch('touchMove', [{ x: r.cx + r.w * 0.4, y: r.cy }])
-  await page.waitForTimeout(150)
-  await page.evaluate(() => window.dispatchEvent(new Event('blur'))) // the handler is real; headless cannot truly background
-  await page.waitForTimeout(250)
-  const ovShown = await page.evaluate(() => !!document.querySelector('[data-pilot-overlay]'))
-  p = await pilot()
-  row('interrupt', 'blur -> held input released FIRST, then paused, overlay waiting', ovShown && p.held.length === 0 && !p.pad.engaged, JSON.stringify({ ovShown, held: p.held, pad: p.pad }), DEVICE_EMULATED + ' — blur trigger synthetic (headless), release/pause/resume logic real')
-  await shot('interrupt-overlay')
-  const atPoint = () => page.evaluate(() => {
-    const el = document.elementFromPoint(195, 420)
-    return el ? `${el.tagName}(pilot-overlay=${el.hasAttribute?.('data-pilot-overlay') ?? 'n/a'}, z=${getComputedStyle(el).zIndex})` : 'none'
+  // --- 8. cross-cutting: the interrupt law — triple signal, all six ---------
+  // Claude's review (#9840): the old check sent ONE synthetic blur and only
+  // looked at the pilot overlay. An app switch sends blur + hidden + pagehide
+  // TOGETHER — and the number and order of signals varies by device. On
+  // 12b5fb3 every signal pressed '?' (a toggle): three signals = three
+  // presses, a player's own pause got toggled back on, and TAP-TO-RESUME
+  // pressed again — pausing or un-pausing whatever the parity left. This leg
+  // sends all three signals at once on all six games and proves pause is a
+  // STATE, not a toggle: exactly ONE pause press per interrupt, the GAME's
+  // own pause overlay up, held input released first, and the sim stopped —
+  // tick bank for Double Dragon, frozen canvas where a pause truly freezes
+  // the canvas (probed: pacman and ssx keep drawing cosmetics behind a real
+  // pause, so the state probe carries those two). Then TAP resumes. The
+  // signals are scripted (headless cannot truly background); the handlers,
+  // the pause and the resume are real.
+  const gamePaused = () => page.evaluate(() =>
+    Array.from(document.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'RESUME GAME'))
+  const canvasHash = () => page.evaluate(() => {
+    const c = document.querySelector('canvas')
+    if (!c || !c.width) return null
+    const o = document.createElement('canvas')
+    o.width = 48; o.height = 48
+    o.getContext('2d').drawImage(c, 0, 0, 48, 48)
+    return o.toDataURL()
   })
-  const preTap = await atPoint()
-  await touch('touchEnd', []) // lift the held stick finger first — the overlay tap needs a fresh touch id
-  await page.waitForTimeout(100)
-  await tap(195, 420)
+  const countPausePresses = () => page.evaluate(() => {
+    window.__pausePresses = 0
+    window.addEventListener('keydown', (e) => {
+      if (e.key === '?' || (e.shiftKey && e.code === 'Slash')) window.__pausePresses++
+    }, true)
+  })
+  const pausePresses = () => page.evaluate(() => window.__pausePresses ?? -1)
+  const tripleSignal = () => page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('blur'))
+    window.dispatchEvent(new Event('pagehide'))
+  })
+  const restoreVisibility = () => page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+  })
+
+  const INTERRUPT_GAMES = [
+    ['/pacman', 'pacman'],
+    ['/double-dragon', 'double-dragon'],
+    ['/comet-drift-hd', 'comet-drift-hd'],
+    ['/marble-madness', 'marble-madness'],
+    ['/ssx', 'ssx'],
+    ['/missilecommand', 'missilecommand'],
+  ]
+  // Games whose canvas truly freezes on pause (probed per game). pacman/ssx
+  // animate cosmetics behind a real pause — the overlay + press count carry
+  // their stop proof instead.
+  const FROZEN_CANVAS = new Set(['double-dragon', 'comet-drift-hd', 'marble-madness', 'missilecommand'])
+  for (const [path, slug] of INTERRUPT_GAMES) {
+    await boot(path); await waitPilot(path, slug)
+    if (path === '/missilecommand') { // no start key: the tap-start IS the play state
+      const cr = await page.evaluate(() => { const c = document.querySelector('canvas'); const b = c.getBoundingClientRect(); return { cx: b.x + b.width / 2, cy: b.y + b.height * 0.6 } })
+      await tap(cr.cx, cr.cy)
+      await page.waitForTimeout(400)
+    }
+    await page.waitForTimeout(300)
+    await countPausePresses()
+    const pausedBefore = await gamePaused()
+    const tick1 = slug === 'double-dragon' ? await page.evaluate(() => window.__game?.state?.()?.tick ?? null) : null
+    await tripleSignal()
+    await page.waitForTimeout(400)
+    const hB = await canvasHash()
+    await page.waitForTimeout(900)
+    const hC = await canvasHash()
+    const pausedAfter = await gamePaused()
+    const presses = await pausePresses()
+    const ovUp = await page.evaluate(() => !!document.querySelector('[data-pilot-overlay]'))
+    p = await pilot()
+    row(slug, 'triple signal -> exactly ONE pause press (state, not toggle)', presses === 1, `presses=${presses} (12b5fb3: one per signal)`)
+    row(slug, 'triple signal -> the GAME pauses itself (own overlay up)', pausedAfter && !pausedBefore, `before=${pausedBefore} after=${pausedAfter}`)
+    if (slug === 'double-dragon') {
+      const tick2 = await page.evaluate(() => window.__game?.state?.()?.tick ?? null)
+      row(slug, 'game tick counter frozen behind the overlay (the review\u2019s own measurement)', tick1 != null && tick2 != null && tick2 - tick1 <= 2, `ticks ${tick1} -> ${tick2} over 1.3 s (12b5fb3: ~90)`)
+    }
+    if (FROZEN_CANVAS.has(slug)) {
+      row(slug, 'the sim is frozen behind the overlay', hB !== null && hB === hC, hB === null ? 'no canvas' : hB === hC ? 'canvas identical over 900 ms' : 'canvas still changing')
+    }
+    row(slug, 'held input released FIRST, pilot overlay waiting', ovUp && p.held.length === 0 && !p.pad.engaged, JSON.stringify({ ovUp, held: p.held, pad: p.pad }), DEVICE_EMULATED + ' — signals scripted (headless cannot background); pause/resume logic real')
+    await shot(`interrupt-${slug}`)
+    await tap(195, 420) // TAP TO RESUME — the pilot overlay covers the screen
+    await page.waitForTimeout(400)
+    const after = await page.evaluate(() => ({
+      pilotOv: !!document.querySelector('[data-pilot-overlay]'),
+      gameOv: Array.from(document.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'RESUME GAME'),
+    }))
+    row(slug, 'tap -> both overlays gone, the game resumed', !after.pilotOv && !after.gameOv, JSON.stringify(after))
+    await restoreVisibility()
+  }
+
+  // The pre-paused case (same review): a game the PLAYER paused must not be
+  // toggled back on by an interrupt, and TAP TO RESUME must not touch their
+  // pause — only what the pilot paused is the pilot's to un-pause.
+  await boot('/pacman'); await waitPilot('/pacman', 'pacman')
+  await page.keyboard.press('?') // the player pauses with the game's own key
   await page.waitForTimeout(300)
-  const ovGone = await page.evaluate(() => !document.querySelector('[data-pilot-overlay]'))
-  const postTap = ovGone ? 'overlay gone' : await atPoint()
-  row('interrupt', 'tap -> overlay gone, the ? toggle resumed the game', ovGone, ovGone ? 'resumed' : `still up — before: ${preTap}, after: ${postTap}`)
+  const playerPaused = await gamePaused()
+  await tripleSignal()
+  await page.waitForTimeout(400)
+  const stillPaused = await gamePaused()
+  row('pacman', 'player-paused game is NOT toggled back on by an interrupt', playerPaused && stillPaused, `playerPaused=${playerPaused} stillPaused=${stillPaused}`)
+  await tap(195, 420) // TAP TO RESUME clears the pilot overlay only
+  await page.waitForTimeout(300)
+  const afterPlayerPause = await page.evaluate(() => ({
+    pilotOv: !!document.querySelector('[data-pilot-overlay]'),
+    gameOv: Array.from(document.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'RESUME GAME'),
+  }))
+  row('pacman', 'tap leaves the player’s own pause intact', !afterPlayerPause.pilotOv && afterPlayerPause.gameOv, JSON.stringify(afterPlayerPause))
+  await page.keyboard.press('?') // the player's own resume path still works
+  await page.waitForTimeout(300)
+  row('pacman', 'the player’s own resume still works after all that', !(await gamePaused()), 'resumed')
+  await restoreVisibility()
 
   // --- 9. cross-cutting: fullscreen on a gesture, denial in place -----------
+  await boot('/ssx'); await waitPilot('/ssx', 'ssx')
   const fsb = await rectOf('[data-pilot-fs]')
   const fsAt = await page.evaluate(([x, y]) => {
     const el = document.elementFromPoint(x, y)

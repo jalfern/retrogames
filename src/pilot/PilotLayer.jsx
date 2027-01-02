@@ -14,9 +14,12 @@
 //
 // Fullscreen: one action, on a player gesture, over #root (canvas + HUD +
 // controls); denial is handled in place with a toast. Interrupts (tab hidden,
-// window blur, page hide) clear held input FIRST, pause via the games' shared
-// '?' path, and wait for a tap. The comparison/test UI never enters normal
-// play: the panel hides itself in fullscreen and exists only under ?pilot=1.
+// window blur, page hide) clear held input FIRST, then pause via the games'
+// shared '?' path — as a STATE, not a toggle: one interrupt at a time, a
+// player's own pause is never toggled back on, and resume only un-pauses
+// what the pilot paused (#9840, Claude's review). The comparison/test UI
+// never enters normal play: the panel hides itself in fullscreen and exists
+// only under ?pilot=1.
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { PILOT_PROFILES, LAYOUTS, PRES_DEFAULTS } from './profiles'
@@ -115,14 +118,40 @@ export default function PilotLayer({ game }) {
   }, [active, profile, layout, response, pres, store, emitter])
 
   // --- interrupt: clear held input, pause, wait for a tap --------------------
+  // PAUSE IS A STATE, NOT A TOGGLE (Claude's review, #9840). An app switch
+  // sends several signals at once — blur, visibilitychange, pagehide — and
+  // they can all land before React renders. The old code pressed '?' (a
+  // toggle) once per signal: two signals cancelled the pause, and the
+  // TAP-TO-RESUME toggle then PAUSED a live game. Now one interrupt at a
+  // time (a ref, not state — the signals arrive pre-render), '?' is pressed
+  // only when the game is not already paused, and resume only un-pauses
+  // what the pilot paused.
+  const interruptRef = useRef(false)   // an interrupt is active right now
+  const pilotPausedRef = useRef(false) // the pilot — not the player — pressed '?'
+
+  // Read-only probe of the game's own pause state: the shared PauseOverlay's
+  // RESUME GAME button is the only such string in the app. A query, not a
+  // hook — no game code changed, no new bus.
+  const gameIsPaused = useCallback(() => {
+    try {
+      return Array.from(document.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'RESUME GAME')
+    } catch { return false }
+  }, [])
+
   const doInterrupt = useCallback(() => {
-    if (!active) return
+    if (!active || interruptRef.current) return // one interrupt at a time — extra signals are noise
+    interruptRef.current = true
     emitter.releaseAll()      // held inputs go FIRST — never after the pause
     emitter.clearAnalog()
-    emitter.pauseToggle()     // every one of the six pauses on '?'
+    if (!gameIsPaused()) {    // never toggle the player's own pause back on
+      emitter.pauseToggle()   // every one of the six pauses on '?'
+      pilotPausedRef.current = true
+    } else {
+      pilotPausedRef.current = false
+    }
     setInterrupted(true)
     setPanelOpen(false)
-  }, [active, emitter])
+  }, [active, emitter, gameIsPaused])
 
   useEffect(() => {
     if (!active) return undefined
@@ -140,10 +169,15 @@ export default function PilotLayer({ game }) {
   }, [active, doInterrupt])
 
   const resume = useCallback(() => {
+    if (!interruptRef.current) return
+    interruptRef.current = false
     setInterrupted(false)
     emitter.releaseAll()      // stale held input cannot survive the overlay
-    emitter.pauseToggle()     // unpause
-  }, [emitter])
+    // Only un-pause what the pilot paused — and only while it is still
+    // paused (the player may have toggled it behind the overlay).
+    if (pilotPausedRef.current && gameIsPaused()) emitter.pauseToggle()
+    pilotPausedRef.current = false
+  }, [emitter, gameIsPaused])
 
   // --- fullscreen: one action, on the gesture, denial in place --------------
   useEffect(() => {
@@ -175,6 +209,11 @@ export default function PilotLayer({ game }) {
     const onOrient = (e) => {
       if (e.gamma == null || e.beta == null) return
       onOrientVec.current = { gamma: e.gamma, beta: e.beta }
+      // Zero on the FIRST reading (#9840, Claude's review): the sensor is
+      // only listened to after permission, so there is no angle to save yet
+      // at grant time — holding the phone still at 45° used to push full
+      // downward until RE-CENTER. The first reading IS the zero.
+      if (baseRef.current == null) baseRef.current = { gamma: e.gamma, beta: e.beta }
     }
     window.addEventListener('deviceorientation', onOrient)
     return () => window.removeEventListener('deviceorientation', onOrient)
@@ -184,10 +223,10 @@ export default function PilotLayer({ game }) {
     try {
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
         const res = await DeviceOrientationEvent.requestPermission()
-        if (res === 'granted') { setTiltMode('granted'); baseRef.current = onOrientVec.current; showToast('Tilt enabled — current angle is zero (RE-CENTER any time).') }
+        if (res === 'granted') { setTiltMode('granted'); showToast('Tilt enabled — the current angle is zero (RE-CENTER any time).') }
         else { setTiltMode('denied'); showToast('Tilt refused — the on-screen stick is the safe alternative and stays available.') }
       } else if (typeof DeviceOrientationEvent !== 'undefined') {
-        setTiltMode('granted'); baseRef.current = onOrientVec.current; showToast('Tilt enabled (no permission prompt on this platform).')
+        setTiltMode('granted'); showToast('Tilt enabled (no permission prompt on this platform).')
       } else {
         setTiltMode('unsupported'); showToast('No motion sensor here — the on-screen stick is the safe alternative.')
       }
