@@ -136,6 +136,11 @@ const rockTone = (halo, grain) => (halo === 1 ? 7 + grain % 3 : halo === 2 ? 1 +
 // the #4396 depth law (peak-ink separation) and outpostplay's cool-rock /
 // warm-zero pins hold; the halo band still lights the dig face. Floor bodies
 // are a warm dark grain (the floor hue), never cool, keeping the floor pin.
+// #13490: the bodies lifted from near-black to true warm dirt — the look page's
+// "warm dirt rooms glowing out of a dark slate rock field" needs the rooms to
+// carry their own warmth before any overlay lands on them, or the bowl can only
+// tint a void. Every body still sits strictly under the floor ink (#6b5433) at
+// every ring, so the peak-ink separation pin holds.
 const shadeHalf = (hex) => {
     const n = parseInt(hex.slice(1), 16)
     return `rgb(${Math.round(((n >> 16) & 255) * 0.5)},${Math.round(((n >> 8) & 255) * 0.5)},${Math.round((n & 255) * 0.5)})`
@@ -166,7 +171,7 @@ const rockInk = (halo, tone) => {
     const t = halo === 1 ? 0 : halo === 2 ? 0.3 : 0.62
     return rgbStr(ink.map((v, k) => v + (rockBodyRgb(tone)[k] - v) * t))
 }
-const FLOOR_BODIES = ['#251a10', '#2b1f13', '#1f150c']
+const FLOOR_BODIES = ['#392819', '#42301d', '#2b1e12']
 
 // #11841 candle-light on the warm mass: the dig halo lit the rock only, so every
 // dug room read as one flat chocolate slab (ART.md bar 3 — texture, not flat
@@ -176,12 +181,18 @@ const FLOOR_BODIES = ['#251a10', '#2b1f13', '#1f150c']
 // a per-tile strata speck gives the interior the grain the rock field has. Pure
 // functions of the cave layout, same law as rockHalo: same cave, same paint.
 // Warm-only: the floor stays warm-positive and rock stays warm-zero (pins hold).
-const FLOOR_LIT = ['rgba(0,0,0,0)', 'rgba(126,90,48,0.34)', 'rgba(96,68,36,0.20)']
+// #13490 (round 2, the room interiors): two rings cut the spill off at the room's
+// shoulder, so every heart beyond ring 2 sat at raw body — the flat empty brown
+// the critique named. The bowl now decays over FOUR rings (ring 1 brightest, a
+// dim wash at the room's heart), so a room reads as one lit mass with depth
+// instead of a bright collar around a void; the alphas stay under the floor's
+// own ink (#6b5433) so the peak-ink separation holds at every ring.
+const FLOOR_LIT = ['rgba(0,0,0,0)', 'rgba(126,90,48,0.42)', 'rgba(108,78,42,0.30)', 'rgba(86,62,34,0.20)', 'rgba(62,45,26,0.13)']
 const floorRings = (t) => {
-    const d = new Int8Array(W * H).fill(3)
+    const d = new Int8Array(W * H).fill(5)
     let front = []
     for (let i = 0; i < W * H; i++) if (t[i] === ROCK) front.push(i)
-    for (let ring = 1; ring <= 2; ring++) {
+    for (let ring = 1; ring <= 4; ring++) {
         const next = []
         for (const i of front) {
             const x = i % W, y = (i / W) | 0
@@ -198,10 +209,18 @@ const floorRings = (t) => {
     }
     return d
 }
-const floorSpeck = (x, y) => {
-    let h = ((y * W + x) * 2246822519) >>> 0
-    h ^= h >>> 13
-    h = (h * 3266489917) >>> 0
+// #13490 eroded grain: the old speckle hashed on the low bits of a multiply
+// chain whose period in x/y was short, so its dots landed on a ruled lattice —
+// the room's own wallpaper, the same failure #13486 cleared on the rock field.
+// A Math.imul avalanche kills the period; per-tile density (two tiles in five
+// carry nothing) erodes the field so no run of tiles reads as a row, and the
+// speck's shade follows the light bowl: grain catches the rim on rings 1-2 and
+// settles dark toward the heart. Same law as everything here: a pure function
+// of the tile, same cave, same paint.
+const floorGrain = (x, y) => {
+    let h = (Math.imul(x + 1, 374761393) ^ Math.imul(y + 1, 668265263)) >>> 0
+    h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0
+    h = Math.imul(h ^ (h >>> 13), 3266489917) >>> 0
     return (h ^ (h >>> 16)) >>> 0
 }
 
@@ -421,18 +440,23 @@ const OutpostGame = () => {
                     } else {
                         bgx.fillStyle = FLOOR_BODIES[grainAt(x, y) % FLOOR_BODIES.length]
                         bgx.fillRect(px, py, CW, CH)
-                        // Candle-light spill (#11841): the lip's light falls into
-                        // the room a Chebyshev ring or two, then settles dark —
-                        // plus a strata speck so the interior has the rock's grain.
+                        // Candle-light spill (#11841, deepened #13490): the lip's
+                        // light falls into the room as a four-ring bowl — ring 1
+                        // brightest, decaying to a dim wash at the room's heart —
+                        // plus eroded grain (floorGrain) so the interior carries
+                        // the rock field's texture instead of a dot lattice.
                         bgx.fillStyle = FLOOR_LIT[flight[i]]
                         bgx.fillRect(px, py, CW, CH)
-                        const sp = floorSpeck(x, y)
-                        if (sp % 9 === 0) {
-                            bgx.fillStyle = '#3f2d19'
-                            bgx.fillRect(px + 3 + ((sp >>> 3) % (CW - 7)), py + 4 + ((sp >>> 7) % (CH - 9)), 2, 2)
-                        } else if (sp % 23 === 0) {
-                            bgx.fillStyle = '#57422a'
-                            bgx.fillRect(px + 2 + ((sp >>> 5) % (CW - 5)), py + 3 + ((sp >>> 9) % (CH - 7)), 1, 2)
+                        const g = floorGrain(x, y)
+                        const n = g % 5
+                        if (n > 0) {
+                            const lit = flight[i] <= 2
+                            bgx.fillStyle = lit ? '#57422a' : '#3f2d19'
+                            bgx.fillRect(px + 2 + ((g >>> 3) % (CW - 4)), py + 3 + ((g >>> 9) % (CH - 6)), 2, 1)
+                            if (n > 2) {
+                                bgx.fillStyle = lit ? '#3f2d19' : '#57422a'
+                                bgx.fillRect(px + 2 + ((g >>> 17) % (CW - 4)), py + 3 + ((g >>> 23) % (CH - 6)), 1, 2)
+                            }
                         }
                         // Carved edge (#10494): the lit lip bevel on every
                         // side that touches rock — see LIP_HOT above.
