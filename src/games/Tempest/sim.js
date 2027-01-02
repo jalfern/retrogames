@@ -42,6 +42,7 @@ export const CFG = {
     superPierce: true,      // the edge shot keeps flying after a hit and chain-kills
     laneKill: true,         // a normal bullet kills the enemy riding its face
     scoreOn: true,          // kills actually bank points
+    zapUses: 2,             // SuperZapper charges per wave (#13386): the cabinet's two-per-level — the first wipes every enemy on the field for no points, the second kills one; recharged each wave
     climbBase: 0.075,       // depth/s at wave 1
     climbPerWave: 0.006,
     flipPeriod: 1.15,       // seconds for a flipper to hinge one face
@@ -73,6 +74,7 @@ export function makeGame(seed = 1) {
         bullets: [], enemies: [],
         spawned: 0, spawnT: 0,
         nextId: 1,
+        zapCharges: CFG.zapUses, zapHeld: false,
         end: null, lastCause: null, lastEvent: null, events: [],
         killsThisWave: 0, superKills: 0,
     }
@@ -93,6 +95,7 @@ function resetWave(g) {
     g.spawnT = 0
     g.cooldown = 0
     g.killsThisWave = 0
+    g.zapCharges = CFG.zapUses // the SuperZapper recharges every wave (the cabinet recharged it per level)
     g.lastEvent = null
     g.events = g.events || []
 }
@@ -116,6 +119,32 @@ function spawnEnemy(g) {
 
 const scoreFor = (e) => (e.type === 'pulse' ? SCORE.pulse * (1 + e.stage) : SCORE[e.type])
 
+// #13386 — the SuperZapper, the cabinet's panic weapon: two charges a wave.
+// The FIRST wipes every enemy on the field and banks nothing (a defense, not
+// a farm); the SECOND takes one enemy down and banks its value. The single
+// pick is seeded — the sim path never calls Math.random. A zap on an empty
+// field is a misfire: the charge stays in the bank.
+function fireZap(g) {
+    if (g.zapCharges <= 0 || g.enemies.length === 0) return
+    const second = g.zapCharges === 1
+    g.zapCharges--
+    let victims
+    if (second) {
+        const rnd = mulberry32((g.seed ^ 0x5a9e37) + g.level * 1013 + g.tick * 7919)
+        victims = [g.enemies[Math.floor(rnd() * g.enemies.length)]]
+    } else {
+        victims = g.enemies.slice()
+    }
+    const ids = new Set(victims.map((e) => e.id))
+    for (const e of victims) {
+        if (CFG.scoreOn && second) g.score += scoreFor(e)
+        g.killsThisWave++
+        emit(g, { kind: 'kill', type: e.type, A: e.A, t: e.t, super: false, zap: true, pts: second ? scoreFor(e) : 0 })
+    }
+    g.enemies = g.enemies.filter((e) => !ids.has(e.id))
+    emit(g, { kind: 'superzap', kills: victims.length, second })
+}
+
 export function step(g, input, dt = 1 / 60) {
     if (g.end) return g
     g.tick++
@@ -131,6 +160,11 @@ export function step(g, input, dt = 1 / 60) {
         g.cooldown = CFG.fireCooldown
         emit(g, { kind: isSuper ? 'super' : 'fire', A: g.p })
     }
+
+    // #13386 — the SuperZapper fires on the press, not on the hold: one
+    // charge per key-down, so a held button cannot drain the bank.
+    if (input.zap && !g.zapHeld) fireZap(g)
+    g.zapHeld = !!input.zap
 
     if (g.spawned < waveSize(g.level, g.faces)) {
         g.spawnT -= dt
@@ -227,6 +261,7 @@ export function stateHash(g) {
     const mix = (v) => { h = Math.imul(h ^ (Math.round(v * 1000) | 0), 16777619) }
     mix(g.tick); mix(g.score); mix(g.lives); mix(g.level); mix(g.loop)
     mix(g.p); mix(g.nextLife); mix(g.spawned); mix(g.cooldown * 100)
+    mix(g.zapCharges)
     mix(g.end ? (g.end === 'win' ? 7 : 3) : 0)
     for (const b of g.bullets) { mix(b.A); mix(b.t * 1000); mix(b.super ? 1 : 0) }
     for (const e of g.enemies) { mix(e.A); mix(e.t * 1000); mix(e.id); mix(e.stage); mix(e.diving ? 1 : 0) }
