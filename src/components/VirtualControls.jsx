@@ -67,6 +67,18 @@ const WELL_BG = 'radial-gradient(circle, rgba(8,20,38,0.72) 0%, rgba(8,20,38,0.3
 const WELL_BORDER = '1px solid rgba(103,232,249,0.35)'
 const WELL_SHADOW = 'inset 0 0 18px rgba(103,232,249,0.12), 0 4px 14px rgba(0,0,0,0.5)'
 
+// #13498 tap-through (scout round 39): the FLOAT stick's zone owns the left
+// half of the screen, and a game whose verb IS the tap (HOMEBODY's tap-a-
+// fridge) loses every tap meant for the lot's LEFT half to the overlay — the
+// hit-test lands on the zone and the game's e.target === canvas law bails. A
+// game may opt in with `stickTapThrough`: a PLAIN tap (thumb stray under the
+// slop, under the tap clock) is re-dispatched as pointerdown/pointerup on
+// whatever the zone covers, so the tap lands; a drag is never forwarded — the
+// stick keeps the left half for steering. Default off: every other game on
+// the shelf stays byte-identical (the stickWell opt-in pattern, #11144).
+const STICK_TAP_SLOP = 12   // client px a thumb may stray and still mean "tap"
+const STICK_TAP_MS = 350    // a held thumb past this is a push, not a tap
+
 // #10101: hideActions — the game's own pad can carry the action verbs itself.
 // The stick arm's law (#8803): the game-side pad replaces the VC bar, and its
 // chips ride the SAME codes the actzone would emit (#3108 code identity), so
@@ -74,7 +86,7 @@ const WELL_SHADOW = 'inset 0 0 18px rgba(103,232,249,0.12), 0 4px 14px rgba(0,0,
 // swallows its taps (SSX #10021 moved the chip row into the actzone's lane and
 // buried GRAB/FLIP/INV under it). A game whose pad owns the verbs passes
 // hideActions; every other game keeps the actzone exactly as before.
-const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, sixthAction = null, hideActions = false, visible = true, diag = false, skin = null, latchedHeld = null, stickWell = false, stickWellStyle = null, chipTop = false, idleGhost = false, tone = 'arcade' }) => {
+const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, sixthAction = null, hideActions = false, visible = true, diag = false, skin = null, latchedHeld = null, stickWell = false, stickWellStyle = null, chipTop = false, idleGhost = false, tone = 'arcade', stickTapThrough = false }) => {
     const [held, setHeld] = useState(() => new Set())
     const [diagKeysState, setDiagKeysState] = useState(() => new Set())
 
@@ -416,6 +428,28 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const fsLast = useRef(null)
     const dgFinger = useRef(null)
     const swLast = useRef(null)
+
+    // #13498 tap-through state: where the current push started, when, and how
+    // far the thumb strayed from it — the three numbers that separate "a tap
+    // on what the zone covers" from "a stick push". Plus the zone element
+    // itself, for the hide-and-re-hit-test that finds what lies under it.
+    const stickTapMax = useRef(0)
+    const stickT0 = useRef(0)
+    const zoneRef = useRef(null)
+    const forwardTap = (x, y) => {
+        const zone = zoneRef.current
+        if (!zone || typeof PointerEvent !== 'function') return
+        const prev = zone.style.pointerEvents
+        zone.style.pointerEvents = 'none'
+        const el = document.elementFromPoint(x, y)
+        zone.style.pointerEvents = prev
+        // Under the zone: the game's canvas (or nothing tap-able). Chrome that
+        // sits above the zone never reaches here — its presses die on itself.
+        if (!el || el === zone || zone.contains(el)) return
+        const opts = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, pointerId: 997, pointerType: 'touch', isPrimary: true }
+        el.dispatchEvent(new PointerEvent('pointerdown', opts))
+        el.dispatchEvent(new PointerEvent('pointerup', opts))
+    }
 
     // Fixed (always-visible) stick for `method: 'stick'` games (#420): the base
     // sits at a fixed spot and the thumb pushes it; the offset from the base
@@ -935,6 +969,10 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         if (!a) return
         stickLast.current = { x: cx, y: cy } // #2057
         const v = stickVec(cx - a.x, cy - a.y)
+        // #13498: the farthest the thumb strays from the anchor — a push that
+        // never strays is a tap, and a tap is the game's verb, not the stick's.
+        const stray = Math.hypot(cx - a.x, cy - a.y)
+        if (stray > stickTapMax.current) stickTapMax.current = stray
         if (knobRef.current) knobRef.current.style.transform = `translate(-50%, -50%) translate(${v.px}px, ${v.py}px)`
         if (floatWays) {
             const codes = dpadDirs(cx - a.x, cy - a.y, floatWays, floatHyst.current)
@@ -949,12 +987,23 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         if (stickPtr.current !== null) return
         stickPtr.current = id
         stickAnchor.current = { x: cx, y: cy }
+        stickTapMax.current = 0   // #13498: the tap clock and stray budget start at the anchor
+        stickT0.current = performance.now()
         setStickUI({ active: true, ax: cx, ay: cy })
         sUpdate(cx, cy)
     }
     const sMove = (cx, cy, id) => { if (id === stickPtr.current) sUpdate(cx, cy) }
     const sEnd = (id) => {
         if (id !== stickPtr.current) return
+        // #13498 tap-through: judge the push BEFORE the anchor clears. A thumb
+        // that never strayed and left within the tap clock is a tap on whatever
+        // lies under the zone — touch only, a mouse aims precisely and the
+        // desktop layout carries no zone to forward through.
+        let tap = null
+        if (stickTapThrough && id !== 'm' && stickTapMax.current <= STICK_TAP_SLOP && performance.now() - stickT0.current <= STICK_TAP_MS) {
+            const a = stickAnchor.current
+            if (a) tap = { x: a.x, y: a.y }
+        }
         stickPtr.current = null
         stickAnchor.current = null
         stickLast.current = null // #2057
@@ -962,6 +1011,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         // A 4-way cabinet keeps the buffered turn (the #439 law, both shapes).
         setDirCodes(floatWays === 4 ? floatLast.current : [])
         clearStick()
+        if (tap) forwardTap(tap.x, tap.y)
     }
     const sTS = (e) => {
         for (const t of e.changedTouches) if (stickPtr.current === null) sStart(t.clientX, t.clientY, t.identifier)
@@ -1564,6 +1614,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
 
     const stickZone = floatMode && (
         <div
+            ref={zoneRef}
             data-vc="stick"
             className="fixed left-0 top-0 bottom-0 w-1/2 z-40 touch-none"
             style={{ pointerEvents: 'auto' }}
