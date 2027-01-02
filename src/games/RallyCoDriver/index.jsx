@@ -1475,14 +1475,20 @@ export default function RallyCoDriver() {
                 // look page's "only moving light" was invisible on already-lit
                 // asphalt. Base alpha roughly doubles (still a pool of light,
                 // not a searchlight); reach/lit gameplay data untouched.
-                const base = (0.15 + Math.min(0.13, down * 0.6)) * fl
+                // #13210 art pass: measured on a 149 km/h frame the ladder still
+                // peaked near alpha 0.09 additive over #252932 asphalt — the
+                // look page's remembered image ("two beams on wet asphalt") was
+                // the flattest thing on screen. Base and the core rung rise again
+                // so the wedge reads as light ON the road while the halos keep
+                // washing; reach/lit gameplay data untouched.
+                const base = (0.19 + Math.min(0.14, down * 0.7)) * fl
                 // per-beam ladder, widest dimmest: every side-edge step scales with
                 // its own alpha, so the outermost halos the beam instead of drawing
                 // a hard line. Spread is narrower than the old single wedge's so the
                 // two ribbons read side by side; the bright cores stay distinct out
                 // to mid-reach, then the washes merge into one pool (light does that
                 // at distance).
-                const layers = [[2.0, 0.11, 1], [1.1, 0.26, 0.85], [0.34, 0.62, 0.6]]
+                const layers = [[2.0, 0.14, 1], [1.1, 0.32, 0.85], [0.34, 0.72, 0.6]]
                 for (const sy of [-1, 1]) {
                     ctx.save()
                     ctx.translate(5.5, sy * 1.8)
@@ -1499,11 +1505,30 @@ export default function RallyCoDriver() {
                         ctx.moveTo(0, -2.5 * w); ctx.lineTo(r, -sp); ctx.lineTo(r, sp); ctx.lineTo(0, 2.5 * w)
                         ctx.closePath(); ctx.fill()
                     }
+                    // #13210 art pass: wet-asphalt specular — hairline streaks of
+                    // the lamp's own colour ride inside each cone and diverge with
+                    // it, so the ribbon reads as light lying ON wet asphalt instead
+                    // of a wash over dry grey. Three per beam, fading on the same
+                    // ladder as the cones; visual only, reach/lit untouched.
+                    const rN = reach * 0.1, rF = reach * 0.88
+                    const spF = 17 * spread * (reach / 130) * 0.34
+                    for (const f of [-0.5, 0.05, 0.6]) {
+                        const oN = f * 1.1, oF = f * spF
+                        const sg = ctx.createLinearGradient(rN, 0, rF, 0)
+                        sg.addColorStop(0, `rgba(${cr},${cg},${cb},${(base * 0.55).toFixed(3)})`)
+                        sg.addColorStop(0.55, `rgba(${cr},${cg},${cb},${(base * 0.3).toFixed(3)})`)
+                        sg.addColorStop(1, `rgba(${cr},${cg},${cb},0)`)
+                        ctx.fillStyle = sg
+                        ctx.beginPath()
+                        ctx.moveTo(rN, oN - 0.7); ctx.lineTo(rF, oF - 0.45)
+                        ctx.lineTo(rF, oF + 0.45); ctx.lineTo(rN, oN + 0.7)
+                        ctx.closePath(); ctx.fill()
+                    }
                     // hot pool mid-reach: two distinct pools with dark gravel
                     // between them is the read that says "two beams"
                     const px = reach * 0.5
                     const pool = ctx.createRadialGradient(px, 0, 2, px, 0, 15)
-                    pool.addColorStop(0, `rgba(${cr},${cg},${cb},${(base * 0.45).toFixed(3)})`)
+                    pool.addColorStop(0, `rgba(${cr},${cg},${cb},${(base * 0.55).toFixed(3)})`)
                     pool.addColorStop(1, `rgba(${cr},${cg},${cb},0)`)
                     ctx.fillStyle = pool
                     ctx.beginPath(); ctx.ellipse(px, 0, 15, 7, 0, 0, Math.PI * 2); ctx.fill()
