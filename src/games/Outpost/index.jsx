@@ -75,7 +75,11 @@ const rockGrain = (i) => {
     h ^= h >>> 13
     h = (h * 1274126177) >>> 0
     h ^= h >>> 16
-    return h % ROCK_SHADES.length
+    // #13486: the final mix is a SIGNED int32 op — `h % 10` could go negative,
+    // which silently painted those tiles with the previous tile's fillStyle
+    // (fillStyle = undefined is a canvas no-op) and crashes any array index of
+    // the tone. Unsigned before the modulo: same cave, same paint, in range.
+    return (h >>> 0) % ROCK_SHADES.length
 }
 // #6582: spatially-coherent grain. A bare per-tile hash made the undug field
 // read as confetti — neighbours jumping shades with no mass. Blend a coarse
@@ -137,6 +141,31 @@ const shadeHalf = (hex) => {
     return `rgb(${Math.round(((n >> 16) & 255) * 0.5)},${Math.round(((n >> 8) & 255) * 0.5)},${Math.round((n & 255) * 0.5)})`
 }
 const ROCK_BODIES = ROCK_SHADES.map(shadeHalf)
+
+// Bedding planes + ink banding (#13486 art pass): the rock field was a uniform
+// lattice — the `#` ink painted at one constant ink-to-body contrast on every
+// tile, deep bodies perfectly flat, nothing crossing the mass horizontally —
+// so the constant lattice out-shouted the colony's glyphs and the deep field
+// read as a ghost grid over a void instead of "the darkest slates". Two
+// draw-only moves, both pure functions of the layout (same cave, same paint):
+// (a) ink contrast follows the halo band — the dig face keeps full ink, the
+// near field dims 30% toward its own body, the deep field merges 62% so the
+// lattice dies into the mass; (b) a cool strata pass: every 3rd row carries a
+// bedding plane (a dark groove, a lit lip one row above), hash-eroded per tile
+// so it never reads as ruled lines. Every new pixel derives from the cool
+// shade ramp, so the cool-rock / warm-zero and peak-ink pins hold.
+const hexRgb = (hex) => {
+    const n = parseInt(hex.slice(1), 16)
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+const rgbStr = (a) => `rgb(${Math.round(a[0])},${Math.round(a[1])},${Math.round(a[2])})`
+const ROCK_INK_RGB = ROCK_SHADES.map(hexRgb)
+const rockBodyRgb = (tone) => ROCK_INK_RGB[tone].map((v) => v * 0.5)
+const rockInk = (halo, tone) => {
+    const ink = ROCK_INK_RGB[tone]
+    const t = halo === 1 ? 0 : halo === 2 ? 0.3 : 0.62
+    return rgbStr(ink.map((v, k) => v + (rockBodyRgb(tone)[k] - v) * t))
+}
 const FLOOR_BODIES = ['#251a10', '#2b1f13', '#1f150c']
 
 // #11841 candle-light on the warm mass: the dig halo lit the rock only, so every
@@ -378,7 +407,15 @@ const OutpostGame = () => {
                         const tone = rockTone(halo[i], grainAt(x, y))
                         bgx.fillStyle = ROCK_BODIES[tone]
                         bgx.fillRect(px, py, CW, CH)
-                        bgx.fillStyle = ROCK_SHADES[tone]
+                        // Bedding planes (#13486): a groove row and a lit lip row
+                        // per 3-row stratum, eroded per tile so the planes break.
+                        const band = y % 3
+                        if (band !== 1 && lipGrain(i, 7) % 4 !== 0) {
+                            const body = rockBodyRgb(tone)
+                            bgx.fillStyle = band === 2 ? rgbStr(body.map((v) => v * 0.55)) : rgbStr(body.map((v) => v * 1.6))
+                            bgx.fillRect(px, band === 2 ? py + CH - 1 : py, CW, 1)
+                        }
+                        bgx.fillStyle = rockInk(halo[i], tone)
                         bgx.fillText('#', px + CW / 2, py + CH - 7)
                         if (gs.cave.ore[i]) { bgx.fillStyle = '#d8b23e'; bgx.fillText('%', px + CW / 2, py + CH - 7) }
                     } else {
