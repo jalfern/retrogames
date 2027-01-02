@@ -231,52 +231,61 @@ const Bob = () => {
             // own plat tones, plus stalactite silhouettes on the ceiling line.
             // Deterministic (hash2, no RNG), visible at a glance but still under
             // the actors (docs/ART.md bar 3: texture, not flat fills).
-            // Strata seams: broken dark seams with a lit lip, in the walls' tone.
-            for (let k = 0; k < 3; k++) {
-                const y = FIELD_Y0 + 26 + k * 46 + (hash2(k, 5) % 12)
-                for (let x = 8; x < W - 10; x += 6) {
+            // Strata seams: carved rock bands — a dark groove, a lit lower lip and
+            // a faint upper highlight, in the walls' own tone. Five bands so the
+            // field carries sedimentary mass at a glance (ART.md bar 3), still
+            // under the actors and inside the unlit-cave model.
+            for (let k = 0; k < 5; k++) {
+                const y = FIELD_Y0 + 16 + k * 40 + (hash2(k, 5) % 10)
+                for (let x = 8; x < W - 10; x += 5) {
                     const h = hash2(x, 40 + k)
-                    if (h % 5 === 0) continue
-                    ctx.fillStyle = 'rgba(0,0,0,0.35)'
-                    ctx.fillRect(x, y, 4 + (h % 3), 1)
-                    ctx.globalAlpha = 0.35
+                    if (h % 4 === 0) continue
+                    const wSeg = 4 + (h % 4)
+                    ctx.fillStyle = 'rgba(0,0,0,0.5)'
+                    ctx.fillRect(x, y, wSeg, 2)
+                    ctx.globalAlpha = 0.5
                     ctx.fillStyle = t.platDark
-                    ctx.fillRect(x, y + 1, 4 + (h % 3), 1)
+                    ctx.fillRect(x, y + 2, wSeg, 1)
+                    ctx.globalAlpha = 0.18
+                    ctx.fillStyle = t.platLite
+                    ctx.fillRect(x, y - 1, wSeg, 1)
                     ctx.globalAlpha = 1
                 }
             }
-            // Grain: dark chips and lit specks on a coarse seeded grid.
-            for (let gx = 10; gx < W - 10; gx += 10) {
-                for (let gy = FIELD_Y0 + 4; gy < H - 8; gy += 10) {
+            // Grain: dark chips and lit specks on a coarse seeded grid — chips
+            // grow to 2px so the rock reads at play scale, not only up close.
+            for (let gx = 10; gx < W - 10; gx += 9) {
+                for (let gy = FIELD_Y0 + 4; gy < H - 8; gy += 9) {
                     const h = hash2(gx * 7 + 1, gy * 3 + 2)
                     const x = gx + ((h >> 4) % 6), y = gy + ((h >> 10) % 6)
                     const v = h % 23
-                    if (v < 5) {
-                        ctx.globalAlpha = 0.3
+                    if (v < 6) {
+                        ctx.globalAlpha = 0.4
                         ctx.fillStyle = t.platDark
-                        ctx.fillRect(x, y, 2 + ((h >> 6) % 2), 1)
-                        ctx.fillRect(x + 1, y + 1, 1, 1 + ((h >> 8) % 2))
+                        ctx.fillRect(x, y, 2 + ((h >> 6) % 2), 2)
+                        ctx.fillRect(x + 1, y + 2, 1, 1 + ((h >> 8) % 2))
                         ctx.globalAlpha = 1
-                    } else if (v < 8) {
-                        ctx.globalAlpha = 0.16
+                    } else if (v < 9) {
+                        ctx.globalAlpha = 0.2
                         ctx.fillStyle = t.platLite
-                        ctx.fillRect(x, y, 1, 1)
+                        ctx.fillRect(x, y, 1 + ((h >> 6) % 2), 1)
                         ctx.globalAlpha = 1
                     }
                 }
             }
-            // Sparse outcrops: a few chip clusters with one lit glint, anchors
-            // for the eye that never compete with an actor.
-            for (let i = 0; i < 10; i++) {
+            // Sparse outcrops: slightly larger lit-topped rock chips — anchors for
+            // the eye that never compete with an actor.
+            for (let i = 0; i < 12; i++) {
                 const h = hash2(i * 31 + 7, 991)
-                const x = 14 + (h % (W - 28)), y = FIELD_Y0 + 10 + ((h >> 8) % (H - FIELD_Y0 - 24))
-                ctx.globalAlpha = 0.4
+                const x = 14 + (h % (W - 28)), y = FIELD_Y0 + 12 + ((h >> 8) % (H - FIELD_Y0 - 26))
+                const mw = 5 + (h % 3)
+                ctx.globalAlpha = 0.5
                 ctx.fillStyle = t.platDark
-                ctx.fillRect(x, y, 4, 2)
-                ctx.fillRect(x + 1, y - 1, 2, 1)
-                ctx.globalAlpha = 0.55
+                ctx.fillRect(x, y, mw, 3)
+                ctx.fillRect(x + 1, y - 1, mw - 2, 1)
+                ctx.globalAlpha = 0.65
                 ctx.fillStyle = t.platLite
-                ctx.fillRect(x, y - 1, 1, 1)
+                ctx.fillRect(x + 1, y - 1, mw - 2, 1)
                 ctx.globalAlpha = 1
             }
             ctx.fillStyle = t.platDark
