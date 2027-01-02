@@ -205,6 +205,32 @@ function trainseg(f) {
     return rim(key(c, KEY), OUTLINE.train)
 }
 
+// #13305 gap 1 stage 2 — the snake: a dark moss mass with an acid-lime crest
+// and a forked tongue that flicks per frame (the slither's read). The body
+// sits in the squad's dark value band like every chassis (#8576) — the hue is
+// the accent: lime crest pulsing through four heat steps, tungsten eye pins,
+// and the tongue counting the frames. Lime rim (#b6ff3f) — the next distinct
+// rim on the board, never confused with the thrower's pale mint.
+const SNAKE_CREST = ['#7aa32b', '#b6ff3f', '#d6ff8f', '#b6ff3f']
+function snake(f) {
+    const [c, g] = sheet(16, 16)
+    const F = [0, 1, 2, 1][f]
+    // coil: the tail mass below the head, stepping per frame (the slither)
+    px(g, 3, 9 + F, 6, 5, CHAS.body)
+    px(g, 4, 10 + F, 4, 3, CHAS.plate)
+    // head wedge: broad jaw, narrow snout up-board
+    px(g, 4, 4, 8, 6, CHAS.body)
+    px(g, 5, 2, 6, 3, CHAS.plate)
+    px(g, 4, 9, 8, 1, '#10141f') // underside shade — the mass grounds by value
+    // crest: the lime ridge down the skull, four heat steps
+    px(g, 7, 2, 2, 6, SNAKE_CREST[f])
+    // eyes: tungsten pins either side of the crest
+    px(g, 5, 5, 1, 1, KEY); px(g, 10, 5, 1, 1, KEY)
+    // forked tongue: flicks out of the snout on frames 1 and 3 — the count
+    if (f === 1 || f === 3) { px(g, 7, 0, 1, 2, '#ff5d5d'); px(g, 6, 0, 1, 1, '#ff5d5d'); px(g, 9, 0, 1, 1, '#ff5d5d') }
+    return rim(key(c, KEY), OUTLINE.snake)
+}
+
 // boss: THE ANNOUNCER — giant crowned monitor head over a chrome torso,
 // a four-frame idle (mouth colour and eye heat cycle)
 function boss(f) {
@@ -322,6 +348,7 @@ export function buildSprites() {
         SP[`heavy${f}`] = heavy(f)
         SP[`train${f}`] = train(f)
         SP[`trainseg${f}`] = trainseg(f)
+        SP[`snake${f}`] = snake(f)
         SP[`boss${f}`] = boss(f)
         if (f < 2) SP[`crate${f}`] = crate('spread', f)
     }

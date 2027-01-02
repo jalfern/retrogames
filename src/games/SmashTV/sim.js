@@ -27,6 +27,7 @@
 
 import {
     GW, GH, CELL, HUD_H, CW, CH, EXITS, exitsOf, ENEMIES, WEAPONS, TRAIN_GAP,
+    SNAKE_SURFACE, SNAKE_UNDER_MAX, SNAKE_UNDER_SPEED, SNAKE_RISE_R, SNAKE_TELEGRAPH,
     TOTAL_ROOMS, genRoom, isBonus, isBoss, START, startColOf, roomGw, lcg, PRIZE_PTS,
     POWER_PTS, FAST_FEET_TICKS, FAST_FEET_MULT, SHIELD_TICKS,
     BLADE_N, BLADE_HITS, BLADE_R, BLADE_CUT_R, BLADE_SPIN,
@@ -472,6 +473,51 @@ function updateEnemies(gs) {
             e.trail.unshift(e.x, e.y)
             const cap = (def.segs + 2) * TRAIN_GAP * 2
             if (e.trail.length > cap) e.trail.length = cap
+        } else if (def.kind === 'snake') {
+            // #13305 gap 1 — THE SNAKE: burrow, run under the floor, rise out
+            // of the dirt. Three beats on a clock: it slithers at the nearest
+            // seat for SNAKE_SURFACE ticks (the same id-phased sine the train
+            // weaves on, so two snakes never march in lockstep), then dives —
+            // underground it wears no silhouette and crosses the board at
+            // SNAKE_UNDER_SPEED straight at the seat, walls and all (the floor
+            // is dirt to it), rising when it is within SNAKE_RISE_R or the
+            // clock runs out. The rise is the telegraph: SNAKE_TELEGRAPH ticks
+            // of mound before the snake is lethal again. The cabinet
+            // telegraphs everything, and the ambush is no exception — the dirt
+            // is the read the player dodges by.
+            if (e.phase === undefined) { e.phase = 0; e.t = SNAKE_SURFACE }
+            if (e.phase === 0) {
+                const weave = Math.sin(gs.tick / 18 + e.id * 2.1) * 0.95
+                const a = Math.atan2(p.y - e.y, p.x - e.x) + weave
+                const k = def.speed * (1 + gs.room * 0.03)
+                const nx = e.x + Math.cos(a) * k, ny = e.y + Math.sin(a) * k
+                const x0 = e.x, y0 = e.y
+                if (!blockedPx(gs, nx, ny, 6)) { e.x = nx; e.y = ny }
+                else if (!blockedPx(gs, nx, e.y, 6)) e.x = nx
+                else if (!blockedPx(gs, e.x, ny, 6)) e.y = ny
+                if (e.x !== x0 || e.y !== y0) { e.walk = (e.walk || 0) + k; e.moving = true }
+                if (--e.t <= 0) { e.phase = 1; e.t = SNAKE_UNDER_MAX; gs.events.push({ type: 'burrow', x: e.x, y: e.y }) }
+            } else if (e.phase === 1) {
+                // under the floor: no walls, no silhouette — the dust wake is
+                // the only read (the renderer paints it from e.trail)
+                const d = dist(e.x, e.y, p.x, p.y) || 1
+                e.x += ((p.x - e.x) / d) * SNAKE_UNDER_SPEED
+                e.y += ((p.y - e.y) / d) * SNAKE_UNDER_SPEED
+                e.x = Math.max(12, Math.min(boardW(gs) - 12, e.x))
+                e.y = Math.max(HUD_H + 12, Math.min(CH - 12, e.y))
+                e.walk = (e.walk || 0) + SNAKE_UNDER_SPEED
+                e.moving = true
+                e.trail = e.trail || []
+                e.trail.unshift(e.x, e.y)
+                if (e.trail.length > 24) e.trail.length = 24
+                if (d < SNAKE_RISE_R || --e.t <= 0) { e.phase = 2; e.t = SNAKE_TELEGRAPH; gs.events.push({ type: 'mound', x: e.x, y: e.y }) }
+            } else {
+                // the mound: the snake is in the dirt, rising — the telegraph
+                // runs its full SNAKE_TELEGRAPH ticks and the seat gets its
+                // read before the snake is lethal again
+                e.moving = false
+                if (--e.t <= 0) { e.phase = 0; e.t = SNAKE_SURFACE; gs.events.push({ type: 'emerge', x: e.x, y: e.y }) }
+            }
         } else if (def.kind === 'boss') {
             const bw = boardW(gs)
             // #2024: THE ANNOUNCER is always on camera. His studio now boards
@@ -507,10 +553,13 @@ function updateEnemies(gs) {
                 gs.events.push({ type: 'spawn', kind, x: e2.x, y: e2.y, bossAdd: true })
             }
         }
-        // contact kills either seat (invuln respected inside killPlayer)
+        // contact kills either seat (invuln respected inside killPlayer).
+        // #13305 gap 1 — the snake in the dirt is not yet lethal: the burrow
+        // and the mound are the read; contact kills only once it has risen.
+        const snakeInDirt = e.kind === 'snake' && e.phase > 0
         for (let i = 0; i < gs.players.length; i++) {
             const q = gs.players[i]
-            if (q.deadT === 0 && dist(e.x, e.y, q.x, q.y) < CFG.contactR) killPlayer(gs, q, `touch-${e.kind}`, i)
+            if (!snakeInDirt && q.deadT === 0 && dist(e.x, e.y, q.x, q.y) < CFG.contactR) killPlayer(gs, q, `touch-${e.kind}`, i)
         }
         // #13305 gap 1 — the train's body is as lethal as its head: every
         // segment that rides the trail kills a seat it touches

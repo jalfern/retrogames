@@ -643,7 +643,54 @@ then the wiring that makes it player-visible.
   head parked a corridor away). The re-measurement rode the gate's own path:
   seed 1's duel re-laid to a short window at ~3295-3296 on heavy#859 (pinned
   at 3296), seed 2's line re-based 62970 → 63295, and all nine seeds still
-  win. The snake and the tank remain for the next round.
+  win. The tank remains for the next round (the snake shipped below — see THE SNAKE
+section).
+
+## THE SNAKE — the cabinet's burrower (#13305 gap 1)
+
+The scout's roster gap, second of the two families: the snake burrows, runs
+under the floor, and rises out of the dirt beside the nearest seat — the
+cabinet's ambush beat. It lands the way the train did — law, paint, wiring —
+in one session.
+
+- **The law (`levels.js` + `sim.js`):** `ENEMIES.snake` (hp 2, speed 0.5,
+  pts 175) and the burrow clock — `SNAKE_SURFACE = 260` ticks on the floor
+  (an id-phased slither at the nearest seat, the same family of weave the
+  train rides), then under for up to `SNAKE_UNDER_MAX = 300` at
+  `SNAKE_UNDER_SPEED = 0.8` px/tick — slower than the seat on every gait.
+  The first measurement ran it at the player's own 1.2 and seed 62 wedged in
+  an infinite kite (room 4, the seat fleeing forever under a snake that
+  always caught up); 0.8 sits below even the diagonal walk (1.2 × 0.7071),
+  so the seat can always break the run — all 27 roll seeds clear again.
+  Walls are dirt to it underground: it crosses the board straight at the
+  seat and rises within `SNAKE_RISE_R = 34` px or when the clock runs out.
+  The rise is the telegraph: `SNAKE_TELEGRAPH = 48` ticks of mound before
+  the snake is lethal — in the dirt (phases 1-2) it wears no kill and only
+  the dust wake reads; risen (phase 0) the ambush is live. The wake is a
+  read, not armour: the buried snake takes damage like any other. Eight
+  smashcheck legs pin the slither, the dive, the under-run speed, the
+  dirt-mercy, both rise triggers, the exact telegraph length, the risen
+  kill, the wake's damageability and determinism.
+- **The paint (`art.js` + `index.jsx`):** `snake` is a 16px dark-moss mass
+  in the squad's value band (#8576) — plate-lid head wedge, a lime crest
+  pulsing through four heat steps, tungsten eye pins, and a forked tongue
+  that flicks on frames 1 and 3 (the slither's count). The eighth rim,
+  `OUTLINE.snake` (#b6ff3f) — acid lime, never confused with the thrower's
+  pale mint. Underground, `drawEnemies` paints no silhouette: a dirt wake
+  (the trail's last dozen positions, rippling). The mound is the rise
+  telegraph — the sprite stands and the dirt recedes off it crest-first as
+  the clock counts down.
+- **The wiring:** rooms 2 and 4 carry the family — one snake each, rising
+  LAST in the spawn queue on a top-band cell (`SNAKE_ROOMS` in levels.js),
+  the same #2032-safe splice as the train (no LCG pick consumed; the
+  multiplier differs so the families never share a cell). The pilot
+  re-measured through the gate's own path: all nine seeds still win, the
+  matinee widened to {1,5,6,7}, seed 2's line re-based 63295 → 63495, and
+  the duel pin moved to the payment seed — seed 1's witness went stale (the
+  snakes route its seat off the walled row the duel drove; one pass over the
+  whole line finds no shape+drive pair left), seed 2's re-laid to heavy#424
+  driving 2301-2319, pinned mid-run at 2310. The tank remains for the next
+  round.
 
 ## Honest gaps vs the cabinet
 - ~~THE ANNOUNCER keeps his screen-sized stage on purpose (a boss half off-screen

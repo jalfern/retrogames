@@ -15,7 +15,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { CW, CH, HUD_H, CELL, GW, GH, exitsOf, ENEMIES, WEAPONS, TOTAL_ROOMS, PRIZE_PTS, POWER_PTS, BLADE_R } from './levels.js'
+import { CW, CH, HUD_H, CELL, GW, GH, exitsOf, ENEMIES, WEAPONS, TOTAL_ROOMS, PRIZE_PTS, POWER_PTS, BLADE_R, SNAKE_TELEGRAPH } from './levels.js'
 import { makeGame, step, stateHash, CFG, comboColor, flickerPhase, FLAME_LIFE, MISSILE_LIFE, trainSegs } from './sim.js'
 import { plan, decidePad, padToInp } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
@@ -648,6 +648,42 @@ const SmashTVGame = () => {
                         const simg = SP[`trainseg${(frame + i) % ENEMY_FRAMES}`]
                         ctx.drawImage(simg, sx - simg.width / 2, sy - simg.height / 2)
                     }
+                }
+                // #13305 gap 1 — the snake in the dirt: underground it wears no
+                // silhouette, only a dust wake that ripples along its run (the
+                // trail samples its last dozen positions); the mound is the
+                // rise telegraph — the sprite stands and the dirt recedes off
+                // it as the clock counts down, crest-first at t=0, clear at
+                // t=1. The same phase the contact law reads: in the dirt, no
+                // kill; risen, the ambush is live.
+                if (e.kind === 'snake' && e.phase === 1) {
+                    const tr = e.trail || []
+                    ctx.globalAlpha = 0.5
+                    ctx.fillStyle = '#6b5d42'
+                    ctx.fillRect(e.x - 3, e.y - 1, 6, 3)
+                    ctx.fillStyle = '#8a7a5a'
+                    for (let i = 2; i < Math.min(tr.length / 2, 5); i++) {
+                        ctx.fillRect(tr[i * 2] - 1, tr[i * 2 + 1] - 1, 2, 2)
+                    }
+                    ctx.globalAlpha = 1
+                    continue
+                }
+                if (e.kind === 'snake' && e.phase === 2) {
+                    const t = 1 - e.t / SNAKE_TELEGRAPH
+                    ctx.drawImage(img, e.x - img.width / 2, e.y - img.height / 2)
+                    const cover = Math.round(14 * (1 - t))
+                    if (cover > 0) {
+                        ctx.fillStyle = '#6b5d42'
+                        ctx.fillRect(e.x - 9, e.y + 8 - cover, 18, cover + 2)
+                        ctx.fillStyle = '#8a7a5a'
+                        ctx.fillRect(e.x - 7, e.y + 8 - cover, 14, 2)
+                        ctx.globalAlpha = 0.35 + 0.4 * (1 - t)
+                        ctx.fillStyle = '#a89468'
+                        ctx.fillRect(e.x - 10, e.y + 5, 2, 2)
+                        ctx.fillRect(e.x + 8, e.y + 4, 2, 2)
+                        ctx.globalAlpha = 1
+                    }
+                    continue
                 }
                 if (e.hitT > 0) { ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 10 }
                 ctx.drawImage(img, e.x - img.width / 2, e.y - img.height / 2)
