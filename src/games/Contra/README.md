@@ -652,6 +652,33 @@ page errors.
   flame needs its own telegraph law, and set-dress fire that does not burn
   reads as a lie — a follow-up slice if the squad wants the clip's fire.
 
+- **CLOSED by #13529 (squad shelf)**: the falls' shelves were unwatched — the
+  climb carried only rappellers (#3064) and the shelf gunners, while clip
+  `waterfall-gorge-climb` keeps "stalked sensors and turrets on the shelves":
+  the climb's ledges fire on a telegraphed window, so the shelf-to-shelf pacing
+  is pressure, not geometry. Now the socket family's wheel emplacements seat on
+  three falls shelves (idx 2 / 5 / 9 — the first fought shelf, mid-climb, the
+  high climb) with the jungle idiom verbatim (`FALLS_SOCKETS`: 5px past the lip,
+  wheel outboard, the deck window the shelf ± 40, `dy` the shelf's top), and one
+  turret post seats on the high lip (idx 11, the last ledge before the arena
+  floor) — the jungle turret's own law (aimed round, the 85-tick cycle,
+  |dx| < 260) from rock. The #13122 laws ride unchanged: the fire window glows
+  red before the round leaves, the kill runs red-then-green to the end before
+  the burst and the +150, a socket mid-telegraph never fires, and the round's
+  arm ends where the shelf ends (the deck-edge expiry). The turret post rides
+  `gs.turrets` with a `falls` marker — the fire loop and renderer gate it to the
+  falls phase, so the arena never inherits it. The brains keep reading
+  `FALLS_LEDGES`: a socket is never a ledge, the physics list stays shelves +
+  spans, and the fairness laws are the escape — the point-blank band disarms a
+  wheel the transiting seat walks through, so the hop stays the answer. Zero
+  `gs.r` (fixed site tables, the schedule rides the hash), and the 12-seed sweep
+  re-proved the climb under the new windows (12/12 WIN; the post adds 3 falls
+  deaths across the 12 seeds — the watch shoots the climber, the climb clears).
+  Pinned by contracheck's seven #13529 legs (site table on the ledge indices,
+  entry, telegraph-before-round, kill red→green→burst, turret post fires across
+  the 12-seed climb, furniture-never-a-ledge), proved red on a burst that skips
+  the green (`die <= 17` → runTicks 5, the full-run pin fails).
+
 - **OPEN — slice #13438 (squad shelf)**: the boss wall reads as three dots —
   the cabinet's base computer (clip `boss-gate-core`) is a two-row grid of
   boxed core modules, each wearing a colour state eye at rest; our bastion wall

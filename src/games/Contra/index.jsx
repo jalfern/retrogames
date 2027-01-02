@@ -957,10 +957,13 @@ export default function ContraGame () {
                 }
                 drawBarrel(ctx, br, hint, gs.tick)
             }
-            for (const t of gs.turrets) if (!t.dead) drawTurret(ctx, t)
+            // #13529 the gorge's turret post draws with the climb — the arena
+            // never inherits it (the falls marker gates it like the fire loop)
+            for (const t of gs.turrets) if (!t.dead && (!t.falls || gs.phase === 'falls')) drawTurret(ctx, t)
             // #13122 the wall emplacements spin on their strut heads in the
-            // jungle — dead stubs included, the charred housing stays on the wall
-            if (gs.phase === 'jungle') for (const s of gs.sockets) drawSocket(ctx, s, gs.tick)
+            // jungle — dead stubs included, the charred housing stays on the
+            // wall; #13529 the gorge's shelves run the same family on the climb
+            if (gs.phase === 'jungle' || gs.phase === 'falls') for (const s of gs.sockets) drawSocket(ctx, s, gs.tick)
             for (const sn of gs.snipers) if (!sn.dead && sn.awake) drawSniper(ctx, sn, gs.tick, gs.loop)
         for (const s of gs.soldiers) if (!s.dead && s.awake) {
             // #3064 the wire: the rope hangs from the cliff top (above the

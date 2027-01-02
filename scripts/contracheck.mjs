@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, FALLS_SPANS, SOCKET_AT, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, DR_BANDS, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, hangarBayRead, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS, battEyeState, BATT_WARM } from '../src/games/Contra/sim.js'
+import { makeGame, step, autopilot, stateHash, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, FALLS_SPANS, SOCKET_AT, FALLS_SOCKETS, FALLS_TURRETS, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, DR_BANDS, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, hangarBayRead, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS, battEyeState, BATT_WARM } from '../src/games/Contra/sim.js'
 import { parseCall, intentKey } from '../src/games/Contra/voicecalls.js'
 import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle, outNotice, drawVine, drawSocket } from '../src/games/Contra/art.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -5454,6 +5454,137 @@ r.check('#2894 the heat holds — capped loops 4 and 9 still clear 12/12 — the
         }
         r.check('#13122 a socket in its kill telegraph never fires — the wheel is spent before the burst',
             live && shots === 0, `live=${live} shots=${shots}`)
+    }
+}
+
+// ------------------------------------------------- #13529 the watched gorge ---
+// The clip's furniture ("stalked sensors and turrets on the shelves",
+// `waterfall-gorge-climb`): the socket family seats on three falls shelves and
+// one turret post on the high lip, the #13122 laws ride unchanged, the brains
+// keep reading FALLS_LEDGES, and the 12-seed sweep re-proves the climb under
+// the new windows (the win leg above carries it).
+{
+    // the site table seats on the ledge table's own indices: three wheels on
+    // the climb's shelves — 5px past the lip, wheel outboard, the deck window
+    // the shelf ± 40, dy the shelf's top (the jungle idiom verbatim) — and one
+    // turret post on the high lip, the last ledge before the arena floor
+    let seated = 0
+    for (const s of FALLS_SOCKETS) {
+        const l = FALLS_LEDGES[s.ledge]
+        const onLip = Math.abs(s.x - (l.x - 5)) < 0.01 || Math.abs(s.x - (l.x + l.w + 5)) < 0.01
+        const onShelf = Math.abs(s.dy - l.y) < 0.01 && Math.abs(s.dx0 - (l.x - 40)) < 0.01 && Math.abs(s.dx1 - (l.x + l.w + 40)) < 0.01
+        const facesShelf = (s.dir === 1 && s.x < l.x) || (s.dir === -1 && s.x > l.x + l.w)
+        if (onLip && onShelf && facesShelf) seated += 1
+    }
+    r.check("#13529 the socket site table seats on the ledge table's own indices — three wheels, the jungle idiom verbatim",
+        FALLS_SOCKETS.length === 3 && seated === 3, `sites=${FALLS_SOCKETS.length} seated=${seated}`)
+    r.check('#13529 the turret post seats on the high lip — the last ledge before the arena floor',
+        FALLS_TURRETS.length === 1 && FALLS_TURRETS[0].ledge === 11 && FALLS_LEDGES[11].y === 186,
+        `posts=${FALLS_TURRETS.length} ledge=${FALLS_TURRETS[0] && FALLS_TURRETS[0].ledge}`)
+
+    // the furniture enters with the climb: enterFalls seats the three wheels
+    // and the post (idempotent — warpFalls/warpBoss re-enter), and the jungle's
+    // own turrets stay put off-view
+    {
+        const gs = makeGame(7)
+        warpFalls(gs)
+        const post = gs.turrets.filter((t) => t.falls)
+        r.check('#13529 the gorge fields its watch on entry — three wheels + one post, the jungle turrets stay home',
+            gs.sockets.length === 3 && post.length === 1 && post[0].y === FALLS_LEDGES[11].y && gs.turrets.filter((t) => !t.falls).length === 3,
+            `sockets=${gs.sockets.length} posts=${post.length} jungleTurrets=${gs.turrets.filter((t) => !t.falls).length}`)
+    }
+
+    // the gorge wheel telegraphs its fire window BEFORE the round leaves — the
+    // #13122 law rides unchanged into the falls. Park a seat on the watched
+    // shelf, 60px outboard: inside the (44, 150) arm, on the deck, never
+    // point-blank (invulnerable — the shelf gunners would end the window).
+    // The round read is the wheel's own: only a socket's round carries sk.
+    {
+        const gs = makeGame(7)
+        warpFalls(gs)
+        const s = gs.sockets[0]
+        gs.p.x = s.x + s.dir * 60; gs.p.y = s.dy; gs.p.onGround = true; gs.p.lane = s.dy; gs.p.inv = 999999
+        gs.p2.out = true
+        let glowBefore = 0, fireTick = -1, ebBefore = gs.eb.length
+        for (let t = 0; t < 400 && fireTick < 0; t++) {
+            const glow = s.armed && s.t > 0 && s.t <= CFG.sockTele
+            if (glow) glowBefore += 1
+            ebBefore = gs.eb.length
+            step(gs, {})
+            const fresh = gs.eb.slice(ebBefore).find((b) => b.sk != null && Math.abs(Math.hypot(b.vx, b.vy) - CFG.eBulletSpeed) < 0.001)
+            if (fresh) fireTick = gs.tick
+        }
+        r.check('#13529 the gorge wheel telegraphs its fire window — the glow runs BEFORE the round leaves, never with it',
+            fireTick > 0 && glowBefore >= CFG.sockTele, `fireTick=${fireTick} glowTicks=${glowBefore}`)
+    }
+
+    // the kill runs the cabinet telegraph in the falls — red then green to the
+    // end, then the burst and the +150. "To the end" is pinned as length, not
+    // just order: the burst must land a full sockDie run after the telegraph
+    // lights, so a burst that skips the green (or the whole run) goes red. The
+    // mutation proof below shortens the run and this leg is the one that fails.
+    {
+        const gs = makeGame(7)
+        warpFalls(gs)
+        const s = gs.sockets[0]
+        const score0 = gs.score
+        gs.pb.push({ x: s.x, y: s.y, vx: 0, vy: 0, k: 0, hits: [] })
+        step(gs, {})
+        gs.pb.push({ x: s.x, y: s.y, vx: 0, vy: 0, k: 0, hits: [] })
+        step(gs, {})
+        const teleOn = !s.dead && s.die > 0
+        gs.ev.length = 0
+        let boomsWhileAlive = 0, deadBooms = 0, runTicks = 0
+        for (let t = 0; t < 40; t++) {
+            step(gs, {})
+            runTicks++
+            const b = gs.ev.filter((e) => e.type === 'boom' && e.x === s.x).length
+            if (s.dead) { deadBooms = b; break }
+            boomsWhileAlive += b
+        }
+        // the two hit steps consumed two of the run; the burst still owes the
+        // rest of it — a full sockDie from the light to the burst, ±1
+        const paid = s.dead && gs.score === score0 + CFG.sockPay && boomsWhileAlive === 0 && deadBooms === 1
+        const fullRun = teleOn && Math.abs(runTicks + 2 - CFG.sockDie) <= 1
+        r.check('#13529 the gorge kill runs the cabinet telegraph — red then green to the end, then the burst and the +150',
+            teleOn && paid && fullRun, `teleOn=${teleOn} paid=${paid} fullRun=${fullRun} runTicks=${runTicks} boomsAlive=${boomsWhileAlive} boomsDead=${deadBooms}`)
+    }
+
+    // the watch is live, not decoration: the turret post fires across the
+    // honest 12-seed climb — every seed's climb takes at least one post round
+    // (the clip's "turrets" answer the climber; the sweep still wins above).
+    {
+        let seedsFired = 0, totalShots = 0
+        for (let s = 1; s <= 12; s++) {
+            const gs = makeGame(s)
+            let shots = 0, tBefore = null
+            for (let i = 0; i < 20000 && !gs.end; i++) {
+                const tp = gs.turrets.find((t) => t.falls)
+                tBefore = tp && !tp.dead ? tp.t : null
+                step(gs, autopilot(gs))
+                if (tBefore !== null && tp && !tp.dead && tBefore <= 1 && tp.t > 80) shots++
+                gs.ev.length = 0
+            }
+            if (shots >= 1) seedsFired++
+            totalShots += shots
+        }
+        r.check("#13529 the gorge's turret post fires across the 12-seed climb — the watch is live, not decoration",
+            seedsFired === 12 && totalShots >= 12, `seedsFired=${seedsFired}/12 shots=${totalShots}`)
+    }
+
+    // the brains never climb to a sensor: the wheels seat on the ledge table's
+    // indices but never become ledges — the physics list stays shelves + spans
+    // (the definition is the pin: FALLS_LEDGES_WITH_SPANS is the shelves plus
+    // the spans, nothing else), and the targeting tables keep reading
+    // FALLS_LEDGES (#13437's source legs pin the route law). The sweep
+    // re-proves the climb under the windows.
+    {
+        const simSrc = readFileSync(SIM, 'utf8')
+        r.check('#13529 the furniture is never a ledge — the physics list stays shelves + spans, the tables keep reading FALLS_LEDGES',
+            FALLS_LEDGES.length === 13
+            && simSrc.includes('const FALLS_LEDGES_WITH_SPANS = [...FALLS_LEDGES, ...FALLS_SPAN_LEDGES]')
+            && simSrc.includes('FALLS_LEDGES.filter')
+            && !simSrc.includes('FALLS_LEDGES_WITH_SPANS.filter'))
     }
 }
 
