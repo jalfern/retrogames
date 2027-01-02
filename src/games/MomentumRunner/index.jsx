@@ -532,6 +532,29 @@ const paintBack = (ctx, c, P, tick, zone) => {
             }
             ctx.globalAlpha = 1
         }
+        // #13378 gap 3: heat shimmer — columns of hot air rising off the
+        // molten band, wavy and translucent. The same warm family as the
+        // skyHaze, but air instead of light: they wobble on the tick and
+        // drift upward, and never reach the deck, so they read as atmosphere.
+        for (let i = 0; i < 7; i++) {
+            const b = bgSet(zone, 'shim', 7, 71)[i]
+            const bx = b.x - c.x * 0.14
+            if (bx < -20 || bx > view.w + 20) continue
+            const baseY = horizon(0.14, view.h * 0.8) - 2
+            const hh = 40 + b.h * 46
+            const wob = 1.2 + b.w * 1.6
+            ctx.strokeStyle = 'rgba(255,160,80,' + (0.05 + 0.03 * Math.sin(tick * 0.03 + i * 1.9)) + ')'
+            ctx.lineWidth = 4 + b.w * 5
+            ctx.lineCap = 'round'
+            ctx.beginPath()
+            for (let yy = 0; yy <= hh; yy += 5) {
+                const X = bx + Math.sin(yy * 0.11 + tick * 0.02 + i * 1.7) * (1 + yy * 0.055) * wob
+                const Y = baseY - yy - (tick * 0.25 + i * 13) % 8
+                if (yy === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y)
+            }
+            ctx.stroke()
+        }
+        ctx.lineCap = 'butt'
         // mid: furnace blocks with pulsing molten mouths
         for (const b of bgSet(zone, 'mid', 9, 23)) {
             const sx = b.x - c.x * 0.3; if (sx < -90 || sx > view.w + 90) continue
@@ -569,37 +592,105 @@ const paintBack = (ctx, c, P, tick, zone) => {
         pointStars(ctx, c, tick, zone, 60, 0.7)
         const py = horizon(0.14, view.h * 1.02)
         skyHaze(ctx, c, P, tick, zone, py, 0.45)
-        const pg = ctx.createRadialGradient(view.w * 0.3 - c.x * 0.05, py - 120, 10, view.w * 0.3 - c.x * 0.05, py - 120, 130)
+        // #13378 gap 3: the planet wears a ring system read edge-on — the far
+        // arc behind the planet (visible only past its silhouette), the near
+        // arc crossing its face. A ringed giant is the orbit's own signature;
+        // the megacity and the foundry never grow one.
+        const pcx = view.w * 0.3 - c.x * 0.05, pcy = py - 120
+        ctx.save()
+        ctx.translate(pcx, pcy); ctx.rotate(-0.30)
+        ctx.strokeStyle = 'rgba(150,180,235,0.32)'; ctx.lineWidth = 2.5
+        ctx.beginPath(); ctx.ellipse(0, 0, 208, 36, 0, Math.PI, Math.PI * 2); ctx.stroke()
+        ctx.strokeStyle = 'rgba(150,180,235,0.15)'; ctx.lineWidth = 5.5
+        ctx.beginPath(); ctx.ellipse(0, 0, 180, 27, 0, Math.PI, Math.PI * 2); ctx.stroke()
+        ctx.restore()
+        const pg = ctx.createRadialGradient(pcx, pcy, 10, pcx, pcy, 130)
         pg.addColorStop(0, '#28407c'); pg.addColorStop(0.7, '#18254e'); pg.addColorStop(1, '#0a1028')
         ctx.fillStyle = pg
-        circle(ctx, view.w * 0.3 - c.x * 0.05, py - 120, 130); ctx.fill()
+        circle(ctx, pcx, pcy, 130); ctx.fill()
         ctx.strokeStyle = 'rgba(140,180,255,0.5)'; ctx.lineWidth = 2
-        ctx.beginPath(); ctx.arc(view.w * 0.3 - c.x * 0.05, py - 120, 132, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke()
+        ctx.beginPath(); ctx.arc(pcx, pcy, 132, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke()
         // faint light-spill breathing past the rim, on the light side
-        const spill = ctx.createRadialGradient(view.w * 0.3 - c.x * 0.05, py - 120, 120, view.w * 0.3 - c.x * 0.05, py - 120, 150)
+        const spill = ctx.createRadialGradient(pcx, pcy, 120, pcx, pcy, 150)
         spill.addColorStop(0, 'rgba(120,155,230,0.28)')
         spill.addColorStop(1, 'rgba(120,155,230,0)')
         ctx.fillStyle = spill
-        circle(ctx, view.w * 0.3 - c.x * 0.05, py - 120, 150); ctx.fill()
+        circle(ctx, pcx, pcy, 150); ctx.fill()
+        // near-side ring arcs, over the planet's face
+        ctx.save()
+        ctx.translate(pcx, pcy); ctx.rotate(-0.30)
+        ctx.strokeStyle = 'rgba(165,192,240,0.38)'; ctx.lineWidth = 2.5
+        ctx.beginPath(); ctx.ellipse(0, 0, 208, 36, 0, 0, Math.PI); ctx.stroke()
+        ctx.strokeStyle = 'rgba(165,192,240,0.17)'; ctx.lineWidth = 5.5
+        ctx.beginPath(); ctx.ellipse(0, 0, 180, 27, 0, 0, Math.PI); ctx.stroke()
+        ctx.restore()
+        // #13378 gap 3: a slow satellite pass high in the sky — body, solar
+        // wings, blink nav-light. Orbit-bound, so it ignores the ground
+        // parallax and drifts on its own clock.
+        const satX = ((tick * 0.32 + 480) % (view.w + 240)) - 120
+        const satY = 50 - c.y * 0.06 + Math.sin(tick * 0.006) * 4
+        ctx.save(); ctx.translate(satX, satY); ctx.rotate(0.45 + Math.sin(tick * 0.004) * 0.12)
+        ctx.fillStyle = 'rgba(148,172,218,0.85)'; ctx.fillRect(-2.5, -2.5, 5, 5)
+        ctx.fillStyle = 'rgba(66,96,158,0.9)'
+        ctx.fillRect(-11.5, -1.5, 7.5, 3); ctx.fillRect(4, -1.5, 7.5, 3)
+        ctx.strokeStyle = 'rgba(190,215,255,0.45)'; ctx.lineWidth = 0.75
+        ctx.strokeRect(-11.5, -1.5, 7.5, 3); ctx.strokeRect(4, -1.5, 7.5, 3)
+        ctx.restore()
+        if ((tick + 40) % 140 < 70) {
+            ctx.fillStyle = 'rgba(200,225,255,0.85)'; circle(ctx, satX, satY - 5, 1.1); ctx.fill()
+            ctx.fillStyle = 'rgba(200,225,255,0.22)'; circle(ctx, satX, satY - 5, 4); ctx.fill()
+        }
+        // #13378 gap 3: mid layer rebuilt as station TRUSSES — lattice rails
+        // and X-bracing, stroked not filled. The old slabs wore the megacity's
+        // window-grid language; the orbit gets its own structural signature.
         for (const b of bgSet(zone, 'mid', 7, 23)) {
             const sx = b.x - c.x * 0.3; if (sx < -120 || sx > view.w + 120) continue
-            const h = 60 + b.h * 140
+            const h = 70 + b.h * 150
             const top = horizon(0.3, view.h * 0.9) - h
-            ctx.fillStyle = P.panel1; ctx.fillRect(sx, top, 8 + b.w * 10, h)
-            ctx.fillStyle = P.window; ctx.globalAlpha = 0.78
-            for (let wy = top + 6; wy < top + h - 4; wy += 14) ctx.fillRect(sx + 1, wy, 3, 4)
-            ctx.globalAlpha = 1
-            ctx.fillStyle = 'rgba(190,215,255,0.35)'
-            ctx.fillRect(sx, top, 2, h)
-            ctx.fillStyle = P.panel1; ctx.fillRect(sx - 26, top + 10 + b.v * 30, 26, 10)
+            const w = 13 + b.w * 11
+            ctx.strokeStyle = 'rgba(26,40,74,0.95)'; ctx.lineWidth = 3
+            ctx.beginPath()
+            ctx.moveTo(sx, top); ctx.lineTo(sx, top + h)
+            ctx.moveTo(sx + w, top); ctx.lineTo(sx + w, top + h)
+            ctx.stroke()
+            ctx.strokeStyle = 'rgba(42,60,104,0.85)'; ctx.lineWidth = 1.25
+            ctx.beginPath()
+            const rungs = Math.max(3, Math.round(h / 24))
+            for (let k = 0; k <= rungs; k++) {
+                const ry = top + (h / rungs) * k
+                ctx.moveTo(sx, ry); ctx.lineTo(sx + w, ry)
+                if (k < rungs) {
+                    const ny = top + (h / rungs) * (k + 1)
+                    ctx.moveTo(sx, ry); ctx.lineTo(sx + w, ny)
+                    ctx.moveTo(sx + w, ry); ctx.lineTo(sx, ny)
+                }
+            }
+            ctx.stroke()
+            // rim catch-light, then a tick-blinking station beacon in the
+            // zone's cool white (never HERO cyan)
+            ctx.fillStyle = 'rgba(190,215,255,0.30)'
+            ctx.fillRect(sx - 1, top, 1.5, h)
+            if (b.v > 0.5 && (tick + (b.x | 0)) % 130 < 55) {
+                ctx.fillStyle = 'rgba(196,220,255,0.85)'
+                circle(ctx, sx + w * 0.5, top - 3, 1.8); ctx.fill()
+                ctx.fillStyle = 'rgba(196,220,255,0.20)'
+                circle(ctx, sx + w * 0.5, top - 3, 5.5); ctx.fill()
+            }
         }
+        // near: debris — boxes AND torn panel shards, both tumbling
         for (let i = 0; i < 6; i++) {
             const b = bgSet(zone, 'near', 6, 37)[i]
             const sx = b.x - c.x * 0.55; if (sx < -30 || sx > view.w + 30) continue
             const sy = 60 + b.v * 140 - c.y * 0.5 + Math.sin(tick * 0.02 + i) * 6
             ctx.save(); ctx.translate(sx, sy); ctx.rotate(tick * 0.01 + i)
-            ctx.fillStyle = 'rgba(30,45,80,0.9)'; ctx.fillRect(-5, -3, 10, 6)
-            ctx.strokeStyle = 'rgba(140,180,255,0.5)'; ctx.lineWidth = 1; ctx.strokeRect(-5, -3, 10, 6)
+            if (b.w > 0.6) {
+                ctx.fillStyle = 'rgba(36,52,90,0.9)'
+                ctx.beginPath(); ctx.moveTo(-7, -2); ctx.lineTo(6, -3.5); ctx.lineTo(7, 1.5); ctx.lineTo(-5, 3); ctx.closePath(); ctx.fill()
+                ctx.strokeStyle = 'rgba(150,185,240,0.45)'; ctx.lineWidth = 0.75; ctx.stroke()
+            } else {
+                ctx.fillStyle = 'rgba(30,45,80,0.9)'; ctx.fillRect(-5, -3, 10, 6)
+                ctx.strokeStyle = 'rgba(140,180,255,0.5)'; ctx.lineWidth = 1; ctx.strokeRect(-5, -3, 10, 6)
+            }
             ctx.restore()
         }
     }

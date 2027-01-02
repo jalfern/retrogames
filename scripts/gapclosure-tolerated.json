@@ -3,10 +3,5 @@
     "readme": "src/games/EraHop/README.md",
     "issue": 7476,
     "reason": "three inline 'STRUCK/shipped … (#7476 item N)' bullets match no closure law (2026-12-21 sweep); re-mark to ~~ form drains all three."
-  },
-  {
-    "readme": "src/games/Outpost/README.md",
-    "issue": 12770,
-    "reason": "'CLOSED for FARM (#12770 bullet 2)' — claim words between CLOSED and the anchor (#9705 shape); the fix shipped in #12790; re-mark to the ~~ or 'CLOSED (#N)' form drains it."
   }
 ]
