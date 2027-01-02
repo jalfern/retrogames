@@ -63,7 +63,7 @@ const ok = (cond, name, detail = '') => {
     else { fails++; console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`) }
 }
 
-const { GW, GW_BIG, BIG_ROOMS, GH, CW, CELL, HUD_H, CH, EXITS, exitsOf, TOTAL_ROOMS, genRoom, START, startColOf, roomGw, isBonus, ENEMIES, WEAPONS, PRIZE_PTS, PRIZE_MIX, POWER_PTS, POWER_MIX, FAST_FEET_TICKS, SHIELD_TICKS, BLADE_N, BLADE_HITS, BLADE_R, BLADE_CUT_R, BLADE_SPIN } = await import('../src/games/SmashTV/levels.js')
+const { GW, GW_BIG, BIG_ROOMS, GH, CW, CELL, HUD_H, CH, EXITS, exitsOf, TOTAL_ROOMS, genRoom, START, startColOf, roomGw, isBonus, ENEMIES, TRAIN_GAP, WEAPONS, PRIZE_PTS, PRIZE_MIX, POWER_PTS, POWER_MIX, FAST_FEET_TICKS, SHIELD_TICKS, BLADE_N, BLADE_HITS, BLADE_R, BLADE_CUT_R, BLADE_SPIN } = await import('../src/games/SmashTV/levels.js')
 const { wallCell, NEON_TOP, CHROME, borderRivet } = await import('../src/games/SmashTV/walls.js')
 const { playerFrame, GUN, LAYERS, PLAYER_FRAMES, CARRIAGE, POSE, STOCK, SPREAD_FLOOR, gunPose } = await import('../src/games/SmashTV/sprite.js')
 const { ENEMY_FRAMES, TELEGRAPH, CHARGERS, CHARGE, OUTLINE, enemyFrame, bossMouth, BOSS_MOUTH_FLAP, ADD_TELEGRAPH, BOSS_DEATH_T } = await import('../src/games/SmashTV/enemies.js')
@@ -79,7 +79,7 @@ async function fresh() {
     return { ...sim, plan: planner.plan, planCoop: planner.planCoop, padToInp: planner.padToInp, inpToPad: planner.inpToPad, decidePad: planner.decidePad, decide: planner.decide }
 }
 const S = await fresh()
-const { makeGame, step, stateHash, CFG, comboColor, flickerPhase, COMBO_COLORS, MISSILE_TURN, MISSILE_LIFE, MISSILE_BLAST, FLAME_LIFE, FLAME_FAN, FLAME_SLOW, respawnBeat } = S
+const { makeGame, step, stateHash, CFG, comboColor, flickerPhase, COMBO_COLORS, MISSILE_TURN, MISSILE_LIFE, MISSILE_BLAST, FLAME_LIFE, FLAME_FAN, FLAME_SLOW, respawnBeat, trainSegs } = S
 const cx = (c) => c * 16 + 8
 const cy = (r) => 24 + r * 16 + 8
 
@@ -227,7 +227,7 @@ console.log('enemies')
     ok(CHARGERS.turret && CHARGERS.heavy && Object.keys(CHARGERS).length === 2, 'turrets and heavies are the kinds that must charge')
     ok(TELEGRAPH === 20, 'the charge runs 20 ticks — the cabinet telegraphs everything', `${TELEGRAPH}`)
     const rims = Object.values(OUTLINE)
-    ok(new Set(rims).size === 6, 'every enemy kind wears its own outline', rims.join(' '))
+    ok(new Set(rims).size === 7, 'every enemy kind wears its own outline', rims.join(' '))
     ok(rims.every((c) => lum(c) > lum('#15151f')), 'outlines read brighter than the studio floor')
     ok(Object.keys(CHARGE).every((k) => CHARGE[k].len > 0 && lum(CHARGE[k].glow) > lum('#15151f')), 'the charge barrel glows brighter than the floor')
     // #8576 — the squad's value language: the chassis ramp sits below the lit
@@ -1992,6 +1992,91 @@ console.log('entry-zoom')
         return sim.stateHash(g)
     }
     ok(runBlades() === runBlades(), 'the ring is deterministic — same seed, same digest')
+}
+
+// ---- roster: the orb-train family (#13305 gap 1) ----
+// The cabinet's chain enemy: the head weaves toward the seat, the body IS the
+// head's trail sampled back at TRAIN_GAP spacing, every segment is as lethal
+// as the head, and one hit to the head shatters the whole train. Rooms wire
+// the family in the next stage — the law and its pin land first.
+console.log('roster — orb-train')
+{
+    const mkTrain = (x, y) => ({ id: 9201, kind: 'train', x, y, hp: ENEMIES.train.hp, cd: 9999, wanderT: 999, wdx: 0, wdy: 0, hitT: 0, dir: 1, walk: 0, moving: false, chg: 0, aim: [0, 0], trail: [] })
+    const open = () => {
+        const g = makeGame(0)
+        g.enemies = []
+        g.roomData.spawns = []
+        g.spawnT = 0
+        g.player.x = 200; g.player.y = 120
+        g.player.invuln = 99999
+        return g
+    }
+
+    // 1. the head snakes toward the seat and lays a trail every tick
+    const gs = open()
+    const tr = mkTrain(60, 120)
+    gs.enemies.push(tr)
+    const d0 = Math.hypot(tr.x - 200, tr.y - 120)
+    for (let i = 0; i < 40; i++) step(gs, {})
+    const d1 = Math.hypot(tr.x - 200, tr.y - 120)
+    ok(d1 < d0, 'the head snakes toward the nearest seat', `d ${d0.toFixed(1)} -> ${d1.toFixed(1)}`)
+    ok(tr.trail.length >= 78, 'the head lays its trail every tick', `len=${tr.trail.length}`)
+
+    // 2. the body IS the trail: full chain, and every segment rides the head's
+    //    actual path at (i+1) × TRAIN_GAP ticks back — walls and all. The
+    //    fourth segment needs 82 trail entries, so the run goes to 50 ticks.
+    for (let i = 0; i < 10; i++) step(gs, {})
+    const segs = trainSegs(tr, ENEMIES.train)
+    ok(segs.length === ENEMIES.train.segs, 'the chain materializes at full length once the trail is long enough', `segs=${segs.length}`)
+    let onPath = true
+    segs.forEach(([sx, sy], i) => {
+        const j = (i + 1) * TRAIN_GAP * 2
+        if (tr.trail[j] !== sx || tr.trail[j + 1] !== sy) onPath = false
+    })
+    ok(onPath, 'every segment rides the head\'s actual path — segment-follow, not a rigid tail')
+
+    // 3. a segment is as lethal as the head: seat dropped on segment 3 dies
+    //    while the head is provably out of contact range (the guard below —
+    //    the kill can only be the body's)
+    const gs3 = open()
+    const tr3 = mkTrain(60, 120)
+    gs3.enemies.push(tr3)
+    for (let i = 0; i < 40; i++) step(gs3, {})
+    const [s3x, s3y] = trainSegs(tr3, ENEMIES.train)[2]
+    const headD = Math.hypot(tr3.x - s3x, tr3.y - s3y)
+    gs3.player.x = s3x; gs3.player.y = s3y; gs3.player.invuln = 0
+    gs3.events.length = 0
+    step(gs3, {})
+    ok(headD > CFG.contactR && gs3.players[0].deadT > 0,
+        'the body kills — a seat on segment 3 burns with the head out of range',
+        `headD=${headD.toFixed(1)} vs contactR=${CFG.contactR}, deadT=${gs3.players[0].deadT}`)
+
+    // 4. one hit to the head shatters the whole train — the body is the trail,
+    //    and a trail has no second end
+    const gs4 = open()
+    const tr4 = mkTrain(60, 120)
+    gs4.enemies.push(tr4)
+    for (let i = 0; i < 30; i++) step(gs4, {})
+    const bx = tr4.x + 6, by = tr4.y
+    const bl = Math.hypot(tr4.x - bx, tr4.y - by) || 1
+    gs4.bullets.push({ id: 9301, by: 0, x: bx, y: by, dx: (tr4.x - bx) / bl * 4, dy: (tr4.y - by) / bl * 4, pierce: 0, dmg: 1, kind: 'gun' })
+    let sawKill = false
+    for (let i = 0; i < 4 && gs4.enemies.some((e) => e.kind === 'train'); i++) {
+        gs4.events.length = 0
+        step(gs4, {})
+        if (gs4.events.some((ev) => ev.type === 'kill' && ev.kind === 'train')) sawKill = true
+    }
+    ok(sawKill && !gs4.enemies.some((e) => e.kind === 'train'), 'one hit to the head shatters the whole train', `kill=${sawKill} left=${gs4.enemies.filter((e) => e.kind === 'train').length}`)
+
+    // 5. the chain is deterministic — same seed, same digest (the trail rides
+    //    in the state like every other body)
+    const runTrain = () => {
+        const g = open()
+        g.enemies.push(mkTrain(60, 120))
+        for (let i = 0; i < 50; i++) step(g, {})
+        return stateHash(g)
+    }
+    ok(runTrain() === runTrain(), 'the orb-train is deterministic — same seed, same digest')
 }
 
 if (process.argv.includes('--mutate')) {

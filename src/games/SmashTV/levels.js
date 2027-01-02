@@ -65,8 +65,21 @@ export const ENEMIES = {
     turret: { hp: 2, speed: 0, pts: 150, kind: 'turret', cd: 95 },
     thrower: { hp: 2, speed: 0.35, pts: 200, kind: 'thrower', cd: 110 },
     heavy: { hp: 5, speed: 0.3, pts: 300, kind: 'heavy', cd: 120 },
+    // #13305 gap 1 — the cabinet's orb-train / blade-worm family: a chain of
+    // segments that snakes across the board. The head weaves toward the nearest
+    // seat; the body IS the head's trail, sampled back at TRAIN_GAP ticks so
+    // the segments ride the path the head actually took (walls and all). One
+    // hit to the head shatters the whole train — the body is the trail, and a
+    // trail has no second end. Rooms wire it in the next stage; the law and
+    // its pin land first so the family is provable before it is staged.
+    train: { hp: 1, speed: 0.5, pts: 125, kind: 'train', segs: 4 },
     boss: { hp: 30, speed: 0.7, pts: 5000, kind: 'boss', cd: 70 },
 }
+
+// ticks of head path between two body segments: the trail is one sample per
+// tick, so a segment sits TRAIN_GAP ticks (≈ TRAIN_GAP × speed px) behind the
+// one before it — the spacing that reads as a chain, not a clot
+export const TRAIN_GAP = 10
 
 // THE PRIZE FLOOR — the cabinet's other economy. "Go for the big score!":
 // cash, gold and presents lie on the free cells of every floor, and the
