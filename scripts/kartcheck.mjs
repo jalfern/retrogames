@@ -2597,6 +2597,10 @@ console.log('— BALLOON BATTLE (#11411 round 4) —')
     check('the mode strip carries the BATTLE tab', /'BATTLE', 'battle'/.test(jsx), 'modeRects + strip')
     check('the HUD carries the battle pips', /st\.mode === 'battle'/.test(jsx) && /BALLOONS/.test(jsx), 'drawHud')
     check("the end card is the arena's own", /LAST KART STANDING!/.test(jsx) && /BALLOONS POPPED!/.test(jsx), 'drawEnd')
+    // #13434: the DEV hook must be able to SEAT the battle — setMode used to
+    // drop 'battle' to 'gp', so no harness replay / screenshot / autopilot run
+    // could ever reach the fourth mode (the "unplayed half"). Pin the wiring.
+    check('the DEV hook seats the battle (#13434)', /v === 'battle' \? 'battle'/.test(jsx), 'setMode battle')
 }
 
 console.log(`\nkartcheck: ${R.fail === 0 ? 'ALL GREEN' : R.fail + ' FAILED'}`)

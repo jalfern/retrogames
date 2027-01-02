@@ -2076,8 +2076,8 @@ export default function MarioKart() {
             setCourse: (v) => { st.course = Math.max(0, Math.min(COURSES.length - 1, v | 0)) },
             driver: () => st.driver, // #11384: the driver the race runs (0 MARIO .. 7 TOAD)
             setDriver: (v) => { st.driver = Math.max(0, Math.min(DRIVERS.length - 1, v | 0)) },
-            mode: () => st.mode, // #11430: 'gp' | 'tt' — #11411 adds 'match' (two humans, one keyboard)
-            setMode: (v) => { st.mode = v === 'tt' ? 'tt' : v === 'match' ? 'match' : 'gp' },
+            mode: () => st.mode, // #11430 'gp' | 'tt'; #11411 adds 'match' (two humans) and 'battle' (balloons)
+            setMode: (v) => { st.mode = v === 'tt' ? 'tt' : v === 'match' ? 'match' : v === 'battle' ? 'battle' : 'gp' },
             ttBoard: () => ttBoard(g.cc, g.trk.name), // #11430: the top-five board for the raced class+course
             ttNew: () => st.ttNew, // #11430: the row the last finished TT run took (-1 = out of the top five)
             top: () => [...st.top],

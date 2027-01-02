@@ -607,7 +607,13 @@ stand.
    takes the flag, the chip's own ordinal law for the suffix ("2ND", never
    "2TH"), and the finish sting (fanfare + confetti + kick) rides the winning
    seat. P2's item-slot spring stays P1-keyed (the slot is seat 1's HUD
-   chrome — a later slice); BATTLE mode (balloons) still waits.
+   chrome — a later slice). ~~BATTLE mode (balloons) still waits~~ **CLOSED
+   by #11613, verified live in #13434**: the balloon battle is the fourth
+   mode and rides (three balloons each, every hit pops one, zero is OUT,
+   last kart standing wins — end law + card pinned in `kartcheck`). The DEV
+   hook now seats it too (`__kartTest.setMode('battle')`, #13434) — before
+   that the harness could never reach the mode, which is why it read as the
+   "unplayed half".
 - **The circuit is inert asphalt** (scout round 1): the original's courses
   carry hazards — ~~oil slicks that spin you out~~ **CLOSED by #11165 item
   6** (four stains ride MARIO CIRCUIT — see "The oil slicks" above), ~~gophers
