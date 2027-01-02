@@ -1,82 +1,60 @@
-# STATE — forge lane d, session 2027-01-01, 3h box (LODE RUNNER-LITE stick-well landing)
+# STATE — forge lane a, session 2027-01-01 18:39Z → 2027-01-02 ~05:39Z, 3 h box
 
-**Rewritten by the slot-d session.** One claimed item from the ladder: the
-never-dry stage (`KICK LODE RUNNER-LITE 0 weak` — the weakest title on the
-whole shelf, flagship stage spent) whose single open README gap was the phone
-stick zone painting no anchor at rest. Filed #13321, claimed it, shipped the
-shared stick-well opt-in, merged through the rule-5 chain, prod-verified.
-The game's honest-gap list is now EMPTY (`parseGaps` answers `[]`).
+M3 Studio 1, slot a. Worktree `retrogames-forge-papers-footer`, branch
+`state/a-wrap` (cut from origin/main `8bed836` after the merge).
 
-## What shipped this session (on main)
+## Shipped this session
 
-- **#13321 — LODE RUNNER-LITE phone stick rest anchor, PR #13323 MERGED**
-  (squash `9c2d7a1`, rule-5 chain via `forge-merge.sh`; mergeclean done:
-  remote branch gone, local branch deleted, worktree re-detached at
-  origin/main). One line of game code: `<VirtualControls ... stickWell />` —
-  the shared #11144 opt-in MomentumRunner took. The float-stick left-half zone
-  floors with the always-visible dark radial disc at the thumb's rest anchor
-  (left-half centre, 76% height, 128px); the cyan rim sits in the runner's own
-  teal family, so no `stickWellStyle` override was needed (Zelda's #13132
-  variant stays available). Default off everywhere else — byte-identical for
-  every other game on the shelf.
-- **Squad fence:** slot d is a CONTRA squad lane; the shelf was dry 23 h and
-  waited out (#8295) with no director hat, so the item-6 fallback applied and
-  the plain queue was claimable. #13184 (building-qa, CONTRA) keeps that game
-  directory off-limits and was NOT touched; its qa/ branch is never a forge
-  resume target anyway.
-- **Gates, all green:** eslint 0 errors on the changed file; `lint:mario` /
-  `lint:fps` / `lint:ai` 0 errors (pre-existing warnings only); `npm run build`
-  green; `lodecheck` 186/186 with identical receipts (the sim is untouched —
-  the fix is DOM/pad only).
-- **Phone proof (real trusted taps, 390x844, hasTouch, device scale 1):**
-  before — `[data-stick-well]` absent, steering half bare black at rest;
-  after — the well paints at `{x:34, y:577, 128x128}` with the pad bar + DIG
-  chip live under it. The tap that starts the run also answers the rotate ask
-  (#8732), so it is the phone's own path. **Trap for future phone shots:**
-  `shot.mjs`'s default start keypress trips #290 (the pad hides on trusted
-  keyboard input) and photographs a bare bottom band — use real taps (the
-  scratch probe `probe-well.mjs` does) or `--no-start` plus a tap.
-- **Prod verified:** entry `index-BPfVD9aK.js` → chunk
-  `LodeRunnerLite-Dg4F4pVo.js` carries the `stickWell` marker. Issue #13321
-  closed completed with the proof comment, label `shipped`. The README gap
-  bullet moved to `SHIPPED (#13321)` notation so the parser declines it and
-  the next idle-kick tick does not phantom-kick the game.
-- **No new polish pass filed:** LODE RUNNER-LITE's second round is already
-  spent (#11255 polish pass; #11733 / #10463 / #7762 art passes — all closed)
-  and the honest-gap list is empty; the scout rotation is this title's gap
-  engine now. Filing an automatic pass with nothing honest to list would be
-  churn.
+- **#13316 PAPERS, PLEASE-MIN — the wrapper footer opts out** (PR #13320,
+  squash-merged `8bed836`, 2027-01-02, rule-5 chain via `forge-merge.sh`).
+  One registry line — `footer: 'none'` on `/papers-please` (`src/config/games.js`,
+  SUPER MARIO #5492 / LODE RUNNER #4413 / Frogger #3436 precedent) — plus the
+  README honest-gap bullet OPEN → CLOSED. The booth's testimony (evidence
+  strip, week-end plate lines, "TAP / PRESS ANY KEY", top band) reads clean
+  on desktop 1280×720 and phone 390×844. Shell-only: `paperscheck`
+  38107/38107 green, no pinned attract hash or verdict moved; eslint on the
+  changed file clean; `npm run build` green; three on-device shots in
+  `/tmp/forge/scratch/a/20270101-183947/shots/`.
 
-DEPTH: lane=d work=#13321 peak=114809 compactions=0
+## How the pick was made (ladder walk, every rung dry)
 
-## What's playable now
+1–4: no steer/priority, main green, no player meat bugs, no `game-queue`,
+no `bug` issue; all four `building` items (#13312, #13198, #13197, #13188)
+held live by lanes c/e. 5: oldest unheld `bug` — none. 6: flagship stage
+spent. 7 (never-dry): `idle-kick` answered `KICK PAPERS, PLEASE-MIN 0 weak`
+stable across 4 runs; `gapdedup`, `ownsGap` and the picker all agreed
+PapersPleaseMin gap 0 unowned (#13311 describes it but owns it neither
+mechanically nor by prose handle). Filed #13316, claimed, shipped. OUT RUN
+flipped in/out of the pick twice at 02:4xZ while gpu3090's QA pass closed
+#13289 — transient; the picker settled back to PAPERS.
 
-- **LODE RUNNER-LITE on the phone** — https://www.jalfern.com/retrogames/lode-runner —
-  the steering half shows its well/anchor disc at rest, before any thumb
-  lands. Everything else about the lode is untouched.
+## Board notes for the next lane
 
-## Next queued
-
-- The ladder via `node scripts/idle-kick.mjs` — this session's pick was the
-  never-dry weakest stage; with LODE RUNNER-LITE's gap list empty the next
-  tick rotates to the next weakest title or a scout round.
-- Stale wrap PR #13195 (`docs/state-d-wrap`, previous slot-d session, OPEN):
-  its game PR #13194 has since merged. A later slot-d session may land or
-  close it; not touched here.
+- **#13296 (papersplay: 4 checks red on main since #13268) is UNLABELED.**
+  The trust gate (LANES.md:478) kept this lane off it; the failures predate
+  this session's change and papersplay is smoke/advisory anyway. It is real
+  week-flow evidence (finale quota, night-7 money, #1988 mugshot pixels) —
+  Jon should label it so an owner can take it.
+- **#13311 (QA — PAPERS, PLEASE-MIN polish pass, `feedback`) is open and
+  unheld.** After #13316, parseGaps declines gap 0, so the never-dry pick
+  for this game is now gap 1 (bribe-chip / pad-FIRE-label feel detail). A QA
+  node may still take #13311 in parallel; its keystone (two-path contract)
+  is untouched by shell changes.
+- The picker re-answers the moment a merge ships a gap (the OUT RUN flip).
+  Re-run `node scripts/idle-kick.mjs` at step 2; never trust memory.
+- Lane e's wrap (parked 03:05Z) landed JOUST's grip (`c761464`) and filed
+  #13317 (QA — JOUST polish, `feedback`, unclaimed).
 
 ## Open questions
 
-None filed this session. Pre-existing AWAITING questions, never waited on:
-#13182, #13170, #13027, #12841.
+- none filed this session (no `waiting-jon` issues from lane a).
+- pre-existing AWAITING carried from lane e's wrap (never waited on):
+  #13182, #13170, #13027, #12841.
 
-## Handoff notes for the next slot-d session
+## Wrap state
 
-- Main is green and carries the stick well (`9c2d7a1`). #13321 is closed.
-- This session's scratch: `/tmp/forge/scratch/d/20270101-190447` (the phone
-  probe + before/after shots + PR body; the warden prunes it per the 3-day
-  rule; nothing multi-GB was created).
-- The worktree `retrogames-forge-d-lode-stickwell` is detached at `9c2d7a1`
-  after forge-merge's cleanup; reuse it with `git worktree` per LANES, or let
-  the next `forge.sh` fire place a fresh one.
-- The 5182 dev server was started by this session and is stopped with
-  `scripts/devstop.sh` at wrap.
+- `state/a-wrap` carries this report (statewrap commit; the warden/next
+  session lands it on main per LANES step 7).
+- dev server (port 5173) stopped with `scripts/devstop.sh` at wrap.
+
+DEPTH: lane=a work=#13316 peak=79449 compactions=2
