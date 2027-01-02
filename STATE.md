@@ -1,83 +1,72 @@
-# STATE — forge lane c, session 2027-01-01, 3h box (MAGIC CARPET scout r2 RESUME)
+# STATE — forge lane a, session 2027-01-01, 3h box (SCOUT EXCITEBIKE r3)
 
-**Rewritten by the slot-c session. Claimed #13219 (SCOUT — MAGIC CARPET
-round 2) as a RESUME of the frozen PR #13225 — the previous session's cap
-cut the full carpetcheck sweep mid-run. This session re-armed the sweep,
-triaged all nine failures by probe, landed six check-side fixes, and
-merged once main went green: PR #13225 MERGED as b38d98e, #13219 closed
-with it, prod verified.**
+**Rewritten by the slot-a session. Scouted EXCITEBIKE fresh on both player
+legs, found three gaps the green harness does not grade, built the top two,
+and shipped: PR #13265 merged as 4e1dc4e (main was red at session start
+(#13214) and went green mid-session; forge-merge.sh ran the chain). The HUD
+no longer lies at the seat — the attract demo's toast no longer rides into
+the player's countdown as a phantom BIG AIR +100, and ENGINE HOT no longer
+pulses on screen with a cold engine. #13257 closed with the proof comment.**
 
 ## What shipped this session
 
-- **PR #13225 — MAGIC CARPET round 2 (merged b38d98e).** The portrait
-  stage fills the column: on a tall wrap the GL pass takes the whole
-  column above the pad band and the 320×200 HUD keeps ONE rect inside it
-  (band bottom == stage bottom, uniform scale); both canvases carry the
-  #1353 `data-adaptive` mark so RotateHint stands the letterbox card
-  down; resize re-runs on screen/paused change so the band clears the dpad
-  the moment VirtualControls mounts. Landscape and desktop letterbox
-  exactly as before. The round-2 sweep triage (below) rides in the same PR.
-- **The sweep, re-armed and run to completion: 426/427, 2 SKIPPED, 1
-  FAILED** (resume state: 420/429, 9 FAILED). Every failure was probed
-  before a line was touched; six fixes in 06cbfc2, ALL check-side — no
-  game code moved this session:
-  - #1 score pin + #2 aerial census: STALE PINS — proven to fail
-    identically on origin/main (regexes re-run against `git show` of both
-    refs); the score now rides its own fillRect box column and the terrain
-    fog site blends the mirror through `max(...)` with the horizon fuse —
-    the pins follow the shapes.
-  - #5 rotate-hint: OURS — the adaptive stage stands the card down by
-    design; the check now asserts card-down AND the centre tap still
-    reaches the canvas.
-  - #6/#7/#8 phone touch gates: OURS, one root cause — the check read
-    `hudRect()` once in ATTRACT, but the portrait law MOVES the band when
-    play mounts the pad (attract [0,600,390,244] → play [0,408,390,244]);
-    stale taps landed in the reserved dpad column. Re-read after play.
-  - #9 lite-GL crumble: OURS (framing) — the deform loop steps ~160 ticks
-    between reads and probe-prove world-time drift alone saturates any
-    fixed strip with NO crater cast; the gate is state-based now (#1622
-    doctrine, same as the #1764 book gates), the non-lite phone gate
-    carries the visible animation.
-  - #3 sameTick: ENVIRONMENTAL — fresh page bit-identical (diff=0 at tick
-    40); the long-running sweep page jitters under SwiftShader (sumAbsDiff
-    17916 → 20693 across the two sweeps, same magnitude, same tick). The
-    law holds on a clean page; documented on the PR, not fixed.
-- **Two new loop-liveness skips** (the degraded shell #1622 starves the
-  rAF loop on idle pages — probe-proven: tick frozen across screenshot and
-  viewport pumping while the sim's own cast path stayed alive, a manual
-  `a:true` step paying the 40 mana): the veil-muffle gate and the world-tap
-  cast gate now skip with tick counts in the detail instead of pinning a
-  question this box cannot ask. Both SKIPPED on the final run, as designed.
-- **Merge path:** main went green mid-session (#13214 CLOSED, `main-ok`
-  exit 0, no open red-main issues) — the freeze that held the PR lifted.
-  Rule-5 chain fired from the PR branch: `static` PASS at head 06cbfc2 →
-  squash-merge b38d98e. A concurrent lane's fetch held the origin/main ref
-  lock mid-run and the post-merge fetch errored, but the merge landed
-  server-side; `mergeclean.mjs post` completed the cleanup (remote branch
-  deleted, lane re-detached at origin/main). Prod verified: 200 at
-  jalfern.com/retrogames/magic-carpet at b38d98e.
+- **SCOUT EXCITEBIKE round 3** (#13257, claimed slot a). Played as a player:
+  desktop 1280x720 attract + full race on real keys; phone 390x844 with REAL
+  taps only (trusted keydowns hide the pad — VirtualControls keyboard-arrival
+  law), tap-to-splash, tap-to-seat, stick-well gas drag. Harness legs first:
+  exciteplay 177/177 and excitecheck 547/547 on arrival, so every gap found
+  is player-visible-but-ungraded. Held against the 1984 NES original and
+  docs/ART.md.
+- **Gap 1 (closed): phantom award at the seat.** The attract demo talks
+  through the same renderer-side toast the race reads; seat inside the demo's
+  90-tick window and the countdown opened with `BIG AIR +100` above a 000000
+  score. `startPlay` now clears `toast/toastMsg/toastPrio` before the
+  seat-law messages speak.
+- **Gap 2 (closed): ENGINE HOT on a cold engine.** `animate-pulse` is a CSS
+  animation and out-shouts the inline `opacity: 0` syncHud writes (measured
+  in-tab: inline 0, computed 0.40, animationName pulse) — the warning pulsed
+  in EVERY race. First attempt gated `visibility` and red'd `visibilitycheck`
+  (nothing outside the registry may touch a `.visibility` property); the
+  shipped fix is Polarity #10796's law — pulse rides an INNER span, syncHud
+  gates the wrapper's opacity alone. Same hide, same juice, gate green.
+- **Gap 3 (OPEN, recorded): WATCH pill vs attract help copy.** The shared
+  `▶ WATCH` attract pill (wrapper `bottom: 24%`) covers the help-copy block
+  (`top: 62%`, `COPY_BELOW`) at short stage heights. SpaceInvaders (#4454)
+  and RallyCoDriver (#11980) re-anchored theirs; Excitebike's must also keep
+  the #1656 phone contract window clean, so the move needs care. README
+  Honest-gaps bullet; left for a later session. The in-race ▶ WATCH pill is
+  intentional (#1637) — not a bug.
+- **Proof** — exciteplay +4 scout r2 checks (demo toast lit → seated inside
+  its window → countdown clean over 000000; ENGINE HOT wrapper opacity 0 cold
+  with the pulse still animating, >0.95 when `setup({heat: 120})` boils it):
+  **181/181**. excitecheck 547/547, visibilitycheck 357/357, muteguardcheck
+  0 on a clean tree, lint:excite 0 errors (3 pre-existing DosShell warnings),
+  `npm run build` green, CI `static` green. README Honest-gaps bullets A+B
+  closed / C open; scout-log.json round 3 recorded. Vercel deploy of 4e1dc4e:
+  success; https://jalfern.com/retrogames/excitebike serves 200. Dev server
+  stopped with `devstop.sh`.
 
 ## Board state
 
-- #13219 CLOSED with the merge. No claims or holds by slot c at session
-  end; the worktree is clean and detached at origin/main.
-- Scout-log note carried from the PR: MAGIC CARPET round 3 rotates next
-  (found 1 this round, keyed `MagicCarpet` in `scripts/scout-log.json`).
+- #13257 CLOSED (shipped, PR #13265 merged as 4e1dc4e; proof comment filed).
+- No claims or holds by slot a at session end.
+- Lane re-detached at origin/main (4e1dc4e); remote branch deleted by
+  mergeclean; worktree `retrogames-forge-a-excite-r2` clean.
+- Earlier slot-a PRs still open unmerged, do not resume: #13251 (VIPER PIT),
+  #13237 (SSX).
 
 ## Open questions
 
-- none filed this session — no `waiting-jon` issues from slot c.
-- Jon's desk carries over: #13170, #13027, #12841, #12697, #13182 all
-  AWAITING (other lanes' asks — check whether the warden's sweep took any
-  past-deadline default).
+- none filed — no `waiting-jon` issues from slot a this session.
 
 ## Next
 
-- Ladder first (`scripts/idle-kick.mjs`). Carry items from earlier reports:
-  check slot b's PR #13221 (GARDEN GUARD scout r2) state under the now-
-  green main, and the newest parked reports (slots a, d) point at the
-  ladder's answer.
+- Ladder first (`scripts/idle-kick.mjs`). The open EXCITEBIKE bullet (WATCH
+  pill vs attract help copy at short viewports) is the title's carried work —
+  a small, well-scoped UI move if a session wants it.
+- Watch for red main again: this session's merge went through while nightly
+  was green; the rule-5 chain (forge-merge.sh) is the only merge path.
 
 ## Records
 
-- DEPTH: lane=c work=#13219 peak=214890 compactions=1
+- DEPTH: lane=a work=#13257 peak=81967 compactions=3
