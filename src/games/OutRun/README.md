@@ -27,11 +27,11 @@ every sprite, backdrop and tune is synthesized at runtime.
   input script that the attract demo replays **tick-for-tick** and the harness
   grades.
 - `art.js` — synthesized sprites (the convertible + couple, traffic, palms,
-  cacti, pines, windmills, mesas, signs, billboards, the GOAL gantry) and the
-  wide parallax `makeBackdrop(theme)` strip (sky gradient + sun + a distant
+  cacti, pines, windmills, mesas, signs, billboards, the GOAL gantry, the fork
+  signpost gantry #13289) and the wide parallax `makeBackdrop(theme)` strip (sky gradient + sun + a distant
   ocean/mesa/mountain/skyline band) that scrolls sideways as you curve.
 - `index.jsx` — the cabinet shell: projection renderer (grass/rumble/road/lane
-  strips, painter-sorted props + cars, the fork median, crest occlusion via
+  strips, painter-sorted props + cars, the fork median + signpost gantry, crest occlusion via
   `p2.y >= p1.y`), attract demo, radio pick, HUD, crash animation, `VirtualControls`,
   `?` pause, DebugKit.
 - Radio tunes live in `src/utils/AudioController.js`: `cruise`, `sunset`,
@@ -101,7 +101,14 @@ merge-back lattice; per-stage scenery; a three-station radio.
   variety — what-you-hit colours them (wood knocks / stone thuds / metal
   clangs) and the crash counter picks the variant, so no crash repeats
   (#13289, `crashSfx.js`, pinned by outruncheck); still no tyre-squeal.
-- The fork is a wide median, not the cabinet's literal signpost gantry.
+- **CLOSED (#13289): the fork now carries the cabinet's literal signpost
+  gantry.** A render-only `seg.gantry` flag stands on the fork nose (the first
+  segment of the fork zone, where the median's zero-width point opens and the
+  road is still one) on every depth<4 stage; the renderer draws the LEFT/RIGHT
+  arrow panels over the split from mid-distance through pass-under. The sim
+  never reads the flag — the fork law, the planner's LEFT-take and the
+  determinism hash are untouched, and outruncheck proves all of it (including
+  a mutant that strips the flag). Depth-4 stages keep the goal gantry.
 - No bonus-time-per-rev; the arcade pays a bit more nuance to the score.
 - **CLOSED (#5968): "no hair-flap frames" was stale.** art.js ships the
   suspension/hair-flap cycle — the body rides a pixel of bounce against the
