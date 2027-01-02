@@ -7559,7 +7559,10 @@ const browser = await launch()
 // cannot quietly drop the wall.
 {
     const src = readFileSync(join(ROOT, 'src/games/Contra/art.js'), 'utf8')
+    // comments out: the pin tests CODE, and the block's own comment says the
+    // law in the tokens ("zero gs.r, stateHash untouched") — prose is not a leak
     const culm = src.slice(src.indexOf('const CULM_W'), src.indexOf('export function drawFringe'))
+        .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
     r.check('#13436 the culm course exists — culmTexture builds hashed verticals on a 5px pitch',
         src.includes('const culmTexture = () =>') && src.includes('for (let i = 0; i < CULM_W / 5; i++)') && src.includes('ctx.drawImage(ct, co, 0)'))
     r.check('#13436 the rock face course exists — wallTexture builds the masonry face at y 150',
