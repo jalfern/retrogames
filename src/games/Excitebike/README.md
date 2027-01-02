@@ -161,6 +161,22 @@ faster heat.
 
 ## Honest gaps
 
+- **CLOSED by the scout r4 PR (#13338 item 2, 2027-01-02):** SCOUT ROUND 4's
+  phone gap — **the course readout sat under the thumbs.** Item 1's strip was
+  pinned at `bottom-24` (96 px) on every viewport; on a 390×844 phone the pad
+  band climbs ~122 px off the bottom (measured `--vcpad-h: 122px`), so the
+  PAD·STICK chip covered the strip's middle and the stick ring clipped its
+  left third — the readout the item had just shipped was unreadable mid-race
+  (before shot: chip box 723–744 px over the strip's 742–748 px band). Landed:
+  the strip rides `calc(6rem + var(--vcpad-h, 0px))` — #8920's published pad
+  band, the Emberwood/TidyBot/Tidebell law for bottom chrome — so on a phone
+  it lands in the letterbox band under the canvas, 97 px clear of the chip
+  (measured after: strip 620–626 px, overlap false), and the variable is unset
+  off-touch, so desktop keeps the old 96 px byte-identical; a landscape side
+  pad releases the band to 0 (#10073) and the strip returns to dead centre
+  between the clusters. The attract wordmark's absence on padBand phones was
+  scouted and cleared as law (#11425 — the shell top band carries the name).
+  Proven by the phone/desktop rect probe and excitecheck 551/551.
 - **CLOSED by #13265 (2027-01-01):** SCOUT ROUND 3 (slot a)'s gaps 1 and 2 —
   **the HUD lied at the seat, twice.** (a) The attract demo talks through the
   same renderer-side toast the race reads: seat inside the demo's 90-tick
