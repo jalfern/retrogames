@@ -208,13 +208,16 @@ gates (#5200).
   materialize (the respawn-protection law predates this round and its pins
   stay), and the egg-hatch mount stays immediate (the cabinet gives that
   mount no materialize beat of its own).
-- **The hazard progression starts at full strength** (scout round 4): the
+- ~~**The hazard progression starts at full strength** (scout round 4): the
   cabinet's waves 1–2 sit on a floor covering the lava pit, the floor burns
   away on wave 3, and the troll inhabits the pit from wave 4 ("After the
   second wave of attacking Buzzard Riders, the Troll's fire burns away the
   bridges"; the walkthrough agrees). This port fields the lava and two
   troll hands from wave 1 (`WAVES[0]`), so the opening waves are harsher
-  than the cabinet's gentle introduction.
+  than the cabinet's gentle introduction.~~ **CLOSED by #13317**: waves 1–2
+  now sit on a full floor with no troll hands; wave 3 burns the floor away
+  (the pit opens, still no hands); the hands ride from wave 4 on — the
+  cabinet's gentle introduction, per the 7800 manual and the walkthrough.
 - **The phone's A button reads FIRE in a game with no firing** (scout round
   4): the pad's face button carries the default FIRE glyph, while the
   cabinet's button is the wing-beat control and this game's own controls
