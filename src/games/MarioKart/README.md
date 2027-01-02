@@ -433,7 +433,10 @@ inert of gold. The economy ships in four laws:
   star's club is a weapon); a racer bump spends one apiece, once per
   `coinBumpCd` (a long rub is one contact, not a drain). The star pays
   nothing (invincible). The arena fields no coins — balloons are the
-  battle's health — and TIME TRIAL fields none (the wiki's own law).
+  battle's health — and TIME TRIAL fields none (the wiki's own law). The
+  shield half rides the same window behind the bounce gate (#13420): a
+  zero-purse kart spins out only when the contact is a true head-on bounce
+  (`coinBumpSpinV`) — see "The purse's shield half" below.
 - **The grid starts EMPTY**: the manual's law is "collect as many as you
   can". The rank-based starting purse this build first drafted sourced
   nowhere in the manual and was dropped before it shipped.
@@ -626,15 +629,27 @@ stand.
   glides around each
   bed's own resting step, so the tempo families stay distinct while grass and
   mushroom still drag and scream them alike.
-- **The purse's shield half** (scout round 2, #13249): the manual's "if you
-  don't have any coins and an enemy hits you, you will spin out" — the
-  zero-coin bump spin — is **MEASURED AND WAITS**. Built and run: with our
-  eight-kart pack the empty-purse spins cascade (the rubs never stop, and
-  every course's certified win flips to a loss — the field drowns in spin
-  chaos). The spend half ships (item 4, bump 1, the cooldown); the spin
-  half is filed, not faked. What would revive it: a harder-contact gate —
-  the original's contacts were bounces, our rubs are continuous — and that
-  law would need its own certification before it rode the sim.
+- ~~**The purse's shield half**~~ **CLOSED by #13420** (scout round 2,
+  #13249): the manual's "if you don't have any coins and an enemy hits you,
+  you will spin out" — the zero-coin bump spin — **rides the sim behind a
+  bounce gate** (`coinBumpSpinV`). The scout's measurement stood: with our
+  eight-kart pack the empty-purse spins cascaded (the rubs never stop, and
+  every course's certified win flipped), because our contacts are continuous
+  rubs and the original's were bounces. The revival is the gate the scout
+  named, calibrated by grid search: the hardest contact the certified field
+  measures rides below 11 (one at 10.5 flips MARIO's knife-edge win), so the
+  line sits at 12 — only a true head-on bounce spins an empty purse; the
+  pack's welds and rear-end taps stay below it. The cascade stays dead on
+  three legs: a spun kart decelerates to a crawl (the pair's next contact is
+  soft, the gate shut), `spin()`'s own guard holds the line, and the
+  `coinBumpCd` window cools each enemy. The star pays nothing and is never
+  spun (the club law's spirit); a full purse pays the spend, not the spin.
+  Its own certification rides `kartcheck` — the law fires on a forced
+  head-on duel, the pack's band never trips it (PROVE-RED: lower the gate
+  and the rub spins), a full purse and a star are exempt, and the
+  every-purse-empty cascade stays bounded over a full race; the six win
+  proofs above are the certification that the law rides without touching the
+  proven paces.
 - **The overhead course map** (scout round 2, #13249): the 1992 cart's race
   HUD carries the course's own overhead map — the layout and the field's
   positions at a glance. Ours has none (the play-scout's race shot records

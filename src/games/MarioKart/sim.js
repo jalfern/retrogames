@@ -96,10 +96,20 @@ export const CFG = {
     // ITEM hit spends four (coinItemCost — slicks and Thwomps are course
     // furniture, not items, and spend nothing); a racer bump spends one apiece
     // (coinBumpCost, once per coinBumpCd — a long rub is one contact, not a
-    // drain; the zero-coin bump spin is measured and waits — README honest
-    // gap). stateHash never mixes the purse (the balloons' own additive law).
+    // drain). The shield half (#13420): a zero-purse kart SPINS OUT when an
+    // enemy's contact is HARD — the manual's "if you don't have any coins and
+    // an enemy hits you, you will spin out" — gated by coinBumpSpinV, the
+    // original's BOUNCE line (our contacts are continuous rubs; the scout
+    // measured what an ungated spin does to the eight-kart pack: the rubs
+    // never stop and every certified win flips). The grid search found the
+    // line: the hardest contact the certified field measures rides below 11
+    // (one at 10.5 flips MARIO's knife-edge win), so 12 sits just above it —
+    // only a true head-on bounce reaches; the pack's welds and rear-end taps
+    // stay below, and the spin never cascades (a spun kart decelerates to a
+    // crawl, spin()'s guard holds, the pair window cools).
+    // stateHash never mixes the purse (the balloons' own additive law).
     coinTop: 0.01, coinCap: 10, coinR: 26, coinItemCost: 4,
-    coinBumpCost: 1, coinBumpCd: 45,
+    coinBumpCost: 1, coinBumpCd: 45, coinBumpSpinV: 12,
     // the gophers (#11411): the circuit's living hazard — a burrower that
     // leaps onto a ROLLING kart and rides it until the driver shakes it
     // loose by ALTERNATING L/R. The ride is cargo: the road cap takes
@@ -958,12 +968,7 @@ function kartBump(g) {
                 // the coin law (#13249): a bump spends one coin apiece — the
                 // manual's own figure — once per ENEMY per coinBumpCd window
                 // (a long rub is one contact; a squeeze between rivals pays
-                // each rival once, not the pack on a chain). The manual's
-                // shield half — "if you don't have any coins and an enemy hits
-                // you, you will spin out" — is MEASURED and WAITS (README
-                // honest gap): with our eight-kart pack the empty-purse spins
-                // cascade (every course's certified win flips), so the spend
-                // ships and the spin is filed, not faked. The star pays
+                // each rival once, not the pack on a chain). The star pays
                 // nothing (invincible, the club law's own spirit); the arena
                 // fields no coins, so the purse law never rides the balloons.
                 if (!g.battle
@@ -972,6 +977,29 @@ function kartBump(g) {
                     a.bumpPairAt[j] = g.tick; b.bumpPairAt[i] = g.tick
                     if (a.starT <= 0 && a.coins > 0) a.coins -= CFG.coinBumpCost
                     if (b.starT <= 0 && b.coins > 0) b.coins -= CFG.coinBumpCost
+                    // the manual's shield half (#13420): a zero-purse kart
+                    // SPINS OUT when an enemy's contact is HARD. The scout
+                    // measured the ungated shape — our contacts are continuous
+                    // rubs, so the empty-purse spins cascaded and every
+                    // course's certified win flipped. The original's contacts
+                    // were BOUNCES, so the spin rides only a real impact: the
+                    // two karts' normal CLOSING speed at the contact tick must
+                    // reach coinBumpSpinV. The pack running abreast carries
+                    // almost no normal speed and pays nothing; a rear-end hit
+                    // or a head-on clash does. The cascade stays dead on two
+                    // more legs: a spun kart decelerates to a crawl, so the
+                    // pair's next contact is soft (the gate shut), and
+                    // spin()'s own guard (already-spinning) holds the line —
+                    // one impact, one spin, per coinBumpCd window per enemy.
+                    // The star is never spun and never spins by this law (the
+                    // club law owns its contacts); a spinning rival hits soft
+                    // and spins nobody.
+                    const vaN = Math.cos(a.a) * a.v * nx + Math.sin(a.a) * a.v * ny
+                    const vbN = Math.cos(b.a) * b.v * nx + Math.sin(b.a) * b.v * ny
+                    if (vaN - vbN >= CFG.coinBumpSpinV) {
+                        if (a.coins <= 0 && a.starT <= 0 && a.spinT <= 0 && b.starT <= 0 && b.spinT <= 0) spin(a, g, 'bump', b.name)
+                        else if (b.coins <= 0 && b.starT <= 0 && b.spinT <= 0 && a.starT <= 0 && a.spinT <= 0) spin(b, g, 'bump', a.name)
+                    }
                 }
                 // a side swipe shaves a slice of the SPEED DELTA, not a
                 // clamp to the average: the old rule dropped the faster
