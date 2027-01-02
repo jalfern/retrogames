@@ -625,6 +625,11 @@ export const MANUAL_CHECKS = [
   // #6792 item 3: TIDAL RUSH trick-cue legibility at 420×800 ?lite=1 (browser-
   // driven, needs the dev server); advisory from the lane: npm run tidalcuecheck.
   "scripts/tidalcuecheck.mjs",
+  // #13491: TIDAL RUSH — the GO-window lift (the start pack sinks to the
+  // bottom sliver on phone aspects at GO while the hero stays composed;
+  // browser-driven, needs the dev server); advisory from the lane:
+  // npm run tidalgocheck.
+  "scripts/tidalgocheck.mjs",
   // #6777: TIDAL RUSH — the DEFAULT touch pad's wire (Chrome via CDP touch,
   // needs the dev server); advisory from the lane: npm run tidalpadcheck.
   "scripts/tidalpadcheck.mjs",
