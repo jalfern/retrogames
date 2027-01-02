@@ -792,6 +792,34 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #48, #13357, slot c, 2027-01-02): played
+as a player on both form factors and held every surface against the cabinet
+and ART.md. Desktop (1280x720, real keys): attract dwell (the demo flies
+itself, tick 0->53), a ~165 s organic run (final 37,600) — the #7982
+teach-curve opening-pocket deaths again (lives 3->0 by s=8), the wing
+carrying the whole run seat-one-down (#8757: PILOT OUT on the HUD while the
+CPU seat fights on), PHASE-1's maw fell open->core-0 inside ~2 s of wing
+fire, LEG 1->2 at s=42, the TWIN fortress melted 8/8->0/8 three times as
+the wing hunted the vents, three #7717 continue windows taken by the
+driver's keypress — the bank refilled each time — and BITPODS on
+leg 2; zero pageerrors. Phone (390x844 + 844x390, trusted CDP touch): tap-to-start
+into play on both fits, d-pad quarter-taps weaving, FIRE taps flying the
+stream (491 and 422 taps), leg 2 reached on portrait with the bank intact
+(20,150, lives 3), landscape ended on leg 1 (17,150, lives 0); the full
+verb pad (WEAR / THROW / BOMB / POD / FIRE) boxed at both fits; zero
+pageerrors on every leg.
+
+No new anomalies: every state this run met was a documented law on first
+sight — the teach curve (#7982), the wing carry (#8757 / #2980), the
+continue window with its leg-at-head reopen and bank refill (#7717), the
+bomb purse's continue refill (#8854), and the wing's vent-hunt melt of
+the dreads. The hi-score was checked in the shell too — it lives in
+localStorage (`r-type:hiscore`, the shell's HS_KEY) so a player's record
+survives the reload. The portrait field's black band above it and the
+landscape's side-mount are the pinned #9183 / #9238 fits, not gaps.
+
+Found 0: every surface answered on both form factors vs the cabinet.
+
 Scout notes (SCOUT R-TYPE rotation #47, #13188, slot c, 2027-01-01): played
 as a player on both form factors and held every surface against the cabinet
 and ART.md. Desktop (1280x720, real keys): attract dwell, a ~150 s organic

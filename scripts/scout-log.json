@@ -60,9 +60,9 @@
     ]
   },
   "RType": {
-    "last": "2027-01-01T18:35:00Z",
+    "last": "2027-01-02T05:00:47Z",
     "found": 0,
-    "note": "scout round 47 (#13188, slot c): played as a player — desktop 1280x720 real keys (attract, ~150 s organic run, final 48,200: #7982 teach-curve opening again lives 3->0 by s=8, LEG 1->2 s=42, LEG 2->3 s=79, STAGE CLEAR s=108 + loop restart s=110, four #7717 continues taken by the driver's keypress, DOBK on the field s=98, the wing carrying the dead seat at the run's end) + phone 390x844 and 844x390 trusted CDP touch (75 s touch-only run per leg: #8732 rotate card tap-through answered and gone, d-pad quarter-taps weaving, actzone FIRE taps flying the stream, leg 2 reached on both with ~20,000 each) + pause on the real keyboard path (Shift+Slash wears the ops card, freezes the sim, second press resumes; bare '/' does not pause) + zero pageerrors on every leg. found 0: four anomalies closed as design, documented behavior or harness, recorded so no later round re-hunts them — (1) the run-end frozen frame (PILOT OUT + camera frozen at camX 900 + score climbing + screen still play) is the documented wing-carry state, not a hang: the HUD only wears PILOT OUT while the wing lives and seatsGone rings gameover only when both tickets burn; a fresh instrumented re-run dumping the full sim snapshot never reached the state and the same play path exited to the cabinet's continue card at t=127 s; (2) the black slabs floating mid-frame are #12073's MIDRIDGE horizon chain (field y 112-132, dark marrow by law so nothing reads as collision geometry), the stubs riding them its spires; (3) the riveted green-cross crates beside them are the loop's Dops Rush cubes (#11105), the hanging threads #8404's vein-ribs and the grey columns the @300 floor slab (#8024) — every element authored art; (4) '? does not pause' is a driver artifact — a synthetic '?' carries no shiftKey so code stays 'Slash' and the Question mapping never fires; the real keyboard path works. Also re-confirmed, not re-filed: the #7982 teach-curve opening (three deaths in the first 7 s on both phone legs) and the #7717 continue taken by any keypress/tap.",
+    "note": "scout round 48 (#13357, slot c): played as a player — desktop 1280x720 real keys (~165 s organic run, final 37,600, 13 deaths: #7982 teach-curve opening lives 3->0 by s=8, the wing carried the whole run seat-one-down #8757, PHASE-1 maw fell open->core-0 in ~2 s, LEG 1->2 s=42, the TWIN fortress melted 8/8->0/8 three times as the wing hunted the vents, three #7717 continue windows taken by the driver keypress with the bank refilled each time, BITPODS on leg 2) + phone 390x844 and 844x390 trusted CDP touch (tap-through starts on both fits, d-pad quarter-taps weaving, 491/422 FIRE taps, portrait reached leg 2 with the bank intact 20,150/lives 3, landscape ended on leg 1 17,150/lives 0; verb pad WEAR/THROW/BOMB/POD/FIRE boxed at both fits) + zero pageerrors on every leg. found 0: every state met was a documented law on first sight, recorded so no later round re-hunts them — the teach curve (#7982), the wing carry (#8757/#2980), the continue window + leg-at-head reopen + bank refill (#7717) and bomb-purse refill (#8854), the wing vent-hunt melt of the dreads (#2841), hi-score persistence in localStorage (r-type:hiscore, checked in the shell), and the #9183/#9238 phone fits (portrait black band, landscape side-mount).",
     "issues": [
       "#9996",
       "#10002",
@@ -96,7 +96,8 @@
       "#12329",
       "#12457",
       "#12590",
-      "#13188"
+      "#13188",
+      "#13357"
     ]
   },
   "Arkanoid": {
