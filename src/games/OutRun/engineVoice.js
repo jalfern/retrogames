@@ -40,6 +40,13 @@ export const ENGINE_RULES = {
   offroadCut: 0.60, // …and the filter closes with it
   churnCents: 12,   // combustion churn — a faint detune wobble so the bed never
   churnHz: 7.5,     // reads as a pure tone; it rides the sim clock (deterministic)
+  // The rev limiter (#13289 item 1): past the two gears the cabinet's howl
+  // stutters against a hard rev ceiling instead of winding out silently. The
+  // cut rides the sim clock like the churn — deterministic, and it only ever
+  // LOWERS gain, so the ceiling is one-sided by construction.
+  limiterRev: 0.93, // wheel-ratio fraction where the limiter bites
+  limiterCut: 0.24, // gain multiplier at the trough of the stutter cycle
+  limiterHz: 11,    // stutter rate — fast enough to read as a cut, not a wobble
 }
 
 // One frame's voice set. gear is the sim's gear (0|1), speed its world speed,
@@ -69,6 +76,14 @@ export function engineVoice(gear, speed, gas, brake, offroad, t) {
   // Combustion churn — more of it at load, none at idle. Deterministic in t.
   const tt = Number.isFinite(t) ? t : 0
   const cents = ENGINE_RULES.churnCents * Math.sin(Math.PI * 2 * ENGINE_RULES.churnHz * tt) * (0.35 + 0.65 * r)
+  // Rev limiter: past the ceiling on throttle, the gain stutters between
+  // limiterCut and full. Pitch is untouched — a limiter cuts power, it does
+  // not shift the note (the pedals already scaled r, so coast/brake never
+  // reach here). Cut <= 1 always keeps this a pure lowering.
+  if (r > ENGINE_RULES.limiterRev && gas > 0) {
+    const stutter = 0.5 + 0.5 * Math.sin(Math.PI * 2 * ENGINE_RULES.limiterHz * tt)
+    gain *= ENGINE_RULES.limiterCut + (1 - ENGINE_RULES.limiterCut) * stutter
+  }
   // Clamp to the loop engine's ceiling so a loud recipe fails at the gate.
   if (gain > ENGINE_MAX_GAIN) gain = ENGINE_MAX_GAIN
   return { freq, cut, gain, cents }

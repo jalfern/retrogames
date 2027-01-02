@@ -96,8 +96,11 @@ merge-back lattice; per-stage scenery; a three-station radio.
   (manual break: `[0.317-0.545]` draws in `[0.462-0.722]` → FAIL); the
   deathless win and the slack rules still hold under the new traffic.
 - Engine-brake / overrun feel now exists (the note drops on lift-off and on
-  the brake); still no rev-limiter cut past the two gears, and no tyre-squeal
-  or crash SFX variety (one flip + one bog sound).
+  the brake), and past the two gears a rev limiter stutters the howl against
+  the ceiling (#13289, `ENGINE_RULES.limiter*`). Crash voices now have
+  variety — what-you-hit colours them (wood knocks / stone thuds / metal
+  clangs) and the crash counter picks the variant, so no crash repeats
+  (#13289, `crashSfx.js`, pinned by outruncheck); still no tyre-squeal.
 - The fork is a wide median, not the cabinet's literal signpost gantry.
 - No bonus-time-per-rev; the arcade pays a bit more nuance to the score.
 - **CLOSED (#5968): "no hair-flap frames" was stale.** art.js ships the

@@ -20,6 +20,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { SEG_LEN, ROAD_W, CAM_H, CAM_DEPTH, DRAW, SCENES, asphaltGrain } from './road.js'
 import { makeGame, step, stateHash, KMH, HIGH_TOP, LOW_TOP, W, H } from './sim.js'
 import { engineVoice, ENGINE_MAX_GAIN } from './engineVoice.js'
+import { crashVoice } from './crashSfx.js'
 import { attractFrame, DIM } from './attract.js'
 import { plan, decideTick } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
@@ -95,6 +96,7 @@ const OutRunGame = () => {
         const evLog = []
         let gearEdge = false
         let lastInp = { gas: 0, brake: 0 } // #13222: the last pedals, for the engine voice
+        let sfxQ = [] // #13289: queued crash-voice steps, drained on the sim clock
 
         /* #13222: toasts QUEUE instead of overwrite. The checkpoint tick fires
            three say()s at once (stage name, CHECKPOINT +Ns, LEFT/RIGHT route
@@ -109,6 +111,30 @@ const OutRunGame = () => {
             if (toasts.length > 3) toasts.shift()
         }
 
+        // #13289: crash voices ride the pure law in crashSfx.js — what-you-hit
+        // colours them, the crash counter picks the variant, and the steps drain
+        // on the SIM clock (never setTimeout: the world's clock is the only one
+        // allowed here, #391). Capped like the toast queue so crash spam cannot
+        // bury the ears; every run reset clears it (a stale tick's steps would
+        // otherwise squat on the cap forever).
+        const queueCrash = (e, flip) => {
+            const now = gs.tick / 60
+            for (const s of crashVoice(e.what, flip, gs.crashes % 3)) {
+                if (sfxQ.length >= 24) return
+                sfxQ.push({ t: now + s.at, s })
+            }
+        }
+        const drainSfx = () => {
+            const now = gs.tick / 60
+            sfxQ.sort((a, b) => a.t - b.t)
+            while (sfxQ.length && sfxQ[0].t <= now) {
+                const { s } = sfxQ.shift()
+                if (s.kind === 'noise') audioController.playNoise(s.dur, s.vol)
+                else if (s.kind === 'tone') audioController.playTone(s.freq, s.dur, s.type, s.vol)
+                else audioController.playSweep(s.from, s.to, s.dur, s.type, s.vol)
+            }
+        }
+
         const handleEvents = (evts) => {
             for (const e of evts) evLog.push({ ...e, tick: gs.tick })
             if (evLog.length > 260) evLog.splice(0, evLog.length - 260)
@@ -121,8 +147,8 @@ const OutRunGame = () => {
                 } else if (e.type === 'fork') {
                     say(e.side === 'RIGHT' ? 'RIGHT ROUTE — HARDER' : 'LEFT ROUTE — EASIER')
                     audioController.playSweep(e.side === 'RIGHT' ? 300 : 700, e.side === 'RIGHT' ? 200 : 900, 0.25, 'sawtooth', 0.07)
-                } else if (e.type === 'crash') { audioController.playNoise(0.18, 0.09); audioController.playSweep(220, 70, 0.28, 'sawtooth', 0.09); shake = 8; say('CRASH!') }
-                else if (e.type === 'flip') { audioController.playNoise(0.35, 0.12); audioController.playSweep(180, 50, 0.5, 'sawtooth', 0.11); shake = 16; flash = 14; say('WRECKED! THE COUPLE TUMBLES') }
+                } else if (e.type === 'crash') { queueCrash(e, false); shake = 8; say('CRASH!') }
+                else if (e.type === 'flip') { queueCrash(e, true); shake = 16; flash = 14; say('WRECKED! THE COUPLE TUMBLES') }
                 else if (e.type === 'win') { audioController.playFanfare(); flash = 12; shake = 6 }
                 else if (e.type === 'over') audioController.playDeath()
             }
@@ -146,9 +172,9 @@ const OutRunGame = () => {
 
         const tickDemo = () => {
             const run = provenRun()
-            if (demoAt >= run.script.length) { gs = makeGame(0); demoAt = 0; backdrop = makeBackdrop(gs.stage.theme) }
+            if (demoAt >= run.script.length) { gs = makeGame(0); demoAt = 0; sfxQ.length = 0; backdrop = makeBackdrop(gs.stage.theme) }
             doSim(run.script[demoAt++])
-            if (gs.end) { gs = makeGame(0); demoAt = 0; backdrop = makeBackdrop(gs.stage.theme) }
+            if (gs.end) { gs = makeGame(0); demoAt = 0; sfxQ.length = 0; backdrop = makeBackdrop(gs.stage.theme) }
         }
 
         let steerSm = 0
@@ -556,6 +582,7 @@ const OutRunGame = () => {
             }
             acc += dt
             while (acc >= SIM_MS) { doFrameSim(); acc -= SIM_MS }
+            drainSfx()
             // #13222: the sustained engine voice — the cabinet's revving howl that
             // climbs with speed and drops on the overrun. It rides the rich loop
             // engine (#3300, two detuned saws behind a load-opened lowpass); the
@@ -593,7 +620,7 @@ const OutRunGame = () => {
             watchingRef.current = w; setWatching(w); watchLaneRef.current = 1
             if (w) playWatchStart()
             backdrop = makeBackdrop(gs.stage.theme)
-            lean = 0; shake = 0; flash = 0; toasts.length = 0
+            lean = 0; shake = 0; flash = 0; toasts.length = 0; sfxQ.length = 0
             audioController.startMusic(RADIOS[radioRef.current].track)
             countT = 200
             setMode('count')
