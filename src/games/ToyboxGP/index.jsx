@@ -104,6 +104,7 @@ const ToyboxGPGame = () => {
 
         let gs = null
         let demo = null
+        let selDemo = null
         let contractSeed = 0
         let raf = 0, last = 0, acc = 0
         let keys = { l: false, r: false, up: false, down: false, a: false }
@@ -227,11 +228,20 @@ const ToyboxGPGame = () => {
             for (let i = 0; i < 480 && !demo.end; i++) { demo.events.length = 0; step(demo, plan(demo, demo.player)) }
         }
 
+        // the select backdrop: a live mid-race diorama of the HIGHLIGHTED room
+        // (#13290 gap 1) — the first screen a player sees must show the room
+        // that is the game's whole promise, behind the dimmed cards
+        const buildSelDemo = () => {
+            selDemo = makeGame(randSeed(), selectRef.current)
+            for (let i = 0; i < 480 && !selDemo.end; i++) { selDemo.events.length = 0; step(selDemo, plan(selDemo, selDemo.player)) }
+        }
+
         // the select screen: the cards move on a tick, the confirm chirps
         // and takes the grid on the picked circuit
         const moveSelect = (dir) => {
             selectRef.current = (selectRef.current + dir + TRACKS.length) % TRACKS.length
             setSelectIdx(selectRef.current)
+            buildSelDemo()   // the backdrop is the highlighted room's diorama
             playSfx('pick')
         }
         const confirmSelect = () => { playSfx('select'); startPlay(selectRef.current) }
@@ -257,10 +267,13 @@ const ToyboxGPGame = () => {
             }
             ctx.fillStyle = '#000'
             ctx.fillRect(-4, -4, W + 8, H + 8)
-            const s = screenRef.current === 'attract' ? demo : gs
+            const s = screenRef.current === 'attract' ? demo
+                : screenRef.current === 'select' ? selDemo : gs
             if (!s) { ctx.restore(); return }
             paintWorld(ctx, s, s.tick, { skids })
-            paintHud(ctx, s)
+            // select is a menu: the preview race is ambience, not a race —
+            // its lap counter and score would be noise behind the cards
+            if (screenRef.current !== 'select') paintHud(ctx, s)
             // particles
             parts = parts.filter((p) => p.ttl > 0)
             for (const p of parts) {
@@ -301,6 +314,14 @@ const ToyboxGPGame = () => {
                         handleEvents(demo, false)
                         laySkids(demo)
                         if (demo.end) buildDemo()
+                    } else if (screenRef.current === 'select' && selDemo) {
+                        // the backdrop keeps racing, silently — events are
+                        // dropped, never handled (no sounds behind a menu)
+                        if (!selDemo.end) {
+                            step(selDemo, plan(selDemo, selDemo.player))
+                            selDemo.events.length = 0
+                            laySkids(selDemo)
+                        } else buildSelDemo()
                     } else if (screenRef.current === 'play' && gs) {
                         if (!gs.end) {
                             step(gs, { left: keys.l, right: keys.r, up: keys.up, down: keys.down, a: keys.a })
@@ -325,6 +346,7 @@ const ToyboxGPGame = () => {
             const sc = screenRef.current
             if (sc === 'attract') {
                 setSc('select')
+                buildSelDemo()
                 return
             }
             if (sc === 'select') {
@@ -355,7 +377,7 @@ const ToyboxGPGame = () => {
         }
         const onPointer = () => {
             const sc = screenRef.current
-            if (sc === 'attract') { setSc('select'); return }
+            if (sc === 'attract') { setSc('select'); buildSelDemo(); return }
             if (sc === 'select') return   // the cards take their own taps
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 800) return
