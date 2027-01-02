@@ -10,6 +10,7 @@ import {
     makeRun, step, state, setSources, ENGINE, mulberry32, windBias, CLOCK, T, W, H, LOFT_Y1, LADDER_X,
     FUEL, stepToward, lightAt, applyRadio, sweepCovers, SWEEP_COST, VOICE_DRIVE_TICKS, DENY_ECHO_TICKS, inLoft,
     windVoice, ladderCreak, windWhistle, crewTail, WIND_TELEGRAPH, TANK_LOW, tankAlarm,
+    collapseVoice, COLLAPSE_VOICE_GAP,
     CRY_RANGE, CRY_BEATS, helpCry, cryAt, stateHash,
 } from '../src/games/FireCrew/sim.js'
 import { parseRadio, radioLabel } from '../src/games/FireCrew/voiceradio.js'
@@ -452,6 +453,50 @@ console.log('the clock ends every shift')
     let n = 0
     while (!g.done && n++ < CLOCK + 100) step(g, {})
     ok(g.done, 'no run exceeds the structure clock', `tick ${g.tick}`)
+}
+
+console.log('the structure speaks (scout r2, #13510)')
+{
+    // voice algebra: a debris crack over a groan that sinks from an audible
+    // start (phone speakers die below ~60 Hz, so the bend's tail is a bonus,
+    // not the voice)
+    const cv = collapseVoice()
+    ok(Number.isFinite(cv.dur) && cv.dur > 0.3 && cv.dur < 1, 'the groan has a body (0.3-1 s)')
+    ok(Number.isFinite(cv.vol) && cv.vol > 0.05 && cv.vol < 0.2, 'the groan carries over the bed and the alarms')
+    ok(cv.f0 > cv.f1 && cv.f0 >= 120 && cv.f1 >= 40, 'the groan sinks from an audible start')
+    ok(cv.crack && cv.crack.dur > 0 && cv.crack.dur < 0.2 && cv.crack.vol > 0, 'the debris crack is a snap, not a boom')
+    // purity: the same spec every time, and asking costs the sim nothing
+    ok(JSON.stringify(cv) === JSON.stringify(collapseVoice()), 'collapseVoice is pure and rng-free')
+    const g0 = makeRun(5)
+    const h0 = stateHash(g0)
+    collapseVoice(); collapseVoice()
+    ok(stateHash(g0) === h0 && g0.collapses === 0, 'asking the voice costs the sim nothing')
+    // cadence: a cluster stays one voice, not a machine gun (4-25 tiles a run)
+    ok(Number.isInteger(COLLAPSE_VOICE_GAP) && COLLAPSE_VOICE_GAP >= 60 && COLLAPSE_VOICE_GAP <= 300,
+        'the groan gap throttles a cluster into one voice', `${COLLAPSE_VOICE_GAP}`)
+    // the counter tells the truth: it equals the hole census on named seeds.
+    // The hose seat idles (makeRun's default sources) — on the all-cpu race
+    // path the bucket brigade douses the alarm before it burns out, and a
+    // census of zero holes proves nothing about the counter.
+    for (const seed of [1, 1234]) {
+        const g = makeRun(seed)
+        let n = 0
+        while (!g.done && n++ < CLOCK + 10) step(g, {})
+        let census = 0
+        for (let i = 0; i < g.cell.length; i++) if (g.cell[i] && g.cell[i].gone) census++
+        ok(g.collapses === census && census > 0, `the collapse counter matches the hole census (seed ${seed})`, `${g.collapses} vs ${census}`)
+    }
+    const g7 = makeRun(7)
+    let n7 = 0
+    while (!g7.done && n7++ < CLOCK + 10) step(g7, {})
+    ok(state(g7).collapses > 0, 'state() exposes the toll for the browser gate')
+    // routing pins: the shell fires the sim's spec, throttled by the sim's gap
+    const idx = readFileSync(path.join(HERE, '../src/games/FireCrew/index.jsx'), 'utf8')
+    ok(/const cv = collapseVoice\(\)/.test(idx) && /sfx\.collapse\(cv\)/.test(idx), 'the shell fires the sim\'s collapse spec')
+    ok(/playNoise\(v\.crack\.dur, v\.crack\.vol\)/.test(idx) && /playSweep\(v\.f0, v\.f1, v\.dur, 'sawtooth', v\.vol\)/.test(idx),
+        'the crack and the groan both ride the spec (no invented shell numbers)')
+    ok(/g\.collapses > p\.collapses && g\.tick >= collapseAtRef\.current/.test(idx), 'the watcher rides the counter crossing, gated by the cadence')
+    ok(/collapseAtRef\.current = g\.tick \+ COLLAPSE_VOICE_GAP/.test(idx), 'the cadence ref advances by the sim\'s gap')
 }
 
 console.log('roster + registry wiring')
