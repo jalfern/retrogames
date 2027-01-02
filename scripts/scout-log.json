@@ -836,9 +836,13 @@
     ]
   },
   "PickRush": {
-    "last": "2026-12-27T16:30:00Z",
-    "found": 4,
-    "note": "scout (SCOUT PICK RUSH round 1, #11943, slot e): played as a player - attract over the live demo race (play-only ambience door confirmed silent), full desktop contract run on real keys cleared ALL SHIFTS CLEARED 63050 with the over card + reel offer live, pause overlay, WATCH seat; fault tour on real keys: wrong-bin fuse, shattered bottle, floor drop fired at three; phone 390x844 + 844x390 with CDP touch: tap-to-start, pad surfaces clear of the canvas and of the bin band, A-face grabbed and banked. Found 4 player-visible gaps (phone A-face reads FIRE not the registry verb GRAB; QUOTA gauge counts past quota in-shift - live read 43/18; landscape crops the stage header off-screen; over card never shows your own bank) and built the top one: the mid-shift RACE chip beside the score plate (visuals raceChipRead + pickcheck RACE gates + PICK_MUT=race). Watched, not filed: a one-off R-on-over-card no-op on a 3646-tick take - two controlled repros (227- and 3646-tick banks) rolled clean, so no gate."
+    "last": "2027-01-02T15:38:36Z",
+    "found": 2,
+    "note": "scout (SCOUT PICK RUSH round 2, #13507, slot b): played as a player — desktop 1280x720 real keys, 150 s live shift (62 grabs / 62 drops / 7 fragile attempts, shift 2, 18850, zero pageerrors), pause overlay, attract dwell; phones 390x844 + 844x390 trusted CDP touch: canvas tap starts, pad faces grabbed and banked, WATCH/TAKE pill toggles. Found 2 player-visible gaps: (1) the desktop seat/speed strip sat under the left wood cheek board — at >=1200 px the board buried it to its ×1.28 tail — built + shipped same session via the #5160 --rail-w inset (pickcheck RAIL-CLEAR/RAIL-RELEASE rect legs); (2) phone landscape reads the CRATE/SCRAP bin labels and the FOREMAN race chip through the pad glass and the type chip rides the SHIFT header — recorded, not fixed: #10073 releases the band on the side layout by law and a private reserve would violate the shell band law (#12881); the chip dock is pinned by padtypecheck. Watched, not filed: the portrait rotate-your-phone card (family boot chrome, click-through, auto-answers to the first tap) and the landscape strip question from round-1 geometry (the strip was a desktop-rail victim, not a viewport crop).",
+    "issues": [
+      "#11943",
+      "#13507"
+    ]
   },
   "BombDefuse": {
     "last": "2026-12-27T21:30:23Z",
