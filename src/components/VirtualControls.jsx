@@ -1531,12 +1531,6 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const faceGridH = Math.round(btnFull * 0.8) * 3
     const stackRows = stackFull ? (
         <>
-            {(shL2 || shL || shR || shR2) ? (
-                <div className="pointer-events-auto flex justify-between items-end select-none" style={{ gap: sz.gap }}>
-                    <div className="flex items-end" style={{ gap: sz.gap }}>{shL2 && shChip(shL2)}{shL && shChip(shL)}</div>
-                    <div className="flex items-end" style={{ gap: sz.gap }}>{shR && shChip(shR)}{shR2 && shChip(shR2)}</div>
-                </div>
-            ) : null}
             {/* Scout round 7 (#9764): the band's rows re-order — the d-pad rides
                 the band's middle (left column, clear of the rider's centre
                 column) and the stick + face diamond share the BOTTOM row, under
@@ -1559,6 +1553,23 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     {faceGrid}
                 </div>
             </div>
+            {/* Scout round 43 (slot b, SSX): the shoulder row rides the BOTTOM
+                of the stack, not the top. At the top it was the one row that
+                crossed the rider's centre column on every portrait ride — the
+                chase cam parks the hero at 68-78% of the height and the
+                declared shoulders (SSX: PUNCH · B-FLIP · F-FLIP · SWITCH, the
+                registry's own pad declaration) painted over the torso and
+                board (round-42 residual, re-measured live round 43: chips at
+                y557..590 over a rider at x178..213, idle-ghost does not dim
+                them). #9764's own logic puts the thumbs at the bottom under
+                the rider's feet, so the shoulders join that band: same rows,
+                same stack height (#7778 budget unchanged), rider column clear. */}
+            {(shL2 || shL || shR || shR2) ? (
+                <div className="pointer-events-auto flex justify-between items-end select-none" style={{ gap: sz.gap }}>
+                    <div className="flex items-end" style={{ gap: sz.gap }}>{shL2 && shChip(shL2)}{shL && shChip(shL)}</div>
+                    <div className="flex items-end" style={{ gap: sz.gap }}>{shR && shChip(shR)}{shR2 && shChip(shR2)}</div>
+                </div>
+            ) : null}
         </>
     ) : null
 

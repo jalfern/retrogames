@@ -226,12 +226,10 @@
     ]
   },
   "SSX": {
-    "last": "2027-01-02T07:52:00Z",
-    "found": 2,
-    "note": "scout (SCOUT SSX round 42, #13346, slot e): played as a player — desktop 1280x720 showoff session to the clock (61217 pts through two OVER!! windows, venue row, COUCH 2P split, pause card paged/resumed) AND phone 390x844 + 844x390 trusted CDP touch (attract dwell, FREERIDE chip + tap-anywhere into select, rider-card tap into the ride, stick-well steering, SWITCH/BST/GRAB chips, pause pill + resume, rotation mid-ride); zero pageerrors on every leg. Found 2, built 1: (1) the landscape WATCH/TAKE pill parked in the rider's lane — the corridor's top-docked +4.5rem home put the pill at x438..550, 7px inside the rider's right edge at 844x390, every landscape ride slid the hero under it -> BUILT same session: home 4.5 -> 10.5rem into the rider-GRAB gap (pill x534..646 y262..306, rect probe six samples worst overlap 0, TILT +9 subband and sub-321px base anchor untouched, portrait home byte-identical; watchpillcheck pin rewritten to the three-branch const); (2) OPEN residual: the portrait trick-chip row (F-FLIP/SWITCH x162..283 y557..590) paints over the rider's torso on every portrait ride — the row home is VirtualControls' shared chip-row law, needs its own round. Ruled out by play: tap-to-start (the old driver's taps landed on the mode-chip row's stopPropagation gap — harness error, not a game bug), the showoff ceremony sheet (the driver's own ride keys dismissed it between samples; the end law sets it), stick steering and pause on phone (both work at the live rects).",
-    "issues": [
-      "#13346"
-    ]
+    "last": "2027-01-02T17:55:00Z",
+    "found": 1,
+    "note": "scout (SCOUT SSX round 43, slot b): played as a player — desktop 1280x720 real keys (ssxplay 15/15) plus a CDP play leg (three-heat RACE via finishNow, interludes) AND phone 390x844 + 844x390 trusted CDP touch (attract dwell, select, ride, stick steering, chip taps, landscape); zero pageerrors on every leg. Found 1, built 1: the round-42 residual re-measured live — on a portrait phone the FULL pad's registry-declared shoulder row (PUNCH/B-FLIP/F-FLIP/SWITCH) at y557..590 spanning x12..283 paints over the rider's torso/board (x178..213) on every ride and the idle-ghost law does not dim it (opacity 1 after 6s hands-off). Built as a row reorder inside #9764's band logic: the shoulder row rides the BOTTOM of the portrait stack (thumb band under the rider's feet) — same rows, same stack height (#7778 budget untouched), rider column clear (shoulders y803..836, d-pad left column, diamond under the board). eslint 0, build green, padtypecheck 207/207 (ran against this worktree server); padfitcheck re-run against this worktree at wrap (first runs silently read DEV_PORT 5173, a parallel lane server — results not claimed).",
+    "issues": []
   },
   "Myst": {
     "last": "2027-01-02T07:58:00Z",

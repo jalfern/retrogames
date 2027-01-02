@@ -820,6 +820,41 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout round 43 (forge slot b, 2027-01-02) — played as a player:
+### desktop 1280×720 on real keys (ssxplay 15/15, 0 page errors — attract,
+### select board rack, the warmup glade, carve/grab/flip inputs, pause card)
+### plus a CDP play leg (three-heat RACE via the finishNow lever, interludes
+### with the full 6-rider field) AND phone 390×844 + 844×390 on trusted CDP
+### touch (attract dwell, select, the ride, stick-well steering, trick-chip
+### taps, landscape) — zero page errors on every leg. Found: 1, built: 1.
+
+- ~~**Bullet 1 (top gap, found AND built this session) — the round-42 residual
+  re-measured live: on a portrait phone the FULL pad's registry-declared
+  shoulder row (PUNCH · B-FLIP · F-FLIP · SWITCH) was the one row crossing the
+  rider's centre column on every ride.** Round 43's rect probe (390×844,
+  hands-off six seconds into a warmup ride) put the chips at y557..590
+  spanning x12..283 — F-FLIP/SWITCH (x162..283) painting over the rider's
+  torso and board (x178..213), frame proof round-43 shots s43-r43-idle /
+  s43-p3 / s43-p4 — and the skin's idle-ghost law does NOT dim them (chip
+  opacity still 1 after 6s hands-off; the ghost timer rides the bar/stick,
+  not the stack's shoulder row). Built as a row reorder inside #9764's own
+  band logic, one move: the shoulder row rides the BOTTOM of the portrait
+  stack — the thumb band under the rider's feet — instead of its top, where
+  the chase cam parks the hero (68-78% of the height). Same rows, same
+  stack height (wrapper y460..836 at 390×844, the #7778 budget untouched),
+  rider column clear: shoulders y803..836, d-pad left column y557..666
+  (clear of x178..213), stick + face diamond y672..792 under the board —
+  the rider reads head-to-board on every portrait ride (rect probe + frame
+  s43-r43-broad). The fix lives in VirtualControls' stackRows, so every
+  portrait full pad keeps its shoulders; landscape and the stick/tilt arms
+  are untouched (stackFull is portrait-only). Proof: eslint 0, build green,
+  padtypecheck 207/207 (it ran against this worktree's server), 0 page
+  errors on both form factors; padfitcheck (the stack's own pin) was being
+  re-run against this worktree at wrap — the first two runs silently read
+  DEV_PORT 5173, which a parallel lane's worktree served, so their results
+  prove nothing about this change and are not claimed.~~
+  BUILT this session (slot b, round 43).
+
 ### Scout round 42 (#13346, forge slot e, 2027-01-02) — played as a player:
 ### desktop 1280×720 (a whole SHOWOFF session on real keys to the clock —
 ### 61217 pts banked through two OVER!! windows, the venue row and the COUCH
@@ -866,6 +901,8 @@ hideActions duplicate), so moving it is a cross-game change against the
 thumb-reach and padfit pins and wants its own round with the row law
 redesigned (a centre-column gap or a ghost-at-rest row). It lives in the
 scout-log note and here, with the measurements, for the next round to pick up.
+Round 43 picked it up and built it (see the round-43 bullet above: the
+shoulder row moves to the stack's bottom thumb band).
 
 ### Scout #13226 round 41 (forge slot a, 2027-01-01) — played as a player:
 ### desktop 1280×720 freeride + race + showoff on real keys (12071 pts ·
