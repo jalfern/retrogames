@@ -37,6 +37,12 @@ const BardsTaleGame = () => {
     const [paused, setPaused] = useState(false)
     const [end, setEnd] = useState(null)
     const [ui, setUi] = useState({})
+    // #13496: the combat bar's song access — the 1985 original's combat carries
+    // a SONGS command listing all five songs; this shell offered only ♪ CANTO,
+    // so the buff songs the explore bar's own caption promises ("BUFFS IN
+    // BATTLE") had no combat route. The chip toggles the five-song list; the
+    // list closes when the fight ends (the effect below).
+    const [songList, setSongList] = useState(false)
     // #5012: a short viewport (phone landscape) leaves no room for the centred
     // action column between the top chrome stack and the pad — switch to the
     // compact below-chrome band (see the column class below).
@@ -64,6 +70,10 @@ const BardsTaleGame = () => {
     const [create, setCreate] = useState(null)
     const createRef = useRef({ roster: [...DEFAULT_ROSTER], slot: 0 })
     const createApiRef = useRef(null)
+
+    // #13496: the song list closes when combat ends — the explore bar has no
+    // list concept, and the next ambush should open on the main bar.
+    useEffect(() => { if (ui.mode !== 'combat') setSongList(false) }, [ui.mode])
 
     useEffect(() => {
         const wrap = stageRef.current
@@ -587,7 +597,7 @@ const BardsTaleGame = () => {
                             <button onClick={() => doCmd('m0')} className={`${BC} border-white/30 bg-black/50 text-white/80`}>LEAVE</button>
                         </>
                     )}
-                    {!menuOpts && ui.mode === 'combat' && (
+                    {!menuOpts && ui.mode === 'combat' && !songList && (
                         <>
                             <button onClick={() => doCmd('attack')} className={`${BC} border-red-400/50 bg-red-900/40 text-red-100`}>ATTACK</button>
                             <button onClick={() => doCmd('advance')} className={`${BC} border-white/30 bg-black/50 text-white`}>ADVANCE</button>
@@ -595,9 +605,23 @@ const BardsTaleGame = () => {
                             {(ui.known || []).map((c) => (
                                 <button key={c} onClick={() => doCmd('cast:' + c)} className={`${BC} border-violet-400/50 bg-violet-900/40 text-violet-100`}>{SPELLS[c]?.name || c}</button>
                             ))}
-                            <button onClick={() => doCmd('song:canto')} className={`${BC} border-sky-400/50 bg-sky-900/40 text-sky-100`}>♪ CANTO</button>
+                            {/* #13496: SONGS opens the five-song list, the way the
+                                1985 original's combat carried a SONGS command —
+                                CANTO alone left the four buff songs (and the
+                                explore bar's own "BUFFS IN BATTLE" caption)
+                                unreachable in battle. */}
+                            <button onClick={() => setSongList(true)} className={`${BC} border-sky-400/50 bg-sky-900/40 text-sky-100`}>♪ SONGS</button>
                             <button onClick={() => doCmd('potion')} className={`${BC} border-rose-400/50 bg-rose-900/40 text-rose-100`}>POTION</button>
                             <button onClick={() => doCmd('flee')} className={`${BC} border-white/30 bg-black/50 text-white/80`}>FLEE</button>
+                        </>
+                    )}
+                    {!menuOpts && ui.mode === 'combat' && songList && (
+                        <>
+                            {SONGS.map((s) => (
+                                <button key={s.id} onClick={() => doCmd('song:' + s.id)} title={s.text}
+                                    className={`${BC} border-sky-400/50 bg-sky-900/40 text-sky-100`}>♪ {s.name.split(' ')[0]}</button>
+                            ))}
+                            <button onClick={() => setSongList(false)} className={`${BC} border-white/30 bg-black/50 text-white/80`}>BACK</button>
                         </>
                     )}
                     {!menuOpts && ui.mode !== 'combat' && (
