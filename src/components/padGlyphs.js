@@ -215,7 +215,11 @@ export const VERB_GLYPH_PATHS = {
 // counter-clockwise (top → left → bottom → right, head rising at the right
 // edge), and CCW is the name of that motion: word and shape agree on the
 // direction, which is more than TURN L could claim (it stays word-only).
-const SYNONYMS = { TOSS: 'THROW', FAST: 'BOOST', SPEED: 'BOOST', 'TURN R': 'ROTATE', CCW: 'ROTATE', HOP: 'JUMP', 'END TURN': 'TURN', PICK: 'GRAB', TAKE: 'GRAB' }
+// #13222 scout: GAS accelerates like FAST/SPEED — the throttle IS the
+// accelerate family (OutRun's A face: hold it and the car goes), so the
+// speed chevrons serve it; a pedal silhouette would draw the instrument,
+// not the meaning, and the accelerate family already has one shape.
+const SYNONYMS = { TOSS: 'THROW', FAST: 'BOOST', SPEED: 'BOOST', GAS: 'BOOST', 'TURN R': 'ROTATE', CCW: 'ROTATE', HOP: 'JUMP', 'END TURN': 'TURN', PICK: 'GRAB', TAKE: 'GRAB' }
 
 // The glyph for a verb: an array of SVG path strings, or null when the verb
 // has no honest glyph (FIRE keeps its flame in VirtualControls; an unmapped

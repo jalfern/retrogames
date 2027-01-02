@@ -22,6 +22,7 @@
 import { readFileSync } from 'node:fs'
 import { buildStage, stageById, SCENES, SEG_LEN, ROAD_W, CAM_DEPTH, CAM_H, LANES, laneX, projectPoint, TOTAL_STAGES, GOALS, asphaltGrain } from '../src/games/OutRun/road.js'
 import { makeGame, step, stateHash, CFG, HIGH_TOP, LOW_TOP, KMH } from '../src/games/OutRun/sim.js'
+import { engineVoice, GEAR_LAWS, ENGINE_RULES, ENGINE_MAX_GAIN } from '../src/games/OutRun/engineVoice.js'
 import { plan } from '../src/games/OutRun/planner.js'
 
 let pass = 0, fail = 0
@@ -277,6 +278,131 @@ const bandDelta = (a, b) => {
     })())
 }
 
+// ---------------------------------- phone-legibility pins (#13222 scout r2) -----
+// Three fixes the browser legs proved on-device (probe: landscape board 636x358
+// at y=4 with no clip vs 844x475 at y=-55 before; tap the A chip on RADIO ->
+// count -> play; the checkpoint tick's three toasts draining in order in the sky
+// band). Node pins the SHAPE so a regression goes red here first: drop the
+// --shell-h term, the queue, or the aLabel and the matching pin fails.
+{
+    const jsx = readFileSync(new URL('../src/games/OutRun/index.jsx', import.meta.url), 'utf8')
+    const reg = readFileSync(new URL('../src/config/games.js', import.meta.url), 'utf8')
+    ok('the stage answers the shell height, not only the width (#13222)',
+        /width: 'min\(100%, 900px, calc\(\(var\(--shell-h\) - 32px\) \* 16 \/ 9\)\)'/.test(jsx))
+    ok('toasts queue instead of overwrite (#13222)',
+        /toasts\.push\(\{ msg: m, t: 120 \}\)/.test(jsx) && /if \(--top\.t <= 0\) toasts\.shift\(\)/.test(jsx) && !/toastMsg/.test(jsx))
+    ok('the queue head draws in the sky band, not on the car roof (#13222)',
+        /text\(top\.msg, W \/ 2, 64,/.test(jsx))
+    ok('goPlay clears the queue — a stale WRECKED! cannot bleed into the next run (#13222)',
+        /toasts\.length = 0/.test(jsx))
+    ok('the phone A-chip is the throttle, not the FIRE default (#13222)',
+        /path: '\/out-run'[\s\S]{0,1200}?pad: \{ layout: 'stick', aLabel: 'GAS'/.test(reg))
+}
+
+// --------------------------------------------- the engine voice (#13222) ----
+// The top gap of the scout round: the cabinet's sustained revving howl — a note
+// that climbs with speed and drops on the overrun. The law is pure
+// (engineVoice.js), so these pins run without a browser; the wiring pins read
+// index.jsx the same way the toast/shell pins above do.
+section('THE ENGINE VOICE (#13222) — climbs with speed, drops on the overrun')
+{
+    // 1. finiteness is the load-bearing law: setLoopEngine writes straight into
+    //    AudioParams, and a NaN setter throws and kills the frame loop (#3300).
+    //    Sweep every corner — NaN and negative speed, every pedal shape, both
+    //    offroad flags, a nasty clock.
+    let nonfinite = ''
+    for (const gear of [0, 1, 3.7])
+        for (const speed of [0, 1, LOW_TOP, HIGH_TOP, HIGH_TOP * 1.4, -5, NaN, Infinity])
+            for (const gas of [0, 1, 0.5, true, false, NaN])
+                for (const brake of [0, 1, true, false, NaN])
+                    for (const offroad of [true, false])
+                        for (const t of [0, 1 / 60, 3.7, -1, NaN]) {
+                            const v = engineVoice(gear, speed, gas, brake, offroad, t)
+                            if (![v.freq, v.cut, v.gain, v.cents].every(Number.isFinite))
+                                nonfinite = `gear=${gear} speed=${speed} gas=${gas} brake=${brake} off=${offroad} t=${t} → ${JSON.stringify(v)}`
+                            else if (v.freq <= 0 || v.cut <= 0 || v.gain <= 0)
+                                nonfinite = `non-positive freq/cut/gain @ gear=${gear} speed=${speed} → ${JSON.stringify(v)}`
+                        }
+    ok('no voice set is ever non-finite (a NaN would throw at an AudioParam)', nonfinite === '', nonfinite)
+
+    // 2. the gain stays inside the loop engine's ceiling — setLoopEngine clamps
+    //    anyway, but a recipe that asks for more would be silent-loud, so the
+    //    law itself must not.
+    let loud = ''
+    for (let g = 0; g <= 1; g++)
+        for (let s = 0; s <= HIGH_TOP * 1.5; s += HIGH_TOP / 12) {
+            const v = engineVoice(g, s, 1, 0, false, 0.9)
+            if (v.gain > ENGINE_MAX_GAIN + 1e-9) loud = `gear=${g} speed=${s} gain=${v.gain}`
+        }
+    ok('the gain never asks past the loop engine ceiling', loud === '', loud)
+
+    // 3. THE LAW: the note climbs with speed in both gears, and drops on the
+    //    overrun (coast) and further on the brake — the cabinet's decel growl.
+    let climb = ''
+    for (const gear of [0, 1]) {
+        const top = gear === 0 ? LOW_TOP : HIGH_TOP
+        let prev = -1
+        for (const r of [0, 0.25, 0.5, 0.75, 1]) {
+            const v = engineVoice(gear, top * r, 1, 0, false, 0)
+            if (v.freq <= prev) climb = `gear=${gear} r=${r}: ${v.freq} <= ${prev}`
+            prev = v.freq
+        }
+    }
+    ok('the note climbs with speed in both gears', climb === '', climb)
+    const s = HIGH_TOP * 0.8
+    const cruise = engineVoice(1, s, 1, 0, false, 0)
+    const coast = engineVoice(1, s, 0, 0, false, 0)
+    const braked = engineVoice(1, s, 0, 1, false, 0)
+    ok('the note drops on the overrun, and further on the brake',
+        coast.freq < cruise.freq && braked.freq < coast.freq,
+        `${cruise.freq.toFixed(1)} / ${coast.freq.toFixed(1)} / ${braked.freq.toFixed(1)}`)
+
+    // 4. the two gears are two voices — LOW sits higher than HIGH at the same
+    //    road speed (an upshift drops the note, a downshift barks it back up).
+    const lowV = engineVoice(0, LOW_TOP * 0.7, 1, 0, false, 0)
+    const highV = engineVoice(1, LOW_TOP * 0.7, 1, 0, false, 0)
+    ok('at one road speed LOW barks higher than HIGH', lowV.freq > highV.freq,
+        `${lowV.freq.toFixed(1)} vs ${highV.freq.toFixed(1)}`)
+
+    // 5. off the tarmac the engine loads up: pitch sags, filter closes.
+    const on = engineVoice(1, HIGH_TOP * 0.6, 1, 0, false, 0)
+    const off = engineVoice(1, HIGH_TOP * 0.6, 1, 0, true, 0)
+    ok('offroad the engine bogs — pitch and brightness sag', off.freq < on.freq && off.cut < on.cut,
+        `${off.freq.toFixed(1)}<${on.freq.toFixed(1)}, ${off.cut.toFixed(0)}<${on.cut.toFixed(0)}`)
+
+    // 6. the churn is bounded by its own rule (never a silent detune jump).
+    let churn = ''
+    for (let t = 0; t < 2; t += 0.013) {
+        const v = engineVoice(0, LOW_TOP * 0.8, 1, 0, false, t)
+        if (Math.abs(v.cents) > ENGINE_RULES.churnCents + 1e-6) churn = `t=${t}: ${v.cents}`
+    }
+    ok('the combustion churn stays inside its rule', churn === '', churn)
+
+    // 7. at rest it idles — the engine never goes fully silent on the road.
+    {
+        const v = engineVoice(1, 0, 0, 0, false, 0)
+        ok('the engine idles at rest — never fully silent on the road',
+            v.freq === GEAR_LAWS[1].f0 && v.gain === GEAR_LAWS[1].g0, `${v.freq} Hz, gain ${v.gain}`)
+    }
+
+    // 8. the wiring: driven off the pedals + sim state, gated on play, stopped
+    //    on pause / off-play / unmount, and probe-able for a real drive.
+    const jsx = readFileSync(new URL('../src/games/OutRun/index.jsx', import.meta.url), 'utf8')
+    ok('the voice is driven off the pedals and the sim state',
+        /import \{ engineVoice, ENGINE_MAX_GAIN \} from '\.\/engineVoice\.js'/.test(jsx) &&
+        /lastInp = inp/.test(jsx) &&
+        /engineVoice\(gs\.gear, gs\.speed, lastInp\.gas, lastInp\.brake, gs\.offroad, gs\.tick \/ 60\)/.test(jsx))
+    ok('it rides the rich loop engine — start once, set every frame',
+        /audioController\.startLoopEngine\(eng\.freq, ENGINE_MAX_GAIN\)/.test(jsx) &&
+        /audioController\.setLoopEngine\(eng\.freq, eng\.gain, eng\.cut, eng\.cents\)/.test(jsx))
+    ok('the voice dies off play — pause, over, attract, unmount',
+        /if \(screenRef\.current === 'play'\) \{/.test(jsx) &&
+        (jsx.match(/audioController\.stopLoopEngine\(\)/g) || []).length >= 3 &&
+        /engOnRef\.current = false/.test(jsx) &&
+        /stopLoopEngine\(\)[\s\S]{0,120}?unmountDbg/.test(jsx))
+    ok('liveness is probe-able for a real drive', /engineLive: \(\) => !!audioController\._engine/.test(jsx))
+}
+
 // --------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     section('MUTANTS (each must be CAUGHT — the check must go red)')
@@ -331,6 +457,14 @@ if (process.argv.includes('--mutate')) {
         const holds = SCENES.every((s) => bandDelta(s.road[0], s.road[1]) >= 30)
         SCENES[1].road = keep
         return holds                            // normally the law holds; a flat pair breaks it → mutant dies
+    })
+    expectRed('overrun muted (lifting off no longer drops the note — #13222)', () => {
+        const keep = ENGINE_RULES.coastR
+        ENGINE_RULES.coastR = 1                 // the overrun stops dropping the note
+        const cruise = engineVoice(1, HIGH_TOP * 0.8, 1, 0, false, 0)
+        const over = engineVoice(1, HIGH_TOP * 0.8, 0, 0, false, 0)
+        ENGINE_RULES.coastR = keep
+        return cruise.freq > over.freq          // normally the overrun drops the note; muted, they level → mutant dies
     })
 }
 

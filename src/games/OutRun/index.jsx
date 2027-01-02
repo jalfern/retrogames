@@ -19,6 +19,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { SEG_LEN, ROAD_W, CAM_H, CAM_DEPTH, DRAW, SCENES, asphaltGrain } from './road.js'
 import { makeGame, step, stateHash, KMH, HIGH_TOP, LOW_TOP, W, H } from './sim.js'
+import { engineVoice, ENGINE_MAX_GAIN } from './engineVoice.js'
 import { attractFrame, DIM } from './attract.js'
 import { plan, decideTick } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
@@ -65,6 +66,7 @@ const OutRunGame = () => {
     // used to eat the key and the run started unwatched, or not at all on touch.
     const watchPendingRef = useRef(false)
     const watchLaneRef = useRef(1) // the planner's committed-lane memory, live
+    const engOnRef = useRef(false) // #13222: is the sustained engine voice live?
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const hud = useRef({})
     const setHud = (k) => (el) => { hud.current[k] = el }
@@ -87,13 +89,25 @@ const OutRunGame = () => {
         let gs = makeGame(0)
         let backdrop = makeBackdrop(gs.stage.theme)
         let raf = 0, last = 0, acc = 0
-        let demoAt = 0, countT = 0, toast = 0, toastMsg = '', shake = 0, flash = 0, bgScroll = 0, lean = 0
+        let demoAt = 0, countT = 0, toasts = [], shake = 0, flash = 0, bgScroll = 0, lean = 0
         let smokePhase = 0
         const held = new Set()
         const evLog = []
         let gearEdge = false
+        let lastInp = { gas: 0, brake: 0 } // #13222: the last pedals, for the engine voice
 
-        const say = (m) => { toastMsg = m; toast = 150 }
+        /* #13222: toasts QUEUE instead of overwrite. The checkpoint tick fires
+           three say()s at once (stage name, CHECKPOINT +Ns, LEFT/RIGHT route
+           call) and the single slot showed only the last — the bonus just
+           banked and the route call were never legible (#11605 round-1 bullet,
+           measured: same-tick events 1:stage 1:checkpoint 1:fork). The queue
+           shows them in order, 2 s each, capped at 3 with consecutive
+           duplicates dropped so crash spam cannot bury the road. */
+        const say = (m) => {
+            if (toasts.length && toasts[toasts.length - 1].msg === m) return
+            toasts.push({ msg: m, t: 120 })
+            if (toasts.length > 3) toasts.shift()
+        }
 
         const handleEvents = (evts) => {
             for (const e of evts) evLog.push({ ...e, tick: gs.tick })
@@ -124,6 +138,7 @@ const OutRunGame = () => {
 
         const doSim = (inp) => {
             if (!inp.gear) inp.gear = gearRef.current
+            lastInp = inp // #13222: the engine voice reads the pedals off this
             step(gs, inp)
             handleEvents(gs.events.splice(0))
             if (gs.end) finish(gs.win)
@@ -495,7 +510,13 @@ const OutRunGame = () => {
             ctx.fillStyle = '#05070d'; ctx.fillRect(0, 0, W, H)
             drawScene()
             drawHud()
-            if (toast > 0) { text(toastMsg, W / 2, H - 40, 12, '#ffd23f', 6); toast-- }
+            /* #13222: the queue head draws in the empty sky band — baseline 64,
+               below the SCORE row (~42) and above the horizon (~140) — instead of
+               H-40, which printed it across the car's roof where even the survivor
+               was hard to read at 300 km/h (#11605 round-1 bullet, second half).
+               Dark outline per the #7347 HUD law: bright yellow vanishes on the
+               desert's bright sky. */
+            if (toasts.length) { const top = toasts[0]; text(top.msg, W / 2, 64, 12, '#ffd23f', 6, 'center', 4); if (--top.t <= 0) toasts.shift() }
 
             const sc = screenRef.current
             if (sc === 'attract') {
@@ -526,9 +547,29 @@ const OutRunGame = () => {
         const frame = (now) => {
             raf = requestAnimationFrame(frame)
             const dt = Math.min(now - last, 250); last = now
-            if (pausedRef.current) return
+            if (pausedRef.current) {
+                // #13222: a pause is an engine that idles down to nothing — the
+                // sustained voice stops with the world (the early return skips the
+                // drive below, so the stop has to happen here).
+                if (engOnRef.current) { audioController.stopLoopEngine(); engOnRef.current = false }
+                return
+            }
             acc += dt
             while (acc >= SIM_MS) { doFrameSim(); acc -= SIM_MS }
+            // #13222: the sustained engine voice — the cabinet's revving howl that
+            // climbs with speed and drops on the overrun. It rides the rich loop
+            // engine (#3300, two detuned saws behind a load-opened lowpass); the
+            // numbers are pure in engineVoice.js so outruncheck pins the law
+            // without a browser. Attract / count / radio / over: the engine is off.
+            if (screenRef.current === 'play') {
+                const eng = engineVoice(gs.gear, gs.speed, lastInp.gas, lastInp.brake, gs.offroad, gs.tick / 60)
+                audioController.startLoopEngine(eng.freq, ENGINE_MAX_GAIN)
+                audioController.setLoopEngine(eng.freq, eng.gain, eng.cut, eng.cents)
+                engOnRef.current = true
+            } else if (engOnRef.current) {
+                audioController.stopLoopEngine()
+                engOnRef.current = false
+            }
             // smooth the visual lean toward the current steer/curve
             const steerVis = (held.has('ArrowRight') ? 1 : 0) - (held.has('ArrowLeft') ? 1 : 0)
             lean += ((steerVis + gs.stage.segs[Math.min(gs.stage.segCount - 1, Math.floor(gs.position / SEG_LEN))].curve * 0.12) - lean) * 0.15
@@ -552,7 +593,7 @@ const OutRunGame = () => {
             watchingRef.current = w; setWatching(w); watchLaneRef.current = 1
             if (w) playWatchStart()
             backdrop = makeBackdrop(gs.stage.theme)
-            lean = 0; shake = 0; flash = 0
+            lean = 0; shake = 0; flash = 0; toasts.length = 0
             audioController.startMusic(RADIOS[radioRef.current].track)
             countT = 200
             setMode('count')
@@ -600,6 +641,7 @@ const OutRunGame = () => {
                 release: (codes) => { for (const c of codes) held.delete(c) },
                 gear: () => { gearRef.current = gearRef.current ? 0 : 1 },
                 watching: () => watchingRef.current, // #1637 watchcheck: is the autopilot driving?
+                engineLive: () => !!audioController._engine, // #13222: is the sustained engine voice up?
                 setGear: (g) => { gearRef.current = g ? 1 : 0 },
                 start: () => goPlay(),
                 radio: (i) => { radioRef.current = i ? Math.min(2, Math.max(0, i)) : 0 },
@@ -646,6 +688,7 @@ const OutRunGame = () => {
             window.removeEventListener('keydown', onKeyDown)
             window.removeEventListener('keyup', onKeyUp)
             audioController.stopMusic()
+            audioController.stopLoopEngine() // #13222: leave no engine idling behind
             if (import.meta.env.DEV) { unmountDbg(); delete window.__outrunTest }
         }
     }, [setMode])
@@ -656,7 +699,13 @@ const OutRunGame = () => {
 
     return (
         <div className="relative w-full h-full flex flex-col items-center justify-center bg-[#05070d] select-none">
-            <div ref={stageRef} className="relative w-full max-w-[900px] aspect-[512/288] shadow-[0_0_44px_rgba(216,31,38,0.28)]" />
+            {/* The house --shell-h cap (TidyBot / PickRush #12007 family): the board
+                answers the shell's HEIGHT, not only its width. Width-driven it drew
+                844x475 inside a 390px landscape shell — 55px clipped off the top, so
+                the TIME row (the only killer in this game) sat wholly off-screen, and
+                30px under the pad at the bottom (#13222 scout r2, measured). The 900px
+                desktop cap stays; the cap term only binds when the shell is short. */}
+            <div ref={stageRef} className="relative w-full aspect-[512/288] shadow-[0_0_44px_rgba(216,31,38,0.28)]" style={{ width: 'min(100%, 900px, calc((var(--shell-h) - 32px) * 16 / 9))' }} />
             <div className="flex gap-6 mt-2 text-[11px] font-mono tracking-widest text-[#8fa3d8]">
                 <span>TIME <span ref={setHud('time')} className="text-[#e9f7ff]">24</span></span>
                 <span>SPEED <span ref={setHud('speed')} className="text-[#8fff9f]">0</span> km/h</span>

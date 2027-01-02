@@ -57,7 +57,8 @@ family (ROT, ROTATE, TURN R — and CCW, #13128: the loop is already drawn
 counter-clockwise and CCW is the name of that motion, so word and shape
 agree on direction); the projectile serves both spellings of throwing
 (THROW, TOSS); the speed chevrons serve the accelerate family (BOOST,
-FAST, SPEED); the rising arc serves the leap family (JUMP, HOP — #11684:
+FAST, SPEED, and GAS — #13222: OutRun's throttle is the accelerate family,
+so the chevrons serve it); the rising arc serves the leap family (JUMP, HOP — #11684:
 a hop leaves the ground like a jump, the word carries the scale). Synonyms
 sharing a silhouette is one shape for one meaning — the no-shared-silhouette
 rule is about two DIFFERENT meanings.
