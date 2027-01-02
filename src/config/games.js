@@ -1998,6 +1998,17 @@ export const GAMES = [
     },
     {
         path: '/grind-city',
+        // Scout r28 (#13197) — the cabinet footer band sat ON the game's own
+        // bottom-centre text: the coach chip (bottom-16) measured a 14px
+        // overlap with the fixed JALFERN.COM band (chip bottom 656 vs footer
+        // top 642 at 1280x720) every time a teach hint lit, and the over
+        // card's bottom prompt ("SPACE — BACK TO THE PLAZA") printed through
+        // the same band on every run. Decoration yields to function (#7040),
+        // the #6872/#5492/#6613 law: a route whose HUD owns the band opts the
+        // watermark off. The attract title and the card grid lose nothing —
+        // they sit clear of both bands; the phone top band loses the mark too
+        // (measured clear of the over card's title at 390x844).
+        footer: 'none',
         tapStart: true,
         pad: { layout: 'stick', buttons: [{ label: 'PUMP', code: 'ShiftLeft' }], aLabel: 'OLLIE', analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
