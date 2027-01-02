@@ -621,7 +621,11 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
     // each takes the floating stick (the default) and declares no B button.
     const batch2 = {
         '/boulder-dash': null, '/sonar': null, '/momentum': null, '/frogger': null,
-        '/tempest': null, '/dig-dug': null, '/adventure': null, '/joust': null,
+        // #13386: TEMPEST left the move-/fire-only set — the 1981 cabinet's
+        // SuperZapper (two charges a level, first wipe for no points) is this
+        // game's panic reserve; it rides B as KeyX, the code the sim already hears
+        // (ASTEROIDS #9496 / DEFENDER #3443 precedent).
+        '/tempest': 'KeyX', '/dig-dug': null, '/adventure': null, '/joust': null,
         '/arkanoid': null, '/missile-battle': null,
     }
     for (const [path, code] of Object.entries(batch2)) {
