@@ -60,9 +60,9 @@
     ]
   },
   "RType": {
-    "last": "2027-01-02T05:00:47Z",
+    "last": "2027-01-02T13:16:30Z",
     "found": 0,
-    "note": "scout round 48 (#13357, slot c): played as a player — desktop 1280x720 real keys (~165 s organic run, final 37,600, 13 deaths: #7982 teach-curve opening lives 3->0 by s=8, the wing carried the whole run seat-one-down #8757, PHASE-1 maw fell open->core-0 in ~2 s, LEG 1->2 s=42, the TWIN fortress melted 8/8->0/8 three times as the wing hunted the vents, three #7717 continue windows taken by the driver keypress with the bank refilled each time, BITPODS on leg 2) + phone 390x844 and 844x390 trusted CDP touch (tap-through starts on both fits, d-pad quarter-taps weaving, 491/422 FIRE taps, portrait reached leg 2 with the bank intact 20,150/lives 3, landscape ended on leg 1 17,150/lives 0; verb pad WEAR/THROW/BOMB/POD/FIRE boxed at both fits) + zero pageerrors on every leg. found 0: every state met was a documented law on first sight, recorded so no later round re-hunts them — the teach curve (#7982), the wing carry (#8757/#2980), the continue window + leg-at-head reopen + bank refill (#7717) and bomb-purse refill (#8854), the wing vent-hunt melt of the dreads (#2841), hi-score persistence in localStorage (r-type:hiscore, checked in the shell), and the #9183/#9238 phone fits (portrait black band, landscape side-mount).",
+    "note": "scout round 49 (#13473, slot c): played as a player — desktop 1280x720 real keys (~165 s organic run, final 34,700, 11 deaths: #7982 teach-curve opening lives 3->0 by s=11, the wing carried the dead seat #8757 through PHASE-1's maw cycle, LEG 1->2 at s=42, the TWIN cores melted 8/8->0/8 and the enraged survivor whittled as the wing hunted the vents #2835, BITPODS on leg 2, three #7717 continue windows taken with the bank refilled; the 8-way probe answered both axes from held up+right; the pod leg walked capture -> ladder #9855 -> WEAR tail #8117 -> deploy -> edge park #7372/#10963 -> recall with real keys on a warded cleared field) + phone 390x844 and 844x390 trusted CDP touch (tap-through starts on both fits, d-pad quarter-taps, 476/422 FIRE taps, leg 2 reached on both 19,400/21,000, verb pad boxed) + zero pageerrors on every leg. found 0: every state met was a documented law on first sight — #7982, #8757/#2980, #7717, #2835, the pod journey #7372/#8117/#9855/#10963, the backward bolt check-pinned #11790 (its empty scout frame is geometry, a shell at the left edge looses behind the screen), the #9183/#9238 phone fits — recorded so no later round re-hunts them.",
     "issues": [
       "#9996",
       "#10002",
@@ -97,7 +97,8 @@
       "#12457",
       "#12590",
       "#13188",
-      "#13357"
+      "#13357",
+      "#13473"
     ]
   },
   "Arkanoid": {
