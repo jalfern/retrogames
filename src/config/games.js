@@ -1364,7 +1364,7 @@ export const GAMES = [
     {
         path: '/gauntlet',
         showcase: 'flagship',
-        pad: { layout: 'stick', buttons: [{ label: 'BOW', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        pad: { layout: 'stick', aLabel: 'SWING', buttons: [{ label: 'BOW', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes. #13277: the A face said FIRE (faceLayout default) in a game whose A verb is the sword — the pad now says SWING'},
         players: 2,
         builtBy: 'forge',
         genre: 'shooter',
