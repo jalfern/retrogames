@@ -168,7 +168,8 @@ if (MUT) {
         streakbend: { file: 'src/games/TidalRush/art.js', from: 'sA += bend * sp.y;', to: 'sA += 0.0 * sp.y;', note: 'the streak-axis wander dies — whitecap rows run on one ruler again' },
         // #6168 scout 2026-12-16: the storm slope term sheets the bay again —
         // every tilted face foams half-white and the sea reads as an ice field.
-        stormsheet: { file: 'src/games/TidalRush/art.js', from: 'face * (0.22 + uStorm * 0.08)', to: 'face * (0.22 + uStorm * 0.28)', note: 'storm slope foam sheets the sea back into an ice field' },
+        // #13491: the term shrank in storm (0.30→0.10); the mutant re-sheets.
+        stormsheet: { file: 'src/games/TidalRush/art.js', from: 'face * mix(0.22 + uStorm * 0.08, 0.10, uStorm)', to: 'face * (0.22 + uStorm * 0.28)', note: 'storm slope foam sheets the sea back into an ice field' },
         // #8006: the chip never learns the cause — stateOf keeps reporting ''
         // and every choke reads the old WRONG SIDE string again.
         penmute: { from: "penCause: p.penalty > 0 ? p.penCause : '',", to: "penCause: '',", note: 'the chip never learns the cause — every choke reads the old WRONG SIDE string' },
@@ -1911,7 +1912,10 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     // wind-stretch that keeps streaks streaks, and the slope term that keeps
     // the storm sea water instead of sheeting it into an ice field.
     ok('whitecaps are wind-stretched streaks, not star stickers', artJs.includes('vec2 sp = vec2(dot(rp, wd) * 0.22, dot(rp, vec2(-wd.y, wd.x)) * 1.5);'))
-    ok('the storm sea stays water — slope foam barely grows with weather', artJs.includes('face * (0.22 + uStorm * 0.08)'))
+    ok('the storm sea stays water — slope foam shrinks with weather', artJs.includes('face * mix(0.22 + uStorm * 0.08, 0.10, uStorm)'))
+    // #13491 polish pass: the storm whitecap band hugs the crest (1.30→1.80 m)
+    // instead of whitening the upper half of every ridge face.
+    ok('the storm whitecap hugs the crest, not the whole ridge', artJs.includes('smoothstep(mix(0.95, 1.30, uStorm), mix(1.42, 1.80, uStorm), crestH)'))
     // #9920 scout round (slot c): the play-distance row break. #8470's disease
     // (corduroy rows at chase-cam distance) survived two intensity patches —
     // the tilt kept a 0.45 floor and the streaks a 0.30 floor on one ruler.

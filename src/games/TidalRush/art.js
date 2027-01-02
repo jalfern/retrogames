@@ -379,7 +379,14 @@ void main() {
   // flatten below) is byte-identical — mix() returns it exactly at uStorm=1.
   vec3 base = mix(uDeep, uShallow, clamp(vH * 0.42 + mix(0.66, 0.50, 1.0 - uStorm), 0.0, 1.0));
   base = mix(base, vec3(0.13, 0.20, 0.24), uStorm * 0.55); // storm flattens the jewel tones
-  vec3 sky = mix(uFogCol, vec3(0.62, 0.78, 0.92), clamp(n.y, 0.0, 1.0));
+  // #13491 polish pass — the storm sky reflection is the bruised sky's silver,
+  // not the sunny pale blue. On the BACK face of every swell at a grazing view
+  // dot(n,v) <= 0, so fres = 1 and the whole ridge face returned the sky vector
+  // — and in storm that vector was still the sunny (0.62,0.78,0.92) pale: that
+  // was the snow-on-the-slopes read (the before frames' pale corduroy band).
+  // The look page's storm light is "silver cloud light" over "bruised slate":
+  // the storm sky vector steps to a silver-slate here. Sunny byte-identical.
+  vec3 sky = mix(uFogCol, mix(vec3(0.62, 0.78, 0.92), vec3(0.40, 0.48, 0.58), uStorm), clamp(n.y, 0.0, 1.0));
   // #12921 couch split — the sky mix is the biggest per-eye tone lever: the
   // two chase cams sit at different poses over the same bay, so the same far
   // water reads pale teal in one eye (grazing fres → sky) and deep blue in
@@ -387,7 +394,7 @@ void main() {
   // screen (the open bullet). In couch the mix steps back toward the shared
   // jewel base, so both eye passes read ONE liquid; the horizon still blends
   // through fog (untouched below). uCouch=0 is byte-identical (mix t=0).
-  vec3 col = mix(base, sky, fres * 0.72 * mix(1.0, 0.22, uCouch));
+  vec3 col = mix(base, sky, fres * mix(0.72, 0.48, uStorm) * mix(1.0, 0.22, uCouch));
   // #5133 — sunlit water: a broad diffuse lobe on the analytic normal, so
   // swells get lit and shaded faces and the sea the hull rides catches the
   // sun instead of sitting in flat albedo. Storm keeps its bruise.
@@ -469,7 +476,15 @@ void main() {
   // visible ridge face (silver snow dunes at chase distance). The wind-patch
   // field above now breaks the sheet; the kicker tops (vH above ~1.2 m) still
   // read fully white, which is the law this gate exists for.
-  float crest = smoothstep(0.95 - uStorm * 0.15, 1.42 - uStorm * 0.25, crestH) * swellBreak;
+  // #13491 polish pass — the re-grade: 0.80/1.17 still whitened everything
+  // above ~1.2 m of a ~2.5 m storm swell, i.e. the upper half of every ridge
+  // face read as snow dune at chase distance (the issue's pale ice field).
+  // The storm edges now keep the white ON the crest — band starts at 1.30 m,
+  // fully white above 1.80 m — WR64's wet course is dark chop with whitecaps
+  // on the crests, not snow on the slopes; the summit protection above
+  // (crestK, 1.15–1.90) still keeps the kicker top un-patched and white.
+  // Sunny edges byte-identical (mix() returns them exactly at uStorm=0).
+  float crest = smoothstep(mix(0.95, 1.30, uStorm), mix(1.42, 1.80, uStorm), crestH) * swellBreak;
   float face = smoothstep(0.30, 0.60, 1.0 - n.y);
   // #9831: the crest band patches with the wind too, but the SUMMIT band keeps
   // its full read — the kicker the player has to see is the top of the next
@@ -494,7 +509,12 @@ void main() {
   // the summit top keeps its full white. uCouch=0 stays byte-identical.
   float summitK = smoothstep(1.15, 1.90, vH);
   float skirtK = mix(1.0, 0.30, uCouch * (1.0 - summitK));
-  float foam = clamp(crest * 0.85 * crestK * leanK * skirtK + face * (0.22 + uStorm * 0.08) * (0.25 + 0.75 * patchK) * mix(1.0, 0.10, uCouch), 0.0, 1.0);
+  // #13491 polish pass — the face wash was the storm's milky sheet: at
+  // (0.22 + uStorm*0.08) = 0.30 max, EVERY tilted face foamed a patch-white
+  // film over the slate (the #6168 ice-field read, one round deeper). The
+  // storm term now SHRINKS to 0.10 — slopes keep the bruise, the spray stays
+  // on the crests; sunny byte-identical (mix() returns 0.22 at uStorm=0).
+  float foam = clamp(crest * 0.85 * crestK * leanK * skirtK + face * mix(0.22 + uStorm * 0.08, 0.10, uStorm) * (0.25 + 0.75 * patchK) * mix(1.0, 0.10, uCouch), 0.0, 1.0);
   // #6016 — wind-ripple whitecaps: thin streaks where a chop crest rides a
   // rising swell face, so the mid-field carries surface texture instead of
   // waiting for the tallest summits to foam. Crest-only (the swell slope is
