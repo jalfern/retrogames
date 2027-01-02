@@ -913,6 +913,18 @@ public final class EmberwoodRenderer {
         renderer.render(quadScene, quadCam)
     }
 
+/// spatial (visionOS): the scene straight to the canvas through one eye's
+    /// camera, no post. `advance` once per frame (the first eye) moves the water.
+    public func drawEye(_ eye: Camera, advance: Bool) {
+        if !TEX { return }
+        if advance {
+            waterTime += 0.01
+            if let wt = texCache["water"] { wt.offset.x = jsSin(waterTime) * 0.06; wt.offset.y = waterTime * 0.05 }
+        }
+        renderer.setRenderTarget(nil)
+        renderer.render(scene, eye)
+    }
+
     public func setFocus(_ x: Double, _ y: Double) { simFocus = (x, y) }
     public func screenPos(_ x: Double, _ y: Double, _ z: Double = 0) -> (x: Double, y: Double) {
         let v = Vector3(MX(x), y, z).project(camera)

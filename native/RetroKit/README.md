@@ -49,6 +49,11 @@ and semantics, so a game's `render.js` ports line for line. Emberwood's
 `Sources/EmberwoodRender/Render.swift` is the first port; see "Porting a
 three.js game" below.
 
+For a headset (visionOS) MiniThree also has `EyeCamera` (a pose and frustum given from outside,
+one per eye, optionally with reversed depth) and, on the renderer, `clearAlpha` (0 = passthrough),
+`reversedDepth` and `setCanvas(_:depth:)` (leave the pass's depth in the drawable's depth
+texture). Emberwood's `App/SpatialDiorama.swift` is the first user.
+
 **`scripts/brandassets.py`**: writes a port's `App/Assets.xcassets` (the tvOS
 parallax stack, the two top shelf banners, the iOS AppIcon, and every
 `Contents.json`) from three painted layers. Emberwood's and Gauntlet's

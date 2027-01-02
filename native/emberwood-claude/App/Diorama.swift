@@ -57,13 +57,30 @@ final class Diorama: NSObject, MTKViewDelegate {
     func build(_ sim: Sim) {
         stage.buildScreen(sim.screen, sim.flags, sim.cut)
         built = true
+        #if os(visionOS)
+        SpatialDiorama.rebuild()
+        #endif
     }
 
-    func onFx(_ fx: [FX]) { stage.onFx(fx) }
+    func onFx(_ fx: [FX]) {
+        stage.onFx(fx)
+        #if os(visionOS)
+        SpatialDiorama.shared?.stage.onFx(fx)
+        #endif
+    }
 
     /// index.jsx's frame: sync(sim, now), setFocus(hero), draw()
     func frame(_ sim: Sim, _ clock: Double) {
         let t0 = CACurrentMediaTime()
+        #if os(visionOS)
+        // with the model out in the room, the window keeps the HUD and menus on its glass and the flat picture rests
+        if let spatial = SpatialDiorama.shared {
+            spatial.update(sim, clock)
+            if !view.isHidden { view.isHidden = true; view.superview?.backgroundColor = .clear }
+            return
+        }
+        if view.isHidden { view.isHidden = false; view.superview?.backgroundColor = .black; build(sim) }
+        #endif
         stage.sync(sim, clock)
         stage.setFocus(sim.hero.x, sim.hero.y)
         view.draw()

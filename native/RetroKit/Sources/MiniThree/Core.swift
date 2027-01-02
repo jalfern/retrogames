@@ -182,6 +182,23 @@ public final class PerspectiveCamera: Camera {
     }
 }
 
+/// A camera whose pose and frustum come from outside: one eye of a headset
+/// (visionOS). `world` must be rigid (no scale); the frustum is given as the
+/// tangents of its four half-angles. `reverseZ` flips the depth the renderer
+/// writes (near = 1, far = 0), which is what the headset's compositor reads:
+/// pair it with `WebGLRenderer.reversedDepth`.
+public final class EyeCamera: Camera {
+    public override init() { super.init(); matrixAutoUpdate = false }
+    public func set(world: Matrix4, tanLeft: Double, tanRight: Double, tanUp: Double, tanDown: Double, near: Double, far: Double, reverseZ: Bool = false) {
+        matrix = world
+        projectionMatrixGL = Matrix4.perspective(-tanLeft * near, tanRight * near, tanUp * near, -tanDown * near, near, far, webgpu: false)
+        var p = Matrix4.perspective(-tanLeft * near, tanRight * near, tanUp * near, -tanDown * near, near, far, webgpu: true)
+        if reverseZ { for c in 0..<4 { p.elements[c * 4 + 2] = p.elements[c * 4 + 3] - p.elements[c * 4 + 2] } }
+        projectionMatrix = p
+        updateMatrixWorld()
+    }
+}
+
 // MARK: lights
 
 open class Light: Object3D {
