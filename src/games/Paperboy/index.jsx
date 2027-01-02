@@ -148,6 +148,14 @@ const PaperboyGame = () => {
         ctx.imageSmoothingEnabled = false
 
         let gs = makeGame(0)
+        // #13453 the contract's monotonic tick. gs.tick is stage-local: a route
+        // clear swaps in a fresh course (makeCourse starts tick:0) and a course
+        // end swaps back onto the parked route, so the exposed tick regresses at
+        // the swap and nightlybot's stall check (!s.done && tick!==prev+1) fires.
+        // contractTick lives outside gs, advances once per doSim (the single sim
+        // funnel — rAF loop AND the contract tick hook), and only reset() zeroes
+        // it, so state().tick is +1-per-step across every world swap.
+        let contractTick = 0
         // #12724 end-of-day BMX training course: a route clear hands the boy
         // to the course (play mode only — the attract demo never sees it).
         // cg is the course game gs replaces; routeG is the route game it
@@ -567,6 +575,7 @@ const PaperboyGame = () => {
         }
 
         const doSim = (inp) => {
+            contractTick += 1 // #13453: the one funnel — every simulated tick, rAF or contract
             step(gs, inp)
             handleEvents(gs.events.splice(0))
             // #10856 gap 5: the stun→ride edge IS the get-up — a rising breath
@@ -2259,6 +2268,7 @@ const PaperboyGame = () => {
                 buttons: ['left', 'right', 'up', 'down', 'a'],
                 reset: (seed) => {
                     contractSeed = seed >>> 0
+                    contractTick = 0 // #13453: the contract clock starts clean here, not at the stage
                     gs = makeGame(0)
                     cg = null; routeG = null; courseThen = null; coursePolicy = null; courseDrove = false; bannerHead = ''; bannerNext = null // #12724: the contract drives the route, never the course (slice 4: the riders too)
                     evLog.length = 0; part.length = 0
@@ -2268,7 +2278,7 @@ const PaperboyGame = () => {
                     setMode('play')
                 },
                 tick: (pad) => {
-                    if (gs.end) { gs.tick += 1; return }
+                    if (gs.end) { gs.tick += 1; contractTick += 1; return } // #13453: the end branch bypasses doSim, so it carries the contract clock too
                     const steer = pad.right ? 1 : pad.left ? -1 : 0
                     if (steer) lastDir = steer
                     const thr = !!pad.a && !prevA
@@ -2276,7 +2286,7 @@ const PaperboyGame = () => {
                     doSim({ steer, pedal: pad.up ? 2 : pad.down ? 0 : 1, throw: thr ? lastDir : null })
                 },
                 state: () => ({
-                    tick: gs.tick, score: gs.score, done: gs.end !== null,
+                    tick: contractTick, score: gs.score, done: gs.end !== null, // #13453: monotonic across world swaps, not the stage-local gs.tick
                     seed: contractSeed, lives: gs.lives, delivered: gs.delivered,
                     broken: gs.broken, breakage: gs.breakage,
                     missed: gs.missed, papers: gs.papers, streak: gs.streak,
@@ -2291,7 +2301,8 @@ const PaperboyGame = () => {
         // #1473: production-safe feedback state, every build. Paperboy's street is a
         // fixed script (sim.js header: "Two identical scripts must produce" identical
         // runs — zero Math.random): {tick,score,done,delivered,lives}.
-        exposeFeedbackState(() => ({ tick: gs.tick, score: gs.score, done: gs.end != null, delivered: gs.delivered, lives: gs.lives }))
+        // #13453: tick is the contract's monotonic counter (replay progress = after−before).
+        exposeFeedbackState(() => ({ tick: contractTick, score: gs.score, done: gs.end != null, delivered: gs.delivered, lives: gs.lives }))
 
         return () => {
             audioController.stopMusic() // #10840/#2336: the bed belongs to this mount, not the tab
