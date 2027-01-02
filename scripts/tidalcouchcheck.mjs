@@ -213,6 +213,49 @@ try {
     ok('retired split carries one bar again', R.p2boost === null, R.p2boost ? `stray bar at x ${R.p2boost.x.toFixed(0)}` : '')
     ok('zero pageerrors', errors.length === 0, errors.slice(0, 3).join(';'))
     await page.close()
+
+    // --- #13478 scout r39: the couch seat is a desktop keyboard law. On a
+    // coarse pointer the picker must not offer a mode this device cannot
+    // play: no 2P chip to flip, no P2 keyboard row, and the verb line names
+    // the law in plain words. Pre-fix (chip mounted, verbs teaching R/C)
+    // this leg FAILS on all three pins.
+    {
+        const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })
+        const perr = []
+        phone.on('pageerror', (e) => perr.push(e.message))
+        await phone.goto(`${BASE}/tidal-rush?lite=1`, { waitUntil: 'domcontentloaded' })
+        await phone.waitForFunction('window.__tidalTest', { timeout: 30000 })
+        await wait(900)
+        const coarse = await phone.evaluate(() => window.matchMedia('(pointer: coarse)').matches)
+        ok('the phone viewport is a coarse pointer', coarse === true, String(coarse))
+        const chip = await phone.evaluate(() => {
+            const el = [...document.querySelectorAll('div, span, button')].find((n) => /2P ·/.test(n.textContent || '') && (n.textContent || '').length < 12)
+            return el ? el.textContent.trim() : ''
+        })
+        ok('the phone picker carries no 2P chip', chip === '', chip)
+        const verbs = await phone.evaluate(() => (document.querySelector('[data-picker-verbs]') || {}).textContent || '')
+        ok('the phone picker names the couch law', /2P SEATS ON A DESKTOP KEYBOARD/.test(verbs), verbs)
+        const couchLine = await phone.evaluate(() => /P2 RIDES MAKO/.test(document.body.innerText))
+        ok('the phone picker prints no P2 keyboard row', couchLine === false, String(couchLine))
+        // and no touch path seats the dead mode: tap where the chip rode,
+        // tap the water — the seat must stay unseated and the app alive.
+        const cdp = await phone.context().newCDPSession(phone)
+        const tap = async (x, y) => {
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 9 }] })
+            await wait(70)
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+            await wait(250)
+        }
+        await tap(330, 300) // the chip's old slot in the 2x2 mode grid
+        await tap(195, 700) // open water: tap-to-start
+        await wait(900)
+        const chip2 = await phone.evaluate(() => {
+            const el = [...document.querySelectorAll('div, span, button')].find((n) => /2P ·/.test(n.textContent || '') && (n.textContent || '').length < 12)
+            return el ? el.textContent.trim() : ''
+        })
+        ok('no touch path seats the couch mode', chip2 === '' && perr.length === 0, `${chip2} ${perr.slice(0, 2).join(';')}`)
+        await phone.close()
+    }
 } finally {
     await browser.close()
 }

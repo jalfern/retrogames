@@ -110,9 +110,9 @@
     ]
   },
   "TidalRush": {
-    "last": "2027-01-02T06:32:19Z",
-    "found": 1,
-    "note": "scout (SCOUT TIDAL RUSH round 38, #13372, slot b): played as a player on desktop 1280x720 and phone 390x844/844x390 - a 25-leg hunt green (attract aliveness, real-key seat+GO, throttle/steer #6168/hop pins, HUD==state, pause, autopilot race to the FIELD RESULT book, mode-chip walk, storm bay, BAY SERIES season, couch 2P, TT persistence, RECORD BOOK reload; zero pageerrors), then a 6-leg F probe found the round gap: (1) THE BAY PICKER CRASHED ON A SOLO FIELD - after a TT/STUNT run (THE CUT strikes both rivals, gs.crafts carries ONE hull) one R press or one MAKO/TUNDRA chip tap indexed the missing swap seat inside the hull repaint effect (rideInk/rideName read crafts[r] unguarded); the TypeError threw in the React effect and unmounted the app - one keypress, black screen. BUILT same session: both verbs guard the seat (a pick on a solo field is a no-op on the water; the line rebuilds the field and the seat wears there, #10141 law), the picker stays field-blind (WR64 menu seats the full roster), render-layer only (sim/hash/wire never read colour; tidalcheck 765/765 under the fix); regression leg rides the exact repro in tidalbaycheck leg 1 (solo run -> bay -> RACE -> R -> app alive, seat moves, race still seats; full check 17/17 on rerun). Also proven this round: the ghost trace end to end (chunked autoDrive TT banks a real 94-sample trace; the translucent hull rides visibly beside the live run and retires when the trace ends - the earlier n=1 was the driver: autoDrive blocks rAF and starves the frame loop trace push) and STUNT points banking into the POINTS BOOK across reloads. Round 38 ships game code - the r36/r37 found-0 streak ends here, reported not hidden.",
+    "last": "2027-01-02T14:45:00Z",
+    "found": 3,
+    "note": "scout (SCOUT TIDAL RUSH round 39, #13478, slot d): played as a player — desktop 1280x720 real keys (attract aliveness tick 84->174, an organic storm run: weave + hop taps and gate-miss chokes like a first-timer; the contract fast-forward to the FIELD RESULT sheet 13 ms after done — P1 KAI 1:13.6 9530 YOU plus the two rivals lap rows; mode walk STUNT 0/20 RINGS + REC, TIME TRIAL BEST — solo, BAY SERIES SERIES 1/4 HUD with the RAMMED toll; ? pause card and resume) and phone 390x844 + 844x390 trusted CDP touch (tap-to-start on open water, incremental stick drag 1.6->13.1 m/s, the BRAKE/BOOST/HOP faces); zero pageerrors on every leg. found 3: (1) THE PHONE PICKER OFFERED THE COUCH MODE THE DEVICE CANNOT PLAY — one tap on 2P OFF flipped it ON and printed the P2 keyboard row (I/K/J/L/U/O) on a keyboardless device; BUILT same session: a coarse-pointer predicate unmounts the chip and the verb line reads TAP CHIPS TO PICK · 2P SEATS ON A DESKTOP KEYBOARD; desktop C-seat and split legs green; five tidalcouchcheck phone pins proved red on the predicate mutant; (2) OPEN: STORM BAY sea reads as a pale ice field — whole slopes whiten to corduroy pale-blue against the sunny sea deep teal; the pinned tuning history (#4125/#9831/#11917) makes it an art-pass conversation; (3) OPEN: at GO on the phone aspects a rival ski rides between the chase camera and the hero (bottom quarter of the frame; the desktop eye reads the same start pack as three skis in frame). Ruled out by play, not filed: the phone stick (works on incremental drags — the dead 1.27 m/s read was the driver single 60px jump move), tap-to-start (the first tap landed on the 2P chip stopPropagation slot — driver aim), the FIELD RESULT beat (card 13 ms after done), the pause card, the four mode chips, the wake-ribbon loop at GO (a spinning rival wake is its law).",
     "issues": [
       "#9831",
       "#9868",
@@ -151,7 +151,8 @@
       "#13055",
       "#13072",
       "#13230",
-      "#13372"
+      "#13372",
+      "#13478"
     ]
   },
   "DoubleDragon": {

@@ -30,6 +30,16 @@ import { makeSea, makeSky, makeBuoy, buoyDim, makeFinishGate, makeSki, makeSpray
 
 const PRESS = 'PRESS ANY KEY OR TAP'
 
+// #13478 scout round 39 — the couch 2P seat is a DESKTOP keyboard law (Jon:
+// two players is a desktop keyboard option; P2 owns I/K/J/L/U/O). A phone
+// picker that offers the 2P chip and the P2 keyboard row seats a mode this
+// device cannot play: the tap flips the chip ON, prints six keys nobody has,
+// and the second seat never answers a touch. The predicate is the PRIMARY
+// pointer on purpose — a touchscreen laptop (fine pointer + touch) keeps its
+// chip and its C, because it does have the second keyboard.
+const IS_COARSE = typeof window !== 'undefined' &&
+    (window.matchMedia?.('(pointer: coarse)')?.matches === true)
+
 // #13055 scout r35 — the boost strip's foam band: PAD_R's touch band square
 // to the course, a short length along it. One shared geometry; each strip
 // clones the material so its own opacity can flash and ghost independently.
@@ -4618,8 +4628,11 @@ const TidalRushGame = () => {
                             TIME TRIAL nor STUNT spans. */}
                         <button type="button" onClick={() => pickMode('stunt')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'stunt' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>STUNT</button>
                         {/* #9279 couch two-player — the seat button. RACE mode,
-                            offline only; C on the keyboard flips the same seat. */}
-                        {mode === 'race' && !netUi && (
+                            offline only; C on the keyboard flips the same seat.
+                            #13478 scout r39: unmounted on a coarse pointer —
+                            the seat needs the second keyboard this device has
+                            not (the verb line below says so in plain words). */}
+                        {mode === 'race' && !netUi && !IS_COARSE && (
                             <button type="button" onClick={() => toggleCouch()} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${couchUI ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>{couchUI ? '2P · ON' : '2P · OFF'}</button>
                         )}
                     </div>
@@ -4662,7 +4675,10 @@ const TidalRushGame = () => {
                         matter (same ink as the couch line, one short line so
                         portrait never orphans a word). */}
                     {mode === 'race' && !netUi && (
-                        <p className="text-[9px] tracking-[0.2em] text-cyan-200/85 [text-shadow:0_1px_5px_rgba(0,0,0,0.9)] mb-2" data-picker-verbs>R CYCLES RIDER · C SEATS 2P</p>
+                        /* #13478 scout r39: the verb line taught R and C on a
+                           device with no keyboard and no couch chip to seat —
+                           on a coarse pointer it names the law instead. */
+                        <p className="text-[9px] tracking-[0.2em] text-cyan-200/85 [text-shadow:0_1px_5px_rgba(0,0,0,0.9)] mb-2" data-picker-verbs>{IS_COARSE ? 'TAP CHIPS TO PICK · 2P SEATS ON A DESKTOP KEYBOARD' : 'R CYCLES RIDER · C SEATS 2P'}</p>
                     )}
                     {mode === 'race' && !netUi && couchUI && (
                         <div className="text-[9px] tracking-[0.2em] text-cyan-200/85 [text-shadow:0_1px_5px_rgba(0,0,0,0.9)] mb-2">P2 RIDES MAKO — I GAS · K BRAKE · J/L STEER · U TRICK · O SPRINT</div>

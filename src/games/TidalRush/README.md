@@ -3756,6 +3756,38 @@ TIME TRIAL boot; five headless pages, zero page errors). Player-visible only.
    leaves a V-notch seam at the crown of some ring domes — visible at
    1280×720 in cruise frames, and the bay's landmarks read cracked (scout
    r31). Smooth the crown seam in a later pass. Readability, not mechanics.
+5. ~~**The phone picker offered a couch mode the device cannot play.**~~
+   (scout r39, #13478, slot d — played as a player on desktop 1280×720 and
+   phone 390×844/844×390: attract aliveness both sizes, an organic real-key
+   storm run, the contract fast-forward to the FIELD RESULT sheet, the mode
+   walk over STUNT / TIME TRIAL / BAY SERIES, the `?` pause card, and the
+   phone leg on trusted CDP touch — tap-to-start on open water, the stick
+   drag building 1.6→13.1 m/s, the BRAKE/BOOST/HOP faces, landscape.) At
+   390×844 the picker carried the `2P · OFF` chip like every other seat: one
+   tap flipped it to `2P · ON` and printed the P2 keyboard row (I GAS ·
+   K BRAKE · J/L STEER · U TRICK · O SPRINT) on a device with no keyboard
+   and no second pad — a mode that looks seatable and never answers a
+   touch. **CLOSED by #13478 (slot d):** on a coarse pointer the chip is
+   unmounted and the verb line reads `TAP CHIPS TO PICK · 2P SEATS ON A
+   DESKTOP KEYBOARD` instead of teaching R and C; the predicate is the
+   PRIMARY pointer on purpose, so a touchscreen laptop keeps its chip and
+   its C. Desktop couch untouched (the C-seat and split legs are green).
+   Pinned by five tidalcouchcheck phone pins, proved red on the predicate
+   mutant (chip mounted + verbs teaching R/C = two FAIL, check RED).
+6. **STORM BAY's sea reads as a pale ice field.** (scout r39, open.) Every
+   storm frame whitens the whole swell slope to a pale blue-white with a
+   regular corduroy ripple, against the sunny sea's deep teal and sun
+   glitter — WR64's wet course is dark chop with whitecaps on the crests,
+   not snow on the slopes. The storm tuning carries a pinned history
+   (#4125 moved it off near-black; #9831/#11905/#11917 patched the foam),
+   so this is an art & fidelity conversation with the look page, not a
+   scout ship. Readability, not mechanics.
+7. **At GO on the phone aspects a rival ski rides between the chase camera
+   and the hero.** (scout r39, open.) Portrait and landscape put the bottom
+   quarter of every race start in a rival's back — half off-frame, the
+   hero's own ski and the gate line crowded above it; the desktop chase
+   eye reads the same start pack as three skis in frame. Aspect camera
+   framing, rung-7 family. Readability, not mechanics.
 
 ## Honest gaps
 
