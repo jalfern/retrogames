@@ -594,6 +594,41 @@ this section ships it.
   drop the bonus crate → the placement gates die; drop the respawn strip →
   the strip gate dies.
 
+## THE ORB-TRAIN — the cabinet's snaking chain (#13305 gap 1, stages 1–2)
+
+The scout's biggest visible gap: the later rooms recycle the same five kinds
+plus the host, and the cabinet's signature families were never modelled. The
+orb-train / blade-worm lands in three stages — the law first, then the paint,
+then the wiring that makes it player-visible.
+
+- **Stage 1 — the law (`levels.js` + `sim.js`, in the #13326 draft):**
+  `ENEMIES.train` (hp 1, speed 0.5, pts 125, segs 4) and `TRAIN_GAP = 10` —
+  the spacing that reads as a chain, not a clot. The head snakes toward the
+  nearest seat on an id-phased sine weave; every tick its position is pushed
+  onto a trail and the segments sample it back at TRAIN_GAP spacing
+  (`trainSegs`, the pure accessor). The body IS the trail: every segment kills
+  a seat it touches (`touch-train`), and one hit to the head shatters the
+  whole train — a trail has no second end. Six smashcheck legs pin the
+  snaking, the materialization, the on-path follow, the body-kill (head
+  provably out of contact range), the shatter and determinism.
+- **Stage 2 — the paint (`art.js` + `index.jsx`, this branch):** `train` is a
+  16px gunmetal orb — plate lid under the studio KEY, dark lens socket with a
+  violet core pulsing through four heat steps (the kind's telegraph colour
+  riding the gait like the walkcam's lens), and two blade fins whose violet
+  tips scissor toward each other as the frame advances, so a moving head reads
+  as ROLLING, not sliding. `trainseg` is the same orb language 12px down:
+  dimmer core (the head is the leader), blade notches swapping flanks per
+  frame. `drawEnemies` paints the chain farthest-first so it tucks under the
+  head, each segment's frame phase-shifted down the chain — the lens pulse and
+  the notches ripple BACKWARD from the head as it weaves, the rim rides the
+  chain. Both wear the seventh rim, `OUTLINE.train` (#c07fff), inside the
+  #8576/#8577 stroke language: dark gunmetal masses, 1px runs, flat fills.
+- **Stage 3 — the wiring (next session):** late-room spawn entries, the pilot
+  doctrine for a weaving chain, and the re-measurement through the gate's own
+  path (the issue's note: any roster work re-measures, same as #13238 did).
+  Until then no room spawns a train — the law and the paint ship inert, and
+  the draft PR stays WIP on purpose.
+
 ## Honest gaps vs the cabinet
 - ~~THE ANNOUNCER keeps his screen-sized stage on purpose (a boss half off-screen
   reads as a bug); every other room runs the 24-column pan board.~~ CLOSED by
