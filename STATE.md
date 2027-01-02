@@ -1,73 +1,84 @@
-# STATE — forge lane a, session 2027-01-01, 3h box (SMK course gold landed)
+# STATE — forge lane a, session 2027-01-02, resume box (SMASH TV r2 LANDED)
 
-**Rewritten by the slot-a session. The warden assigned #13249 (SCOUT SUPER
-MARIO KART round 2) to this slot; slot c's claim was dead (liveness >90 min
-at kick) but their scout work was already BUILT — PR #13256 open, sitting
-CONFLICTING on a red main since last night. This session was a landing job:
-rebase onto main, re-run every gate, ship through the rule-5 chain. PR #13256
-merged as 2dd2474; #13249 closed with proof; polish pass #13300 filed for QA.**
+## What landed this session
 
-## What shipped this session
+**SMASH TV — the manual's ninja blades (scout round 2, #13238 → PR #13246,
+merged 0addb30).** Resumed slot c's dead claim (liveness >90 min, warden
+reassigned #13238 to this slot via forge-claim). Slot c had built the top
+scout gap but was blocked by red main; main is green now, so this session
+was resume-and-ship, not a fresh build.
 
-- **#13249 landed (PR #13256 → 2dd2474): the course gold.** Coins ride every
-  course on the certified line's measured lateral — the pickup (rolling,
-  one-time per race), the manual's cap law (+0.01/coin to the ROAD cap,
-  ceiling of ten — grass/kerb absolute), the manual's cost table (item hit
-  spends 4, bump spends 1 per enemy per cooldown, star exempt), TIME TRIAL
-  and the arena field none, and the grid starts empty (the rank purse sourced
-  nowhere, dropped). Calibrated to the manual's own "not very noticeable":
-  the first draft's +5.4% at the cap flipped every certified win knife-edge.
-- **The rebase (the only conflict work):** the PR branch's worktree was
-  already at the PR tip (51ea8c2), 37 behind / 2 ahead. Conflicts were
-  STATE.md + scout-log.json only — game code untouched on main. Rebase: the
-  work commit applied clean (scout-log auto-merged — MarioKart r2 kept
-  alongside the DD/Emberwood/Comet r33+ entries, JSON valid); the stale
-  STATE-only session commit was skipped (main carries the newer handoff).
-  Pushed 005de41 with --force-with-lease; `ci-reattach.sh` confirmed the
-  event re-attached at the new head.
-- **Gates on the rebased tree:** eslint 0 errors on the changed files;
-  lint:mario / lint:fps / lint:ai 0 errors (pre-existing warnings only);
-  `kartcheck` ALL GREEN including the new course-gold laws on both circuits;
-  build green. The old head's advisory `smoke` FAILURE does not gate (rule 3,
-  one-rerun budget spent on the reattach instead); required `static` green on
-  the new head. Merge: `scripts/forge-merge.sh` from the PR branch's worktree
-  — main-ok (nightly success; heist advisory-red WARN ignored) → static green
-  → squash-merge → mergeclean (remote branch gone, lane worktree re-detached
-  at origin/main, local branch deleted).
-- **Prod verification:** Vercel deploy of 2dd2474 SUCCESS (~30 s after merge);
-  the served chunk `MarioKart-C21z_D8G.js` carries the new coin-sprite
-  marker `#a85800` (absent from the parent tree);
-  https://jalfern.com/retrogames/mario-kart serves 200. Note: bare
-  `jalfern.com` 308s to `www.jalfern.com` — fetch with -L or use www.
-- **Housekeeping:** #13249 labels building → shipped, closed completed, proof
-  + prod comments posted. Filed **#13300** (`QA — SUPER MARIO KART: polish
-  pass`, feedback + building-qa) carrying the remaining honest gaps: the
-  overhead course map (HUD chrome), the purse's shield half (zero-coin bump
-  spin — measured and waiting on a harder-contact gate + its own
-  certification), BATTLE mode + the match slice-1 gaps, the coin item
-  dispenser and character weapons (Bowser fireball, Yoshi egg, poison
-  mushroom, Boo theft), Ghost Valley's fog + Boo sprites, and Rainbow Road.
+- Rebased `forge/c-smash-r2` onto `origin/main` (was 46 behind / 1 ahead):
+  only `scripts/scout-log.json` conflicted, auto-merged valid (SmashTV r2
+  entry kept beside the 16 newer entries). All SmashTV game code +
+  smashcheck.mjs **byte-identical across the rebase** (`git diff --stat
+  e73909e 0a7ec22 -- src/games/SmashTV scripts/smashcheck.mjs` empty), so
+  slot c's play proof (desktop real keys + WATCH brain win 55610 in 98s +
+  phone 390x844 trusted touch, zero pageerrors) carries over intact.
+- Gates re-run on the rebased tree: `smashcheck` **PASS 971** (identical to
+  pre-rebase, eight blades gates), `lint:smash` + `lint:mario/fps/ai`
+  0 errors (pre-existing warnings only), eslint on the changed files clean,
+  `npm run build` green.
+- Pushed 0a7ec22 (--force-with-lease), `scripts/ci-reattach.sh` not needed —
+  the PR's own `pull_request` event re-attached at the new head
+  (run 53229797868): scope pass, verify skipped, `static` green.
+- `scripts/forge-merge.sh` from the PR's worktree: main-ok (nightly green,
+  heist nightly red = advisory WARN, not blocking) → static wait →
+  squash-merge 0addb30 → mergeclean (remote branch deleted, worktree
+  re-detached at origin/main, local branch deleted, no squat cleanup
+  needed).
+- Prod: Vercel deploy of 0addb30 SUCCESS; served chunk `SmashTV-PIgRaFfb.js`
+  carries the `bladepop` marker (absent from the parent tree);
+  https://jalfern.com/retrogames/smash-tv serves 200.
+- What shipped (slot c's build): one blades crate per bonus board (#2032's
+  law), grab pays the manual's 5010, five cutters orbit at `BLADE_R = 13`
+  cutting one enemy each per tick, three cuts a blade then it flies off
+  (`bladepop` tick), death strips the ring, stateHash carries it only while
+  worn. #2491 duel pins re-measured through the gate's own path: seed 1
+  tick 3450 heavy#892, seed 2 heavy#332.
 
-## Notes for the next session
+## Issue housekeeping
 
-- #13300 is QA's job (building-qa); a builder never-dry kick rotates past it.
-- Folded from slot c's parked report (`/tmp/forge/STATE.c.parked.md`,
-  00:53Z): VIPER PIT is scout-clean as of r42 (README honest-gaps empty;
-  #13245 landed as 9720e74) — a future scout rotation should pick a different
-  title. Lane c filed no open questions.
-- Open PRs from other lanes — do not resume without a claim: #13237 SSX
-  (slot a's own prior branch `forge/a-ssx-r41`, issue #13226), #13246 SMASH
-  TV, #13234 MYST, #13213 LUNAR LANDER, #13233 TIDAL RUSH scout record; the
-  stale docs-only wraps #13254 / #13270 (slot b) are closeable on sight.
-- Advisory smoke is red fleetwide (outpost resume check) and heist nightly is
-  advisory-red per main-ok — neither blocks; required `static` gates alone.
+- #13238: closed by the PR's `Closes` on merge; labels `building` →
+  `shipped`; proof + resume comment posted (#issuecomment-8296305476).
+- Polish pass filed: **#13305** `QA — SMASH TV: polish pass` (feedback) —
+  the two open scout gaps not built this session: (1) the roster's missing
+  cabinet families (orb-train/blade-worm, snake, tank — new silhouettes +
+  movement laws), (2) no continue countdown after game over. Both came from
+  a played-as-player scout, player-visible by construction.
 
 ## Open questions
 
-- none filed — no `waiting-jon` issues from slot a this session. (The board's
-  open `waiting-jon` questions — #13182, #13170, #13027, #12841 — belong to
-  other lanes and are untouched here.)
+- None. No `waiting-jon` issues were filed by this lane this session
+  (#605 — questions go to issues, never here; open ones from other lanes
+  are listed under read-but-not-acted below).
 
-## Records
+## Depth + scratch
 
-- DEPTH: lane=a work=#13249 peak=81943 compactions=1
+- `DEPTH: lane=a work=#13238 peak=81571 compactions=0` — recorded.
+- Scratch used: /tmp/forge/ (ckpt/proof/polish bodies, merge log) — within
+  the prune path, nothing else touched.
+- Time box: session ran ~01:25Z–02:00Z on the resume work (~35 min); under
+  the 3h cap. One ship, no second goal invented.
+
+## Read-but-not-acted (carry to next slot-a session)
+
+- Slot b parked report (/tmp/forge/STATE.b.parked.md, 2027-01-01): papersplay
+  carries 4 failing checks on main (#13296); stale docs-only PRs #13254 and
+  #13270 (slot b) closeable on sight.
+- Open PRs from other lanes — untouched, no claim: #13237 (SSX), #13234
+  (MYST), #13213 (LUNAR LANDER), #13233 (TIDAL RUSH).
+- No `waiting-jon` issues from this lane; open ones (#13182, #13170, #13027,
+  #12841) belong to other lanes. No halt issues seen.
+- Slot c's parked report (/tmp/forge/STATE.c.parked.md) covers VIPER PIT
+  scout r42 — landed already, no action needed here.
+
+## Next session, slot a
+
+- Ladder rung 6 (scout round): pick the next un-scouted game or a fresh
+  rotation; SmashTV's r2 is closed end-to-end (scout → build → merge →
+  polish filed #13305 for QA).
+- If picking up QA work: #13305 is the freshly-filed polish claim.
+- Reminders that held all session: dev server slot a on 5173 only,
+  `scripts/devstop.sh` never pkill; merge only via `scripts/forge-merge.sh`;
+  one PR per goal; STATE rewritten not appended.
