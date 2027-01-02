@@ -639,12 +639,15 @@ page errors.
   that keeps the hop answer (lane-aimed, no new angles) and re-proves the
   12-seed sweep under the new cadence.
 
-- **OPEN — unowned (next director pass)**: the boss shaft is staged over the
-  open river — the gate and bastion fights happen on a deck over the jungle's
-  water band, girder void and all, while clip `boss-gate-core`'s shaft is a
-  sealed interior room (carpet floor, side pillars, no sky). The ask: seal
-  the shaft in our own look language — interior backdrop, closed deck
-  underside, room framing — zero sim change.
+- **CLOSED by #13184**: the boss shaft was staged over the open river — the
+  gate and bastion fights happened on a deck over the jungle's water band,
+  girder void and all, while clip `boss-gate-core`'s shaft is a sealed
+  interior room. Now the arena is sealed in our own look language: a
+  far-shadow chamber wall (recessed panels, conduit sockets) with a left
+  pilaster and a ceiling beam the gate wall hangs from, and a closed deck
+  underside (panels, truss rail) so the floor is the room's floor — no sky,
+  no cascade, no water band under the fight. Zero sim change; the 12-seed
+  sweep clears under the new staging.
 
 - **CLOSED by #13123**: the shelf sky was empty while the climb ran — the
   cabinet's stage-2 gorge fields red winged sensor pods over every shelf gap

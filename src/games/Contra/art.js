@@ -2761,6 +2761,130 @@ export function drawBastionStructure (ctx, boss, tick) {
 // the arena floor before the gate (falls phase draws it as a full-width shelf)
 
 // ---------------------------------------------------------------------------
+// #13184 THE BOSS SHAFT — the sealed room. The cabinet's boss-gate-core shaft
+// is an interior: a chamber wall, side pillars, a floor, no sky. We staged the
+// same fight on an open deck over the gorge's water band, girder void and all
+// — the run's climax read as weather, not as the base's heart. Now the arena
+// is sealed: a far-shadow room (no cascade, no spray, no water band), room
+// framing (a left pilaster, a recessed chamber wall the postern is socketed
+// into, a ceiling beam the gate wall hangs from), and a closed deck underside
+// — the floor is the room's floor, not a plank over a void. Draw-only: the
+// sim, the hash surface and the honest-band geometry never see a pixel, and
+// the 12-seed sweep never learns the walls exist. The look is our own — the
+// gate wall's steel grammar (blocks, bolts, rust, lit top-left rims) recessed
+// one depth behind the fight, and the hull's conduit pulse (#12993) as the
+// room's one live tell, dim enough that the boss's own telegraphs stay the
+// loudest reads on the screen.
+// ---------------------------------------------------------------------------
+const SH = {
+    void: '#070a10', deep: '#0e141c', wall: '#161e28', wallLit: '#2a3542',
+    seam: '#0a0f16', bolt: '#39434e', pil: '#1d2631', pilLit: '#414d59',
+    beam: '#0c1118', sub: '#10161d', subLit: '#222c37',
+    // the hull's conduit grammar (#12993) — the same machine's pulse
+    conduit: '#3fe0f0', conduitDim: '#155e6c',
+}
+
+// The sealed room — screen space, in place of the canyon sky while the boss
+// lives. No waterfall, no spray, no water band: the shaft is the base's heart.
+export function drawShaftRoom (ctx, tick) {
+    // the sealed far shadow — dark top to bottom, no horizon to read as sky
+    const g = ctx.createLinearGradient(0, 0, 0, 224)
+    g.addColorStop(0, SH.void); g.addColorStop(0.55, SH.deep); g.addColorStop(1, SH.void)
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, 384, 224)
+    // the chamber wall — the room's far face, recessed one depth behind the
+    // gate wall; the postern (x 10-36) reads as socketed into it
+    ctx.fillStyle = SH.wall
+    ctx.fillRect(10, 16, 158, 134)
+    // recessed panels: a seam grid with a lit inner rim on each panel's
+    // top-left face (the moon law) so the wall reads as plate, not paint
+    ctx.fillStyle = SH.seam
+    for (let sx = 50; sx < 168; sx += 40) ctx.fillRect(sx, 16, 1, 134)
+    for (let sy = 50; sy < 150; sy += 34) ctx.fillRect(10, sy, 158, 1)
+    ctx.fillStyle = SH.wallLit
+    ctx.fillRect(10, 16, 158, 1)                                            // wall top rim
+    for (let sy = 50; sy < 150; sy += 34) ctx.fillRect(10, sy + 1, 158, 1)  // band top rims
+    ctx.fillRect(10, 16, 1, 134)                                            // wall left rim
+    for (let sx = 50; sx < 168; sx += 40) ctx.fillRect(sx + 1, 17, 1, 133)  // column left rims
+    ctx.fillStyle = SH.bolt
+    for (let by = 26; by < 146; by += 24) { ctx.fillRect(14, by, 2, 2); ctx.fillRect(162, by, 2, 2) }
+    // rust streaks — the gate wall's own idiom, sparser on the far face
+    ctx.fillStyle = C.rust
+    for (let i = 0; i < 5; i++) {
+        const rx = 20 + Math.floor(h1(i * 17.1) * 140)
+        const ry = 24 + Math.floor(h1(i * 9.7) * 110)
+        ctx.fillRect(rx, ry, 1 + Math.floor(h1(i * 3.9) * 2), 3 + Math.floor(h1(i * 5.3) * 5))
+    }
+    // two lit conduit sockets on the far face — the room's interior light,
+    // and the conduit pulse between them: the machine's breath, dim enough
+    // that the boss's telegraphs stay the loudest reads
+    const pulse = 0.5 + 0.5 * Math.sin(tick / 34)
+    ctx.fillStyle = SH.conduitDim
+    ctx.fillRect(10, 70, 158, 2)
+    ctx.globalAlpha = 0.10 + 0.10 * pulse
+    ctx.fillStyle = SH.conduit
+    ctx.fillRect(10, 71, 158, 1)
+    ctx.globalAlpha = 1
+    for (const nx of [46, 130]) {
+        ctx.fillStyle = SH.seam
+        ctx.fillRect(nx - 1, 66, 8, 8)
+        ctx.globalAlpha = 0.30 + 0.25 * pulse
+        ctx.fillStyle = SH.conduit
+        ctx.fillRect(nx, 67, 6, 6)
+        ctx.globalAlpha = 1
+    }
+    // the ceiling beam — closes the room overhead; the gate wall and the
+    // hangar lintel hang from it
+    ctx.fillStyle = SH.beam
+    ctx.fillRect(0, 0, 384, 16)
+    ctx.fillStyle = SH.seam
+    ctx.fillRect(0, 14, 384, 2)
+    ctx.fillStyle = SH.bolt
+    for (let rx = 6; rx < 384; rx += 24) ctx.fillRect(rx, 6, 2, 2)
+    ctx.fillStyle = SH.wallLit
+    for (let rx = 6; rx < 384; rx += 96) ctx.fillRect(rx, 0, 48, 1)
+    // the left pilaster — the room's left frame (the postern keeps x 10-36)
+    ctx.fillStyle = SH.pil
+    ctx.fillRect(0, 0, 10, 224)
+    ctx.fillStyle = SH.pilLit
+    ctx.fillRect(0, 0, 2, 224)     // lit left edge
+    ctx.fillRect(0, 0, 10, 2)      // lit top cap
+    ctx.fillStyle = SH.seam
+    for (let jy = 24; jy < 224; jy += 32) ctx.fillRect(0, jy, 10, 1)   // joint seams
+    ctx.fillStyle = SH.bolt
+    for (let by = 10; by < 224; by += 32) ctx.fillRect(5, by, 2, 2)
+    // joint brackets — the column's own plates, lit on the top-left face
+    ctx.fillStyle = SH.pilLit
+    for (let jy = 56; jy < 224; jy += 64) ctx.fillRect(2, jy, 6, 2)
+}
+
+// The deck's closed underside — world space, drawn AFTER the ledges: the
+// arena floor becomes the room's floor and the void below it a sealed
+// substructure (panels, a truss rail, the conduit under the lip). The climb
+// ledges under the floor line stay behind it — they are the gorge the run
+// came through, not part of the room.
+export function drawShaftSeal (ctx, tick) {
+    const y0 = CFG.bossFloor + 9   // the deck's front edge; the seal takes it
+    ctx.fillStyle = SH.sub
+    ctx.fillRect(0, y0, 384, 240 - y0)
+    ctx.fillStyle = SH.seam
+    ctx.fillRect(0, y0, 384, 2)    // the deck edge's shadow line
+    ctx.fillStyle = SH.subLit
+    for (let sx = 0; sx < 384; sx += 64) ctx.fillRect(sx, y0 + 2, 1, 240 - y0 - 2)
+    // truss rail + bolts — the substructure's own skeleton
+    ctx.fillStyle = SH.subLit
+    ctx.fillRect(0, y0 + 22, 384, 2)
+    ctx.fillStyle = SH.bolt
+    for (let sx = 8; sx < 384; sx += 32) ctx.fillRect(sx, y0 + 12, 2, 2)
+    // the conduit under the deck lip — the machine's pulse, a walkable read
+    const pulse = 0.5 + 0.5 * Math.sin(tick / 28)
+    ctx.globalAlpha = 0.16 + 0.14 * pulse
+    ctx.fillStyle = SH.conduitDim
+    ctx.fillRect(0, y0 + 5, 384, 2)
+    ctx.globalAlpha = 1
+}
+
+// ---------------------------------------------------------------------------
 // #12993 the HULL — the alien interior beyond the gate. Not the jungle's
 // viridian and not the gate's steel: the machine's own flesh. Plum-charcoal
 // plating, cyan conduit glow running the ribs, and the heart — a crimson
