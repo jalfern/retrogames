@@ -640,6 +640,19 @@ const TidalRushGame = () => {
         // #9279 couch two-player — the second eye's own eased position.
         const camPos2 = new THREE.Vector3(0, 6, -20)
         let camInit2 = false
+        // #13491 bullet 2 — THE GO WINDOW LIFT constants (render-only; the
+        // sim, the hash and the pace laws never read them). On a tight
+        // viewport the start pack rides between the eye and the hero at GO
+        // (MAKO ~4 m astern puts her back across the bottom quarter of the
+        // frame, TUNDRA ~1 m sits AT the eye); for the race-start window the
+        // eye climbs GO_LIFT over the pack and the aim rides the hero's head,
+        // so the pack sinks to the bottom sliver and the hero + gate own the
+        // middle. The eased scalar carries the eye AND the aim back to the
+        // composed law once the field spreads or the window closes.
+        const GO_LIFT = 1.9          // metres the tight-viewport eye climbs
+        const GO_WINDOW_TICKS = 150  // 2.5 s of race — the pack spreads past this
+        const GO_WINDOW_SPEED = 6    // m/s — the field is moving and astern by then
+        let goLift = 0
         const _v3a = new THREE.Vector3()
         const _v3b = new THREE.Vector3()
         const _v3j = new THREE.Vector3() // #6790: rival-head → NDC for the jam cull
@@ -2652,7 +2665,8 @@ const TidalRushGame = () => {
             }
             const tx = cx
             const tz = cz
-            const ty = attractMode
+            // let: #13491 bullet 2 adds the GO-window lift term below.
+            let ty = attractMode
                 ? Math.max(waveY + 3.9, p.y + 4.0)
                 // #6581 item 3: the eye height stays as composed (lifting it
                 // sinks the rider — the axis tilts to the lookAt point); the
@@ -2674,13 +2688,24 @@ const TidalRushGame = () => {
                     Math.min(Math.max(waveY + 2.6, p.y + 2.4), p.y + 3.1) - Math.min(0.35, Math.max(0, p.slope || 0) * 1.2),
                     worstSea + 3.2,
                 )
-            if (!camInit) { camPos.set(tx, ty, tz); camInit = true }
-            camTy = ty // #12432: the probe reads the target, not the eased eye
             // Ease in SIM time — the ticks this frame ran (frameTicks × DT), not
             // one DT per render frame. Identical feel at 60 fps (k ≈ 0.067); a
             // slow phone now converges at the same sim rate instead of lagging
             // tens of metres behind the hull (hero-as-dot; scout 2026-12-19).
             const camDt = Math.min(0.25, frameTicks * DT)
+            // #13491 bullet 2 — the lift term. Tight viewport = phone portrait
+            // (aspect < 0.9) or a short stage (< 520 px — the landscape-phone
+            // read the scout measured); the window is the race-start pack only
+            // (never attract — its high sky band is #4129's own law, and the
+            // couch split is a desktop-keyboard mode). The ease is the same
+            // sim-time rate as the position, so the climb and the drop-back
+            // ride the existing convergence instead of popping.
+            const tightView = camera.aspect < 0.9 || wrap.clientHeight < 520
+            const goWindow = tightView && !attractMode && gs.tick < GO_WINDOW_TICKS && p.speed < GO_WINDOW_SPEED
+            goLift += ((goWindow ? GO_LIFT : 0) - goLift) * (1 - Math.exp(-4.2 * camDt))
+            ty += goLift
+            if (!camInit) { camPos.set(tx, ty, tz); camInit = true }
+            camTy = ty // #12432: the probe reads the target, not the eased eye
             const k = 1 - Math.exp(-4.2 * camDt)
             camPos.x += (tx - camPos.x) * k
             camPos.y += (ty - camPos.y) * k
@@ -2690,7 +2715,15 @@ const TidalRushGame = () => {
                 camPos.y += (Math.random() - 0.5) * 0.05
             }
             camera.position.copy(camPos)
-            camera.lookAt(p.x + fx * 5.5, p.y + (attractMode ? 1.2 : 0.2), p.z + fz * 5.5)
+            // #13491 bullet 2: while the GO lift is lit the aim drops with the
+            // climb — the eye over the pack needs the axis through the hero or
+            // the rider sinks out of frame (#6581 item 3's law); measured at
+            // lift 1.9 the axis wants p.y − 1.7 (hero hull centred, MAKO's head
+            // at NDC −0.59, the gate buoy just above centre). The eased scalar
+            // carries the aim back with the eye, so nothing pops at the window
+            // edges.
+            const lookY = p.y + (attractMode ? 1.2 : 0.2) - goLift * 1.0
+            camera.lookAt(p.x + fx * 5.5, lookY, p.z + fz * 5.5)
             // #6301 item 2: the downhill cam pull — a one-sided FOV widen (cap
             // +5) as the hull drops down a face; climbs keep the composed frame.
             const wantFov = 60 + Math.min(14, p.speed * 0.85) + Math.min(5, Math.max(0, -(p.slope || 0)) * 10)
