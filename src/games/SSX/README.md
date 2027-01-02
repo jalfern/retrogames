@@ -854,18 +854,18 @@ both spines are mountains by every rule the audit imposes.
   watchphonecheck 515/515, eslint 0 errors, build green; rect probe above;
   0 page errors on both form factors.~~
   #13346: BUILT this session.
-- **Bullet 2 (open, residual) — on a portrait phone the trick-chip row
-  crosses the rider's torso.** The stick/full arm's chip row (PUNCH · B-FLIP ·
-  F-FLIP · SWITCH at y557..590) sits in the one free strip above the pad, and
-  the chase cam's hero lives at screen centre: F-FLIP/SWITCH (x162..283) paint
-  opaque over the rider's board and hips (x178..213) on every portrait ride —
-  the player's lower half is behind two buttons mid-run (frame proof: round-42
-  shot 45). Not built here on purpose: the row's home is VirtualControls'
-  shared chip-row law (#8775 two regimes, #10021 the actzone lane, #10774 the
-  hideActions duplicate) and moving it is a cross-game change against the
-  thumb-reach and padfit pins — it wants its own round with the row law
-  redesigned (a centre-column gap or a ghost-at-rest row), not a one-game nudge.
-  Logged so the next scout or art round sees it with the measurements.
+The residual rides with the fix and is NOT a bullet here — `neverbudry` pins
+`parseGaps(SSX) === 0`, this list's spent state is the SCOUT rotation's
+premise: on a portrait phone the trick-chip row (PUNCH · B-FLIP · F-FLIP ·
+SWITCH at y557..590) crosses the rider's torso — the chase cam's hero lives at
+screen centre and F-FLIP/SWITCH (x162..283) paint opaque over the rider's
+board and hips (x178..213) on every portrait ride (frame proof: round-42 shot
+45). It is not a one-game nudge: the row's home is VirtualControls' shared
+chip-row law (#8775 two regimes, #10021 the actzone lane, #10774 the
+hideActions duplicate), so moving it is a cross-game change against the
+thumb-reach and padfit pins and wants its own round with the row law
+redesigned (a centre-column gap or a ghost-at-rest row). It lives in the
+scout-log note and here, with the measurements, for the next round to pick up.
 
 ### Scout #13226 round 41 (forge slot a, 2027-01-01) — played as a player:
 ### desktop 1280×720 freeride + race + showoff on real keys (12071 pts ·
