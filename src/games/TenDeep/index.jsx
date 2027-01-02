@@ -357,6 +357,34 @@ const paintRim = (ctx, gs, bob, doorIdx, dim = 0) => {
     ctx.fillRect(58, 104, 1, 2); ctx.fillRect(64, 110, 1, 2)
     ctx.fillRect(120, 96, 1, 2); ctx.fillRect(130, 104, 1, 2)
     ctx.fillRect(186, 104, 1, 2); ctx.fillRect(248, 110, 1, 2)
+    // #13541 art pass: the well breathes light upward. THE RIM's sky was the
+    // shelf-default night (navy + stars + crescent — the same recipe as every
+    // other night cell on the sameness sheet); the column ties the skyline to
+    // the one premise the hamlet exists for: a well ten floors deep, ember
+    // light rising out of its mouth. Draw-only — bob-driven like the stars,
+    // zero sim state, stateHash untouched. Breath-synced to the well's own
+    // flame (rimFlame, #1756) so column and mouth read as one system.
+    const wfb = rimFlame(RIM_WELL_FLAME, bob)
+    const wa = 0.62 + 0.38 * (0.5 + 0.5 * wfb.flare)   // 0.62..1 ember breath
+    const cg = ctx.createLinearGradient(0, 40, 0, 126)
+    cg.addColorStop(0, 'rgba(255,176,59,0)')
+    cg.addColorStop(0.55, `rgba(255,176,59,${(0.10 * wa).toFixed(3)})`)
+    cg.addColorStop(1, `rgba(255,176,59,${(0.18 * wa).toFixed(3)})`)
+    ctx.fillStyle = cg
+    ctx.beginPath()
+    ctx.moveTo(124, 126); ctx.lineTo(126, 40); ctx.lineTo(130, 40); ctx.lineTo(132, 126)
+    ctx.closePath(); ctx.fill()
+    const pg = ctx.createRadialGradient(128, 84, 2, 128, 84, 42)
+    pg.addColorStop(0, `rgba(255,176,59,${(0.16 * wa).toFixed(3)})`)
+    pg.addColorStop(1, 'rgba(255,176,59,0)')
+    ctx.fillStyle = pg; ctx.fillRect(86, 42, 84, 84)
+    // three embers climbing out of the mouth, phase-staggered like RIM_FLAMES
+    for (let i = 0; i < 3; i++) {
+        const rise = (bob / 2 + i * 27) % 78
+        const ea = (1 - rise / 78) * 0.5 * wa
+        ctx.fillStyle = `rgba(255,196,110,${ea.toFixed(3)})`
+        ctx.fillRect(Math.round(128 + Math.sin(bob / 13 + i * 2.1) * 3), 120 - rise, 1, 1)
+    }
     // #5670: the cobbled street, baked once — stones, worn paths, puddles
     ctx.drawImage(rimStreet(), 0, 124)
     ctx.fillStyle = '#2e2440'
