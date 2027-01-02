@@ -84,9 +84,15 @@ const PolarityGame = () => {
         for (let i = 0; i < 96; i++) {
             const big = i < 6, mid = i >= 6 && i < 19
             stars.push({
-                x: skyRng() * W, y0: skyRng() * H, sp: 0.2 + skyRng() * 0.9,
-                size: big ? 2.6 : mid ? 2.0 : 1.4,
-                base: 0.35 + skyRng() * 0.6,
+                // #13335 leg 2: whole-pixel grid. Fractional x/size made the
+                // canvas antialias each star into a grey half-tone smudge at
+                // play scale — the sensor-noise read the #13332 critique named.
+                x: Math.floor(skyRng() * W), y0: skyRng() * H, sp: 0.2 + skyRng() * 0.9,
+                size: big || mid ? 2 : 1,
+                cross: big,
+                // brightness floor raised with the crisp size: a 1px point needs
+                // more alpha than a smudged 1.4px square did to read as light.
+                base: 0.55 + skyRng() * 0.4,
                 // #7391: the dust family carried a warm cream (#ffe3c4) that went
                 // muddy at low alpha over the blue-black sky. Cool it into the
                 // steel family — a pale steel blue reads as starlight, not dust.
@@ -575,10 +581,22 @@ const PolarityGame = () => {
             }
             ctx.restore()
             for (const st of stars) {
-                const y = (st.y0 + tk * st.sp * 0.35) % H
-                ctx.globalAlpha = st.base * (0.55 + 0.45 * Math.sin(tk * st.rate + st.ph))
+                // #13335 leg 2: floored to the pixel grid — a fractional y
+                // antialiases the point into grey mush on the way up.
+                const y = Math.floor((st.y0 + tk * st.sp * 0.35) % H)
+                const tw = st.base * (0.55 + 0.45 * Math.sin(tk * st.rate + st.ph))
+                ctx.globalAlpha = tw
                 ctx.fillStyle = st.tone
                 ctx.fillRect(st.x, y, st.size, st.size)
+                if (st.cross) {
+                    // the six beacons get faint 4-arm spurs so they read as
+                    // stars and not as the biggest specks of dust
+                    ctx.globalAlpha = tw * 0.4
+                    ctx.fillRect(st.x - 2, y, 2, 1)
+                    ctx.fillRect(st.x + 2, y, 2, 1)
+                    ctx.fillRect(st.x, y - 2, 1, 2)
+                    ctx.fillRect(st.x, y + 2, 1, 2)
+                }
             }
             ctx.globalAlpha = 1
             const vign = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.25, W / 2, H * 0.5, H * 0.88)
