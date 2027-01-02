@@ -123,6 +123,39 @@ errors on every leg. Three things a player would notice:
   C and the chip write, where it used to print `gs.partnerOn`, which never
   flipped on the select screen.
 
+## Honest gaps — scout round 2 (#13205, played 2027-01-01)
+
+Played as a player on both surfaces — desktop 1280×720 on real keys (attract
+dwell over the live demo, select + the C partner toggle both ways, a ~93
+world-second organic run with a turn/sword/arrow policy that ended in a real
+game over at 3 lives down, pause freeze and resume, the WATCH seat seated on
+Y and walking 4 tiles hands-free in 2.5 s before any input took it back, and a
+death leg where a drained hero spent a life, showed the card and respawned into
+play) and phone 390×844 on trusted CDP touch (tap-to-start, the CPU PARTNER
+chip seating and unseating the partner, one tap on the seated card delving,
+stick drag walking the hero onto gold, landscape 844×390) — zero page errors on
+every leg. Ruled out with evidence: the WATCH seat, the death card + respawn,
+the hunger narrator ("WARRIOR NEEDS FOOD, BADLY!"), DEATH walking the maze,
+food/gold pickups and the partner chip all hold. Two things a player would
+notice:
+
+- **BUILT (#13205)** — on a short landscape phone the frame was cut off the
+  top and bottom. The stage was width-driven (`w-full max-w-[720px]` over
+  `aspect-[320/240]`), so at 844×390 the 4:3 box ran 720×540 CSS in a 390 px
+  shell: measured canvas box `y:-87 h:540` — the top of the first-person view
+  and the whole bottom HUD row (1UP · level name · HI) sat off-screen and the
+  narrator strip — the game's only message channel — was half clipped. The
+  stage now takes the house height cap (the TidyBot/GravelYard `--shell-h`
+  family, same 4:3 shape): width `min(100%, 720px, (var(--shell-h) − 64px) ×
+  4/3)`, so a short shell letterboxes the cabinet instead of cropping it.
+- **BUILT (#13205)** — pause was dead on every surface the game names. The
+  Controls list below says `?: pause`, and the chrome PAUSE button — the only
+  pause surface a phone has — dispatches the house synthetic `?` (#437), but
+  the shell answered Escape and Backquote alone: the button and the documented
+  key did nothing (measured: overlay absent after both), and a phone player had
+  no way to pause at all. The keydown now takes the house `?` dialect exactly
+  where the overhead GAUNTLET took it in #11657.
+
 ## Controls
 
 Arrow Left/Right: turn · Up/Down: walk along the facing · Space / A: sword ·
