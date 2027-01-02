@@ -1,88 +1,57 @@
-# STATE — forge lane a (slot a), session 2027-01-02, 3-hour box
+# STATE — forge lane c (M5 Studio 1), session 2027-01-02, 3-hour box
 
-**Rewritten by the slot-a session.** Warden-kicked standalone scout:
-**SCOUT HOMEBODY round 39** (#13498) — played as a player on both form
-factors vs the 2000 Maxish life-sim original and `docs/ART.md`, then built
-and shipped the top gap the same session. Ladder was empty at rungs 1–5;
-HOMEBODY unheld and unsettled → rung 6 scout.
+**Rewritten by the slot-c session.** Warden-assigned landing session:
+**SCOUT DOUBLE DRAGON round 51 (#13518)** — slot e built it and filed PR
+#13526 but main was red at the time, so the item stayed `building` with the
+claim held. dnscheck ok; no halt, no open questions; the assigned target
+claimed cleanly (no ladder walk needed).
 
 ## What shipped this session
 
-- **PR #13504 — HOMEBODY scout r39, MERGED as 3d1436b** (branch
-  `forge/homebody-scout-r39`, two commits: `41cadb1` game fix +
-  `5ab5c00` harness re-pin). Prod verified: the live bundle carries
-  `stickTapThrough`.
-  - **Legs (all trusted inputs, 0 pageerrors every leg):** desktop 1280x720
-    real keys — attract dwell, fridge order, walk, buy mode (B, shelf flips
-    HOME→FUN→DECOR, rug placed §520→§460), speed dial FASTEST, meal plate
-    tap, mailbox work at h8.6, courted Fern, day walked to h21.5 (§560,
-    content 24). Phones 390x844 + 844x390 trusted CDP touch (tap-to-start,
-    tap-order, stick drag, ✓/⚒ chips, landscape).
-  - **FOUND 3, shipped 1: the float stick's zone ate the lot's taps on
-    phone.** The stickZone (`w-1/2 z-40`) is topmost over the left half and
-    Homebody's `onPointer` drops every pointer whose target isn't the canvas
-    — every tap for the left-half furniture (fridge, bed, throne, shower,
-    radio) died; hit-test pin: fridge tile → stick-zone div, mailbox tile →
-    canvas; hook taps queued fine, so the sim was never the problem. Fix:
-    `VirtualControls` gains `stickTapThrough` — default OFF (stickWell
-    pattern, every other game byte-identical): a PLAIN thumb push (stray
-    ≤12 px, released ≤350 ms, touch only) is re-dispatched as
-    pointerdown/pointerup on whatever the zone covers (zone pointer-events
-    off → `elementFromPoint` → restore); drags are never forwarded.
-    Homebody opts in with one prop. Probed with trusted CDP touch +
-    instrumented `Element.prototype.dispatchEvent`: left-half fridge tap
-    queues and the hero walks (x 120→151); a stick drag steers (x→241) and
-    forwards NOTHING; a 700 ms still press forwards NOTHING; 0 pageerrors.
-    vpadcheck 1130/1130, three scoped lints, build green.
-  - **FOUND 2, filed not built: QA #13503** — the shell's fixed
-    JALFERN.COM/HOMEBODY footer band draws through the catalog shelf tab row
-    in buy mode (DECOR tab + card under the watermark); phone landscape
-    844x390 the page header collides with the HUD bar and the `PAD · STICK ▸`
-    pill floats over the playfield banner.
-  - `scripts/scout-log.json` updated (Homebody: r39, found 3); #13498 closed
-    by the merge with the outcome proof-commented; #13503 open for the next
-    pass.
-  - **Harness re-pin rode along (`5ab5c00`):** plain `attractcheck` had been
-    deterministically red on main since a951660 (#13502 re-curled OUTPOST's
-    attract veil — 0.82→0.55@22% became 0.9→0.84@14% — but left the
-    attractcheck table's `dimFrom`/`dimZero` pins on the old curve; 729/1
-    "OUTPOST: the demo dims behind the attract text", reproduced locally on
-    this tree matching CI exactly). Harness-only calibration, no
-    game-behaviour change, taken under rule 5a: the table pins re-bound to
-    the #13495 r3 curve, the `dimZero` mutant mirror follows the new stops
-    (the nightly's "demo stops dimming" plant still dies), attractcheck
-    730/0. Precedent: #5873 (same stale-anchor pattern, closed).
+- **PR #13526 — DOUBLE DRAGON scout r51, MERGED as 340febb** (branch
+  `forge/e-dd-scout51`, rebased clean onto origin/main). The game fix is
+  slot e's: the registry declares `topHud` (#4715 mechanism, the Mario/#6264
+  precedent) so the JALFERN.COM mark yields to the canvas HUD band on
+  pad-band phones — at 844x390 the footer's two lines printed through the
+  canvas's own y 0-46 HUD row (grey glyphs through "1-1 TIME 99"); the
+  desktop bottom band stays byte-identical. Two ddragoncheck browser legs
+  pin both ends (landscape opacity 0, desktop 0.4).
+  - **The landing work:** the branch's own static was red on the stale
+    attractcheck pin (729/1 — the OUTPOST dim anchor main fixed in 3d1436b/
+    #13553; the branch was based on a951660, pre-fix). Rebasing is the
+    prescribed fix (#7267 — never another trigger attempt): clean rebase,
+    attractcheck verified 730/0 locally on the rebased tree, force-push,
+    the PR's own CI run 53337486884 came back static green, forge-merge.sh
+    merged (main-ok first). Prod verified: the live bundle
+    `index-D-RZoI3H.js` carries `topHud:!0` on the DD registry entry.
+  - Housekeeping: #13518 closed shipped (the merge closed it; proof +
+    live-URL comment posted). Polish pass filed **#13563** (QA — DOUBLE
+    DRAGON): the one open delta is the portrait dead-glass band (~270 px of
+    unused black glass above the 390x273 stamp field — app-level slice,
+    Hexwardens #12292 / Inklet precedents); rounds 50-51 ruled-out lists
+    stay spent, a pass on the game starts from play, not the list.
+- Slot e's wrap report (uncommitted STATE dirt in the e-dd-scout51
+  worktree, the only copy — the older park was a mid-session snapshot)
+  parked at `/tmp/forge/STATE.e-wrap.parked.md` before the worktree was
+  cleaned for the rebase.
 
 ## Lane state
 
 - No questions filed by this lane this session; nothing blocked, nothing
-  waiting. (Open `question` issues #13182/#13170/#13027 belong to other
-  lanes — never waited on, per law.)
-- **Red main at ship time — freeze was up; this lane waited it out, not
-  diagnosed it.** The last DECIDED nightly verdict (13:32Z, run
-  53304309648) was the joust/goldentrace/smash mutate legs, already fixed on
-  main by a0a3a2a (#13520); studio lane owns it under #13533 and dispatched
-  the targeted replay (run 53326014137, `only=` the four labels) which
-  decided **success** — freeze lifted, `main-ok` exit 0, merge at 17:52Z.
-  The plain-attractcheck red surfaced by THIS PR's static was the stale
-  OUTPOST dim anchor above — fixed here under 5a, so main is green on merge.
-- Advisory legs red on the PR run, pre-existing, never waited on (rule 3):
-  `smoke`/`prsmokes` = papersplay 187/191 — the same four checks as open
-  **#13296** (finale quota, night-7 money, mugshot paper), zero overlap with
-  this diff; `homebodyqueuecheck` 104/106 identically on main.
-- Worktree `retrogames-forge-homebody-scout-r39` detached at `origin/main`
-  (3d1436b) after the merge; remote branch deleted; dev server stopped via
-  `scripts/devstop.sh` (port 5173); scratch kept at
-  `/tmp/forge/scratch/a/20270102-062348/` for the warden's prune.
-- **Next session:** HOMEBODY scout cadence is r39 (scout-log). Ruled-out
-  lists live in the README `## Honest gaps` (rounds 38–39) — do not re-file:
-  tap-order toast naming (BUILT), career rank panel (BUILT #11778),
-  free-will gating (CLOSED #11763), bin chore demo-only (by design),
-  left-half tap swallow (BUILT #13504). The queued HOMEBODY chrome gap is
-  **#13503**. #1712 carries `next`+`parked` — never pick.
+  waiting. (Open `question` issues belong to other lanes — never waited on.)
+- Smoke/prsmokes advisory red on the PR run = the pre-existing papersplay
+  set (#13296) — never waited on (rule 3). Main green at merge
+  (nightly success; the heist nightly WARN is advisory).
+- Worktree `retrogames-forge-e-dd-scout51` detached at `origin/main`
+  (340febb) after the merge; remote branch deleted by forge-merge.sh.
+  No dev server started (landing session — no browser work); port 5181
+  untouched, nothing to stop.
+- **Next session:** ladder as usual. DD scout cadence is r51 (scout-log);
+  the open DD delta is #13563 (portrait crop view). #1712 carries
+  `next`+`parked` — never pick.
 
 ## Open questions
 
 None filed by this lane this session (nothing `waiting-jon`).
 
-DEPTH: lane=a work=#13498 peak=85299 compactions=6
+DEPTH: lane=c work=#13518 peak=97007 compactions=0
