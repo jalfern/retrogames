@@ -44,6 +44,34 @@ function floorGeometry(level, want, tile = M_PER_TILE_TEX) {
 }
 
 /**
+ * The top face of every wall box, as its own merged geometry (#13405 gap 1). The box
+ * top shares the wall material, and in moon shadow an up-facing plane falls into
+ * ACES' toe and reads as a hole punched in the frame — the shed roof went near-black
+ * with only the lamp smear at its edge. A roof is geometry, and geometry under the
+ * night sky carries sky bounce: the cap gives those planes their own ink, a cool
+ * night-blue floor that seats a shadowed roof in the night instead of losing it.
+ * Faint by design — the lit band (moon + lamp pools) must still dominate.
+ */
+function capGeometry(level, wantHeight = (t) => t === T.WALL, fixedH = 0) {
+    const geos = []
+    const m = new THREE.Matrix4()
+    for (let y = 0; y < level.h; y++) {
+        for (let x = 0; x < level.w; x++) {
+            if (!wantHeight(at(level, x, y))) continue
+            const h = fixedH || Math.max(2.4, level.height[y * level.w + x])
+            const g = new THREE.PlaneGeometry(CELL, CELL)
+            g.rotateX(-Math.PI / 2)
+            m.makeTranslation((x + level.ox) * CELL, h + 0.012, (y + level.oz) * CELL)
+            g.applyMatrix4(m)
+            geos.push(g)
+        }
+    }
+    const merged = batch(geos.map((geo) => ({ geo, matrix: new THREE.Matrix4() })))
+    for (const g of geos) g.dispose()
+    return merged
+}
+
+/**
  * Every wall cell becomes one box, every box into one geometry. Heights come from the
  * level's per-cell height map, which is what gives the skyline its ragged roofline
  * without a single hand-placed mesh.
@@ -173,6 +201,24 @@ export function buildWorld(level) {
     walls.castShadow = true
     walls.receiveShadow = true
     group.add(walls)
+
+    // Roof cap: the sky-bounce ink on every up-facing plane (#13405 gap 1). One merged
+    // mesh, no shadow cast of its own (the boxes below it already cast), shadowed by
+    // the moon so lamp smears and roof shadows still land on it.
+    const capGeo = capGeometry(level)
+    if (capGeo.attributes.position.count) {
+        const caps = new THREE.Mesh(capGeo, new THREE.MeshStandardMaterial({
+            name: 'roofCap',
+            color: 0x1b2c38,
+            emissive: 0x2c4a66,
+            emissiveIntensity: 0.34,
+            roughness: 0.9, metalness: 0.04,
+        }))
+        caps.name = 'roofCaps'
+        caps.castShadow = false
+        caps.receiveShadow = true
+        group.add(caps)
+    }
 
     // Chain-link: one merged transparent mesh. Blocks movement, never sight.
     // The fence gets its own dimensions rather than a scaled mesh: scaling the merged
