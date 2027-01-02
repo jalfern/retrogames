@@ -62,7 +62,7 @@ const hungerInk = (hunger, starve, tick) => {
 // pure function of the cave layout (Chebyshev BFS from open ground through
 // rock) — so the wall never gambles: same cave, same paint, every seed. But
 // now rock touching a dig face sits in a higher band than deep field, and the
-// bands are disjoint (face ≥ 7, near 3–6, deep ≤ 2), so the face is strictly
+// bands are disjoint (face ≥ 7, near 1–3, deep 0), so the face is strictly
 // brighter than anything untouched — depth reads at a glance and the field lights up as
 // the colony carves into it. All shades cool (blue > red): outpostplay pins
 // cool rock, warm zero.
@@ -108,8 +108,8 @@ const rockHalo = (t) => {
     }
     return d
 }
-// Bands are disjoint and strictly ordered: deep = idx 0 < near 3–6 < face 7–9
-// (near may reach idx 6, never a face's 7+), so lit rock always reads brighter
+// Bands are disjoint and strictly ordered: deep = idx 0 < near 1–3 < face 7–9
+// (near may reach idx 3, never a face's 7+), so lit rock always reads brighter
 // and the untouched field stays quiet behind it (#8384: the old deep band was
 // grain % 6, which overlapped the near band and wallpapered the frame).
 // #10491: grain % 3 still wallpapered it — three adjacent shades in 4x4 stratum
@@ -117,7 +117,14 @@ const rockHalo = (t) => {
 // of receding behind it. The look page gives the deep field ONE shade ("the
 // darkest slates"): the untouched field is now flat idx 0, and all grain lives
 // in the two lit bands where the colony's light actually falls.
-const rockTone = (halo, grain) => (halo === 1 ? 7 + grain % 3 : halo === 2 ? 3 + grain % 4 : 0)
+// #13279: ring 2 was the last wallpaper. The cave network permeates the 36x20
+// map, so "near" was not a collar — it was most of the untouched field, a wide
+// mid-slate `#` field that out-shouted the rooms and inverted the look page's
+// "warm dirt rooms glowing out of a dark slate rock field". Ring 2 now sits in
+// the dark range (idx 1–3, still grained so the field breathes), leaving the
+// frame to the lit face band and the warm rooms; bands stay disjoint and
+// ordered, and every shade stays cool for outpostplay's pins.
+const rockTone = (halo, grain) => (halo === 1 ? 7 + grain % 3 : halo === 2 ? 1 + grain % 3 : 0)
 
 // #5948 mass pass: solid tile bodies behind the glyph field, so the rock reads
 // as a mass and dug space reads as carved ground instead of ink on a void.
