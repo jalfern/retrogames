@@ -38,6 +38,7 @@ export const OUTLINE = {
     thrower: '#8fff9f',
     heavy: '#ffd23f',
     train: '#c07fff',
+    snake: '#b6ff3f',
     boss: '#ffb0a0',
 }
 

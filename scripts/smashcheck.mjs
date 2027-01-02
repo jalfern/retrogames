@@ -63,7 +63,7 @@ const ok = (cond, name, detail = '') => {
     else { fails++; console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`) }
 }
 
-const { GW, GW_BIG, BIG_ROOMS, GH, CW, CELL, HUD_H, CH, EXITS, exitsOf, TOTAL_ROOMS, genRoom, START, startColOf, roomGw, isBonus, ENEMIES, TRAIN_GAP, TRAIN_ROOMS, WEAPONS, PRIZE_PTS, PRIZE_MIX, POWER_PTS, POWER_MIX, FAST_FEET_TICKS, SHIELD_TICKS, BLADE_N, BLADE_HITS, BLADE_R, BLADE_CUT_R, BLADE_SPIN } = await import('../src/games/SmashTV/levels.js')
+const { GW, GW_BIG, BIG_ROOMS, GH, CW, CELL, HUD_H, CH, EXITS, exitsOf, TOTAL_ROOMS, genRoom, START, startColOf, roomGw, isBonus, ENEMIES, TRAIN_GAP, TRAIN_ROOMS, SNAKE_SURFACE, SNAKE_UNDER_MAX, SNAKE_RISE_R, SNAKE_TELEGRAPH, SNAKE_ROOMS, WEAPONS, PRIZE_PTS, PRIZE_MIX, POWER_PTS, POWER_MIX, FAST_FEET_TICKS, SHIELD_TICKS, BLADE_N, BLADE_HITS, BLADE_R, BLADE_CUT_R, BLADE_SPIN } = await import('../src/games/SmashTV/levels.js')
 const { wallCell, NEON_TOP, CHROME, borderRivet } = await import('../src/games/SmashTV/walls.js')
 const { playerFrame, GUN, LAYERS, PLAYER_FRAMES, CARRIAGE, POSE, STOCK, SPREAD_FLOOR, gunPose } = await import('../src/games/SmashTV/sprite.js')
 const { ENEMY_FRAMES, TELEGRAPH, CHARGERS, CHARGE, OUTLINE, enemyFrame, bossMouth, BOSS_MOUTH_FLAP, ADD_TELEGRAPH, BOSS_DEATH_T } = await import('../src/games/SmashTV/enemies.js')
@@ -218,7 +218,7 @@ console.log('pose')
 // --------------------------------------------------------------- enemies ----
 console.log('enemies')
 {
-    for (const kind of ['walkcam', 'runner']) {
+    for (const kind of ['walkcam', 'runner', 'snake']) {
         const frames = [0, 6, 12, 18].map((w) => enemyFrame({ kind, walk: w, moving: true }, 0))
         ok(new Set(frames).size === ENEMY_FRAMES && ENEMY_FRAMES === 4, `${kind} runs four distinct frames`, frames.join(','))
         ok(enemyFrame({ kind, walk: 24, moving: true }, 0) === 0, `${kind} cycle wraps, not stairs`)
@@ -227,7 +227,7 @@ console.log('enemies')
     ok(CHARGERS.turret && CHARGERS.heavy && Object.keys(CHARGERS).length === 2, 'turrets and heavies are the kinds that must charge')
     ok(TELEGRAPH === 20, 'the charge runs 20 ticks — the cabinet telegraphs everything', `${TELEGRAPH}`)
     const rims = Object.values(OUTLINE)
-    ok(new Set(rims).size === 7, 'every enemy kind wears its own outline', rims.join(' '))
+    ok(new Set(rims).size === 8, 'every enemy kind wears its own outline', rims.join(' '))
     ok(rims.every((c) => lum(c) > lum('#15151f')), 'outlines read brighter than the studio floor')
     ok(Object.keys(CHARGE).every((k) => CHARGE[k].len > 0 && lum(CHARGE[k].glow) > lum('#15151f')), 'the charge barrel glows brighter than the floor')
     // #8576 — the squad's value language: the chassis ramp sits below the lit
@@ -1292,7 +1292,9 @@ console.log('pilot')
     // #2530's router fix (pathOn re-keyed the BFS prev-map properly, so routes
     // finally walk cell-by-cell instead of straight into chrome) re-laid the
     // lines: matinee is now {1,2,3,5,7} — seed 8 pays first blood twice and
-    // seed 1 is back clean. If a future change loses one again, update this
+    // seed 1 is back clean. The snake wiring (#13305 gap 1) widened it to
+    // {1,5,6,7} (2027-01-02, mini): the pin keeps 1 and 7 as the proof seeds.
+    // If a future change loses one again, update this
     // pin AND the README together, Pong's seed 25 style.
     const wins = [], deathless = []
     const scores = []
@@ -1315,8 +1317,12 @@ console.log('pilot')
     // (#13305 stage 3) re-based the line again: the re-laid route climbs
     // 62970 -> 63295 (+325) under the wired rooms — the deaf variant still
     // forfeits (its line cannot pay this pin, and the tick-1775 shape pin goes
-    // red on it too), measured 2027-01-02, mini.
-    ok(scores[2] === 63295, 'seed 2 pays the lane-sound duel (the deaf variant forfeits 700)', `score=${scores[2]}`)
+    // red on it too), measured 2027-01-02, mini. The snake wiring (#13305 gap
+    // 1) re-based it once more: 63295 -> 63495 (+200) under the wired rooms,
+    // measured 2027-01-02, mini — and the matinee widened to {1,5,6,7} with
+    // the snakes in rooms 2/4 (seeds 5 and 6 joined the deathless set; 1 and
+    // 7 still prove it).
+    ok(scores[2] === 63495, 'seed 2 pays the lane-sound duel (the deaf variant forfeits 700)', `score=${scores[2]}`)
     // #2530 roll-seed regression gate: the audit (scripts/qa-smash-seeds.mjs)
     // found 25 seeds where the autopilot froze forever on random-roll games.
     // These are the seeds the fixes un-wedged — none may stall again:
@@ -1375,10 +1381,18 @@ console.log('pilot')
     // own path 2027-01-02, mini: one pass over the whole 5159-tick line —
     // 3295/3296 are the only shape+drive pair it holds; seed 2's 1775/#332
     // is untouched, its duel sits in the early rooms the wiring never
-    // reaches).
+    // reaches). The snake wiring (#13305 gap 1) re-laid seed 1's line once
+    // more and the witness went stale: one pass over the whole line finds NO
+    // shape+drive pair left on it — the snakes in rooms 2/4 route the seat
+    // away from the walled row the duel drove. The payment seed carries the
+    // pin: seed 2's duel re-laid to heavy#424 driving ticks 2301-2319 (a
+    // 19-tick window, the widest the line has held) and the pin sits mid-run
+    // at 2310 (re-measured through the gate's own path 2027-01-02, mini: one
+    // pass over the whole line; the deaf variant's line diverges before the
+    // window and cannot pay it).
     {
         const { q8: q8d, los: losd } = await import('../src/games/SmashTV/sim.js')
-        for (const [seed, T, tid] of [[1, 3296, 859], [2, 1775, 332]]) {
+        for (const [seed, T, tid] of [[2, 2310, 424]]) {
             const gs = S.makeGame(seed)
             while (!gs.end && gs.tick < T) { S.step(gs, S.decide(gs)); gs.events.length = 0 }
             const p = gs.player
@@ -2090,6 +2104,110 @@ console.log('roster — orb-train')
     ok(runTrain() === runTrain(), 'the orb-train is deterministic — same seed, same digest')
 }
 
+// ---- roster: the snake family (#13305 gap 1) ----
+// The cabinet's burrower: it slithers at the nearest seat, dives, crosses
+// under the floor at SNAKE_UNDER_SPEED (walls are dirt to it), and rises with
+// a SNAKE_TELEGRAPH-tick mound. In the dirt it wears no silhouette and is not
+// lethal; risen, the ambush is live. Stage 3 wires it into the mid-show rooms
+// (SNAKE_ROOMS, below) — the law and its pin land first, as the train's did.
+console.log('roster — snake')
+{
+    const mkSnake = (x, y) => ({ id: 9202, kind: 'snake', x, y, hp: ENEMIES.snake.hp, cd: 9999, wanderT: 999, wdx: 0, wdy: 0, hitT: 0, dir: 1, walk: 0, moving: false, chg: 0, aim: [0, 0], phase: 0, t: SNAKE_SURFACE })
+    const open = () => {
+        const g = makeGame(0)
+        g.enemies = []
+        g.roomData.spawns = []
+        g.spawnT = 0
+        g.player.x = 200; g.player.y = 120
+        g.player.invuln = 99999
+        return g
+    }
+
+    // 1. on the floor it slithers at the nearest seat, inside its surface clock
+    const gs = open()
+    const sn = mkSnake(60, 120)
+    gs.enemies.push(sn)
+    const d0 = Math.hypot(sn.x - 200, sn.y - 120)
+    for (let i = 0; i < 40; i++) step(gs, {})
+    const d1 = Math.hypot(sn.x - 200, sn.y - 120)
+    ok(d1 < d0, 'the snake slithers toward the nearest seat', `d ${d0.toFixed(1)} -> ${d1.toFixed(1)}`)
+    ok(sn.phase === 0, 'it is still on the floor inside the surface clock', `phase=${sn.phase} t=${sn.t}`)
+
+    // 2. the surface clock runs out and it dives: phase 1 + a burrow event
+    while (sn.phase === 0) step(gs, {})
+    ok(sn.phase === 1 && gs.events.some((ev) => ev.type === 'burrow'), 'the surface clock runs out and the snake dives', `phase=${sn.phase}`)
+
+    // 3. under the floor it runs at SNAKE_UNDER_SPEED — faster than its
+    //    surface gait — straight at the seat
+    const u0 = Math.hypot(sn.x - 200, sn.y - 120)
+    for (let i = 0; i < 10; i++) step(gs, {})
+    const u1 = Math.hypot(sn.x - 200, sn.y - 120)
+    ok((u0 - u1) / 10 > ENEMIES.snake.speed, 'under the floor it runs faster than its surface gait', `${((u0 - u1) / 10).toFixed(2)} px/tick`)
+
+    // 4. in the dirt it is not lethal: a seat parked on the buried snake
+    //    survives the tick — the burrow and the mound are the read
+    const gs4 = open()
+    const sn4 = mkSnake(60, 120)
+    sn4.phase = 1; sn4.t = SNAKE_UNDER_MAX
+    gs4.enemies.push(sn4)
+    gs4.player.x = sn4.x; gs4.player.y = sn4.y; gs4.player.invuln = 0
+    gs4.events.length = 0
+    step(gs4, {})
+    ok(gs4.players[0].deadT === 0, 'the buried snake is not lethal — a seat on top of it survives', `deadT=${gs4.players[0].deadT}`)
+
+    // 5. the rise trigger: within SNAKE_RISE_R of a seat the snake makes its
+    //    mound — and the under clock running out forces the rise too
+    const gs5 = open()
+    const sn5 = mkSnake(60, 120)
+    sn5.phase = 1; sn5.t = SNAKE_UNDER_MAX
+    gs5.enemies.push(sn5)
+    gs5.player.x = sn5.x + 20; gs5.player.y = sn5.y // inside SNAKE_RISE_R
+    gs5.events.length = 0
+    step(gs5, {})
+    ok(sn5.phase === 2 && gs5.events.some((ev) => ev.type === 'mound'), 'within SNAKE_RISE_R the snake makes its mound', `phase=${sn5.phase}`)
+    const gs5b = open()
+    const sn5b = mkSnake(60, 120)
+    sn5b.phase = 1; sn5b.t = 1
+    gs5b.enemies.push(sn5b)
+    gs5b.events.length = 0
+    step(gs5b, {})
+    ok(sn5b.phase === 2, 'the under clock running out also forces the rise', `phase=${sn5b.phase}`)
+
+    // 6. the mound runs its full telegraph, then the snake emerges — and the
+    //    risen snake is lethal: a seat on top of it burns
+    let moundTicks = 0
+    while (sn5.phase === 2 && moundTicks < SNAKE_TELEGRAPH + 5) { step(gs5, {}); moundTicks++ }
+    ok(sn5.phase === 0 && gs5.events.some((ev) => ev.type === 'emerge'), 'the mound runs its telegraph and the snake emerges', `ticks=${moundTicks}`)
+    ok(moundTicks === SNAKE_TELEGRAPH, 'the telegraph is exactly SNAKE_TELEGRAPH ticks', `ticks=${moundTicks}`)
+    const gs6 = open()
+    const sn6 = mkSnake(60, 120)
+    gs6.enemies.push(sn6)
+    gs6.player.x = sn6.x; gs6.player.y = sn6.y; gs6.player.invuln = 0
+    gs6.events.length = 0
+    step(gs6, {})
+    ok(gs6.players[0].deadT > 0, 'risen, the snake is lethal — a seat on top of it burns', `deadT=${gs6.players[0].deadT}`)
+
+    // 7. the wake can be shot: a buried snake takes damage — the dirt is a
+    //    read, not armour
+    const gs7 = open()
+    const sn7 = mkSnake(60, 120)
+    sn7.phase = 1; sn7.t = SNAKE_UNDER_MAX
+    gs7.enemies.push(sn7)
+    gs7.bullets.push({ id: 9302, by: 0, x: sn7.x, y: sn7.y, dx: 0, dy: 0, pierce: 0, dmg: 1, kind: 'gun' })
+    step(gs7, {})
+    ok(sn7.hp === ENEMIES.snake.hp - 1 && gs7.enemies.includes(sn7), 'the buried snake takes damage — the wake is a read, not armour', `hp=${sn7.hp}`)
+
+    // 8. the burrow is deterministic — same seed, same digest (the whole
+    //    cycle rides in the state: phase, clock, position, wake)
+    const runSnake = () => {
+        const g = open()
+        g.enemies.push(mkSnake(60, 120))
+        for (let i = 0; i < 320; i++) step(g, {})
+        return stateHash(g)
+    }
+    ok(runSnake() === runSnake(), 'the snake is deterministic — same seed, same digest')
+}
+
 // ---- wiring: the late rooms carry the train (#13305 gap 1, stage 3) ----
 // The cabinet's later rooms carry the chain: room 5 one train, the last
 // combat board two, each snaking in LAST as the room escalates. The wiring
@@ -2135,6 +2253,46 @@ console.log('roster — train wiring')
     ok(JSON.stringify(r7.prizes.map((p) => [p.c, p.r])) === '[[19,7],[7,7],[14,6]]', 'room 7 keeps its byte-identical prizes (#2032)', JSON.stringify(r7.prizes.map((p) => [p.c, p.r])))
     ok(JSON.stringify(r7.powers.map((p) => [p.c, p.r])) === '[[17,3]]', 'room 7 keeps its byte-identical power-up (#2032)', JSON.stringify(r7.powers.map((p) => [p.c, p.r])))
     ok(JSON.stringify(genRoom(1, 5)) === JSON.stringify(genRoom(1, 5)), 'the wiring is deterministic per (seed, room)')
+}
+
+// ---- wiring: the mid-show rooms carry the snake (#13305 gap 1) ----
+// The family enters mid-show: room 2 one snake, room 4 one, each rising LAST
+// in the spawn queue on a top-band cell — the same #2032-safe splice as the
+// train (no LCG pick consumed, the cell spliced out of the free list only
+// after every loot pick). The multiplier differs from the train's so the two
+// families never share a cell.
+console.log('roster — snake wiring')
+{
+    for (let seed = 0; seed < 9; seed++) {
+        for (let idx = 0; idx < TOTAL_ROOMS; idx++) {
+            const snakes = genRoom(seed, idx).spawns.filter((s) => s.kind === 'snake').length
+            const want = SNAKE_ROOMS[idx] || 0
+            ok(snakes === want, `seed ${seed} room ${idx}: the wiring seats ${want} snake(s)`, `got ${snakes}`)
+        }
+    }
+    for (const idx of [2, 4]) {
+        const sp = genRoom(1, idx).spawns
+        ok(sp.length > 0 && sp[sp.length - 1].kind === 'snake', `room ${idx}: the snake closes the spawn queue — the ambush arrives as the room escalates`)
+        const room = genRoom(1, idx)
+        const wallSet = new Set(room.walls.map(([c, r]) => `${c},${r}`))
+        const lootSet = new Set([...room.crates, ...room.prizes, ...room.powers].map((i) => `${i.c},${i.r}`))
+        const s = room.spawns.filter((e) => e.kind === 'snake')[0]
+        ok(!wallSet.has(`${s.c},${s.r}`), `room ${idx}: the snake at (${s.c},${s.r}) sits on free floor`)
+        ok(s.r < 6, `room ${idx}: the snake at (${s.c},${s.r}) rides the top band — the seat starts low`)
+        ok(!lootSet.has(`${s.c},${s.r}`), `room ${idx}: the snake at (${s.c},${s.r}) does not sit on loot`)
+    }
+    // #2032's law, pinned: the wired rooms' loot ladder is byte-identical to
+    // the shipped show — the wiring consumes no LCG pick (cells measured
+    // through the gate's own import path before the wiring landed).
+    const r2 = genRoom(1, 2)
+    const r4 = genRoom(1, 4)
+    ok(JSON.stringify(r2.crates) === JSON.stringify([{ c: 1, r: 3, weapon: 'gun' }]), 'room 2 keeps its byte-identical crate ladder (#2032)', JSON.stringify(r2.crates))
+    ok(JSON.stringify(r2.prizes.map((p) => [p.c, p.r])) === '[[17,1],[5,7],[22,9]]', 'room 2 keeps its byte-identical prizes (#2032)', JSON.stringify(r2.prizes.map((p) => [p.c, p.r])))
+    ok(JSON.stringify(r2.powers.map((p) => [p.c, p.r])) === '[[4,8]]', 'room 2 keeps its byte-identical power-up (#2032)', JSON.stringify(r2.powers.map((p) => [p.c, p.r])))
+    ok(JSON.stringify(r4.crates) === JSON.stringify([{ c: 12, r: 9, weapon: 'gun' }, { c: 11, r: 2, weapon: 'spread' }]), 'room 4 keeps its byte-identical crate ladder (#2032)', JSON.stringify(r4.crates))
+    ok(JSON.stringify(r4.prizes.map((p) => [p.c, p.r])) === '[[22,7],[18,9],[13,4]]', 'room 4 keeps its byte-identical prizes (#2032)', JSON.stringify(r4.prizes.map((p) => [p.c, p.r])))
+    ok(JSON.stringify(r4.powers.map((p) => [p.c, p.r])) === '[[10,10]]', 'room 4 keeps its byte-identical power-up (#2032)', JSON.stringify(r4.powers.map((p) => [p.c, p.r])))
+    ok(JSON.stringify(genRoom(1, 2)) === JSON.stringify(genRoom(1, 2)), 'the wiring is deterministic per (seed, room)')
 }
 
 // ---- doctrine: the pilot reads the chain (#13305 gap 1, stage 3) ----

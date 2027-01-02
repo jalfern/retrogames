@@ -73,6 +73,12 @@ export const ENEMIES = {
     // trail has no second end. Rooms wire it in the next stage; the law and
     // its pin land first so the family is provable before it is staged.
     train: { hp: 1, speed: 0.5, pts: 125, kind: 'train', segs: 4 },
+    // #13305 gap 1 — the cabinet's snake family: burrow, run under the floor,
+    // and rise out of the dirt beside the nearest seat. Underground the snake
+    // wears no silhouette — only its dust wake reads — and crosses the board
+    // fast; the rise telegraphs with a mound for SNAKE_TELEGRAPH ticks before
+    // the snake is lethal. Two hits to drop: a heavier animal than the cameras.
+    snake: { hp: 2, speed: 0.5, pts: 175, kind: 'snake' },
     boss: { hp: 30, speed: 0.7, pts: 5000, kind: 'boss', cd: 70 },
 }
 
@@ -80,6 +86,18 @@ export const ENEMIES = {
 // tick, so a segment sits TRAIN_GAP ticks (≈ TRAIN_GAP × speed px) behind the
 // one before it — the spacing that reads as a chain, not a clot
 export const TRAIN_GAP = 10
+
+// #13305 gap 1 — the snake's burrow clock: SNAKE_SURFACE ticks on the floor
+// (a slither toward the nearest seat), then under for up to SNAKE_UNDER_MAX —
+// crossing the board at SNAKE_UNDER_SPEED and rising when it is within
+// SNAKE_RISE_R of a seat or the clock runs out. The rise is a SNAKE_TELEGRAPH-
+// tick mound: the cabinet telegraphs everything, and the ambush is no
+// exception — the dirt is the read the player dodges by.
+export const SNAKE_SURFACE = 260
+export const SNAKE_UNDER_MAX = 300
+export const SNAKE_UNDER_SPEED = 0.8
+export const SNAKE_RISE_R = 34
+export const SNAKE_TELEGRAPH = 48
 
 // THE PRIZE FLOOR — the cabinet's other economy. "Go for the big score!":
 // cash, gold and presents lie on the free cells of every floor, and the
@@ -142,6 +160,15 @@ const CRATE_WEAPONS = ['spread', 'laser', 'gun', null, 'gun', 'spread', null, 'l
 // A band too small for the count degrades to the whole free list; a board
 // that still cannot seat the trains spawns none (never forces a wall cell).
 export const TRAIN_ROOMS = { 5: 1, 7: 2 }
+
+// #13305 gap 1 — the snake wiring: the family enters mid-show, room 2 one
+// snake and room 4 one, each rising LAST in the spawn queue on a top-band
+// cell like the trains — the same #2032-safe splice (no LCG pick consumed,
+// the cell spliced out of the free list only after every loot pick). The
+// multiplier differs from the train's so the two families never share a cell
+// on a board that carries both (rooms 2/4 carry no train today; the guard is
+// for the day a board does).
+export const SNAKE_ROOMS = { 2: 1, 4: 1 }
 
 export const isBonus = (idx) => ROSTERS[idx] === null
 export const isBoss = (idx) => idx === TOTAL_ROOMS - 1
@@ -270,6 +297,24 @@ export function genRoom(seed, idx) {
             for (let t = 0; t < nTrains; t++) {
                 const [c, r] = pool.splice((base + t * step) % pool.length, 1)[0]
                 room.spawns.push({ kind: 'train', c, r })
+            }
+        }
+    }
+
+    // #13305 gap 1 — the snake wiring (SNAKE_ROOMS above). Same law as the
+    // train: runs AFTER every loot pick, consumes no LCG pick, splices its
+    // cell out of the free list only now — the loot ladder stays byte-
+    // identical to the shipped show. The multiplier differs from the train's
+    // so the families never collide on a shared board.
+    const nSnakes = SNAKE_ROOMS[idx] || 0
+    if (nSnakes) {
+        const band = free.filter(([, r]) => r < 6)
+        const pool = band.length >= nSnakes ? band : free
+        if (pool.length >= nSnakes) {
+            const base = (seed * 37 + idx * 23) % pool.length
+            for (let t = 0; t < nSnakes; t++) {
+                const [c, r] = pool.splice((base + t) % pool.length, 1)[0]
+                room.spawns.push({ kind: 'snake', c, r })
             }
         }
     }
