@@ -570,6 +570,17 @@ and FLIP+tilt mid-air landing a negative ledger where FLIP alone goes
 positive. **Mutant proof (done once, by hand):** swap the two signs in
 `flipDirFromTilt` → 3 node gates go red; restore → 229 green.
 
+- **The trick meter bottom-anchors on the pad band (#13345).** The stick arm's
+  `--vcpad-h` band top IS the ring's own top (VirtualControls' fixed-sibling
+  scan counts the stick), so the portrait meter anchors `bottom:
+  calc(var(--vcpad-h) + 0.25rem)` — 4px clear of the ring at every width. The
+  shared top anchor parked the meter's top 4px BELOW the band line, so the
+  ring painted over the meter's left half at 320–430px portrait (padfitcheck
+  red on chrome + webkit at 390×844). Full/tilt keep the #7778 top anchor —
+  their tall band lets the watch-pill term win, which is why this never
+  surfaced before. Proof: padfitcheck's #13345 arm (390×844 + 375×667, both
+  engines) + ssxcheck's two source pins.
+
 ## TILT pad (#3129 studio tail) — lean steers, the chrome yields
 
 - `/ssx` offers `supports: ['stick', 'tilt', 'full']` (supports-only; the

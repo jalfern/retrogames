@@ -465,6 +465,51 @@ async function chromeCollisions(engine, label) {
 if (haveChromium) await chromeCollisions(chromium, 'chrome')
 if (haveWebkit) await chromeCollisions(webkit, 'webkit')
 
+// ---- 3a. #13345 stick-arm meter clearance --------------------------------
+// The stick arm's pad band (--vcpad-h) top IS the stick ring's own top (the
+// publisher's fixed-sibling scan counts the ring), and the meter's portrait
+// top anchor parked it 4px BELOW that line — the ring painted over the
+// meter's left half at every portrait size; the 390x844 stick legs were red
+// on chrome + webkit. The fix bottom-anchors the meter on the published band;
+// this arm proves it on the two phones the issue names, both engines: the
+// meter rect sits FULLY above the ring, and the ring keeps #894's size law.
+const STICK_METER_SIZES = [[390, 844], [375, 667]]
+
+async function stickMeterClear(engine, label) {
+    const browser = quietBrowser(await engine.launch(launchOpts(engine)))
+    for (const [w, h] of STICK_METER_SIZES) {
+        const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true })
+        const page = await ctx.newPage()
+        const errs = []
+        page.on('pageerror', (e) => errs.push(String(e)))
+        await page.goto(`${BASE}/ssx?padtype=stick&touchpad=1`, { waitUntil: 'load' })
+        await page.waitForTimeout(1100)
+        await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts -> select
+        await startRide(page)
+        await page.waitForTimeout(800)
+        const tag = `${label} ssx?padtype=stick ${w}x${h} (#13345)`
+        const rep = await page.evaluate(() => {
+            const meter = document.querySelector('[data-hud="meter"]')
+            const stick = document.querySelector('[data-ssx-stick]')
+            const mr = meter && meter.getBoundingClientRect()
+            const sr = stick && stick.getBoundingClientRect()
+            return {
+                meter: mr && mr.width > 0 ? { t: mr.top, b: mr.bottom } : null,
+                stick: sr && sr.width > 0 ? { t: sr.top, w: sr.width } : null,
+            }
+        })
+        ok(rep.stick && rep.stick.w >= 110,
+            `${tag}: the stick ring mounts (>=110px, #894)${rep.stick ? ` (${rep.stick.w.toFixed(0)}px)` : ' MISSING'}`)
+        ok(rep.meter && rep.stick && rep.meter.b <= rep.stick.t + OVERLAP_EPS,
+            `${tag}: trick meter${rep.meter ? ` (${rep.meter.t.toFixed(0)}–${rep.meter.b.toFixed(0)}px)` : ' MISSING'} sits fully above the stick ring (top ${rep.stick ? rep.stick.t.toFixed(0) : '?'}px)${rep.meter && rep.stick && rep.meter.b > rep.stick.t + OVERLAP_EPS ? ' — the ring paints over the meter' : ''}`)
+        ok(errs.length === 0, `${tag}: zero page errors${errs.length ? ' — ' + errs[0].slice(0, 120) : ''}`)
+        await ctx.close()
+    }
+    await browser.close()
+}
+if (haveChromium) await stickMeterClear(chromium, 'chrome')
+if (haveWebkit) await stickMeterClear(webkit, 'webkit')
+
 // ---- 4. #8543 coach-card fit ------------------------------------------
 // The warmup lesson card is [data-hud] furniture: at phone landscape the
 // compact top band is a three-chip row plus the pop/air rows, and the card's
