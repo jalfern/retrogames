@@ -597,7 +597,7 @@ export const GAMES = [
         // #3436 / SUPER MARIO #5492 / LODE RUNNER #4413 precedent), so the
         // entry opts the footer out.
         footer: 'none',
-        pad: { layout: 'dpad', buttons: [{ label: 'D', code: 'KeyD' }], analog: false, reason: 'menu — ADMIT / DENY / DETAIN (pad up calls the guards), SEARCH on the free left leg, TAKE on the free right leg; no directional play' },
+        pad: { layout: 'dpad', aLabel: 'ADMIT', buttons: [{ label: 'D', code: 'KeyD' }], analog: false, reason: 'menu — ADMIT / DENY / DETAIN (pad up calls the guards), SEARCH on the free left leg, TAKE on the free right leg; no directional play · #13311: the A face dispatches Space — ADMIT, the booth\'s own verb (the canvas strip reads "A: ADMIT") — so it wears ADMIT, not faceLayout\'s FIRE default (#11970/#12060 family)' },
         builtBy: 'forge',
         genre: 'sim',
         added: '2026-10-11',

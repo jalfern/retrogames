@@ -104,13 +104,18 @@ export const BUBBLE = { x: 258, y: 302, w: 190, h: 34 }
 // frames the tail for bubbleTailPix; papersplay counts paper px in it.
 export const BUBBLE_TAIL = { x: BUBBLE.x + 16, y: BUBBLE.y - 15, w: 26, h: 15 }
 // #11393 THE SLIDE — the offer's travel before its text. The banknote leaves
-// the entrant's hand at the counter's left lip and crosses to the bubble's
-// anchor, where the readable field finally pops; the bubble itself stays
-// hidden while the note is in motion, so the player SEES the offer arrive
-// instead of reading that it did. Paint only: the sim's staging (bribeFor)
-// and the take law are untouched, and a take pressed mid-slide is buffered
-// and lands when the note rests — the pocket still stamps once per head.
-export const SLIDE = { ticks: 34, x0: 316, y0: 158, x1: 277, y1: 318, w: 26, h: 14 }
+// the entrant's hand at the counter's left lip and slides ACROSS THE COUNTER
+// to a rest at the head's left hand (#13311: the original's notes slide
+// across the counter — TAKE should feel like reaching for them), where the
+// readable field finally pops; the bubble itself stays hidden while the note
+// is in motion, so the player SEES the offer arrive instead of reading that
+// it did. The rest (270,153) is the note's CENTER: a 26x14 banknote on the
+// sill (256-356 x 148-160, the one band no probe grades), touching the left
+// hand's bottom rows (263-286 x 137-148) and one pixel clear of the ENTRANT
+// caption (x >= 284). Paint only: the sim's staging (bribeFor) and the take
+// law are untouched, and a take pressed mid-slide is buffered and lands when
+// the note rests — the pocket still stamps once per head.
+export const SLIDE = { ticks: 34, x0: 316, y0: 158, x1: 270, y1: 153, w: 26, h: 14 }
 // #11393 THE POCKET — the take's own beat: the booth's glove crosses from the
 // slip side to the resting note, closes on it (the note shrinks into the
 // fist), and withdraws; the entrant's nod rides the same window. Decor over

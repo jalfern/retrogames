@@ -886,11 +886,18 @@ paints the month-name comparison on the strip verbatim, serial-free (134/134).
   precedent, the same shell-only opt-out): the canvas owns the band, the
   promise text reads clean on every form factor, and the two-path contract
   never moved — paperscheck green, every pinned hash byte-stable.
-- **OPEN (scout round 3, 2027-01-01, #13260):** feel detail — the bribe chip
-  rests in the FORMS column, away from the head's hands (the original's notes
-  slide across the counter); the pad's FIRE face keeps the default label on a
-  game whose A verb is ADMIT (#906 reads law); the phone portrait verb bar
-  lists desktop keys on a touch device.
+- **CLOSED (#13311, 2027-01-02):** the three feel details of scout round 3
+  (#13260) shipped in one pass. The bribe note slides ACROSS the counter and
+  rests at the head's left hand (270,153 — a banknote on the sill, one pixel
+  clear of the ENTRANT caption), so TAKE reaches for a note on the counter
+  like the original's, not a chip in the FORMS column; the pocket's reach
+  follows the anchor. The A face says ADMIT (the booth's own Space verb)
+  instead of faceLayout's FIRE default, wears the CHECK glyph (the promise
+  family), and is pinned in vpadcheck. The phone strip speaks the verbs a
+  touch player has — `TAP: ADMIT / DENY · PLATE: DETAIN · PAD: SEARCH / ASK /
+  TAKE` — on a coarse pointer, while the desktop key manual stays for a
+  keyboard. Paint + label only: the sim, the take law and every pinned hash
+  are untouched (paperscheck 38107/38107).
 - **CLOSED by #13260 (2027-01-01):** the desk never changed — passport and ID
   card across the whole week while the original's documents multiply as the
   week bites (the laws grow three-to-nine; the paper stack never moved). THE
