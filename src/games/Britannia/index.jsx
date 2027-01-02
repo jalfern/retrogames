@@ -51,6 +51,17 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII']
 const IS_TOUCH = typeof window !== 'undefined' &&
     ((window.matchMedia?.('(pointer: coarse)')?.matches === true) || 'ontouchstart' in window)
 
+// Scout round 2 (#13388): the #1147 portrait letterbox is a tile-aspect law,
+// but it also shrinks the MENU — the surface the moon-rule teaching lives on —
+// to ~5px text and ~11px tap rows at 390x844. The tiles stay letterboxed;
+// the menu grows inside the view by this factor whenever the canvas fits
+// smaller than half size on a coarse pointer, so rows become ~19px taps and
+// ~9px text on a phone. Desktop and landscape (fit >= 0.5) keep k=1 and stay
+// byte-identical. uiK is recomputed each frame; gmBox/drawGateMenu and the
+// tap+hover row math all read it, so selection cannot drift from paint.
+const UI_K_PHONE = 1.8
+let uiK = 1
+
 const ATTRACT = [
     'BRITANNIA — the land of the eight virtues',
     'The map is real: walk the Britain of Ultima IV, 1985',
@@ -1413,67 +1424,70 @@ const BritanniaGame = () => {
         // the border. 480px with measured gaps fits the longest row + hint.
         const GM = { w: 520, rowTop: 62, pitch: 36, foot: 64 }
         const gmBox = () => {
-            const bh = GM.rowTop + (gates.length - 1) * GM.pitch + GM.foot
-            return { bw: GM.w, bh, bx: VIEW_W / 2 - GM.w / 2, by: VIEW_H / 2 - bh / 2 }
+            const K = uiK
+            const bw = GM.w * K
+            const bh = (GM.rowTop + (gates.length - 1) * GM.pitch + GM.foot) * K
+            return { bw, bh, bx: VIEW_W / 2 - bw / 2, by: VIEW_H / 2 - bh / 2 }
         }
 
         const drawGateMenu = () => {
+            const K = uiK // #13388: phone scale — desktop and landscape stay K=1
             ctx.fillStyle = 'rgba(4,6,18,0.72)'
             ctx.fillRect(0, 0, VIEW_W, VIEW_H)
             const { bw, bh, bx, by } = gmBox()
             ctx.fillStyle = 'rgba(10,14,34,0.95)'
             ctx.fillRect(bx, by, bw, bh)
-            ctx.strokeStyle = '#7fe8ff'; ctx.lineWidth = 2
+            ctx.strokeStyle = '#7fe8ff'; ctx.lineWidth = 2 * K
             ctx.strokeRect(bx, by, bw, bh)
             const ph = moonPhase(S.tick)
             ctx.fillStyle = '#7fe8ff'
-            ctx.font = 'bold 22px monospace'
-            ctx.fillText('A MOONGATE WHIRLS', bx + 24, by + 36)
+            ctx.font = `bold ${22 * K}px monospace`
+            ctx.fillText('A MOONGATE WHIRLS', bx + 24 * K, by + 36 * K)
             const lit = phaseLit(ph)
-            ctx.beginPath(); ctx.arc(bx + bw - 30, by + 29, 9, 0, Math.PI * 2)
+            ctx.beginPath(); ctx.arc(bx + bw - 30 * K, by + 29 * K, 9 * K, 0, Math.PI * 2)
             ctx.fillStyle = '#2a3455'; ctx.fill()
-            ctx.beginPath(); ctx.arc(bx + bw - 30, by + 29, 9 * lit, 0, Math.PI * 2)
+            ctx.beginPath(); ctx.arc(bx + bw - 30 * K, by + 29 * K, 9 * K * lit, 0, Math.PI * 2)
             ctx.fillStyle = '#e8e2c8'; ctx.fill()
-            ctx.font = '13px monospace'
+            ctx.font = `${13 * K}px monospace`
             ctx.fillStyle = '#8fa6c8'
             ctx.textAlign = 'right'
-            ctx.fillText(`the ${PHASES[ph]} rules the sky`, bx + bw - 48, by + 34)
+            ctx.fillText(`the ${PHASES[ph]} rules the sky`, bx + bw - 48 * K, by + 34 * K)
             ctx.textAlign = 'left'
-            ctx.font = '17px monospace'
+            ctx.font = `${17 * K}px monospace`
             // #1862: one road is moonlit tonight — the wheel is learnable, so
             // the menu marks where the moon actually routeth (a small silver
             // disc, same ink as the phase disc overhead).
             const routed = routeDest(S.gate, ph, gates.length)
             for (let i = 0; i < gates.length; i++) {
                 if (i === S.gate) continue
-                const row = by + GM.rowTop + (i < S.gate ? i : i - 1) * GM.pitch
+                const row = by + GM.rowTop * K + (i < S.gate ? i : i - 1) * GM.pitch * K
                 const sel = (i < S.gate ? i : i - 1) === S.sel
                 const moonlit = i === routed
                 ctx.fillStyle = sel ? '#ffd840' : (moonlit ? '#e8e2c8' : '#9fb4d8')
-                ctx.fillText(`${sel ? '> ' : '  '}${ROMAN[i]} — ${shrineTitle(i)}${S.visited.has(i) ? '  [visited]' : ''}`, bx + 28, row + 23)
+                ctx.fillText(`${sel ? '> ' : '  '}${ROMAN[i]} — ${shrineTitle(i)}${S.visited.has(i) ? '  [visited]' : ''}`, bx + 28 * K, row + 23 * K)
                 if (moonlit) {
-                    ctx.beginPath(); ctx.arc(bx + 18, row + 17, 3.5, 0, Math.PI * 2)
+                    ctx.beginPath(); ctx.arc(bx + 18 * K, row + 17 * K, 3.5 * K, 0, Math.PI * 2)
                     ctx.fillStyle = '#e8e2c8'; ctx.fill()
                 }
             }
             ctx.fillStyle = '#6a7b9a'
-            ctx.font = '14px monospace'
+            ctx.font = `${14 * K}px monospace`
             // "B" is not a key on this game's keyboard — cancel is Z (and Esc,
             // which maps to start and closes the menu) (#1352). On glass the
             // strip speaks the pad instead (#11744): tapping a row selects AND
             // rides it, tapping outside the box is the cancel — the two
             // gestures that really exist there.
-            ctx.fillText(IS_TOUCH ? 'tap a gate to ride · tap away to stay' : 'arrows + SPACE choose · 1-8 jump · Z/Esc cancel', bx + 28, by + bh - 14)
+            ctx.fillText(IS_TOUCH ? 'tap a gate to ride · tap away to stay' : 'arrows + SPACE choose · 1-8 jump · Z/Esc cancel', bx + 28 * K, by + bh - 14 * K)
             // the wheel in words (#1862): the marked row and this line always
             // name the same gate — the menu never points at the wrong moon
             ctx.fillStyle = '#c8d8a8'
-            ctx.font = 'italic 13px monospace'
-            ctx.fillText(`tonight's moon routeth hence to ${ROMAN[routed]} of ${moonName(routed)}`, bx + 28, by + bh - 58)
+            ctx.font = `italic ${13 * K}px monospace`
+            ctx.fillText(`tonight's moon routeth hence to ${ROMAN[routed]} of ${moonName(routed)}`, bx + 28 * K, by + bh - 58 * K)
             // tonight's moon sets the mood of the trip (#1135): one flavor
             // line per phase, always naming the phase it claims
             ctx.fillStyle = '#bcd0ec'
-            ctx.font = 'italic 13px monospace'
-            ctx.fillText(gateFlavor(ph), bx + 28, by + bh - 36)
+            ctx.font = `italic ${13 * K}px monospace`
+            ctx.fillText(gateFlavor(ph), bx + 28 * K, by + bh - 36 * K)
         }
 
         const drawAttract = () => {
@@ -1563,6 +1577,9 @@ const BritanniaGame = () => {
                 }
             }
             if (screenRef.current === 'attract') { drawAttract(); return }
+            // #13388: the menu's phone scale reads the live fit every frame
+            const crect = canvas.getBoundingClientRect()
+            uiK = IS_TOUCH && containMap(VIEW_W, VIEW_H, crect.width, crect.height).s < 0.5 ? UI_K_PHONE : 1
             draw()
             if (S.gate >= 0) drawGateMenu()
             if (screenRef.current === 'end') drawEnd()
@@ -1632,7 +1649,7 @@ const BritanniaGame = () => {
             const my = (e.clientY - rect.top - fit.oy) / fit.s
             const { bw, bh, bx, by } = gmBox()
             if (mx < bx || mx > bx + bw || my < by || my > by + bh) return
-            const row = Math.floor((my - (by + GM.rowTop)) / GM.pitch)
+            const row = Math.floor((my - (by + GM.rowTop * uiK)) / (GM.pitch * uiK))
             if (row < 0 || row >= gates.length - 1) return
             if (row !== S.hoverRow) {
                 S.hoverRow = row
@@ -1649,7 +1666,7 @@ const BritanniaGame = () => {
             const my = (e.clientY - rect.top - fit.oy) / fit.s
             if (S.gate >= 0) {
                 const { bw, bh, bx, by } = gmBox()
-                const row = Math.floor((my - (by + GM.rowTop)) / GM.pitch)
+                const row = Math.floor((my - (by + GM.rowTop * uiK)) / (GM.pitch * uiK))
                 const inBox = mx >= bx && mx <= bx + bw && my >= by && my <= by + bh
                 if (inBox && row >= 0 && row < gates.length - 1) {
                     S.sel = row; taps.add('a')

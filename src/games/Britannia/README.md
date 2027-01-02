@@ -126,6 +126,32 @@ transcribed into source:
   the strip no longer pretends otherwise. britanniacheck pins the detector,
   both new legends, the touch footer's fit, and the gated strip; the desktop
   strings are unchanged and still pinned.
+- **The phone-portrait menu read at ~5px and tapped at ~11px.** The #1147
+  letterbox band is a tile-aspect law, but it also shrank the MENU — the
+  surface the moon-rule teaching lives on (the rows, the phase disc, tonight's
+  road, the refusal) — to sub-6px text and sub-12px tap rows at 390x844: at
+  the live fit (0.305) a 36px row pitch landed at 11.0 CSS px and 17px row
+  text at 5.2 (scout round 2, #13388, phone leg: every row tap landed, but
+  below every tap/read floor). — **CLOSED by #13388**: the menu grows inside
+  the view by `UI_K_PHONE = 1.8` whenever a coarse pointer fits the canvas
+  under half size — `uiK` is recomputed from the live `containMap` fit each
+  frame — so rows become ~19.7 CSS px taps and ~9.3 px text, and `gmBox`,
+  `drawGateMenu` and both pointer row-maths read the SAME factor, so
+  selection cannot drift from paint. Desktop and landscape (fit ≥ 0.5) keep
+  k=1 and stay byte-identical. britanniacheck pins the one constant, the
+  fit law, the shared row geometry and the booked phone arithmetic; a
+  `UI_K_PHONE = 1.0` mutant reddens the scale pins (restored green), and a
+  live 390x844 leg proves wrong-row refusal + moonlit-row ride at the new
+  geometry.
+- **The phone-portrait HUD and toast read at ~4–6px.** The same letterbox
+  fit leaves the HUD bar's 15px rows (position, clock, MOONGATES n/8, PURSE,
+  weather) at ~4.6 CSS px and the 18px toast — which carries every teaching
+  line: the captain's fare, the moon refusal, the shrine landing, the
+  tithe — at ~5.5. At 390x844 a player cannot read the purse they are being
+  charged or the road the moon just named. The #13388 menu scale shows the
+  pattern (live fit → one factor read by every site), but the HUD and toast
+  draw in the same view space with no such factor yet. Open for the next
+  lane.
 
 ## Rain shadow (#1135 polish)
 

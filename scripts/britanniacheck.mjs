@@ -683,8 +683,8 @@ ok(sprite('down', 1) === sprite('down', 1) && sprite('up', 2) === sprite('up', 2
         'index.jsx: hovering onto a new row chirps (audio parity with the arrows)')
     ok(/hoverRow: S\.gate >= 0 \? S\.hoverRow : -1/.test(src) && /gateFlavor: S\.gate >= 0 \? gateFlavor\(moonPhase\(S\.tick\)\)/.test(src),
         'index.jsx: hover row and tonight\'s flavor ride the harness state (menu closed => -1/empty)')
-    ok(/by \+ 29, 9(\*lit)?/.test(src) && /by \+ 34\)/.test(src) && /rowTop: 62/.test(src),
-        'index.jsx: the phase line + disc share the title row (disc by+29, caption by+34) and rows start at by+62 — #1352 no overprint of row I')
+    ok(/by \+ 29 \* K, 9 \* K/.test(src) && /by \+ 34 \* K\)/.test(src) && /rowTop: 62/.test(src),
+        'index.jsx: the phase line + disc share the title row (disc by+29K, caption by+34K) and rows start at by+62K — #1352 no overprint of row I, at the #13388 phone scale')
 }
 
 // moon-phase routing (#1862): the gate is no taxi — tonight's moon decides the
@@ -728,8 +728,8 @@ ok(sprite('down', 1) === sprite('down', 1) && sprite('up', 2) === sprite('up', 2
         'index.jsx: only tonight\'s routed road may begin a warp')
     ok(/refuseth \$\{ROMAN\[dest\]\}.*moon routeth to \$\{ROMAN\[routed\]\} of \$\{moonName\(routed\)\}/.test(src),
         'index.jsx: the refusal names the gate it refuseth AND tonight\'s true road — the wheel gets taught, not hidden')
-    ok(/const moonlit = i === routed/.test(src) && /ctx\.arc\(bx \+ 18, row \+ 17, 3\.5/.test(src),
-        'index.jsx: the menu marks the moonlit row with a silver disc beside it')
+    ok(/const moonlit = i === routed/.test(src) && /ctx\.arc\(bx \+ 18 \* K, row \+ 17 \* K, 3\.5 \* K/.test(src),
+        'index.jsx: the menu marks the moonlit row with a silver disc beside it (scaled by the #13388 phone factor)')
     ok(/tonight's moon routeth hence to \$\{ROMAN\[routed\]\} of \$\{moonName\(routed\)\}/.test(src),
         'index.jsx: the caption names the same routed gate the disc marks (words cannot lie about the wheel)')
     ok(/moonRoute: S\.gate >= 0 \? routeDest\(S\.gate, moonPhase\(S\.tick\), gates\.length\) : -1/.test(src) && /toastMsg: S\.toastMsg/.test(src) && /toast: S\.toast,/.test(src),
@@ -737,9 +737,30 @@ ok(sprite('down', 1) === sprite('down', 1) && sprite('up', 2) === sprite('up', 2
     const caption = "tonight's moon routeth hence to VIII of Spirituality"
     ok(caption.length * 8 <= 520 - 56, `the route caption fits the 520px box (${caption.length} chars ≈ ${caption.length * 8}px at 13px monospace)`)
     ok(/GM = \{ w: 520, rowTop: 62, pitch: 36, foot: 64 \}/.test(src) &&
-        /const bh = GM\.rowTop \+ \(gates\.length - 1\) \* GM\.pitch \+ GM\.foot/.test(src) &&
+        /const bh = \(GM\.rowTop \+ \(gates\.length - 1\) \* GM\.pitch \+ GM\.foot\) \* K/.test(src) &&
         !/GM\.pitch \+ 44/.test(src),
-        'index.jsx: the taller box lives in GM.foot alone — pointer handlers read gmBox(), no drifted copies')
+        'index.jsx: the taller box lives in GM.foot alone, scaled by K — pointer handlers read gmBox(), no drifted copies')
+    // #13388 (scout round 2): the #1147 portrait letterbox shrank the menu to
+    // ~5px text / ~11px tap rows. The tiles keep the band; the menu grows by
+    // UI_K_PHONE whenever a coarse pointer fits the canvas under half size.
+    // Desktop and landscape (fit >= 0.5) stay K=1, byte-identical.
+    {
+        ok(/const UI_K_PHONE = 1\.8/.test(src) && /let uiK = 1/.test(src) && /const K = uiK/.test(src),
+            'index.jsx: one phone-scale factor, read by the menu paint (K) — no second constant')
+        ok(/uiK = IS_TOUCH && containMap\(VIEW_W, VIEW_H, crect\.width, crect\.height\)\.s < 0\.5 \? UI_K_PHONE : 1/.test(src),
+            'index.jsx: the scale is the live fit on a coarse pointer under half size — desktop/landscape keep 1')
+        ok((src.match(/GM\.rowTop \* uiK/g) || []).length === 2 && (src.match(/GM\.pitch \* uiK/g) || []).length === 2,
+            'index.jsx: both pointer handlers (hover + tap) read the SAME scaled row geometry as the paint — selection cannot drift')
+        // the phone arithmetic, booked literally beside the module: at 390x844
+        // the fit is 390/1280 = 0.3047, so a K=1.8 menu stands ~19.7 CSS px
+        // per row and ~9.3 CSS px of row text, inside the 219 px band
+        const s = 390 / 1280
+        const bh = (62 + 7 * 36 + 64) * 1.8
+        ok(bh * s <= 720 * s && 36 * 1.8 * s >= 12 && 17 * 1.8 * s >= 8,
+            `phone menu: box ${Math.round(bh * s)}px of the ${Math.round(720 * s)}px band, rows ${(36 * 1.8 * s).toFixed(1)}px, text ${(17 * 1.8 * s).toFixed(1)}px — tap- and read-sized`)
+        ok(36 * 1 * s < 12 && 17 * 1 * s < 6,
+            'the unscaled menu is the gap this closes: K=1 rows are sub-12px taps and sub-6px text at 390x844')
+    }
 }
 
 // land texture (#1146): the modern tiles shade from a smooth field keyed to
