@@ -909,7 +909,7 @@ const MomentumGame = () => {
                 const lean = 0.26 + (spd > RUN_TOP ? 0.24 : 0)   // full-sprint lean
                 ctx.rotate(lean)
                 const swA = Math.sin(ph), swB = Math.sin(ph + Math.PI)
-                const liftA = Math.max(0, Math.cos(ph)) * 3, liftB = Math.max(0, Math.cos(ph + Math.PI)) * 3
+                const liftA = Math.max(0, Math.cos(ph)) * 4, liftB = Math.max(0, Math.cos(ph + Math.PI)) * 4
                 const hipX = -0.5, hipY = 4
                 // contact shadow: anchors the figure to the deck so it stops
                 // reading as a floating smudge at speed. Wider + darker than
@@ -923,20 +923,20 @@ const MomentumGame = () => {
                     cap(kx, ky, fx, fy, 2.2, col)
                     cap(fx, fy, fx + 2.2, fy, 1.8, shoe)
                 }
-                leg(hipX + swB * 5.2, 9 - liftB, JOINT, 'rgba(102,246,255,0.55)')      // back leg
+                leg(hipX + swB * 6.2, 9 - liftB, JOINT, 'rgba(102,246,255,0.55)')      // back leg
                 // Rim light (critique #3 of #7277): at sprint zoom the dark-teal
                 // figure melts into the deck's own dark band. A cold crescent on
                 // the rear/upper edge — an offset capsule peeking out from behind
                 // the dark outline ring — restores the silhouette. Drawn before
                 // the plate fill, so the chest core keeps its unique HERO colour
                 // and runnerplay's paint-check still proves the body is here.
-                capsule(ctx, hipX - 1.1, hipY - 0.6, 0.4, -5.6, 7.6, 'rgba(214,255,255,0.6)')
+                capsule(ctx, hipX - 1.1, hipY - 0.6, 0.4, -5.6, 7.6, 'rgba(214,255,255,0.85)')
                 cap(hipX, hipY, 1.5, -5, 4.6, PLATE)                                   // torso plate
                 capsule(ctx, hipX - 1, hipY - 0.5, 0.5, -4.5, 1.2, HERO_EDGE)          // chest seam light
-                leg(hipX + swA * 5.2, 9 - liftA, JOINT, HERO)                          // front leg
-                cap(1, -4.5, 1 + swB * 3.6, -2.2, 2, JOINT)                            // back arm
-                cap(1, -4.5, 1 + swA * 3.6, -2.2, 2, PLATE)                            // front arm
-                ctx.fillStyle = 'rgba(214,255,255,0.6)'; circle(ctx, 2.5, -8.3, 4.0); ctx.fill()   // head rim
+                leg(hipX + swA * 6.2, 9 - liftA, JOINT, HERO)                          // front leg
+                cap(1, -4.5, 1 + swB * 4.4, -2.2, 2, JOINT)                            // back arm
+                cap(1, -4.5, 1 + swA * 4.4, -2.2, 2, PLATE)                            // front arm
+                ctx.fillStyle = 'rgba(214,255,255,0.85)'; circle(ctx, 2.5, -8.3, 4.0); ctx.fill()   // head rim
                 circle(ctx, 3.4, -7.6, 3.6); ctx.fillStyle = OUT; ctx.fill()           // head
                 ctx.fillStyle = JOINT; circle(ctx, 3.4, -7.6, 2.8); ctx.fill()
                 ctx.fillStyle = PLATE                                                  // visor, wider
@@ -1550,10 +1550,10 @@ const MomentumGame = () => {
                 for (let pass = 0; pass < 3; pass++) {
                     for (let i = 1; i < sm.length; i++) {
                         const k = i / sm.length
-                        const w = pass === 0 ? 6.2 - k * 3.4 : pass === 1 ? 4.2 - k * 2.6 : 1.6 - k * 1.1
+                        const w = pass === 0 ? 6.2 - k * 3.4 : pass === 1 ? 5.0 - k * 2.6 : 1.6 - k * 1.1
                         const col = pass === 0 ? 'rgba(2,9,16,0.85)'
-                            : pass === 1 ? `rgba(150,228,255,${(0.75 - k * 0.45).toFixed(3)})`
-                                : `rgba(230,252,255,${(0.7 - k * 0.5).toFixed(3)})`
+                            : pass === 1 ? `rgba(150,228,255,${(0.85 - k * 0.4).toFixed(3)})`
+                                : `rgba(230,252,255,${(0.8 - k * 0.45).toFixed(3)})`
                         capsule(ctx, sm[i - 1].x, sm[i - 1].y, sm[i].x, sm[i].y, w, col)
                     }
                 }
