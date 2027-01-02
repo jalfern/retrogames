@@ -496,13 +496,26 @@ const AdventureGame = () => {
                 // the top 10 px of the world, so a back-wall banner would be
                 // invisible in play (the look pass's first screenshot caught
                 // it). Foyers carry no bottom wall — the banner waits for one.
+                // #13264 look pass: the old 2px cloth filled the wall's full
+                // 4px height between its seams, so the motif read as a lit
+                // masonry block, not as the family's voice. Now a hung pennant
+                // in the same tones and the same 1px/2px stroke grammar: a
+                // 6x1 mortar rod over the wall's lit cap (a lit rod disappears
+                // into it), a 4x2 cloth under it, a forked hem (1px stubs
+                // either side of a 2px notch) and 1px mortar seams holding the
+                // cloth off the stone. Shape carries the read; no palette change.
                 for (const bx of [24, GW - 26]) {
                     if (!room.walls.some((w) => w.y >= GH - w.h - 1 && w.x <= bx && w.x + w.w >= bx + 2)) continue
-                    ctx.fillStyle = tones.light
-                    ctx.fillRect(bx, GH - WALL_T, 2, WALL_T)
+                    const by = GH - WALL_T
                     ctx.fillStyle = tones.mortar
-                    ctx.fillRect(bx - 1, GH - WALL_T, 1, WALL_T)
-                    ctx.fillRect(bx + 2, GH - WALL_T, 1, WALL_T)
+                    ctx.fillRect(bx - 1, by, 6, 1) // rod — a dark bar; a lit one
+                    ctx.fillStyle = tones.light // vanishes into the wall's lit cap
+                    ctx.fillRect(bx, by + 1, 4, 2) // cloth
+                    ctx.fillRect(bx, by + 3, 1, 1) // forked hem stubs
+                    ctx.fillRect(bx + 3, by + 3, 1, 1)
+                    ctx.fillStyle = tones.mortar
+                    ctx.fillRect(bx - 1, by + 1, 1, 3) // seams off the stone
+                    ctx.fillRect(bx + 4, by + 1, 1, 3)
                 }
             } else if (fam.motif === 'stud') {
                 ctx.fillStyle = tones.light
