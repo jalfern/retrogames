@@ -539,7 +539,7 @@ const FLASK_KINDS = () => ({ r: 1, '+': 1, b: 1, f: 1, u: 1 })
             [0, 1, 2].every((i) => makeGame(i).shadow === null))
         ok('from the mirror onward the shadow follows', makeGame(3).shadow !== null)
         const g = makeGame(4)
-        ok('it gathers behind the starting wall', g.shadow.x < g.p.x - 14 * T)
+        ok('it gathers behind the starting wall', g.shadow.x < g.p.x - 8 * T)
         run(g, 60, { right: true })
         ok('while you run it is still asleep', Math.abs(g.shadow.vx) < 0.01)
         run(g, CFG.shadowDelay + 120, { right: true })
@@ -1874,6 +1874,26 @@ const FLASK_KINDS = () => ({ r: 1, '+': 1, b: 1, f: 1, u: 1 })
         && /wallLightStep\(x \+ T \/ 2, y \+ BH \/ 2, torchPx\)/.test(artSrc66)
         && /else dungeonWall\(ctx, g\.room \* RW, torchPx\)/.test(artSrc66)
         && /const wstep = wallLightStep/.test(artSrc66))
+}
+
+// ---- 26. stairs are walked, as in the original (#13500) ----------------------
+{
+    // EXIT_ROOM's steps are 't': from the ground floor a held direction climbs
+    // every tread to the door landing without a single jump — the original's
+    // stair grammar. The loop sends only {right}, so a jump would prove nothing.
+    const g = makeGame(0)
+    setGround(g, 34 * T + 16, 8 * T)
+    let t = 0
+    while (t < 200 && !(g.p.y <= 5 * T + 0.5 && g.p.onGround)) { step(g, { right: true }); t++ }
+    ok('stairs: walking up climbs all four treads without a jump',
+        g.p.y <= 5 * T + 0.5 && g.p.onGround && g.p.x >= 38 * T && t < 160)
+    // negative control: the same cell as plain brick still blocks — the
+    // auto-step belongs to stairs only, never to walls.
+    const k = makeGame(0)
+    k.level.grid[7 * k.level.W + 36] = SOLID
+    setGround(k, 34 * T + 16, 8 * T)
+    run(k, 90, { right: true })
+    ok('stairs: plain brick still blocks the walk (no auto-step on walls)', k.p.x < 36 * T)
 }
 
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)

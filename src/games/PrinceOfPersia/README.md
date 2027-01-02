@@ -483,6 +483,12 @@ red, parity ternaries removed → 2 red; restored → 350/350.
 
 ## Honest gaps (the deep pass continues — see #316)
 
+- **The stairs were brick steps you had to hop.** The original's prince walks
+  his stairs: a held direction carries him tread by tread, up and down, no jump
+  — the exit flight is part of the dash-to-the-door tension, not a platforming
+  puzzle. Here every flight was a stack of solid bricks, so the climb to the
+  exit door was three hops, and the legend's own promise ("walk up the stairs
+  into it") was a lie the sim kept.
 - ~~**On the phone the game teaches keys that do not exist.** The opening strip
   reads "← → MOVE · SPACE JUMP · X STRIKE · SHIFT GRAB", and the hang and duel
   strips name ↑ ↓ ← → X and SHIFT — but on glass those verbs live on the stick
