@@ -159,9 +159,16 @@ const CRT_CSS = `
 .rogue-crt-overlay {
   position: absolute; inset: 0; pointer-events: none; z-index: 40;
   background:
-    /* #5925 — ambient phosphor haze, dosed up again in the #6844 art pass:
-       the tube interior reads as a tube, not a void. */
-    radial-gradient(ellipse at 50% 42%, rgba(70,255,140,0.16) 0%, rgba(70,255,140,0.07) 45%, rgba(0,0,0,0) 78%),
+    /* #5925 — ambient phosphor haze: the tube interior reads as a tube, not a
+       void. #13550 art pass re-dosed it DOWN (0.16→0.08, 0.07→0.035): at play
+       scale the old dose put the unexplored void at the brightest large area
+       on the screen — level with the PHOS_MEMORY tier — so sparse floor dots
+       read as a dark stamp in milk and the ramp (#5925: void blackest, glyphs
+       the light) inverted. Re-dosed (with the base radial's own core, see
+       base below), the void sits under every glyph tier and the glass keeps
+       its whisper of light. (No backticks in this comment: the block lives
+       inside a JS template literal.) */
+    radial-gradient(ellipse at 50% 42%, rgba(70,255,140,0.05) 0%, rgba(70,255,140,0.02) 45%, rgba(0,0,0,0) 78%),
     /* #: the scanline veil re-dosed to a 4px period — a dark line plus a lit
        phosphor line — so the glass texture reads at desktop 1x, not only at
        phone scale (the 3px dark-only veil vanished on a wide tube). */
@@ -750,7 +757,13 @@ export default function RogueGame() {
   const base = {
     // #6844: the tube's interior — a deep green-black radial, not a dead
     // void (one hue, the phosphor family the #5925 pass first dosed).
-    background: 'radial-gradient(ellipse at 50% 42%, #07190d 0%, #030e07 58%, #010603 100%)',
+    // #13550 art pass: re-dosed darker (#07190d→#040d07 core). The old core
+    // was itself a green tint, so with the vignette's clear middle the void
+    // sat at ~rgb(15,55,31) — level with the floor mass — and the dungeon
+    // read as a stamp in milk. At the new dose the void centre is ~rgb(9,34,19):
+    // under every glyph tier (#5925's ramp: void blackest, glyphs the light),
+    // still one hue, still lit glass rather than dead black (#11209).
+    background: 'radial-gradient(ellipse at 50% 42%, #040d07 0%, #020704 58%, #010302 100%)',
     color: '#aaa',
     fontFamily: '"Courier New", Courier, monospace',
     fontSize: '15px',
@@ -1158,7 +1171,9 @@ export default function RogueGame() {
         paddingLeft: 'var(--rail-w, 0px)', paddingRight: 'var(--rail-w, 0px)',
         // #11209: the screen area carries the phosphor haze — lit glass between
         // the two terminal lines, so the void reads as "unseen", not "absent".
-        background: `radial-gradient(125% 135% at 50% 50%, rgba(${PHOS_HAZE},0.30) 0%, rgba(${PHOS_HAZE},0.18) 55%, rgba(${PHOS_HAZE},0.06) 100%)`,
+        // #13550: halved with the overlay's ambient so the combined void stays
+        // under PHOS_MEMORY — unseen glass, never a milk wash over the glyphs.
+        background: `radial-gradient(125% 135% at 50% 50%, rgba(${PHOS_HAZE},0.15) 0%, rgba(${PHOS_HAZE},0.09) 55%, rgba(${PHOS_HAZE},0.03) 100%)`,
       }}>
         <pre key={state.trapFlashTurn || 0}
              className={springCells ? 'rogue-map-jitter' : undefined}
