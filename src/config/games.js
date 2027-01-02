@@ -589,6 +589,14 @@ export const GAMES = [
     },
     {
         path: '/papers-please',
+        // #13316 polish — the booth's own testimony sits under the shared
+        // footer: the evidence strip ("NO PASSPORT PRESENTED"), the week-end
+        // plate's closing lines, "TAP / PRESS ANY KEY" and the landscape top
+        // band all read text-over-texture with "JALFERN.COM / PAPERS,
+        // PLEASE-MIN" painted across them. The canvas owns the band (Frogger
+        // #3436 / SUPER MARIO #5492 / LODE RUNNER #4413 precedent), so the
+        // entry opts the footer out.
+        footer: 'none',
         pad: { layout: 'dpad', buttons: [{ label: 'D', code: 'KeyD' }], analog: false, reason: 'menu — ADMIT / DENY / DETAIN (pad up calls the guards), SEARCH on the free left leg, TAKE on the free right leg; no directional play' },
         builtBy: 'forge',
         genre: 'sim',
