@@ -51,6 +51,7 @@
     "tidepoolqwen4check": "node scripts/tidepoolqwen4check.mjs",
     "pelicanboardwalkcheck": "node scripts/pelicanboardwalkcheck.mjs",
     "watchmovementcheck": "node scripts/watchmovementcheck.mjs",
+    "escapementcheck": "node scripts/escapementcheck.mjs",
     "lanternrivercheck": "node scripts/lanternrivercheck.mjs",
     "mountainscheck": "node scripts/mountainscheck.mjs",
     "stormcheck": "node scripts/stormcheck.mjs",
