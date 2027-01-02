@@ -488,7 +488,12 @@ crate (#13238 scout r2) adds one crate to each bonus board: seed 2 shifts
 ids again (+1: heavy#332, tick 1775 still inside its window), but seed 1's
 approach re-laid — the duel now drives ~3445-3460 on heavy#892, pinned at
 3450 (re-measured through the gate's own path 2027-01-01, slot c scout r2;
-ticks, answers and the 62970 line untouched.)
+ticks, answers and the 62970 line untouched.) The train wiring (#13305
+stage 3) re-laid seed 1's line once more and re-based seed 2's: the duel
+now drives a short window at ~3295-3296 on heavy#859, pinned at 3296, and
+seed 2's line climbs 62970 → 63295 (+325) under the wired rooms — its
+tick-1775/#332 duel untouched (re-measured through the gate's own path
+2027-01-02, mini).
 
 Gates: rules-section pins (spawn unshielded, entry round kills, solo + co-op
 respawn exposed, open-door landing), pilot pins above, slack pins 0–2. Four
@@ -547,8 +552,9 @@ under its own voice:
 
 The item-id stream moved with it (one item per room at loadRoom), so the
 lane-sound duel's pinned threat ids moved with the rooms entered — re-measured
-in the pilot section below, ticks and answers untouched (seed 2's line still
-pays exactly 62970: the byte-identical route walks over prizes, not powers).
+in the pilot section below, ticks and answers untouched (seed 2's line paid
+exactly 62970 then — the byte-identical route walked over prizes, not powers;
+the train wiring re-based it to 63295 later, pilot section).
 
 `smashcheck` pins: the scatter (one per board, the mix rotation), the pay, the
 pickup event, the removal, the per-seed determinism, the walk multiplier and
@@ -593,6 +599,51 @@ this section ships it.
   Mutation guide: drop the `updateBlades` call → the cut and wear gates die;
   drop the bonus crate → the placement gates die; drop the respawn strip →
   the strip gate dies.
+
+## THE ORB-TRAIN — the cabinet's snaking chain (#13305 gap 1, stages 1–3)
+
+The scout's biggest visible gap: the later rooms recycle the same five kinds
+plus the host, and the cabinet's signature families were never modelled. The
+orb-train / blade-worm lands in three stages — the law first, then the paint,
+then the wiring that makes it player-visible.
+
+- **Stage 1 — the law (`levels.js` + `sim.js`, in the #13326 draft):**
+  `ENEMIES.train` (hp 1, speed 0.5, pts 125, segs 4) and `TRAIN_GAP = 10` —
+  the spacing that reads as a chain, not a clot. The head snakes toward the
+  nearest seat on an id-phased sine weave; every tick its position is pushed
+  onto a trail and the segments sample it back at TRAIN_GAP spacing
+  (`trainSegs`, the pure accessor). The body IS the trail: every segment kills
+  a seat it touches (`touch-train`), and one hit to the head shatters the
+  whole train — a trail has no second end. Six smashcheck legs pin the
+  snaking, the materialization, the on-path follow, the body-kill (head
+  provably out of contact range), the shatter and determinism.
+- **Stage 2 — the paint (`art.js` + `index.jsx`, this branch):** `train` is a
+  16px gunmetal orb — plate lid under the studio KEY, dark lens socket with a
+  violet core pulsing through four heat steps (the kind's telegraph colour
+  riding the gait like the walkcam's lens), and two blade fins whose violet
+  tips scissor toward each other as the frame advances, so a moving head reads
+  as ROLLING, not sliding. `trainseg` is the same orb language 12px down:
+  dimmer core (the head is the leader), blade notches swapping flanks per
+  frame. `drawEnemies` paints the chain farthest-first so it tucks under the
+  head, each segment's frame phase-shifted down the chain — the lens pulse and
+  the notches ripple BACKWARD from the head as it weaves, the rim rides the
+  chain. Both wear the seventh rim, `OUTLINE.train` (#c07fff), inside the
+  #8576/#8577 stroke language: dark gunmetal masses, 1px runs, flat fills.
+- **Stage 3 — the wiring (this branch):** rooms 5 and 7 carry the family —
+  one train in room 5, two in the last combat board — and each snakes in
+  LAST in the spawn queue, the chain arriving as the room escalates
+  (`TRAIN_ROOMS` in levels.js). The cells are deterministic top-band picks
+  that touch no LCG stream: #2032's law keeps the combat boards'
+  crate/prize/power ladder byte-identical, so the wiring never re-routes the
+  pilot's label-sensitive crate-find — smashcheck pins both halves (the wired
+  counts and cells, and the byte-identical loot). The pilot doctrine widened
+  the #2491 contact guard to the WHOLE snake: every segment kills on touch,
+  so the guard reads the trail, not just the leader — a segment inside the
+  touch band backs the seat off it (the chain-doctrine pin answers for it,
+  head parked a corridor away). The re-measurement rode the gate's own path:
+  seed 1's duel re-laid to a short window at ~3295-3296 on heavy#859 (pinned
+  at 3296), seed 2's line re-based 62970 → 63295, and all nine seeds still
+  win. The snake and the tank remain for the next round.
 
 ## Honest gaps vs the cabinet
 - ~~THE ANNOUNCER keeps his screen-sized stage on purpose (a boss half off-screen

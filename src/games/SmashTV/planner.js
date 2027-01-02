@@ -10,7 +10,7 @@
 // padToInp / inpToPad are the shared fold between pads and sim inputs, so a
 // harness can replay a 2P run from seed + per-player pad streams.
 
-import { makeGame, step, stateHash, q8, los, CFG, boardW, blockedPx, cellOf } from './sim.js'
+import { makeGame, step, stateHash, q8, los, CFG, boardW, blockedPx, cellOf, trainSegs } from './sim.js'
 import { exitsOf, ENEMIES, CH, HUD_H, GH } from './levels.js'
 
 const cx = (c) => c * 16 + 8
@@ -340,12 +340,23 @@ function grenadeEscape(gs, p, st) {
 // and the shields used to eat what that closing walk ended; standing ground
 // and trading was a shield privilege. Anything inside the touch band gets
 // backed off the moment it is: the direction that gains ground from the body
-// while staying in room.
+// while staying in room. #13305 stage 3 widened the guard to the orb-train's
+// whole snake: the body IS the trail and every segment kills on touch, so the
+// guard reads the chain, not just the leader — a segment inside the band earns
+// the same backed-off-the-moment treatment, and the pilot dodges the weave by
+// reading the trail behind the head the way the cabinet taught.
 function guardVec(gs, p) {
     let hot = null, hd = CFG.contactR + 5
     for (const e of gs.enemies) {
         const d = Math.hypot(e.x - p.x, e.y - p.y)
         if (d < hd) { hd = d; hot = e }
+        const def = ENEMIES[e.kind]
+        if (def && def.kind === 'train') {
+            for (const [sx, sy] of trainSegs(e, def)) {
+                const ds = Math.hypot(sx - p.x, sy - p.y)
+                if (ds < hd) { hd = ds; hot = { x: sx, y: sy } }
+            }
+        }
     }
     if (!hot) return null
     return escapeDir(gs, p, hot.x, hot.y, 10)

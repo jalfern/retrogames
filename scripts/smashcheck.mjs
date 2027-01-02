@@ -63,7 +63,7 @@ const ok = (cond, name, detail = '') => {
     else { fails++; console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`) }
 }
 
-const { GW, GW_BIG, BIG_ROOMS, GH, CW, CELL, HUD_H, CH, EXITS, exitsOf, TOTAL_ROOMS, genRoom, START, startColOf, roomGw, isBonus, ENEMIES, WEAPONS, PRIZE_PTS, PRIZE_MIX, POWER_PTS, POWER_MIX, FAST_FEET_TICKS, SHIELD_TICKS, BLADE_N, BLADE_HITS, BLADE_R, BLADE_CUT_R, BLADE_SPIN } = await import('../src/games/SmashTV/levels.js')
+const { GW, GW_BIG, BIG_ROOMS, GH, CW, CELL, HUD_H, CH, EXITS, exitsOf, TOTAL_ROOMS, genRoom, START, startColOf, roomGw, isBonus, ENEMIES, TRAIN_GAP, TRAIN_ROOMS, WEAPONS, PRIZE_PTS, PRIZE_MIX, POWER_PTS, POWER_MIX, FAST_FEET_TICKS, SHIELD_TICKS, BLADE_N, BLADE_HITS, BLADE_R, BLADE_CUT_R, BLADE_SPIN } = await import('../src/games/SmashTV/levels.js')
 const { wallCell, NEON_TOP, CHROME, borderRivet } = await import('../src/games/SmashTV/walls.js')
 const { playerFrame, GUN, LAYERS, PLAYER_FRAMES, CARRIAGE, POSE, STOCK, SPREAD_FLOOR, gunPose } = await import('../src/games/SmashTV/sprite.js')
 const { ENEMY_FRAMES, TELEGRAPH, CHARGERS, CHARGE, OUTLINE, enemyFrame, bossMouth, BOSS_MOUTH_FLAP, ADD_TELEGRAPH, BOSS_DEATH_T } = await import('../src/games/SmashTV/enemies.js')
@@ -79,7 +79,7 @@ async function fresh() {
     return { ...sim, plan: planner.plan, planCoop: planner.planCoop, padToInp: planner.padToInp, inpToPad: planner.inpToPad, decidePad: planner.decidePad, decide: planner.decide }
 }
 const S = await fresh()
-const { makeGame, step, stateHash, CFG, comboColor, flickerPhase, COMBO_COLORS, MISSILE_TURN, MISSILE_LIFE, MISSILE_BLAST, FLAME_LIFE, FLAME_FAN, FLAME_SLOW, respawnBeat } = S
+const { makeGame, step, stateHash, CFG, comboColor, flickerPhase, COMBO_COLORS, MISSILE_TURN, MISSILE_LIFE, MISSILE_BLAST, FLAME_LIFE, FLAME_FAN, FLAME_SLOW, respawnBeat, trainSegs } = S
 const cx = (c) => c * 16 + 8
 const cy = (r) => 24 + r * 16 + 8
 
@@ -227,7 +227,7 @@ console.log('enemies')
     ok(CHARGERS.turret && CHARGERS.heavy && Object.keys(CHARGERS).length === 2, 'turrets and heavies are the kinds that must charge')
     ok(TELEGRAPH === 20, 'the charge runs 20 ticks — the cabinet telegraphs everything', `${TELEGRAPH}`)
     const rims = Object.values(OUTLINE)
-    ok(new Set(rims).size === 6, 'every enemy kind wears its own outline', rims.join(' '))
+    ok(new Set(rims).size === 7, 'every enemy kind wears its own outline', rims.join(' '))
     ok(rims.every((c) => lum(c) > lum('#15151f')), 'outlines read brighter than the studio floor')
     ok(Object.keys(CHARGE).every((k) => CHARGE[k].len > 0 && lum(CHARGE[k].glow) > lum('#15151f')), 'the charge barrel glows brighter than the floor')
     // #8576 — the squad's value language: the chassis ramp sits below the lit
@@ -1311,8 +1311,12 @@ console.log('pilot')
     // pts on seed 2. Pin the payment so the mutant dies again; update this pin
     // AND the README together, Pong's seed 25 style. Prize floor (#scout-r1)
     // re-based the line: the same route now walks over prizes, 27900 -> 62970
-    // (+7x5010), deaf still 62270 (measured 2026-12-26).
-    ok(scores[2] === 62970, 'seed 2 pays the lane-sound duel (the deaf variant forfeits 700)', `score=${scores[2]}`)
+    // (+7x5010), deaf still 62270 (measured 2026-12-26). The train wiring
+    // (#13305 stage 3) re-based the line again: the re-laid route climbs
+    // 62970 -> 63295 (+325) under the wired rooms — the deaf variant still
+    // forfeits (its line cannot pay this pin, and the tick-1775 shape pin goes
+    // red on it too), measured 2027-01-02, mini.
+    ok(scores[2] === 63295, 'seed 2 pays the lane-sound duel (the deaf variant forfeits 700)', `score=${scores[2]}`)
     // #2530 roll-seed regression gate: the audit (scripts/qa-smash-seeds.mjs)
     // found 25 seeds where the autopilot froze forever on random-roll games.
     // These are the seeds the fixes un-wedged — none may stall again:
@@ -1365,10 +1369,16 @@ console.log('pilot')
     // re-laid — the duel now drives ~3445-3460 and the window is short, so the
     // pin sits mid-verified-run at 3450 on heavy#892 (re-measured through the
     // gate's own path 2027-01-01, slot c scout r2: 3445/3450/3460 drive,
-    // 3370 and 3500 do not).
+    // 3370 and 3500 do not). The train wiring (#13305 stage 3) re-laid seed
+    // 1's line once more — the duel now drives a short window at ~3295-3296
+    // on heavy#859 and the pin sits at 3296 (re-measured through the gate's
+    // own path 2027-01-02, mini: one pass over the whole 5159-tick line —
+    // 3295/3296 are the only shape+drive pair it holds; seed 2's 1775/#332
+    // is untouched, its duel sits in the early rooms the wiring never
+    // reaches).
     {
         const { q8: q8d, los: losd } = await import('../src/games/SmashTV/sim.js')
-        for (const [seed, T, tid] of [[1, 3450, 892], [2, 1775, 332]]) {
+        for (const [seed, T, tid] of [[1, 3296, 859], [2, 1775, 332]]) {
             const gs = S.makeGame(seed)
             while (!gs.end && gs.tick < T) { S.step(gs, S.decide(gs)); gs.events.length = 0 }
             const p = gs.player
@@ -1992,6 +2002,161 @@ console.log('entry-zoom')
         return sim.stateHash(g)
     }
     ok(runBlades() === runBlades(), 'the ring is deterministic — same seed, same digest')
+}
+
+// ---- roster: the orb-train family (#13305 gap 1) ----
+// The cabinet's chain enemy: the head weaves toward the seat, the body IS the
+// head's trail sampled back at TRAIN_GAP spacing, every segment is as lethal
+// as the head, and one hit to the head shatters the whole train. Stage 3
+// wires the family into the late rooms (TRAIN_ROOMS, below) — the law and its
+// pin landed first so the family was provable before it was staged.
+console.log('roster — orb-train')
+{
+    const mkTrain = (x, y) => ({ id: 9201, kind: 'train', x, y, hp: ENEMIES.train.hp, cd: 9999, wanderT: 999, wdx: 0, wdy: 0, hitT: 0, dir: 1, walk: 0, moving: false, chg: 0, aim: [0, 0], trail: [] })
+    const open = () => {
+        const g = makeGame(0)
+        g.enemies = []
+        g.roomData.spawns = []
+        g.spawnT = 0
+        g.player.x = 200; g.player.y = 120
+        g.player.invuln = 99999
+        return g
+    }
+
+    // 1. the head snakes toward the seat and lays a trail every tick
+    const gs = open()
+    const tr = mkTrain(60, 120)
+    gs.enemies.push(tr)
+    const d0 = Math.hypot(tr.x - 200, tr.y - 120)
+    for (let i = 0; i < 40; i++) step(gs, {})
+    const d1 = Math.hypot(tr.x - 200, tr.y - 120)
+    ok(d1 < d0, 'the head snakes toward the nearest seat', `d ${d0.toFixed(1)} -> ${d1.toFixed(1)}`)
+    ok(tr.trail.length >= 78, 'the head lays its trail every tick', `len=${tr.trail.length}`)
+
+    // 2. the body IS the trail: full chain, and every segment rides the head's
+    //    actual path at (i+1) × TRAIN_GAP ticks back — walls and all. The
+    //    fourth segment needs 82 trail entries, so the run goes to 50 ticks.
+    for (let i = 0; i < 10; i++) step(gs, {})
+    const segs = trainSegs(tr, ENEMIES.train)
+    ok(segs.length === ENEMIES.train.segs, 'the chain materializes at full length once the trail is long enough', `segs=${segs.length}`)
+    let onPath = true
+    segs.forEach(([sx, sy], i) => {
+        const j = (i + 1) * TRAIN_GAP * 2
+        if (tr.trail[j] !== sx || tr.trail[j + 1] !== sy) onPath = false
+    })
+    ok(onPath, 'every segment rides the head\'s actual path — segment-follow, not a rigid tail')
+
+    // 3. a segment is as lethal as the head: seat dropped on segment 3 dies
+    //    while the head is provably out of contact range (the guard below —
+    //    the kill can only be the body's)
+    const gs3 = open()
+    const tr3 = mkTrain(60, 120)
+    gs3.enemies.push(tr3)
+    for (let i = 0; i < 40; i++) step(gs3, {})
+    const [s3x, s3y] = trainSegs(tr3, ENEMIES.train)[2]
+    const headD = Math.hypot(tr3.x - s3x, tr3.y - s3y)
+    gs3.player.x = s3x; gs3.player.y = s3y; gs3.player.invuln = 0
+    gs3.events.length = 0
+    step(gs3, {})
+    ok(headD > CFG.contactR && gs3.players[0].deadT > 0,
+        'the body kills — a seat on segment 3 burns with the head out of range',
+        `headD=${headD.toFixed(1)} vs contactR=${CFG.contactR}, deadT=${gs3.players[0].deadT}`)
+
+    // 4. one hit to the head shatters the whole train — the body is the trail,
+    //    and a trail has no second end
+    const gs4 = open()
+    const tr4 = mkTrain(60, 120)
+    gs4.enemies.push(tr4)
+    for (let i = 0; i < 30; i++) step(gs4, {})
+    const bx = tr4.x + 6, by = tr4.y
+    const bl = Math.hypot(tr4.x - bx, tr4.y - by) || 1
+    gs4.bullets.push({ id: 9301, by: 0, x: bx, y: by, dx: (tr4.x - bx) / bl * 4, dy: (tr4.y - by) / bl * 4, pierce: 0, dmg: 1, kind: 'gun' })
+    let sawKill = false
+    for (let i = 0; i < 4 && gs4.enemies.some((e) => e.kind === 'train'); i++) {
+        gs4.events.length = 0
+        step(gs4, {})
+        if (gs4.events.some((ev) => ev.type === 'kill' && ev.kind === 'train')) sawKill = true
+    }
+    ok(sawKill && !gs4.enemies.some((e) => e.kind === 'train'), 'one hit to the head shatters the whole train', `kill=${sawKill} left=${gs4.enemies.filter((e) => e.kind === 'train').length}`)
+
+    // 5. the chain is deterministic — same seed, same digest (the trail rides
+    //    in the state like every other body)
+    const runTrain = () => {
+        const g = open()
+        g.enemies.push(mkTrain(60, 120))
+        for (let i = 0; i < 50; i++) step(g, {})
+        return stateHash(g)
+    }
+    ok(runTrain() === runTrain(), 'the orb-train is deterministic — same seed, same digest')
+}
+
+// ---- wiring: the late rooms carry the train (#13305 gap 1, stage 3) ----
+// The cabinet's later rooms carry the chain: room 5 one train, the last
+// combat board two, each snaking in LAST as the room escalates. The wiring
+// rides a deterministic top-band cell and touches no LCG pick — #2032's law
+// keeps the combat boards' loot ladder byte-identical, so the wiring itself
+// never re-routes the pilot's label-sensitive crate-find.
+console.log('roster — train wiring')
+{
+    for (let seed = 0; seed < 9; seed++) {
+        for (let idx = 0; idx < TOTAL_ROOMS; idx++) {
+            const trains = genRoom(seed, idx).spawns.filter((s) => s.kind === 'train').length
+            const want = TRAIN_ROOMS[idx] || 0
+            ok(trains === want, `seed ${seed} room ${idx}: the wiring seats ${want} train(s)`, `got ${trains}`)
+        }
+    }
+    for (const idx of [5, 7]) {
+        const sp = genRoom(1, idx).spawns
+        ok(sp.length > TRAIN_ROOMS[idx] && sp.slice(-TRAIN_ROOMS[idx]).every((s) => s.kind === 'train'),
+            `room ${idx}: the trains close the spawn queue — the chain arrives as the room escalates`)
+    }
+    for (const idx of [5, 7]) {
+        const room = genRoom(1, idx)
+        const wallSet = new Set(room.walls.map(([c, r]) => `${c},${r}`))
+        const lootSet = new Set([...room.crates, ...room.prizes, ...room.powers].map((i) => `${i.c},${i.r}`))
+        const seen = new Set()
+        for (const s of room.spawns.filter((e) => e.kind === 'train')) {
+            ok(!wallSet.has(`${s.c},${s.r}`), `room ${idx}: the train at (${s.c},${s.r}) sits on free floor`)
+            ok(s.r < 6, `room ${idx}: the train at (${s.c},${s.r}) rides the top band — the seat starts low`)
+            ok(!lootSet.has(`${s.c},${s.r}`), `room ${idx}: the train at (${s.c},${s.r}) does not sit on loot`)
+            ok(!seen.has(`${s.c},${s.r}`), `room ${idx}: the trains take distinct cells`)
+            seen.add(`${s.c},${s.r}`)
+        }
+    }
+    // #2032's law, pinned: the wired rooms' loot ladder is byte-identical to
+    // the shipped show — the wiring consumes no LCG pick (cells measured
+    // through the gate's own import path before the wiring landed).
+    const r5 = genRoom(1, 5)
+    const r7 = genRoom(1, 7)
+    ok(JSON.stringify(r5.crates) === JSON.stringify([{ c: 2, r: 8, weapon: 'spread' }]), 'room 5 keeps its byte-identical crate ladder (#2032)', JSON.stringify(r5.crates))
+    ok(JSON.stringify(r5.prizes.map((p) => [p.c, p.r])) === '[[14,9],[11,6],[7,7]]', 'room 5 keeps its byte-identical prizes (#2032)', JSON.stringify(r5.prizes.map((p) => [p.c, p.r])))
+    ok(JSON.stringify(r5.powers.map((p) => [p.c, p.r])) === '[[1,9]]', 'room 5 keeps its byte-identical power-up (#2032)', JSON.stringify(r5.powers.map((p) => [p.c, p.r])))
+    ok(JSON.stringify(r7.crates) === JSON.stringify([{ c: 13, r: 1, weapon: 'laser' }, { c: 15, r: 1, weapon: 'spread' }]), 'room 7 keeps its byte-identical crate ladder (#2032)', JSON.stringify(r7.crates))
+    ok(JSON.stringify(r7.prizes.map((p) => [p.c, p.r])) === '[[19,7],[7,7],[14,6]]', 'room 7 keeps its byte-identical prizes (#2032)', JSON.stringify(r7.prizes.map((p) => [p.c, p.r])))
+    ok(JSON.stringify(r7.powers.map((p) => [p.c, p.r])) === '[[17,3]]', 'room 7 keeps its byte-identical power-up (#2032)', JSON.stringify(r7.powers.map((p) => [p.c, p.r])))
+    ok(JSON.stringify(genRoom(1, 5)) === JSON.stringify(genRoom(1, 5)), 'the wiring is deterministic per (seed, room)')
+}
+
+// ---- doctrine: the pilot reads the chain (#13305 gap 1, stage 3) ----
+// The #2491 contact guard sees the WHOLE snake: a segment inside the touch
+// band — head parked a corridor away — still backs the seat off it. This is
+// the doctrine that keeps the wired rooms winnable: the run pins win because
+// the pilot dodges the weave by reading the trail behind the head.
+console.log('roster — chain doctrine')
+{
+    const g = makeGame(0)
+    g.enemies = []
+    g.roomData.spawns = []
+    g.spawnT = 0
+    const p = g.player
+    const sx = p.x + 8, sy = p.y // one step inside the touch band (contactR + 5 = 14)
+    const trail = []
+    for (let i = 0; i < 90; i++) trail.push(40, 60) // the head parks far away
+    trail[20] = sx; trail[21] = sy // segment 0 samples TRAIN_GAP * 2 = 20 back
+    g.enemies.push({ id: 9301, kind: 'train', x: 40, y: 60, hp: ENEMIES.train.hp, cd: 9999, wanderT: 999, wdx: 0, wdy: 0, hitT: 0, dir: 1, walk: 0, moving: false, chg: 0, aim: [0, 0], trail })
+    const inp = S.decide(g)
+    const away = (p.x - sx) * (inp.mx || 0) + (p.y - sy) * (inp.my || 0)
+    ok(away > 0, 'the pilot reads the chain: a segment in the touch band backs the seat off it — head far, trail hot', `mx ${inp.mx} my ${inp.my} away ${away.toFixed(0)}`)
 }
 
 if (process.argv.includes('--mutate')) {

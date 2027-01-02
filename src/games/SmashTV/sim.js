@@ -26,7 +26,7 @@
 //   - score ledger: final score == sum of every scored event.
 
 import {
-    GW, GH, CELL, HUD_H, CW, CH, EXITS, exitsOf, ENEMIES, WEAPONS,
+    GW, GH, CELL, HUD_H, CW, CH, EXITS, exitsOf, ENEMIES, WEAPONS, TRAIN_GAP,
     TOTAL_ROOMS, genRoom, isBonus, isBoss, START, startColOf, roomGw, lcg, PRIZE_PTS,
     POWER_PTS, FAST_FEET_TICKS, FAST_FEET_MULT, SHIELD_TICKS,
     BLADE_N, BLADE_HITS, BLADE_R, BLADE_CUT_R, BLADE_SPIN,
@@ -386,6 +386,22 @@ function enemyShoot(gs, e, dx, dy, speed, kind, dmg) {
     gs.events.push({ type: 'eshoot', kind: e.kind })
 }
 
+// #13305 gap 1 — the orb-train's body: segment i rides the head's trail at
+// (i + 1) × TRAIN_GAP ticks back. Pure: drawEnemies renders exactly these and
+// the contact law kills on exactly these. Before the head has taken TRAIN_GAP
+// steps the chain has not materialized yet — a trail has no segments ahead of
+// its own path.
+export function trainSegs(e, def) {
+    const out = []
+    const t = e.trail || []
+    const n = def ? def.segs : ENEMIES[e.kind].segs
+    for (let i = 0; i < n; i++) {
+        const j = (i + 1) * TRAIN_GAP * 2
+        if (t.length > j + 1) out.push([t[j], t[j + 1]])
+    }
+    return out
+}
+
 function updateEnemies(gs) {
     for (const e of gs.enemies) {
         const def = ENEMIES[e.kind]
@@ -439,6 +455,23 @@ function updateEnemies(gs) {
                 const a = Math.atan2(p.y - e.y, p.x - e.x)
                 for (const d of [-0.35, 0, 0.35]) enemyShoot(gs, e, Math.cos(a + d), Math.sin(a + d), 1.6)
             }
+        } else if (def.kind === 'train') {
+            // #13305 gap 1 — THE ORB-TRAIN: the head snakes toward the nearest
+            // seat on a slow sine weave (the phase rides the entity id, so two
+            // trains never march in lockstep), and the body IS the trail —
+            // every tick the head's position is pushed, and the segments sample
+            // it back at TRAIN_GAP spacing. The chain therefore follows the
+            // path the head actually took, walls and all: it reads as one
+            // snake across the board, and dodging it means reading the weave.
+            const weave = Math.sin(gs.tick / 22 + e.id * 1.7) * 0.85
+            const a = Math.atan2(p.y - e.y, p.x - e.x) + weave
+            const k = def.speed * (1 + gs.room * 0.03)
+            const nx = e.x + Math.cos(a) * k, ny = e.y + Math.sin(a) * k
+            if (!blockedPx(gs, nx, ny, 6)) { e.x = nx; e.y = ny; e.walk = (e.walk || 0) + k; e.moving = true }
+            e.trail = e.trail || []
+            e.trail.unshift(e.x, e.y)
+            const cap = (def.segs + 2) * TRAIN_GAP * 2
+            if (e.trail.length > cap) e.trail.length = cap
         } else if (def.kind === 'boss') {
             const bw = boardW(gs)
             // #2024: THE ANNOUNCER is always on camera. His studio now boards
@@ -478,6 +511,14 @@ function updateEnemies(gs) {
         for (let i = 0; i < gs.players.length; i++) {
             const q = gs.players[i]
             if (q.deadT === 0 && dist(e.x, e.y, q.x, q.y) < CFG.contactR) killPlayer(gs, q, `touch-${e.kind}`, i)
+        }
+        // #13305 gap 1 — the train's body is as lethal as its head: every
+        // segment that rides the trail kills a seat it touches
+        for (const [sx, sy] of trainSegs(e, def)) {
+            for (let i = 0; i < gs.players.length; i++) {
+                const q = gs.players[i]
+                if (q.deadT === 0 && dist(sx, sy, q.x, q.y) < CFG.contactR) killPlayer(gs, q, 'touch-train', i)
+            }
         }
     }
 }

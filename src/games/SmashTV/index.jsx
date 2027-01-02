@@ -16,7 +16,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { CW, CH, HUD_H, CELL, GW, GH, exitsOf, ENEMIES, WEAPONS, TOTAL_ROOMS, PRIZE_PTS, POWER_PTS, BLADE_R } from './levels.js'
-import { makeGame, step, stateHash, CFG, comboColor, flickerPhase, FLAME_LIFE, MISSILE_LIFE } from './sim.js'
+import { makeGame, step, stateHash, CFG, comboColor, flickerPhase, FLAME_LIFE, MISSILE_LIFE, trainSegs } from './sim.js'
 import { plan, decidePad, padToInp } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -25,7 +25,7 @@ import { pressSlot, releaseSlot, slotActive, clearSlot, currentPad, connectedSlo
 import { buildSprites, buildFloor, KEY } from './art.js'
 import { wallCell, NEON_TOP, CHROME, borderRivet } from './walls.js'
 import { playerFrame, GUN, STOCK, gunPose } from './sprite.js'
-import { enemyFrame, CHARGE, TELEGRAPH, OUTLINE, bossMouth, ADD_TELEGRAPH, BOSS_DEATH_T } from './enemies.js'
+import { enemyFrame, ENEMY_FRAMES, CHARGE, TELEGRAPH, OUTLINE, bossMouth, ADD_TELEGRAPH, BOSS_DEATH_T } from './enemies.js'
 import { muzzleFlash, casingCol, killShake, recoilKick, shutterPhase, SHUTTER_TICKS, shellKick, barrelHot, GLINT_TICKS, glintPhase, goreSet, shardSet, SHARD_TICKS, GORE_TICKS, STAIN_TICKS, stainRadius, scorchSet, SCORCH_TICKS, scorchSize, camPan, FAR_EXIT_PX, farExitPx, SHUTTER_CONFIRM, MARK, markSide, edgeMarks, camLead, SPAWN_CUE, edgeRow, LAND_FLASH_TICKS, landFlashPhase, THREAT_MARK_TICKS, threatMarkPhase, entryRingPhase, entryRingR, entryScale, ZOOM_SETTLE } from './juice.js'
 import { BAR, PIP, POWER_LABEL, ICON, bombReady, hiRoll, RACK_FLASH, respawnState, powerLow, LOW_SHIFT, LOW_LABEL_SHIFT } from './hud.js'
 import { fireTimbre, BONUS_JINGLE, MURMUR, MURMUR_SWELL, MURMUR_HYPE_FREQ, WHOOSH, ALERT, POWER_PING } from './audio.js'
@@ -635,6 +635,20 @@ const SmashTVGame = () => {
                 const frame = enemyFrame(e, gs.tick)
                 const img = SP[`${e.kind}${frame}`]
                 if (!img) continue
+                // #13305 gap 1 stage 2 — the orb-train's body: every segment sits
+                // at a trainSegs position (the same accessor the contact law kills
+                // on), painted farthest-first so the chain tucks under the head.
+                // Each segment's frame is phase-shifted down the chain, so the lens
+                // pulse and the blade notches ripple BACKWARD from the head as it
+                // weaves — the rim rides the chain.
+                if (e.kind === 'train') {
+                    const segs = trainSegs(e, ENEMIES.train)
+                    for (let i = segs.length - 1; i >= 0; i--) {
+                        const [sx, sy] = segs[i]
+                        const simg = SP[`trainseg${(frame + i) % ENEMY_FRAMES}`]
+                        ctx.drawImage(simg, sx - simg.width / 2, sy - simg.height / 2)
+                    }
+                }
                 if (e.hitT > 0) { ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 10 }
                 ctx.drawImage(img, e.x - img.width / 2, e.y - img.height / 2)
                 ctx.shadowBlur = 0

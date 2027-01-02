@@ -161,6 +161,50 @@ function heavy(f) {
     return rim(key(c, KEY), OUTLINE.heavy)
 }
 
+// #13305 gap 1 stage 2 — the orb-train's head: a gunmetal orb with a violet
+// lens socket and two blade fins that step per frame (the chain's read: the
+// head leads, the body rides its trail). The lens pulses through four heat
+// steps — the kind's telegraph colour riding the gait like the walkcam's
+// lens — and the fins scissor toward each other as the frame advances, so a
+// moving head reads as ROLLING, not sliding. Violet rim (#c07fff), tungsten
+// KEY on the lid, masses in the squad's dark gunmetal ramp (#8576).
+// the lens never dips to a dark phase: the cabinet telegraphs everything, and
+// the head is the chain's leader — its glow is the read a player dodges by
+const TRAIN_CORE = ['#9a5fd4', '#c07fff', '#e6c8ff', '#c07fff']
+function train(f) {
+    const [c, g] = sheet(16, 16)
+    const F = [0, 1, 2, 1][f]
+    // blade fins: 2x3 gunmetal ticks flanking the orb, violet tips on the
+    // outer edges, stepping vertically per frame (the rolling read)
+    px(g, 1, 5 + F, 2, 3, CHAS.limb); px(g, 1, 5 + F, 1, 1, '#c07fff')
+    px(g, 13, 8 - F, 2, 3, CHAS.limb); px(g, 14, 8 - F, 1, 1, '#c07fff')
+    // orb mass: gunmetal body, plate lid (the squad's value language)
+    px(g, 3, 3, 10, 10, CHAS.body)
+    px(g, 3, 3, 10, 2, CHAS.plate)
+    px(g, 4, 12, 8, 1, '#10141f') // underside shade — the orb grounds by value
+    // lens socket + pulsing violet core (the head's telegraph, brightest kind-accent on the board)
+    px(g, 5, 6, 6, 4, '#10141f')
+    px(g, 6, 7, 4, 2, TRAIN_CORE[f])
+    return rim(key(c, KEY), OUTLINE.train)
+}
+
+// the train's body segment: the same orb language one size down — dimmer core
+// (the head is the leader), blade notches swapping flanks per frame so the
+// chain shimmers as it snakes. The renderer phase-shifts this frame down the
+// chain, so the ripple travels backward from the head (#13305 gap 1 stage 2).
+const TRAIN_SEG_CORE = ['#5d2f8f', '#9a5fd4', '#c07fff', '#9a5fd4']
+function trainseg(f) {
+    const [c, g] = sheet(12, 12)
+    px(g, 2, 2, 8, 8, CHAS.body)
+    px(g, 2, 2, 8, 2, CHAS.plate)
+    px(g, 3, 9, 6, 1, '#10141f') // underside shade
+    px(g, 4, 5, 4, 3, '#10141f') // lens socket
+    px(g, 5, 6, 2, 1, TRAIN_SEG_CORE[f])
+    if (f % 2) { px(g, 1, 4, 1, 3, CHAS.limb); px(g, 10, 6, 1, 3, CHAS.limb) }
+    else { px(g, 10, 4, 1, 3, CHAS.limb); px(g, 1, 6, 1, 3, CHAS.limb) }
+    return rim(key(c, KEY), OUTLINE.train)
+}
+
 // boss: THE ANNOUNCER — giant crowned monitor head over a chrome torso,
 // a four-frame idle (mouth colour and eye heat cycle)
 function boss(f) {
@@ -276,6 +320,8 @@ export function buildSprites() {
         SP[`turret${f}`] = turret(f)
         SP[`thrower${f}`] = thrower(f)
         SP[`heavy${f}`] = heavy(f)
+        SP[`train${f}`] = train(f)
+        SP[`trainseg${f}`] = trainseg(f)
         SP[`boss${f}`] = boss(f)
         if (f < 2) SP[`crate${f}`] = crate('spread', f)
     }

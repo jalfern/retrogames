@@ -65,8 +65,21 @@ export const ENEMIES = {
     turret: { hp: 2, speed: 0, pts: 150, kind: 'turret', cd: 95 },
     thrower: { hp: 2, speed: 0.35, pts: 200, kind: 'thrower', cd: 110 },
     heavy: { hp: 5, speed: 0.3, pts: 300, kind: 'heavy', cd: 120 },
+    // #13305 gap 1 — the cabinet's orb-train / blade-worm family: a chain of
+    // segments that snakes across the board. The head weaves toward the nearest
+    // seat; the body IS the head's trail, sampled back at TRAIN_GAP ticks so
+    // the segments ride the path the head actually took (walls and all). One
+    // hit to the head shatters the whole train — the body is the trail, and a
+    // trail has no second end. Rooms wire it in the next stage; the law and
+    // its pin land first so the family is provable before it is staged.
+    train: { hp: 1, speed: 0.5, pts: 125, kind: 'train', segs: 4 },
     boss: { hp: 30, speed: 0.7, pts: 5000, kind: 'boss', cd: 70 },
 }
+
+// ticks of head path between two body segments: the trail is one sample per
+// tick, so a segment sits TRAIN_GAP ticks (≈ TRAIN_GAP × speed px) behind the
+// one before it — the spacing that reads as a chain, not a clot
+export const TRAIN_GAP = 10
 
 // THE PRIZE FLOOR — the cabinet's other economy. "Go for the big score!":
 // cash, gold and presents lie on the free cells of every floor, and the
@@ -116,6 +129,19 @@ const ROSTERS = [
 // crate-find (seeds 1/2/3/4 all fell). The two new guns of #2032 live in the
 // BONUS rounds instead (see genRoom), where the routes don't fight.
 const CRATE_WEAPONS = ['spread', 'laser', 'gun', null, 'gun', 'spread', null, 'laser', 'laser']
+
+// #13305 gap 1 stage 3 — the wiring. The cabinet's later rooms carry the
+// orb-train family: room 5 gets one, the last combat board (7) gets two, and
+// each snakes in LAST in the spawn queue — the chain arrives as the room
+// escalates. The cells are deterministic per (seed, idx) picks from the room's
+// own free list that DO NOT touch the LCG stream: #2032's law keeps the
+// combat boards' crate/prize/power ladder byte-identical (every swap tested
+// re-routed the pilot's label-sensitive crate-find), so the train rides a
+// top-band cell — the seat starts low (r 11) — chosen after every loot pick
+// and spliced out of the free list only afterwards, when nothing reads it.
+// A band too small for the count degrades to the whole free list; a board
+// that still cannot seat the trains spawns none (never forces a wall cell).
+export const TRAIN_ROOMS = { 5: 1, 7: 2 }
 
 export const isBonus = (idx) => ROSTERS[idx] === null
 export const isBoss = (idx) => idx === TOTAL_ROOMS - 1
@@ -229,6 +255,24 @@ export function genRoom(seed, idx) {
     // one per board, rarer than the prizes, deterministic per (seed, room).
     const [wc, wr] = pick()
     room.powers.push({ c: wc, r: wr, v: POWER_MIX[(seed + idx) % POWER_MIX.length] })
+
+    // #13305 gap 1 stage 3 — the train wiring (TRAIN_ROOMS above). Runs AFTER
+    // every loot pick so the LCG stream and the crate/prize/power cells stay
+    // byte-identical to the shipped show (#2032's law); the chosen cells are
+    // spliced out of the free list only now, when nothing else reads it.
+    const nTrains = TRAIN_ROOMS[idx] || 0
+    if (nTrains) {
+        const band = free.filter(([, r]) => r < 6)
+        const pool = band.length >= nTrains ? band : free
+        if (pool.length >= nTrains) {
+            const step = Math.max(1, Math.floor(pool.length / (nTrains + 1)))
+            const base = (seed * 31 + idx * 17) % pool.length
+            for (let t = 0; t < nTrains; t++) {
+                const [c, r] = pool.splice((base + t * step) % pool.length, 1)[0]
+                room.spawns.push({ kind: 'train', c, r })
+            }
+        }
+    }
     return room
 }
 
