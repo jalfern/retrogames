@@ -503,7 +503,7 @@ const PapersPleaseMinGame = () => {
             room = {
                 fam, ok: !!last.ok, person: st.person, name: last.name || 'NO PAPERS',
                 pic: (st.person && st.person.pic) || 0,
-                phase: 'enter', ticks: ROOM.enter, line: '', answer: null,
+                phase: 'enter', ticks: ROOM.enter, line: '', q: '', answer: null,
             }
             // the door: a low swing under the guard call — the booth's tone
             // ladder stays whole (nothing here is a new fixed tone)
@@ -622,7 +622,7 @@ const PapersPleaseMinGame = () => {
             if (room) {
                 if (room.phase === 'enter') {
                     room.ticks--
-                    if (room.ticks === 0) { room.phase = 'ask'; room.ticks = ROOM.ask; room.line = ROOM.question[room.fam] }
+                    if (room.ticks === 0) { room.phase = 'ask'; room.ticks = ROOM.ask; room.q = ROOM.question[room.fam] }
                 } else if (room.phase === 'ask') {
                     room.ticks--
                     if (room.ticks === 0) {
@@ -631,7 +631,6 @@ const PapersPleaseMinGame = () => {
                         // forfeit is denied or lied through — the bank is
                         // keyed by family, so the law cannot cross over here
                         room.answer = roomPick(room.fam, room.pic, room.ok)
-                        room.line = room.answer
                         if (room.ok) roomTally.confess++
                         else roomTally.deny++
                         // the tell: a confession lands low and flat; a lie
@@ -1416,7 +1415,7 @@ const PapersPleaseMinGame = () => {
             // the guard's question — public record, stated flat
             if (rm.phase !== 'enter') {
                 text('THE GUARD ASKS', 340, 92, 9, '#7a8098', 'center')
-                text(rm.line, 340, 108, 11, '#c8d0e0', 'center')
+                text(rm.q, 340, 108, 11, '#c8d0e0', 'center')
             }
             // the detainee's answer — a warmer voice than the guard's ink,
             // held like every booth statement (QUOTE's window)
@@ -2975,7 +2974,7 @@ const PapersPleaseMinGame = () => {
                 // #13278 THE ROOM probes: the live door state (papersplay drives
                 // the room by real keys and taps), the two verb rects, and the
                 // week-local disposition tally the Ministry reads back.
-                room: () => (room ? { phase: room.phase, fam: room.fam, ok: room.ok, line: room.line, answer: room.answer, name: room.name } : null),
+                room: () => (room ? { phase: room.phase, fam: room.fam, ok: room.ok, line: room.line, q: room.q, answer: room.answer, name: room.name } : null),
                 roomRect: () => ({ release: { x: ROOM.release.x, y: ROOM.release.y, w: ROOM.release.w, h: ROOM.release.h }, imprison: { x: ROOM.imprison.x, y: ROOM.imprison.y, w: ROOM.imprison.w, h: ROOM.imprison.h } }),
                 roomTally: () => ({ ...roomTally }),
                 hairShadow: () => HAIR_SHADOW,

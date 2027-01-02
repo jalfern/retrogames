@@ -210,7 +210,7 @@ r.check('the stamped document is the one just judged (the name in last is on scr
         await page.waitForFunction(() => { const rm = window.__ppTest.room(); return rm && rm.phase === 'choice' }, null, { timeout: 20000, polling: 120 })
         const rm = await page.evaluate(() => window.__ppTest.room())
         r.check(`the forfeit detain opens the room and the guard asks the papers' clause (${tag}: fam ${rm.fam}, ok=${rm.ok})`,
-            rm.ok === false && (rm.fam === 'innocent' || rm.fam === 'papers'))
+            rm.ok === false && (rm.fam === 'innocent' || rm.fam === 'papers') && typeof rm.q === 'string' && rm.q.length > 4)
         r.check(`the twin law: a forfeit detain is denied, never confessed (${tag}: "${rm.answer}")`,
             typeof rm.answer === 'string' && rm.answer.length > 4)
         await page.keyboard.press('d')
@@ -1860,7 +1860,7 @@ r.check(`photo brows survive at photo scale (${art.pbMin}..${art.pbMax} ink px o
         await page.waitForFunction(() => { const rm = window.__ppTest.room(); return rm && rm.phase === 'choice' }, null, { timeout: 20000, polling: 120 })
         const rm = await page.evaluate(() => window.__ppTest.room())
         r.check(`the earned witness opens the room and the guard asks the hands' question (fam ${rm.fam}, ok=${rm.ok})`,
-            rm.ok === true && rm.fam === 'contraband')
+            rm.ok === true && rm.fam === 'contraband' && typeof rm.q === 'string' && rm.q.length > 4)
         r.check(`the twin law: the justified detain confesses ("${rm.answer}")`,
             typeof rm.answer === 'string' && rm.answer.length > 4)
         await page.keyboard.press('a')
