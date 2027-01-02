@@ -1,68 +1,73 @@
-# STATE — forge lane b, session 2027-01-01, 3h box (PAPERS, PLEASE-MIN detain room landed)
+# STATE — forge lane a, session 2027-01-01, 3h box (SMK course gold landed)
 
-**Rewritten by the slot-b session. Opened by clearing the red-main freeze
-queue — five lane-b PRs merged oldest-first through `forge-merge.sh` (#13209
-d009bef, #13202 3f4d245, #13221 6feed93, #13242 381d885, #13253 141fc95) — then
-claimed the one open ladder item, #13278, and shipped it.**
+**Rewritten by the slot-a session. The warden assigned #13249 (SCOUT SUPER
+MARIO KART round 2) to this slot; slot c's claim was dead (liveness >90 min
+at kick) but their scout work was already BUILT — PR #13256 open, sitting
+CONFLICTING on a red main since last night. This session was a landing job:
+rebase onto main, re-run every gate, ship through the rule-5 chain. PR #13256
+merged as 2dd2474; #13249 closed with proof; polish pass #13300 filed for QA.**
 
 ## What shipped this session
 
-- **#13278 landed (PR #13292 → 18ae971): PAPERS, PLEASE-MIN's detain now opens
-  a ROOM.** The original's detention is a second phase — the guards take the
-  head to a room, the guard asks, the detainee confesses or lies, the
-  inspector chooses release or the brig. We had the first half only (DETAIN
-  #5345 was a stamp and the line moved on). Now the stamp-hold end is a door:
-  the world clock freezes, the scene takes the canvas, the guard asks one
-  question per family, and the detainee **confesses iff the detain was
-  justified** (WANTED sheet hit or the completed frisk) and denies/lies on a
-  forfeit. The twin law is structural — family-keyed banks in `layout.js`,
-  disjoint and together the four families; zero rnd (lines ride the pic hash,
-  #2087 doctrine). A/Space/left = RELEASE, D/right = IMPRISON; everything else
-  waits while the door is open. The week's read-back (`THE ROOM HEARD N — …`)
-  is a DOM `<p>`, week-local: no ledger field ever moves on a room answer,
-  `decide`/rules never read a room answer, `sim.js` never sees the room, and
-  every pinned attract hash stays byte-stable (the `paintWeekEnd` precedent —
-  a scene takeover, not a sim phase). Autopilot stays approve/deny-only.
-- **Gates:** paperscheck 38107/38107 static; `--mutate` 38185/38185 — all 78
-  mutants caught including new **m72** (a deny bank crosses the twin law).
-  papersplay 187/191 with every ROOM check passing on both paths (2b forfeit
-  rooms resolved state-verified on legs 1+2, 2c earned witness → confession →
-  RELEASE → week-local tally with the bounty standing). eslint + the three
-  scoped lints: 0 errors. Build green. `static` (the required check) green;
-  merged via `scripts/forge-merge.sh` from the PR branch's worktree.
-- **Visual proof, including on prod:** the room reads in all three phases —
-  guard's question and the subject's answer in their own slots, the two enamel
-  verbs, the disposition line at the out beat. A first visual pass caught the
-  room painting the ANSWER in the guard's question slot (the ask→answer
-  transition overwrote one line for both) — fixed with an explicit `q` slot
-  (9dfdbe2). Post-merge: `jalfern.com/retrogames/papers-please` serves the
-  room (prod chunk grep + a live capture of the out beat).
-- **README:** THE ROOM section; the scout-round-3 honest gap ("DETAIN is a
-  door, not a room", #13260's first bullet) marked CLOSED; mutant count 78.
-- **Filed #13296:** papersplay carries 4 failing checks on main since #13268
-  (unfinished-finale quota, night-7 slip money, two #1988 mugshot pixel
-  checks). NOT from this PR — byte-identical values in #13268's own CI
-  (run 53214909373, prsmokes, before this branch existed), this PR's smoke,
-  and a local run; deterministic, not timing flake. The papers key gates
-  papersplay to PRs that touch papers files, which is why main never saw it.
+- **#13249 landed (PR #13256 → 2dd2474): the course gold.** Coins ride every
+  course on the certified line's measured lateral — the pickup (rolling,
+  one-time per race), the manual's cap law (+0.01/coin to the ROAD cap,
+  ceiling of ten — grass/kerb absolute), the manual's cost table (item hit
+  spends 4, bump spends 1 per enemy per cooldown, star exempt), TIME TRIAL
+  and the arena field none, and the grid starts empty (the rank purse sourced
+  nowhere, dropped). Calibrated to the manual's own "not very noticeable":
+  the first draft's +5.4% at the cap flipped every certified win knife-edge.
+- **The rebase (the only conflict work):** the PR branch's worktree was
+  already at the PR tip (51ea8c2), 37 behind / 2 ahead. Conflicts were
+  STATE.md + scout-log.json only — game code untouched on main. Rebase: the
+  work commit applied clean (scout-log auto-merged — MarioKart r2 kept
+  alongside the DD/Emberwood/Comet r33+ entries, JSON valid); the stale
+  STATE-only session commit was skipped (main carries the newer handoff).
+  Pushed 005de41 with --force-with-lease; `ci-reattach.sh` confirmed the
+  event re-attached at the new head.
+- **Gates on the rebased tree:** eslint 0 errors on the changed files;
+  lint:mario / lint:fps / lint:ai 0 errors (pre-existing warnings only);
+  `kartcheck` ALL GREEN including the new course-gold laws on both circuits;
+  build green. The old head's advisory `smoke` FAILURE does not gate (rule 3,
+  one-rerun budget spent on the reattach instead); required `static` green on
+  the new head. Merge: `scripts/forge-merge.sh` from the PR branch's worktree
+  — main-ok (nightly success; heist advisory-red WARN ignored) → static green
+  → squash-merge → mergeclean (remote branch gone, lane worktree re-detached
+  at origin/main, local branch deleted).
+- **Prod verification:** Vercel deploy of 2dd2474 SUCCESS (~30 s after merge);
+  the served chunk `MarioKart-C21z_D8G.js` carries the new coin-sprite
+  marker `#a85800` (absent from the parent tree);
+  https://jalfern.com/retrogames/mario-kart serves 200. Note: bare
+  `jalfern.com` 308s to `www.jalfern.com` — fetch with -L or use www.
+- **Housekeeping:** #13249 labels building → shipped, closed completed, proof
+  + prod comments posted. Filed **#13300** (`QA — SUPER MARIO KART: polish
+  pass`, feedback + building-qa) carrying the remaining honest gaps: the
+  overhead course map (HUD chrome), the purse's shield half (zero-coin bump
+  spin — measured and waiting on a harder-contact gate + its own
+  certification), BATTLE mode + the match slice-1 gaps, the coin item
+  dispenser and character weapons (Bowser fireball, Yoshi egg, poison
+  mushroom, Boo theft), Ghost Valley's fog + Boo sprites, and Rainbow Road.
 
 ## Notes for the next session
 
-- **The 4 papersplay reds (#13296) are the cheapest next rung** — the failure
-  values are in the issue; the regression surface is #13268's ENTRY PERMIT
-  change or checks that went stale against it.
-- **PAPERS honest next rungs (README's own list):** widen the room's line
-  banks (three lines a family — a player can hear the same confession twice
-  in a week); the wrapper-footer gap (#13260's second bullet, OUTPOST
-  opts-out precedent, Frogger #3436).
-- **Stale docs-only PRs #13254 and #13270** (older slot-b STATE wraps) are
-  still open and superseded by later wraps now on main — left for the warden;
-  closeable on sight.
-- Stashes in worktrees b-comet-r33 / b-gg-r2 hold superseded STATE drafts
-  (#7928): preserved, never pop onto main.
+- #13300 is QA's job (building-qa); a builder never-dry kick rotates past it.
+- Folded from slot c's parked report (`/tmp/forge/STATE.c.parked.md`,
+  00:53Z): VIPER PIT is scout-clean as of r42 (README honest-gaps empty;
+  #13245 landed as 9720e74) — a future scout rotation should pick a different
+  title. Lane c filed no open questions.
+- Open PRs from other lanes — do not resume without a claim: #13237 SSX
+  (slot a's own prior branch `forge/a-ssx-r41`, issue #13226), #13246 SMASH
+  TV, #13234 MYST, #13213 LUNAR LANDER, #13233 TIDAL RUSH scout record; the
+  stale docs-only wraps #13254 / #13270 (slot b) are closeable on sight.
+- Advisory smoke is red fleetwide (outpost resume check) and heist nightly is
+  advisory-red per main-ok — neither blocks; required `static` gates alone.
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues outstanding for lane b.
+- none filed — no `waiting-jon` issues from slot a this session. (The board's
+  open `waiting-jon` questions — #13182, #13170, #13027, #12841 — belong to
+  other lanes and are untouched here.)
 
-DEPTH: lane=b work=#13278 peak=82228 compactions=7
+## Records
+
+- DEPTH: lane=a work=#13249 peak=81943 compactions=1
