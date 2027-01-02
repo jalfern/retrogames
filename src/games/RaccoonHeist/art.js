@@ -190,6 +190,15 @@ function buildTex(key, a) {
                 // mid-frequency tamp marks and a low-frequency sheen band.
                 const tamp = (fbm(x / 55, y / 7, 13, 3) - 0.5) * 0.22
                 const sheen = (fbm(x / 120, y / 18, 29, 2) - 0.5) * 0.26
+                // #13405 gap 2: a finer octave between tamp and the per-texel grit.
+                // The grit (y/7.7) folds sub-pixel at play distance and the tamp band
+                // (y/7) was the last surviving line, so the field between them averaged
+                // to a flat blue wash — the wet read lived only in puddles and lamp
+                // pools. y/11 texels is ~3.5 screen px at the chase camera: under the
+                // mip fold but above the grit, so the averaged field keeps roll
+                // direction instead of washing out. Amplitude 0.2, under the tamp's
+                // 0.22: a second voice, not a louder one.
+                const roll2 = (fbm(x / 30, y / 11, 71, 2) - 0.5) * 0.2
                 // The seam in relief, in the brick fix's language (#7316 gap 2): a
                 // recessed dark joint with a bevel highlight on the lit arris and a
                 // compacted halo either side — a joint, not a scratch. Bands widened
@@ -202,7 +211,7 @@ function buildTex(key, a) {
                 // Gutter line: the channel the water runs in, parallel to the seam —
                 // darker here, so the street has an edge vocabulary instead of noise.
                 const gutter = Math.abs(sd - 46) < 9 ? (1 - Math.abs(sd - 46) / 9) * 0.16 : 0
-                const v = 0.42 + g * 0.42 + grit - crack * 0.3 + patch + tamp + sheen + joint - gutter
+                const v = 0.42 + g * 0.42 + grit - crack * 0.3 + patch + tamp + sheen + roll2 + joint - gutter
                 const t = Math.min(1, Math.max(0, v * 0.8))
                 const col = mixC(PAL.asphalt, PAL.asphaltLit, t)
                 return [col[0] * (1 - oil * 0.45), col[1] * (1 - oil * 0.5), col[2] * (1 - oil * 0.42)]
@@ -961,7 +970,15 @@ export function makeCardboardBox(s = 1, seed = 3) {
 /** The alley's signature object, and a hide spot. Lid ajar, trash spilling out. */
 export function makeDumpster(seed = 1) {
     const g = new THREE.Group()
-    const bodyM = mat('dumpster', { map: makeTex('metal'), color: 0x3f6f5b, roughness: 0.62, metalness: 0.45, envMapIntensity: 0.9 })
+    // #13405 gap 1: sky-bounce ink on the night-metal cluster. Dyed-mesh audit
+    // (studio, 2027-01-02): the near-black plane at the job-1 spawn frame is this
+    // cluster's camera-facing side — metalness 0.45-0.7 kills the diffuse, so the
+    // moon's hemisphere never reaches it and the night env reflects dark; the face
+    // fell below the ACES toe and read as a hole in the frame. A faint cool emissive
+    // floor seats these planes in the night at the same read as shadowed ground,
+    // while the lit bands — lamp pools, moon — stay dominant.
+    const bounce = { emissive: 0x1b2a36, emissiveIntensity: 0.6 }
+    const bodyM = mat('dumpster', { map: makeTex('metal'), color: 0x3f6f5b, roughness: 0.62, metalness: 0.45, envMapIntensity: 0.9, ...bounce })
     // A 4-sided cylinder with different top/bottom radii is a tapered square prism —
     // which is exactly the shape of a dumpster, for the price of one draw call.
     const shell = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.15, 1.12, 4, 1), bodyM)
@@ -970,18 +987,18 @@ export function makeDumpster(seed = 1) {
     shell.position.y = 0.62
     shell.castShadow = true; shell.receiveShadow = true
     g.add(shell)
-    const rim = new THREE.Mesh(box(2.3, 0.1, 1.5), mat('metalDark', { map: makeTex('metal'), color: PAL.metalDark, roughness: 0.55, metalness: 0.7, envMapIntensity: 1.1 }))
+    const rim = new THREE.Mesh(box(2.3, 0.1, 1.5), mat('metalDark', { map: makeTex('metal'), color: PAL.metalDark, roughness: 0.55, metalness: 0.7, envMapIntensity: 1.1, ...bounce }))
     rim.position.y = 1.2; rim.castShadow = true
     g.add(rim)
     // ribs: the silhouette that says "dumpster" from across a dark yard
     for (let i = -1; i <= 1; i++) {
-        const rib = new THREE.Mesh(box(0.09, 0.95, 1.55), mat('rib', { map: makeTex('metal'), color: 0x35604f, roughness: 0.6, metalness: 0.5 }))
+        const rib = new THREE.Mesh(box(0.09, 0.95, 1.55), mat('rib', { map: makeTex('metal'), color: 0x35604f, roughness: 0.6, metalness: 0.5, ...bounce }))
         rib.position.set(i * 0.62, 0.62, 0); rib.castShadow = true
         g.add(rib)
     }
     const lid = new THREE.Group()
     lid.position.set(0, 1.24, -0.72)
-    const lidPlate = new THREE.Mesh(box(2.32, 0.1, 1.5), mat('dumpLid', { map: makeTex('metal'), color: 0x48785f, roughness: 0.55, metalness: 0.5, envMapIntensity: 1.1 }))
+    const lidPlate = new THREE.Mesh(box(2.32, 0.1, 1.5), mat('dumpLid', { map: makeTex('metal'), color: 0x48785f, roughness: 0.55, metalness: 0.5, envMapIntensity: 1.1, ...bounce }))
     lidPlate.position.set(0, 0, 0.74); lidPlate.castShadow = true
     lid.add(lidPlate)
     lid.rotation.x = -0.95            // ajar: this is a hide spot, it has to open
