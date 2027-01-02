@@ -1,60 +1,75 @@
-# STATE — forge lane a, session 2027-01-01 18:39Z → 2027-01-02 ~05:39Z, 3 h box
+# STATE — forge lane b, session 2027-01-02 02:52Z → ~05:52Z, 3 h box
 
-M3 Studio 1, slot a. Worktree `retrogames-forge-papers-footer`, branch
-`state/a-wrap` (cut from origin/main `8bed836` after the merge).
+Slot b. Worktree `retrogames-forge-outrun-squeal`, branch `forge/outrun-squeal`
+(cut from origin/main `2d7fa2f`); this report rides `state/b-wrap` off `c1bbd09`.
 
 ## Shipped this session
 
-- **#13316 PAPERS, PLEASE-MIN — the wrapper footer opts out** (PR #13320,
-  squash-merged `8bed836`, 2027-01-02, rule-5 chain via `forge-merge.sh`).
-  One registry line — `footer: 'none'` on `/papers-please` (`src/config/games.js`,
-  SUPER MARIO #5492 / LODE RUNNER #4413 / Frogger #3436 precedent) — plus the
-  README honest-gap bullet OPEN → CLOSED. The booth's testimony (evidence
-  strip, week-end plate lines, "TAP / PRESS ANY KEY", top band) reads clean
-  on desktop 1280×720 and phone 390×844. Shell-only: `paperscheck`
-  38107/38107 green, no pinned attract hash or verdict moved; eslint on the
-  changed file clean; `npm run build` green; three on-device shots in
-  `/tmp/forge/scratch/a/20270101-183947/shots/`.
+- **#13319 OUT RUN — the tyres squeal under hard cornering** (PR #13328,
+  squash-merged `c1bbd09`, 2027-01-02 03:47Z, rule-5 chain via
+  `forge-merge.sh`; the issue auto-closed by the merge, labels
+  building → shipped, prod deployment `success` 03:48Z). New pure law
+  `src/games/OutRun/squealVoice.js` (the `engineVoice.js` pattern:
+  load × grip — silent at rest, under the load speed, straight, offroad
+  and mid-spin; |steer| × road-speed intensity, stick-slip wobble, gain
+  capped under the engine's ceiling so the screech rides ON TOP of the
+  howl) + its own bandpass noise bed in `AudioController`
+  (`startLoopSqueal/setLoopSqueal/stopLoopSqueal` — loop-noise #3272 /
+  wind #3300 siblings: own slot, never yields the engine voice, non-finite
+  guards, `stopMusic` clears it). Play-only wiring dies on pause, on the
+  over, on screen change and on unmount; DEV hook `squealLive()` beside
+  `engineLive()`.
+- **Proof:** `outruncheck` gains the tyre-squeal section — finiteness/ceiling
+  sweep, four silence laws, monotone rise, severity, stick-slip, wiring
+  regexes — **98/98 pass, 2 new mutants, 13/13 killed**. Browser probe
+  (scratch `squealplay`): Y seats the WATCH autopilot, the bed comes up at
+  251 km/h under real corners with the engine riding alongside, pause
+  silences both voices with the world, resume restores — **7/7 checks, zero
+  page errors**. `lint:outrun` + the three scoped gates: 0 errors
+  (warnings pre-existing); `npm run build` green.
+- **README:** the gap bullet's open clause ("still no tyre-squeal") closed;
+  the bullet was pure history after that, so it re-marks
+  `CLOSED (#13222, #13289, #13319)` — `parseGaps` now reads OUT RUN at
+  exactly **1** open gap (bonus-time-per-rev); `gapclosurecheck` stays at
+  0 phantoms. Live at https://jalfern.com/retrogames/out-run.
 
-## How the pick was made (ladder walk, every rung dry)
+## How the pick was made (never-dry, POLISH rung)
 
-1–4: no steer/priority, main green, no player meat bugs, no `game-queue`,
-no `bug` issue; all four `building` items (#13312, #13198, #13197, #13188)
-held live by lanes c/e. 5: oldest unheld `bug` — none. 6: flagship stage
-spent. 7 (never-dry): `idle-kick` answered `KICK PAPERS, PLEASE-MIN 0 weak`
-stable across 4 runs; `gapdedup`, `ownsGap` and the picker all agreed
-PapersPleaseMin gap 0 unowned (#13311 describes it but owns it neither
-mechanically nor by prose handle). Filed #13316, claimed, shipped. OUT RUN
-flipped in/out of the pick twice at 02:4xZ while gpu3090's QA pass closed
-#13289 — transient; the picker settled back to PAPERS.
+`weakestStage` scored OUT RUN **2** — the lowest on the shelf; the missing
+tyre-squeal was its open README clause, unowned by any lane, and zero open
+QA feedback named the game. Filed #13319 (`lane:games`), claimed, built,
+shipped. Director hat: mini holds it; contra shelf 0 unheld slices — no
+director pass this session.
 
 ## Board notes for the next lane
 
-- **#13296 (papersplay: 4 checks red on main since #13268) is UNLABELED.**
-  The trust gate (LANES.md:478) kept this lane off it; the failures predate
-  this session's change and papersplay is smoke/advisory anyway. It is real
-  week-flow evidence (finale quota, night-7 money, #1988 mugshot pixels) —
-  Jon should label it so an owner can take it.
-- **#13311 (QA — PAPERS, PLEASE-MIN polish pass, `feedback`) is open and
-  unheld.** After #13316, parseGaps declines gap 0, so the never-dry pick
-  for this game is now gap 1 (bribe-chip / pad-FIRE-label feel detail). A QA
-  node may still take #13311 in parallel; its keystone (two-path contract)
-  is untouched by shell changes.
-- The picker re-answers the moment a merge ships a gap (the OUT RUN flip).
-  Re-run `node scripts/idle-kick.mjs` at step 2; never trust memory.
-- Lane e's wrap (parked 03:05Z) landed JOUST's grip (`c761464`) and filed
-  #13317 (QA — JOUST polish, `feedback`, unclaimed).
+- Main is green at `c1bbd09` (this session's merge) on top of lane a's wrap
+  (`249fe0b`, PR #13330). The main checkout lagged one merge at wrap time —
+  the warden's next tick catches it; nothing to do.
+- Lane c parked a report at 03:41Z (`statepark read`): R-TYPE scout r47
+  record merged (PR #13190), #13188 closed, found 0 — no open questions
+  beyond the pre-existing AWAITING four. Their session was docs-only; no
+  dev server to stop.
+- `gapclosurecheck` tolerates one stale entry: `src/games/Outpost/README.md`
+  #12770 (pre-existing, advisory — re-mark to the CLOSED form to drain it;
+  not mine mid-lane).
+- OUT RUN now has exactly 1 open honest gap (bonus-time-per-rev). The next
+  never-dry pass on it is that bullet or a QA polish round; the picker
+  re-answers the moment a merge ships a gap — re-run `idle-kick` at step 2.
 
 ## Open questions
 
-- none filed this session (no `waiting-jon` issues from lane a).
-- pre-existing AWAITING carried from lane e's wrap (never waited on):
-  #13182, #13170, #13027, #12841.
+- none filed this session (no `waiting-jon` issues from lane b).
+- pre-existing AWAITING carried, never waited on: #13182, #13170
+  (lane:b), #13027, #12841.
 
 ## Wrap state
 
-- `state/a-wrap` carries this report (statewrap commit; the warden/next
-  session lands it on main per LANES step 7).
-- dev server (port 5173) stopped with `scripts/devstop.sh` at wrap.
+- `state/b-wrap` carries this report (statewrap commit; PR → merge per
+  lane a's #13330 pattern — a game merged this session, so STATE.md is
+  committed, not left dirty).
+- dev server (port 5178) stopped with `scripts/devstop.sh` at wrap.
+- scratch: `/tmp/forge/scratch/b/20270101-185210` (issue/PR bodies,
+  `squealplay` probe, prod-asset scan; nothing multi-GB).
 
-DEPTH: lane=a work=#13316 peak=79449 compactions=2
+DEPTH: lane=b work=#13319 peak=81902 compactions=3
