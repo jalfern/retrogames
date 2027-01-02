@@ -21,7 +21,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import * as THREE from 'three'
-import { CFG, T, newGame, step, stateHash, canFound, CIVS, findPath, hexDist, UNIT, BARB, atWar, neighbors, reachTiles, TECH, TECH_IDS, ERAS, hasTech, availableTechs, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, connectedResources, resRevealed, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, gpReady, gpThreshold, gpCost, canRecruit, canUseGP, canDeclareWar, canMakePeace, canTrade, canGift, csInfo, applyKneelChoice, declareWar, doAttack, spawnUnit, CS_IDS, coastalCityOf, canEmbark, canLand, hullSupplied, suppliedSea, workedTileYield, workedYieldMap, canQueue, queueDeny, bldKind, bldDeny, BUILDINGS, BUILDING_IDS, BLD_PREFIX, arkKind, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, vetLevel, grantXp, VET_MAX_LEVEL, VET_XP_PER_LEVEL } from './sim.js'
+import { CFG, T, newGame, step, stateHash, canFound, CIVS, findPath, hexDist, UNIT, BARB, atWar, neighbors, reachTiles, TECH, TECH_IDS, ERAS, hasTech, availableTechs, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, connectedResources, resRevealed, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, gpReady, gpThreshold, gpCost, canRecruit, canUseGP, canDeclareWar, canMakePeace, canTrade, canGift, csInfo, applyKneelChoice, declareWar, doAttack, forecastAttack, spawnUnit, CS_IDS, coastalCityOf, canEmbark, canLand, hullSupplied, suppliedSea, workedTileYield, workedYieldMap, canQueue, queueDeny, bldKind, bldDeny, BUILDINGS, BUILDING_IDS, BLD_PREFIX, arkKind, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, vetLevel, grantXp, VET_MAX_LEVEL, VET_XP_PER_LEVEL } from './sim.js'
 import { decide, RESEARCH_ORDER } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -134,6 +134,7 @@ const CivilizationVGame = () => {
         let raf = 0, last = 0, acc = 0, toast = 0, toastMsg = ''
         let lastArkToast = 0
         let pending = {}
+        let attackPreview = null   // #13343: the armed strike — [c, r] of a target whose forecast was shown but not committed; any other tap cancels it
         let yardCity = -1   // #2077: the Ark YARD picker — city id the WELD buttons queue at
         const ray = new THREE.Raycaster()
         const ndc = new THREE.Vector2()
@@ -143,6 +144,15 @@ const CivilizationVGame = () => {
         // captures. 85 ticks (~1.4 s) still reads as a message and clears the
         // board centre; the top-1/3 band stays (the #6205 HUD-strip clearance).
         const say = (m) => { toastMsg = m; toast = 85 }
+        // #13343: the cabinet's forecast, one line for every surface — the hover
+        // tip, the arming toast and the armed banner all read from it. Combat is
+        // deterministic here, so this is not an estimate: it IS the exchange
+        // doAttack will run (the sim's forecastAttack proves it, §49 golden pin).
+        const forecastLine = (f) => {
+            if (f.kind === 'city') return `STRIKE ${f.tName}: walls ${f.hpTo0}→${f.hpTo1}${f.killTo ? ' · TAKE THE CITY' : ''} · you ${f.hpMe0}→${f.hpMe1}${f.killSelf ? ' · YOU FALL' : ''}`
+            if (f.kind === 'camp') return `RAID THE CAMP: ${f.hpTo0}→${f.hpTo1}${f.killTo ? ' · RAZE IT' : ''}`
+            return `STRIKE ${f.tKind}: ${f.hpTo0}→${f.hpTo1}${f.killTo ? ' · IT FALLS' : ''} · you ${f.hpMe0}→${f.hpMe1}${f.killSelf ? ' · YOU FALL' : ''}`
+        }
         const shake = { v: 0 }
         const known = (c, r) => c >= 0 && r >= 0 && c < CFG.W && r < CFG.H && gs.explored[0][r * CFG.W + c]
 
@@ -490,7 +500,19 @@ const CivilizationVGame = () => {
                     const tl = gs.tiles[hoverTile]
                     const y = workedTileYield(gs, hoverTile, 0)
                     const worked = workedYieldMap(gs).has(hoverTile)
-                    tip.textContent = `${TERR_NAMES[tl.terr]}${tl.river ? ' · river' : ''}${tl.forest ? ' · forest' : ''} — FOOD ${y.f} · SHIELD ${y.p} · GOLD ${y.g}${worked ? ' · worked' : ''}${tl.owner === 0 ? ' · yours' : ''}`
+                    let txt = `${TERR_NAMES[tl.terr]}${tl.river ? ' · river' : ''}${tl.forest ? ' · forest' : ''} — FOOD ${y.f} · SHIELD ${y.p} · GOLD ${y.g}${worked ? ' · worked' : ''}${tl.owner === 0 ? ' · yours' : ''}`
+                    // #13343: point a fighting unit at a target and the cabinet
+                    // answers — the exchange that will happen, before you commit.
+                    // Mouse-only surface (the tip itself is); the armed banner
+                    // carries the same law for the tap path.
+                    const su = gs.units.find((u) => u.id === gs.selected && u.alive && !u.loaded && u.civ === 0)
+                    if (su && su.moves > 0 && su.str > 0) {
+                        const tc = hoverTile % CFG.W, tr = Math.floor(hoverTile / CFG.W)
+                        const f = forecastAttack(gs, su, tc, tr)
+                        if (f.legal) txt += `\n⚔ ${forecastLine(f)}`
+                    }
+                    tip.textContent = txt
+                    tip.style.whiteSpace = txt.includes('\n') ? 'pre-line' : 'nowrap'
                     tip.style.left = `${mouseX + 14}px`
                     tip.style.top = `${mouseY + 16}px`
                     tip.style.display = 'block'
@@ -589,6 +611,19 @@ const CivilizationVGame = () => {
             }
             if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 && !helpOpenRef.current && hintFound ? '1' : '0' }
             if (toast > 0 && !pausedRef.current) toast--
+            if (h.forecast) {
+                // #13343: the armed-strike banner — the forecast stays on screen
+                // as long as the attack is armed (the toast expires; the decision
+                // does not). Self-healing: if the target or the selected unit is
+                // no longer attackable, the arm clears itself.
+                const s = attackPreview ? gs.units.find((u) => u.id === gs.selected && u.alive && !u.loaded && u.civ === 0) : null
+                const f = s ? forecastAttack(gs, s, attackPreview[0], attackPreview[1]) : null
+                if (f && f.legal) {
+                    h.forecast.textContent = `⚔ ${forecastLine(f)}\nTAP THE TARGET AGAIN TO STRIKE · ANYWHERE ELSE CANCELS`
+                    h.forecast.style.whiteSpace = 'pre-line'
+                    h.forecast.style.display = ''
+                } else { attackPreview = null; h.forecast.style.display = 'none' }
+            }
         }
 
         const frame = (ts) => {
@@ -623,6 +658,10 @@ const CivilizationVGame = () => {
         const clickTile = (c, r) => {
             if (!inb(c, r)) return
             if (!gs.explored[0][r * CFG.W + c]) { say('UNKNOWN LAND'); return }
+            // #13343: the armed strike is a one-tap memory — any tap other than a
+            // second tap on the same target cancels it (the banner reads it each frame).
+            const reArm = !!attackPreview && attackPreview[0] === c && attackPreview[1] === r
+            attackPreview = null
             const own = gs.units.find((u) => u.alive && !u.loaded && u.civ === 0 && u.c === c && u.r === r)
             if (own) { gs.selected = own.id; pending = { ...pending, select: own.id }; audioController.playTone(440, 0.03, 'sine', 0.04); return }
             const sel = gs.units.find((u) => u.id === gs.selected && u.alive && !u.loaded && u.civ === 0)
@@ -640,8 +679,21 @@ const CivilizationVGame = () => {
                 if (cityHit && sel.naval) { say('PORTS YIELD TO LAND FORCES — BRING LEGIONS'); audioController.playTone(120, 0.06, 'square', 0.04); return }
                 if (hostile && sel.naval && !hostile.naval) { say('THE TRIREME RULES THE SEA — ONLY SHIPS FIGHT SHIPS'); audioController.playTone(120, 0.06, 'square', 0.04); return }
                 if ((hostile || campHit || cityHit) && d >= 1 && d <= Math.max(1, UNIT[sel.kind].range)) {
-                    pending = { attack: [c, r] }
-                    audioController.playTone(hostile || cityHit ? 180 : 260, 0.05, 'square', 0.05)
+                    // #13343: the forecast before the commit. The first tap arms
+                    // and shows the odds (toast + armed banner); a second tap on
+                    // the same target strikes. The DEV attack hook writes pending
+                    // directly, so the harness and the autopilot never see this beat.
+                    if (reArm) {
+                        pending = { attack: [c, r] }
+                        audioController.playTone(hostile || cityHit ? 180 : 260, 0.05, 'square', 0.05)
+                        return
+                    }
+                    const f = forecastAttack(gs, sel, c, r)
+                    if (f.legal) {
+                        attackPreview = [c, r]
+                        say(`${forecastLine(f)} — TAP AGAIN TO STRIKE`)
+                        audioController.playTone(330, 0.05, 'sine', 0.05)
+                    } else { say('NO STRIKE FROM HERE'); audioController.playTone(120, 0.05, 'square', 0.04) }
                     return
                 }
             }
@@ -669,7 +721,7 @@ const CivilizationVGame = () => {
             if (open) { pending = { land: [open[0], open[1]] }; audioController.playTone(260, 0.04, 'triangle', 0.05); return }
             say('NO BEACH IN REACH'); audioController.playTone(120, 0.05, 'square', 0.04)
         }
-        const endTurn = () => { pending = { ...pending, endTurn: true }; audioController.playTone(200, 0.05, 'sine', 0.04) }
+        const endTurn = () => { attackPreview = null; pending = { ...pending, endTurn: true }; audioController.playTone(200, 0.05, 'sine', 0.04) }   // #13343: the world turns — an armed read is stale
 
         const refreshPanel = () => {
             const R = gs.tech[0]
@@ -1124,6 +1176,7 @@ const CivilizationVGame = () => {
             const s = gs.units.find((u) => u.civ === 0 && u.kind === 'SETTLER')
             if (s) { gs.selected = s.id; const w = view.hexToWorld(s.c, s.r); cam.tx = w.x; cam.tz = w.z; clampTgt() }
             pending = {}
+            attackPreview = null   // #13343: a new empire arms nothing
             watchingRef.current = false; setWatching(false) // #1637 a new empire starts in your hands
             hintFound = false; hintBuilt = false; hintEnded = false; startTurnRef = gs.turn
             setHelpOpen(true)
@@ -1421,6 +1474,11 @@ const CivilizationVGame = () => {
                     clears the strip's deepest wrap at desktop shapes. */}
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center font-mono font-bold text-xl transition-opacity duration-500 pointer-events-none" style={{ opacity: 0, color: '#ffe9a8', textShadow: '0 0 12px #c80' }} />   {/* #11679: pointer-events-none — an opacity-0 div still hit-tests, and the toast band sat across the map stealing tile hover */}
                 <span ref={setHud('hint')} className="absolute left-1/2 top-14 -translate-x-1/2 px-3 py-1 rounded bg-black/60 border border-amber-300/40 text-amber-100 font-mono text-xs font-bold whitespace-nowrap tracking-wider" style={{ display: 'none' }} />
+                {/* #13343: the armed-strike banner — the forecast stays on screen
+                    while a target is armed (the toast expires; the decision does
+                    not). Same setHud idiom as the tip: syncHud writes it straight
+                    to the DOM, pointer-events-none so the tap beneath still lands. */}
+                <div ref={setHud('forecast')} className="absolute inset-x-0 top-[41%] text-center font-mono font-bold text-[13px] leading-relaxed pointer-events-none transition-opacity duration-300" style={{ display: 'none', color: '#ffd9a8', textShadow: '0 0 10px #000, 0 1px 3px #000' }} />
                 <div className="absolute bottom-3 right-3 pointer-events-none flex flex-col items-end gap-1.5" style={coarse ? { bottom: 'calc(12rem + env(safe-area-inset-bottom))' } : undefined}>
                     <div className="border border-amber-300/50 rounded px-3 py-1 bg-black/50 text-amber-100 font-mono text-[11px]">END TURN · Space</div>
                     <button onClick={() => actRef.current.recenter && actRef.current.recenter()} className="pointer-events-auto border border-cyan-300/50 rounded px-3 py-1 bg-black/50 text-cyan-100 font-mono text-[11px]">◎ CENTER · Home</button>

@@ -231,7 +231,9 @@ live turns to STANDING) pin law and paint.
 
 ## Controls
 
-Click/tap a tile to move; a hostile hex to strike. Keys: Space/Enter end turn ·
+Click/tap a tile to move; on a hostile hex the first tap arms the strike and
+shows the forecast — the exact exchange, not an estimate (#13343) — a second
+tap on the same tile commits it, any other tap cancels. Keys: Space/Enter end turn ·
 E settle · 1/2/3 warrior/archer/settler · 4 worker · C catapult · V legion ·
 H chariot · **K musket** · N trireme · **L galleon** (coastal cities) ·
 **W** WORK panel (F farm · M mine · O road) · **T** RESEARCH (R next) ·
@@ -524,13 +526,24 @@ npm run lint:civ          # eslint gate for the game + its scripts
   mutant (proof 10). Still owed honestly: the full card ladder — choice
   cards, class branches — siege and pillage XP, and the sea-combat bullet's
   hull promotions; the ladder is earned on the offensive, as in the original.
-- **No combat-odds forecast before attacking.** In the original, pointing a
-  unit at an enemy opens a forecast — win odds, expected damage to both sides
-  — before you commit. Here you attack blind: hand-compute the strength ratio
-  or learn by taking losses. The sim's combat is deterministic (effective
-  strength `str × (0.5 + 0.5·hp/maxHp)`, damage a scaled ratio of it), so the
-  odds are computable — the game simply never shows them. A forecast on the
-  attack cursor is a small, honest addition.
+- **CLOSED by #13343:** *A combat-odds forecast before attacking* — the
+  original opens a forecast when you point a unit at an enemy: win odds,
+  expected damage to both sides, before you commit. Combat here is fully
+  deterministic (effective strength `str × (0.5 + 0.5·hp/maxHp)`, damage a
+  scaled ratio of it, no dice), so the arcade run does better than the
+  original's estimate: `forecastAttack` replays the exact `doAttack` strike
+  law over a copied HP ledger and returns the exchange that WILL happen —
+  target walls to walls, your HP to your HP, who falls. The hover tip answers
+  with a ⚔ line whenever the selected unit can strike the hovered tile; the
+  first tap on a target arms it (toast + a persistent banner — the toast
+  expires, the decision does not) and a second tap on the same tile commits.
+  Any other tap, or the turn, cancels the arm. Bands never forecast (#13232 —
+  their city law is plunder, not capture). `civcheck` §49 is the golden pin:
+  forecast each scenario — the kill, the four-strike grind, the walk-back to
+  retaliation, the arrow's silent range, the siege, the raid — then fire it
+  for real; forecast and strike must agree, and the replay hash must stand.
+  Still owed honestly: nothing — the forecast IS the sim, formula for
+  formula.
 - **Barbarians kill civilian units instead of capturing them.** In the
   original, a barb band that corners a settler or worker *captures* it and
   escorts it back to a camp — you ransom it or raid the camp to free the

@@ -1646,6 +1646,77 @@ export function doAttack(gs, u, tc, tr) {
     return false
 }
 
+// ---- the combat-odds forecast (#13343 — the cabinet was always computing these) ----
+// The original opens a forecast before you commit: win odds, expected damage to
+// both sides. Here combat is deterministic — the effective-strength exchange
+// above, no dice — so the forecast is not an estimate, it IS the sim: run the
+// same law doAttack runs over a copy of the HP ledger and read out what will
+// happen to the point. The §49 golden pin forecasts each scenario and then
+// fires it for real — forecast and strike must agree.
+// Player-cursor law only: a band never forecasts (its city rule is plunder,
+// #13232), and the AI carries its own evaluation. Pure — nothing mutates.
+export function forecastAttack(gs, u, tc, tr) {
+    if (!u || !u.alive || u.loaded || u.str <= 0 || u.moves <= 0) return { legal: false }
+    if (u.civ >= BARB) return { legal: false }
+    const d = hexDist([u.c, u.r], [tc, tr])
+    const st = UNIT[u.kind]
+    if (!st || d < 1 || d > Math.max(1, st.range)) return { legal: false }
+    if (!inMap(tc, tr)) return { legal: false }
+    const tl = gs.tiles[idx(tc, tr)]
+    const ranged = d >= 2
+    const target = unitAt(gs, tc, tr)
+    if (target && target.alive && atWar(gs, u.civ, target.civ)) {
+        if (u.naval && !target.naval) return { legal: false }   // the Trireme law, verbatim
+        // the same ≤4-strike exchange doAttack runs — the river modifier reads
+        // the target tile, defEff is struck BEFORE the wall of the first hit,
+        // and the retaliation rides the same defEff (order is the law).
+        let thp = target.hp, uhp = u.hp, dmgTo = 0, dmgFrom = 0, killTo = false, killSelf = false
+        let strikes = 0
+        while (strikes++ < 4) {
+            const atkEff = u.str * (0.5 + 0.5 * uhp / u.maxHp) * (tl.river ? 0.9 : 1)
+            const defEff = target.str * (0.5 + 0.5 * thp / target.maxHp) * (1 + defenseBonus(gs, target))
+            const hitTo = Math.max(4, Math.round(34 * atkEff / (atkEff + defEff)))
+            thp -= hitTo; dmgTo += hitTo
+            if (thp <= 0) { thp = 0; killTo = true; break }
+            if (!ranged) {
+                const hitFrom = Math.max(2, Math.round(30 * defEff / (atkEff + defEff)))
+                uhp -= hitFrom; dmgFrom += hitFrom
+                if (uhp <= 0) { uhp = 0; killSelf = true; break }
+            }
+        }
+        return { legal: true, kind: 'unit', dmgTo, dmgFrom, killTo, killSelf, hpTo0: target.hp, hpTo1: thp, hpMe0: u.hp, hpMe1: uhp, tKind: target.kind }
+    }
+    const cityI = tl.city
+    if (cityI >= 0 && gs.cities[cityI].alive && atWar(gs, u.civ, gs.cities[cityI].civ)) {
+        if (u.naval && !(UNIT[u.kind] && UNIT[u.kind].ports)) return { legal: false }
+        const city = gs.cities[cityI]
+        const wallMax = city.wallMax || CFG.cityHp
+        let chp = city.hp, uhp = u.hp, dmgTo = 0, dmgFrom = 0, killTo = false, killSelf = false
+        let strikes = 0
+        while (strikes++ < 4) {
+            const atkEff = u.str * (0.5 + 0.5 * uhp / u.maxHp) * (u.kind === 'CATAPULT' ? 2 : 1)
+            const defEff = cityDefense(gs, city) * (0.5 + 0.5 * chp / wallMax)
+            const hit = Math.max(3, Math.round(26 * atkEff / (atkEff + defEff)))
+            chp -= hit; dmgTo += hit
+            if (chp <= 0) { killTo = true; chp = 0; break }   // capture — a band would plunder, but bands never forecast
+            if (!ranged) {
+                const hitFrom = Math.max(2, Math.round(22 * defEff / (atkEff + defEff)))
+                uhp -= hitFrom; dmgFrom += hitFrom
+                if (uhp <= 0) { uhp = 0; killSelf = true; break }
+            }
+        }
+        return { legal: true, kind: 'city', dmgTo, dmgFrom, killTo, killSelf, hpTo0: city.hp, hpTo1: chp, hpMe0: u.hp, hpMe1: uhp, tName: city.name }
+    }
+    const ci = tl.camp
+    if (ci >= 0 && gs.camps[ci] && gs.camps[ci].alive) {
+        // the raid is one blow, no return fire — the camp branch's own law
+        const hit = Math.max(15, Math.round(30 * (0.5 + 0.5 * u.hp / u.maxHp)))
+        const chp = gs.camps[ci].hp
+        return { legal: true, kind: 'camp', dmgTo: hit, dmgFrom: 0, killTo: chp - hit <= 0, killSelf: false, hpTo0: chp, hpTo1: Math.max(0, chp - hit), hpMe0: u.hp, hpMe1: u.hp }
+    }
+    return { legal: false }
+}
+
 function captureCity(gs, city, civ) {
     const old = city.civ
     const wasCS = !!city.cs
