@@ -8,8 +8,8 @@ import { makeGame, step, fmtTime, CFG, stateHash, CCS, DRIVERS, thwompCycle } fr
 import { decide } from './planner'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
-import { COURSES, TX, TY } from './track.js'
-import { buildGround, buildSky, buildSprites, KART, pack, shadeHex, SNES } from './art.js'
+import { COURSES, TX, TY, ROAD_R } from './track.js'
+import { buildGround, buildSky, buildSprites, KART, pack, shadeHex, SNES, DRIVER_COLORS } from './art.js'
 import { steerPedals, smoothSteer, STEER_PIPELINE } from '../../utils/padState'
 import { rumble } from '../../components/gamepadMap'
 import { currentPad } from '../../utils/onePad'
@@ -975,6 +975,59 @@ export default function MarioKart() {
             ctx.restore()
         }
 
+        // The overhead course map (#13300): the 1992 cart's race HUD carries
+        // the course's own overhead map — layout and field positions at a
+        // glance. Docked top-right below the chrome band, mirroring the lap
+        // panel on the left: the centerline stroked at the asphalt's own
+        // width from the world's 2048² data, the start gate in gold where the
+        // dash panels sit, and every kart a driver-colored dot — the seat's
+        // own kart pulses (the view swaps karts[0], so each seat's pulse is
+        // its own). Render-only chrome: the sim's stream never reads the map.
+        // Away in TIME TRIAL (the mode's law keeps its HUD minimal — no items,
+        // no place chip) and in the COMPACT half-view band (a 128px view has
+        // no room — the purse's own compact law).
+        const drawCourseMap = () => {
+            if (st.screen === 'attract' || st.mode === 'tt' || W < 160) return
+            const size = 58; const pad = 4
+            const mx = W - size - 2; const my = 32
+            ctx.fillStyle = 'rgba(0,0,16,0.85)'
+            ctx.fillRect(mx, my, size, size)
+            ctx.strokeStyle = '#383848'; ctx.lineWidth = 1
+            ctx.strokeRect(mx + 0.5, my + 0.5, size - 1, size - 1)
+            const inner = size - pad * 2
+            const sc = inner / TX
+            const ox = mx + pad; const oy = my + pad
+            // the road ribbon — the centerline at the asphalt's own width
+            const trk = g.trk
+            ctx.strokeStyle = '#a8b8d8'
+            ctx.lineWidth = Math.max(3, Math.round(ROAD_R * 2 * sc))
+            ctx.lineJoin = 'round'; ctx.lineCap = 'round'
+            ctx.beginPath()
+            for (let i = 0; i <= trk.N; i += 4) {
+                const p = trk.pts[i % trk.N]
+                const X = ox + p.x * sc; const Y = oy + p.y * sc
+                if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y)
+            }
+            ctx.closePath(); ctx.stroke()
+            ctx.lineJoin = 'miter'; ctx.lineCap = 'butt'
+            // the start gate — gold, on the line itself
+            const sp = trk.pts[trk.START.i]
+            ctx.fillStyle = '#f8d800'
+            ctx.fillRect(ox + sp.x * sc - 1.5, oy + sp.y * sc - 1.5, 3, 3)
+            // the field — one driver-colored dot per kart, dark-rimmed; the
+            // seat's own kart (karts[0] in this view) pulses on the frame clock
+            for (const k of g.karts) {
+                if (k.out) continue
+                const X = Math.min(mx + size - 3, Math.max(mx + 3, ox + k.x * sc))
+                const Y = Math.min(my + size - 3, Math.max(my + 3, oy + k.y * sc))
+                const r = k.isPlayer ? 2.2 + 0.5 * Math.sin(g.tick * 0.25) : 2.2
+                ctx.fillStyle = SNES.outline
+                ctx.beginPath(); ctx.arc(X, Y, r + 1, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = DRIVER_COLORS[k.color].col
+                ctx.beginPath(); ctx.arc(X, Y, r, 0, Math.PI * 2); ctx.fill()
+            }
+        }
+
         const drawHud = () => {
             const P = g.karts[0]
             // chrome clearance (#4490): the ARCADE/FEEDBACK (left) and
@@ -1010,6 +1063,7 @@ export default function MarioKart() {
                 // and then snap back to zero the instant GO! painted.
                 ctx.fillText(fmtTime(g.phase === 'count' ? 0 : Math.max(0, g.tick - P.lapStart)), 6, 60)
             }
+            drawCourseMap()
             ctx.fillStyle = '#101018'; ctx.fillRect(0, PLAY_H, W, H - PLAY_H)
             ctx.fillStyle = '#383848'; ctx.fillRect(0, PLAY_H, W, 2)
             ctx.strokeStyle = '#f8d800'; ctx.lineWidth = 2
