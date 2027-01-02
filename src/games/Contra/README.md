@@ -393,6 +393,17 @@ Three laws survive it untouched, all pinned in `contracheck`:
   The +300 purse pops ON the pod — the kill pop carries the pod's own
   coordinates at the kill tick (`dr.y - 10`, exact: dx 0.00, dy 0.00
   measured) — "the purse lands where the eye was", pinned next to the window.
+  The cadence itself keeps time (#13146 item 3, the tempo work — the clip's
+  "bound in pairs over the gap" feel bought with tempo alone): the
+  one-at-a-time gate never bends, but the re-arm now speaks in pairs —
+  after an ODD pod its WING (`drWing` 64, ~1.1–1.5 s at loop 1) closes up
+  from the other mouth, the bound pair's second scout, and after an EVEN
+  pod the BEAT (`drEvery` 200, ~3.3–3.7 s) resumes; the jitter window is
+  narrow (`drJit` 24) so arrivals read as a patrol's heartbeat, not
+  weather. Both ride the `sortieK` half-ramp and the same seed-keyed
+  jitter (zero `gs.r`; speeds never move). The 12-seed sweep still clears
+  12/12 under the denser air war, and a contracheck leg pins the re-arm
+  windows (wing after odd, beat after even, never two pods in the sky).
 - **#3035 the somersault (ART bar 2 — falls animate)**: the arcade jump is a
   forward roll, and it now rolls here. `seatStep` carries a presentation clock
   `rollT` on each seat (precedent: `walk`): the jump line arms it at 1, the head

@@ -1918,6 +1918,51 @@ const mkBoss = (seed = 7) => {
         r.check('#13123 the air war of the gorge rides the hash (twin runs agree)', a === b, `${a} vs ${b}`)
         r.check('#13123 a shot-down pod diverges the hash loudly', a !== c, `${a} vs ${c}`)
     }
+    {
+        // #13146 item 3 — the patrol beat: the air war keeps time. The sky still
+        // holds ONE pod (the spawn gate is untouched — pinned per tick below),
+        // but the cadence now speaks in pairs: after an ODD pod its WING (the
+        // drWing window) closes up from the other mouth — the bound pair's
+        // second scout — and after an EVEN pod the BEAT (drEvery window)
+        // resumes. Both ride the sortieK half-ramp and a jitter window <= drJit
+        // (zero gs.r — seed/tick arithmetic). Measured off the stalled torrent
+        // (the #13123 scripted-leg idiom): the tick the sky empties, the sim
+        // re-arms on the tick after — read gs.droneT and pin the window the law
+        // promises. A closed-mouth retry (drRetry) is the band law's own answer
+        // and is skipped, not counted as a cadence break.
+        const gs = makeGame(5)
+        gs.p2.out = true
+        warpFalls(gs)
+        gs.soldiers.length = 0
+        gs.p.inv = 100000
+        let lastN = 0, prevLen = 0, emptyAt = -1, wings = 0, beats = 0, viol = 0, twoSky = 0
+        const gaps = []
+        for (let i = 0; i < 3600 && !gs.end; i++) {
+            step(gs, {})
+            gs.camY = CFG.worldH - HVIEW
+            const len = gs.drones.length
+            if (len > 1) twoSky++
+            if (len === 1) lastN = gs.drones[0].n
+            if (prevLen === 1 && len === 0) emptyAt = gs.tick
+            if (emptyAt >= 0 && gs.tick > emptyAt) {
+                const gap = gs.droneT - gs.tick
+                if (gap !== CFG.drRetry) {
+                    const base = lastN % 2 === 1 ? CFG.drWing : CFG.drEvery
+                    const lo = Math.round(base / sortieK(gs.lk))
+                    if (gap < lo || gap >= lo + CFG.drJit) viol++
+                    else if (lastN % 2 === 1) wings++
+                    else beats++
+                    if (gaps.length < 8) gaps.push(gap)
+                }
+                emptyAt = -1
+            }
+            gs.ev.length = 0
+            prevLen = len
+        }
+        r.check('#13146 the gorge keeps a patrol beat: the wing closes up after odd pods, the beat after even — one pod in the sky, never two',
+            twoSky === 0 && viol === 0 && wings >= 2 && beats >= 2,
+            `wings=${wings} beats=${beats} viol=${viol} twoSky=${twoSky} gaps=${gaps.join(',') || '-'}`)
+    }
 }
 {
     // ---- #2852 pod-carrier polish: the snap, the puff, the rotor disc ----
