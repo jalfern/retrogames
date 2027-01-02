@@ -496,18 +496,31 @@ function plateCell(g, key, oy, alt) {
         g.fillStyle = 'rgba(120,150,180,0.25)'
         g.fillRect(0, oy + 5, 256, 2)
     } else {
-        g.fillStyle = alt ? '#e8ebf1' : '#eef0f4'
+        // base tone: the alt step widened (#13239) — a 4/255 delta tonemapped
+        // to nothing at chase-cam distance, so adjacent plates merged
+        g.fillStyle = alt ? '#e3e7ef' : '#f0f2f6'
         g.fillRect(0, oy, 256, 256)
-        // brushed satin grain along the road (streaks run with v, the s axis).
-        // Still fine 1–2 px streaks — coarser grain reads as woodgrain smudge,
-        // and satin is a sheen, not a pattern (art pass, #5401 gap 1) — but a
-        // step stronger: the old 0.010–0.026 alphas tonemapped away at
-        // chase-cam distance and the ribbon read as one grey smear (#10551)
-        for (let i = 0; i < 140; i++) {
+        // per-plate grade: light catches the leading lip and sinks toward the
+        // trailing edge, so each 9 m slab reads as its own plate even when the
+        // seam groove alone cannot (#13239 gap 1)
+        const pg = g.createLinearGradient(0, oy, 0, oy + 256)
+        pg.addColorStop(0, 'rgba(255,255,255,0.07)')
+        pg.addColorStop(0.45, 'rgba(255,255,255,0)')
+        pg.addColorStop(1, 'rgba(24,30,42,0.08)')
+        g.fillStyle = pg
+        g.fillRect(0, oy, 256, 256)
+        // brushed satin grain along the road (streaks run with v, the s axis),
+        // BUT in dashes that die inside the plate: full-length streaks all
+        // converged on the vanishing point and the ribbon read as a radial
+        // brushed-metal fan, motion blur at 0 km/h (#13239 gap 1). Fewer,
+        // fainter, and broken per plate — the sheen stays a sheen (#5401)
+        for (let i = 0; i < 64; i++) {
             const x = (i * 37 + alt * 53) % 256
-            const a = 0.026 + ((i * 13 + alt * 3) % 5) * 0.008
+            const a = 0.014 + ((i * 13 + alt * 3) % 4) * 0.006
             g.fillStyle = (i + alt) % 2 ? `rgba(255,255,255,${a})` : `rgba(30,36,48,${a})`
-            g.fillRect(x, oy, 1 + (i % 2), 256)
+            const w = 1 + (i % 2)
+            g.fillRect(x, oy + 10, w, 104)
+            g.fillRect(x, oy + 140, w, 104)
         }
         // faint large-scale mottle so a run of plates never reads as one tone
         for (let i = 0; i < 4; i++) {
@@ -519,13 +532,15 @@ function plateCell(g, key, oy, alt) {
             g.fillStyle = rg
             g.fillRect(0, oy, 256, 256)
         }
-        // seam groove on the cell's leading edge: dark groove with a bright
-        // light-catch just inside it, a step stronger so the plate rhythm
-        // survives tonemapping at chase-cam distance (#10551)
-        g.fillStyle = 'rgba(16,20,30,0.5)'
-        g.fillRect(0, oy, 256, 4)
-        g.fillStyle = 'rgba(255,255,255,0.4)'
-        g.fillRect(0, oy + 4, 256, 2)
+        // seam groove on the cell's leading edge: wider and deeper than #10551's
+        // 4 px @ 0.5, with a cool shadow under the light-catch, so the 9 m plate
+        // rhythm survives tonemapping at chase-cam distance (#13239 gap 1)
+        g.fillStyle = 'rgba(16,20,30,0.62)'
+        g.fillRect(0, oy, 256, 6)
+        g.fillStyle = 'rgba(255,255,255,0.55)'
+        g.fillRect(0, oy + 6, 256, 3)
+        g.fillStyle = 'rgba(24,30,42,0.25)'
+        g.fillRect(0, oy + 9, 256, 2)
     }
 }
 
