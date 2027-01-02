@@ -41,6 +41,18 @@ const PY = (y) => GY + y * TILE
 
 const KIND_COLOR = { crate: '#b98a4a', can: '#9fb8c8', coil: '#c07a3e' }
 
+// #13426 gap 2: the bots' shade table — ART.md rule 3 (texture, not flat
+// fills). The floor bake gives every steel plate a tonal ladder; the bots
+// riding it were one flat fill each, so at play scale the fleet read as
+// plain squares. Five rungs per state — deep, shade, base, light, glint —
+// lit from the top-left like the room's pool; the painter picks a per-bot
+// rung (seeded off the id) so the fleet is not clone-uniform.
+const BOT_TONES = [
+  ['#0f343e', '#1c6c78', '#2ea8b8', '#59c8d6', '#7fe9f5'], // running hauler
+  ['#5c3a12', '#7c5217', '#c98a2f', '#e0a94e', '#ffd23f'], // jammed
+  ['#241a17', '#3a2c28', '#5e4a44', '#77605a', '#8d7a72'], // broken
+]
+
 // #5521 art pass: every cargo kind gets ONE silhouette language — a 1px dark
 // outline first (so a 7px glyph on the rack shelf still pops off the body),
 // then a shape no other kind shares: crate = corner plates + cross brace,
@@ -1363,19 +1375,32 @@ const FloorBossGame = () => {
                 const bx = x + jx + psx, by = y + jy + psy
                 ctx.fillStyle = 'rgba(0,0,0,0.3)'
                 ctx.beginPath(); ctx.ellipse(bx, by + 8, 9, 3, 0, 0, Math.PI * 2); ctx.fill()
-                const body = b.broken ? '#5e4a44' : b.jam ? '#c98a2f' : '#2ea8b8'
-                const edge = b.broken ? '#3a2c28' : b.jam ? '#7c5217' : '#1c6c78'
+                // #13426 gap 2: the shade ladder replaces the flat fill — frame
+                // one rung under the base, light band + column from the top-left
+                // like the room's pool, glint in the lit corner, shade band over
+                // the base line, and a machined seam + bolts so the body reads as
+                // a machine at play scale. The per-bot rung jitter (seeded off
+                // the id) keeps the fleet from reading clone-uniform; the sim
+                // never sees a tone.
+                const tones = BOT_TONES[b.broken ? 2 : b.jam ? 1 : 0]
+                const rung = (fbRand(b.id * 2654435761 ^ 0x13426)() * 3) | 0
+                const base = tones[1 + rung], lit = tones[Math.min(4, 2 + rung)], glint = tones[Math.min(4, 3 + rung)]
                 ctx.save()
                 ctx.translate(bx, by)
                 ctx.rotate(anim.turn * 0.16 + anim.sway * 0.12) // #2700: a flipped-back duck swings as it shoulders off the line
-                ctx.fillStyle = edge; ctx.fillRect(-9, -8, 18, 16)
-                ctx.fillStyle = body; ctx.fillRect(-8, -7, 16, 14)
-                ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(-8, -7, 16, 3)
-                // 1px darker base line along the bottom edge of the body
-                ctx.fillStyle = b.broken ? '#241a17' : b.jam ? '#5c3a12' : '#0f343e'
-                ctx.fillRect(-8, 6, 16, 1)
+                ctx.fillStyle = tones[rung]; ctx.fillRect(-9, -8, 18, 16)
+                ctx.fillStyle = base; ctx.fillRect(-8, -7, 16, 14)
+                ctx.fillStyle = lit; ctx.fillRect(-8, -7, 16, 3); ctx.fillRect(-8, -7, 3, 14)
+                ctx.fillStyle = glint; ctx.fillRect(-8, -7, 6, 2)
+                // shade under: a dark band over the 1px base line (#8945 kept it)
+                ctx.fillStyle = tones[1]; ctx.fillRect(-8, 4, 16, 2)
+                ctx.fillStyle = tones[0]; ctx.fillRect(-8, 6, 16, 1)
+                // machined panel seam + two bolts — the floor's bolt-ring language
+                // (#9751) at body scale
+                ctx.fillStyle = tones[0]; ctx.fillRect(-8, 0, 16, 1)
+                ctx.fillStyle = glint; ctx.fillRect(-5, 1, 2, 2); ctx.fillRect(3, 1, 2, 2)
                 // #2254 item 1: a bright rim so haulers never read as dark crates
-                if (!b.broken && !b.jam) { ctx.strokeStyle = '#7fe9f5'; ctx.lineWidth = 1; ctx.strokeRect(-8.5, -7.5, 17, 15) }
+                if (!b.broken && !b.jam) { ctx.strokeStyle = tones[4]; ctx.lineWidth = 1; ctx.strokeRect(-8.5, -7.5, 17, 15) }
                 // #8945: drive treads, not wheel nubs — the machine silhouette a
                 // cart reads as at 1x. Two flank beds with steel tread bars that
                 // crawl with anim.phase (frozen at rest, above).
