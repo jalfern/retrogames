@@ -23,6 +23,7 @@ import { readFileSync } from 'node:fs'
 import { buildStage, stageById, SCENES, SEG_LEN, ROAD_W, CAM_DEPTH, CAM_H, LANES, laneX, projectPoint, TOTAL_STAGES, GOALS, asphaltGrain, TRAFFIC, trafficBand } from '../src/games/OutRun/road.js'
 import { makeGame, step, stateHash, CFG, HIGH_TOP, LOW_TOP, KMH } from '../src/games/OutRun/sim.js'
 import { engineVoice, GEAR_LAWS, ENGINE_RULES, ENGINE_MAX_GAIN } from '../src/games/OutRun/engineVoice.js'
+import { crashVoice, CRASH_RULES, CRASH_VARIANTS, CRASH_MAX_GAIN } from '../src/games/OutRun/crashSfx.js'
 import { plan } from '../src/games/OutRun/planner.js'
 
 let pass = 0, fail = 0
@@ -438,6 +439,118 @@ section('THE ENGINE VOICE (#13222) — climbs with speed, drops on the overrun')
     ok('liveness is probe-able for a real drive', /engineLive: \(\) => !!audioController\._engine/.test(jsx))
 }
 
+// ------------------------------------ the crash voice + rev limiter (#13289) ----
+// Item 1 of rung 7: the rev limiter cuts past the two gears, and the crash
+// voice gains variety — what-you-hit colours it, the crash counter picks the
+// variant, no crash repeats. Both laws are pure (crashSfx.js, ENGINE_RULES's
+// limiter*), so these pins run in Node; the wiring pins read index.jsx the
+// same way the engine-voice pins above do.
+section('THE CRASH VOICE + REV LIMITER (#13289) — no crash repeats, the howl stutters at redline')
+{
+    // 1. finiteness again: every step's fields feed AudioParams directly, and
+    //    a NaN setter throws and kills the frame loop (#3300). Sweep every
+    //    prop register, both crash shapes, and every nasty variant.
+    const WHATS = ['tree', 'rock', 'sign', 'traffic', 'palm', 'mesa', 'lamp', '', undefined, null, 42, 'nope']
+    let bad = ''
+    corners: for (const what of WHATS)
+        for (const flip of [true, false])
+            for (const variant of [0, 1, 2, 3, -7, NaN, Infinity, undefined, 'x', 2.9]) {
+                const steps = crashVoice(what, flip, variant)
+                if (!Array.isArray(steps) || steps.length < 2) { bad = `what=${what} flip=${flip} v=${variant}: ${steps ? steps.length : 'no'} steps`; break corners }
+                for (const s of steps) {
+                    const nums = [s.at, s.dur, s.vol]
+                    if (s.kind === 'tone') nums.push(s.freq)
+                    if (s.kind === 'sweep') nums.push(s.from, s.to)
+                    if (!nums.every(Number.isFinite) || s.at < 0 || s.dur <= 0 || s.vol <= 0 || s.vol > CRASH_MAX_GAIN + 1e-9
+                        || !['noise', 'tone', 'sweep'].includes(s.kind)) { bad = `what=${what} flip=${flip} v=${variant}: ${JSON.stringify(s)}`; break corners }
+                    if (s.kind === 'sweep' && !(s.from > s.to && s.to > 0)) { bad = `sweep does not fall: ${JSON.stringify(s)}`; break corners }
+                }
+            }
+    ok('no crash step is ever non-finite or out of bounds (a NaN would throw at an AudioParam)', bad === '', bad)
+
+    // 2. the tumble is heavier than the bog: more steps, longer span.
+    const flipSteps = crashVoice('traffic', true, 0)
+    const bogSteps = crashVoice('traffic', false, 0)
+    const span = (ss) => Math.max(...ss.map((s) => s.at + s.dur))
+    ok('the tumble is heavier and longer than the traffic bog',
+        flipSteps.length > bogSteps.length && span(flipSteps) > span(bogSteps),
+        `${flipSteps.length} steps / ${span(flipSteps).toFixed(2)}s vs ${bogSteps.length} / ${span(bogSteps).toFixed(2)}s`)
+
+    // 3. the cabinet never repeats: the three variants differ (pitch AND
+    //    time), and the pick is deterministic — same input, same steps, every
+    //    call, so replays and the harness hear the same sequence (#391).
+    const v0 = crashVoice('tree', true, 0), v1 = crashVoice('tree', true, 1), v2 = crashVoice('tree', true, 2)
+    const sweepOf = (ss) => ss.find((s) => s.kind === 'sweep')
+    ok('the three crash variants never repeat (pitch and time spread)',
+        sweepOf(v0).from !== sweepOf(v1).from && sweepOf(v1).from !== sweepOf(v2).from && v0[0].dur !== v1[0].dur,
+        `${sweepOf(v0).from} / ${sweepOf(v1).from} / ${sweepOf(v2).from} Hz`)
+    ok('the variant pick is deterministic (replays hear the same sequence)',
+        JSON.stringify(crashVoice('rock', false, 2)) === JSON.stringify(crashVoice('rock', false, 2)))
+
+    // 4. what-you-hit colours the crash: stone thuds low, wood knocks mid,
+    //    metal clangs high — the registers are ordered in the law AND in the
+    //    steps the law emits.
+    const toneOf = (w) => crashVoice(w, false, 0).find((s) => s.kind === 'tone')
+    ok('stone thuds lower than wood knocks, wood lower than metal clangs',
+        CRASH_RULES.stoneHz < CRASH_RULES.woodHz && CRASH_RULES.woodHz < CRASH_RULES.metalHz &&
+        toneOf('rock').freq < toneOf('tree').freq && toneOf('tree').freq < toneOf('sign').freq,
+        `${toneOf('rock').freq} / ${toneOf('tree').freq} / ${toneOf('sign').freq} Hz`)
+
+    // 5. THE LIMITER: past limiterRev on throttle the gain stutters — the
+    //    trough (sin = −1 at t = 3/(4·limiterHz)) cuts to limiterCut, the
+    //    peak (sin = +1 at t = 1/(4·limiterHz)) does not cut at all, and the
+    //    pitch never moves in either.
+    const lz = ENGINE_RULES.limiterHz
+    const tTrough = 3 / (4 * lz), tPeak = 1 / (4 * lz)
+    let lim = ''
+    for (const gear of [0, 1]) {
+        const top = gear === 0 ? LOW_TOP : HIGH_TOP
+        const base = GEAR_LAWS[gear].g0 + GEAR_LAWS[gear].gSpan   // r = 1, pre-cut
+        const trough = engineVoice(gear, top, 1, 0, false, tTrough)
+        const peak = engineVoice(gear, top, 1, 0, false, tPeak)
+        if (Math.abs(trough.gain - base * ENGINE_RULES.limiterCut) > 1e-9) lim = `gear=${gear} trough ${trough.gain} != ${base * ENGINE_RULES.limiterCut}`
+        else if (Math.abs(peak.gain - base) > 1e-9) lim = `gear=${gear} peak ${peak.gain} != ${base}`
+        else if (Math.abs(trough.freq - peak.freq) > 1e-9) lim = `gear=${gear} limiter moved the pitch (${trough.freq} vs ${peak.freq})`
+    }
+    ok('past the ceiling on throttle the gain stutters — trough cuts, peak does not, pitch never moves', lim === '', lim)
+
+    // 6. the cut only ever lowers: at redline, every clock phase stays at or
+    //    under the uncut base — the ceiling is one-sided by construction.
+    let over = ''
+    for (const gear of [0, 1]) {
+        const top = gear === 0 ? LOW_TOP : HIGH_TOP
+        const base = GEAR_LAWS[gear].g0 + GEAR_LAWS[gear].gSpan
+        for (let t = 0; t < 1; t += 0.017) {
+            const v = engineVoice(gear, top, 1, 0, false, t)
+            if (v.gain > base + 1e-9) over = `gear=${gear} t=${t}: ${v.gain} > ${base}`
+        }
+    }
+    ok('the limiter only ever lowers the gain — never a boost', over === '', over)
+
+    // 7. the pedals keep the limiter honest: coasting or braking scales r
+    //    below limiterRev, so lifting off at redline does NOT stutter.
+    {
+        const coast = engineVoice(1, HIGH_TOP, 0, 0, false, tTrough)
+        const base = GEAR_LAWS[1].g0 + GEAR_LAWS[1].gSpan * ENGINE_RULES.coastR
+        ok('lifting off at redline does not stutter — the pedals scale r out of the cut',
+            Math.abs(coast.gain - base) < 1e-9, `${coast.gain} vs ${base}`)
+    }
+
+    // 8. the wiring: the crash handlers push the law's steps, the frame loop
+    //    drains them on the sim clock, and every run reset clears the queue.
+    const jsx = readFileSync(new URL('../src/games/OutRun/index.jsx', import.meta.url), 'utf8')
+    ok('the crash handlers feed the pure crash law, not one-shots',
+        /import \{ crashVoice \} from '\.\/crashSfx\.js'/.test(jsx) &&
+        /crashVoice\(e\.what, flip, gs\.crashes % 3\)/.test(jsx) &&
+        /e\.type === 'crash'\) \{ queueCrash\(e, false\)/.test(jsx) &&
+        /e\.type === 'flip'\) \{ queueCrash\(e, true\)/.test(jsx))
+    ok('the queue drains on the sim clock — no setTimeout call anywhere',
+        /while \(acc >= SIM_MS\) \{ doFrameSim\(\); acc -= SIM_MS \}\s*\n\s*drainSfx\(\)/.test(jsx) &&
+        !/setTimeout\(/.test(jsx))
+    ok('every run reset clears the queue — a stale tick cannot squat on the cap',
+        (jsx.match(/sfxQ\.length = 0/g) || []).length >= 3)
+}
+
 // --------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     section('MUTANTS (each must be CAUGHT — the check must go red)')
@@ -506,6 +619,22 @@ if (process.argv.includes('--mutate')) {
         const holds = trafficBand(5.4).hi > trafficBand(0).hi
         TRAFFIC.ramp = 0.030
         return holds                            // normally the deep band outpaces the shallow one; flattened, they level → mutant dies
+    })
+    expectRed('limiterCut = 1 (the redline stutter stops cutting — #13289)', () => {
+        const keep = ENGINE_RULES.limiterCut
+        ENGINE_RULES.limiterCut = 1
+        const lz = ENGINE_RULES.limiterHz
+        const trough = engineVoice(1, HIGH_TOP, 1, 0, false, 3 / (4 * lz)).gain   // sin = −1
+        const peak = engineVoice(1, HIGH_TOP, 1, 0, false, 1 / (4 * lz)).gain     // sin = +1
+        ENGINE_RULES.limiterCut = keep
+        return trough < peak                        // normally the trough cuts below the peak; flattened, they level → mutant dies
+    })
+    expectRed('flat crash variants (every crash sounds the same — #13289)', () => {
+        const keep = CRASH_VARIANTS.map((v) => ({ ...v }))
+        for (const v of CRASH_VARIANTS) { v.f = 1; v.d = 1 }
+        const differs = crashVoice('tree', true, 0)[1].from !== crashVoice('tree', true, 1)[1].from
+        CRASH_VARIANTS.forEach((v, i) => Object.assign(v, keep[i]))
+        return differs                          // normally the variants differ; flattened, they level → mutant dies
     })
 }
 
