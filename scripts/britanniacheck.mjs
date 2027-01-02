@@ -24,6 +24,7 @@ import { plotWalls, wallTriples, openTriples } from '../src/games/Britannia/wall
 import { HULL_MAX, STRAIN_STORM, strain, wear, repair, nearestCoast, GROAN_GAP, sailState } from '../src/games/Britannia/hull.js'
 import { START_GOLD, FARE, TRIBUTE, payToll, tribute, moorReach } from '../src/games/Britannia/purse.js'
 import { PARTY, REST, WAKE_CAP, pushWake, resetWake, memberState } from '../src/games/Britannia/company.js'
+import { flowRows, wrapLines } from '../src/games/Britannia/hud.js'
 
 // Prove-it-can-fail mutants (#1876): --mutate-shrine shrinks SHRINE_DIST to 1
 // (sanctums onto the gate's approach ring), --mutate-block deletes the foot
@@ -92,6 +93,12 @@ const MUT = {
     // the leader's own tile — the strung-out file collapses into a heap.
     '--mutate-party-lone': { target: 'src/games/Britannia/company.js', from: 'export const PARTY = 3', to: 'export const PARTY = 0', name: 'the Avatar walks alone again' },
     '--mutate-wake-heels': { target: 'src/games/Britannia/company.js', from: 'const slot = wake.length - 1 - (who + 1)', to: 'const slot = wake.length - 1', name: 'every companion trampling the Avatar\'s heels' },
+    // #13424 (gap Britannia#0): --mutate-hud-k unreads the phone factor in the
+    // bar (the 4.6px gap re-opened); --mutate-hud-nowrap and --mutate-toast-nowrap
+    // drop the flow/wrap law — items and words run off the plate.
+    '--mutate-hud-k': { target: 'src/games/Britannia/index.jsx', from: 'const K = uiK\n            const tx = Math.max(16, ins.left)', to: 'const K = 1\n            const tx = Math.max(16, ins.left)', name: 'the HUD bar stops reading the phone factor' },
+    '--mutate-hud-nowrap': { target: 'src/games/Britannia/hud.js', from: 'if (rows[rows.length - 1].length > 0 && x + gap + w > maxWidth) {', to: 'if (false) {', name: 'the HUD flow never wraps — items run off the plate' },
+    '--mutate-toast-nowrap': { target: 'src/games/Britannia/hud.js', from: 'if (cur && widthOf(next) > maxW) { lines.push(cur); cur = wd } else cur = next', to: 'cur = next', name: 'the toast never wraps — the words run off the plate' },
 }
 const mutKey = Object.keys(MUT).find(k => ARGS.includes(k))
 if (mutKey) {
@@ -761,6 +768,66 @@ ok(sprite('down', 1) === sprite('down', 1) && sprite('up', 2) === sprite('up', 2
         ok(36 * 1 * s < 12 && 17 * 1 * s < 6,
             'the unscaled menu is the gap this closes: K=1 rows are sub-12px taps and sub-6px text at 390x844')
     }
+}
+
+// PHONE HUD/TOAST LAW (#13424, gap Britannia#0): the letterbox fit shrank the
+// bar's 15px rows to ~4.6 CSS px and the 18px toast to ~5.5 at 390x844 — the
+// purse being charged and the road the moon just named stopped being readable.
+// The #13388 factor (uiK) now reads the bar and the toast too: the row text
+// lands at 9.3 CSS px, the title at 11.0, the toast at 9.9; the bar FLOWS at
+// measured widths (the desktop's absolute x stations would collide at ~2x
+// text) and the toast WRAPS instead of running off its plate. The painter runs
+// flowRows/wrapLines with the live measureText; this block runs the same laws
+// with the booked 0.6em monospace advance and the worst-case strings. Prove-it-
+// can-fail: --mutate-hud-k / --mutate-hud-nowrap / --mutate-toast-nowrap.
+{
+    const src = readFileSync('src/games/Britannia/index.jsx', 'utf8')
+    const s = 390 / 1280                        // the live fit at 390x844 (booked by #13388)
+    const K = 1.8                               // UI_K_PHONE
+    const rowPx = 17 * K, titlePx = 20 * K, toastPx = 18 * K
+    ok(rowPx * s >= 9 && titlePx * s >= 9 && toastPx * s >= 9,
+        `phone HUD: rows ${(rowPx * s).toFixed(1)} CSS px, title ${(titlePx * s).toFixed(1)}, toast ${(toastPx * s).toFixed(1)} — read-sized`)
+    ok(15 * s < 5 && 18 * s < 6,
+        'the unscaled bar and toast are the gap this closes: ~4.6 / ~5.5 CSS px at 390x844')
+    // the booked worst case: the longest wind label, the longest refusal and
+    // the longest warp toast, at the 0.6em monospace advance the browser uses
+    const wOf = (px) => (t) => t.length * 0.6 * px
+    const gap = 14 * K
+    const titleW = wOf(titlePx)('BRITANNIA')
+    const reserve = wOf(rowPx)('STORM BECALMED') + 32 * K + 16
+    const maxWidth = 1280 - 16 - reserve
+    const items = [
+        { text: 'x:123 y:456', coin: false },
+        { text: 'SHIP 20', coin: false },
+        { text: '19:00 NIGHT', coin: false },
+        { text: 'MOONGATES 0/8', coin: false },
+        { text: 'PURSE 250', coin: true },
+    ].map((it) => ({ ...it, w: wOf(rowPx)(it.text) + (it.coin ? 26 * K : 0) }))
+    const rows = flowRows(items, (it) => it.w, gap, maxWidth, titleW + gap)
+    ok(rows.length <= 2, `the worst-case bar flows into ${rows.length} row(s) (<= 2) — the bar never eats the band`)
+    ok(rows.every((row) => row.every(({ it, x }) => x + it.w <= maxWidth + 1e-6)),
+        'no flowed item crosses the plate — the wind label keeps its right edge')
+    ok(rows.flat().length === items.length, 'the flow never drops an item')
+    const barH = Math.max(46 * K, 40 * K, 30 * K - 1 + (rows.length - 1) * 24 * K + 12 * K)
+    ok(barH * s <= (720 * s) / 3,
+        `the two-row bar stands ${(barH * s).toFixed(1)} CSS px of the ${Math.round(720 * s)} px band (under a third)`)
+    const maxW = 1280 - 28 * K
+    const refusal = 'The waxing crescent refuseth VIII — tonight the moon routeth to VIII of Spirituality.'
+    const warp = 'The moon gate whirls thee to the shrine of spirituality, where Naergius standeth of old.'
+    for (const msg of [refusal, warp]) {
+        const lines = wrapLines(msg, wOf(toastPx), maxW)
+        ok(lines.length <= 2 && lines.every((ln) => ln.length * 0.6 * toastPx <= maxW + 1e-6),
+            `the toast wraps to ${lines.length} line(s) inside the plate: "${msg.slice(0, 26)}…"`)
+        ok(lines.join(' ') === msg, 'the wrap keeps every word — the plate grows, the words do not drop')
+    }
+    // wiring: the painter reads the same factor and runs these laws
+    ok(/import \{ flowRows, wrapLines \} from '\.\/hud\.js'/.test(src) && /const phoneRows = K > 1/.test(src)
+        && /flowRows\(\[/.test(src) && /wrapLines\(S\.toastMsg, widthOf, VIEW_W - 28 \* K\)/.test(src),
+        'index.jsx: the bar and the toast run the hud.js law with the live measureText, under the same K')
+    ok(/const drawHud = \(n\) => \{[\s\S]{0,900}?const K = uiK/.test(src),
+        'index.jsx: drawHud reads uiK — the #13388 factor, not a second constant')
+    ok(/17 \* K\}px monospace/.test(src) && /18 \* K\}px monospace/.test(src) && /bold \$\{20 \* K\}px monospace/.test(src),
+        'index.jsx: the phone row/title/toast fonts scale by K — the booked 9.3 / 11.0 / 9.9 CSS px')
 }
 
 // land texture (#1146): the modern tiles shade from a smooth field keyed to

@@ -29,6 +29,7 @@ import { townScore, stepVoice } from './towns.js'
 import { plotVillage, villageBlockMap, villageTriples, doorFace, townToast, nearestGateIndex, lampLit, roofShade } from './village.js'
 import { plotWalls, wallBlockMap, wallTriples, openTriples } from './walls.js'
 import { AVATARS, shrineTitle, plotShrines } from './shrines.js'
+import { flowRows, wrapLines } from './hud.js'
 import { buildClassicStamps, buildBrickStamps, variantOf } from './ega.js'
 import { PHASES, moonPhase, moonName, phaseLit, gateFlavor, routeDest } from './moons.js'
 import { crest, crestLane, foam, landSides, foamPatches, splatIntensity, dimples, splashStrikes, SPLAT_GAP, seaRough, crestGain, foamGain, shipCd, surfDue } from './swell.js'
@@ -1345,53 +1346,109 @@ const BritanniaGame = () => {
 
         const drawHud = (n) => {
             const ins = hudInsets()
-            const barH = Math.max(46, ins.top + 40)
-            const baseY = Math.max(30, ins.top + 26)
-            ctx.fillStyle = 'rgba(8,10,22,0.88)'
-            ctx.fillRect(0, 0, VIEW_W, barH)
-            ctx.fillStyle = '#e8d9a0'
-            ctx.font = 'bold 20px monospace'
+            // #13424 (gap Britannia#0): the bar and the toast read the SAME
+            // live-fit factor as the menu (#13388) — uiK, recomputed each
+            // frame. Desktop and landscape (K=1) keep their literal stations
+            // and stay byte-identical; phone-portrait flows the bar at
+            // measured widths and wraps the toast, so the purse being charged
+            // and the road the moon just named read at >= 9 CSS px on a
+            // 390x844 glass instead of ~4.6-5.5.
+            const K = uiK
             const tx = Math.max(16, ins.left)
-            ctx.fillText('BRITANNIA', tx, baseY)
-            ctx.font = '15px monospace'
-            ctx.fillStyle = '#9fb4d8'
             const rx = Math.max(16, ins.right)
-            ctx.fillText(`x:${S.x} y:${S.y}`, Math.max(180, tx + 130), baseY - 1)
+            const rowFont = K > 1 ? `${17 * K}px monospace` : '15px monospace'
+            const titleFont = `bold ${20 * K}px monospace`
+            const hrs = Math.floor(((tod() + 0.5) % 1) * 24)
+            const clock = `${String(hrs).padStart(2, '0')}:00 ${n > 0.5 ? 'NIGHT' : 'DAY'}`
+            const wxTxt = WX_NAME[S.wx] + (S.wind === 1 ? '' : ` ${WX_WIND_NAME[S.wind]}`)
+            const fl = S.purseFlash > 0
+            const payeable = S.gold >= FARE
             // #1829 hazard: the hull reads where the ship does — gold sound,
             // amber strained (half capacity), red on the last planks. The
             // colour IS the law: half and below is when the planks groan.
-            if (S.ship) {
-                ctx.fillStyle = S.hull * 2 <= HULL_MAX ? (S.hull * 3 <= HULL_MAX ? '#e06060' : '#e0a060') : '#e8d9a0'
-                ctx.fillText(`SHIP ${S.hull}`, Math.max(300, tx + 250), baseY - 1)
-                ctx.fillStyle = '#9fb4d8'
+            const hullInk = S.ship ? (S.hull * 2 <= HULL_MAX ? (S.hull * 3 <= HULL_MAX ? '#e06060' : '#e0a060') : '#e8d9a0') : '#9fb4d8'
+            ctx.font = titleFont
+            const widthOf = (t) => ctx.measureText(t).width
+            // the title owns row 0's head — the flow starts after it, measured
+            // at the TITLE font (bold), not the row font
+            const titleW = K > 1 ? widthOf('BRITANNIA') : 0
+            ctx.font = rowFont // measure the flow at the row font — the widths ride the live measureText
+            // #13424: the phone flow — the desktop's absolute x stations assume
+            // 15px text across the 1280-wide view; at K the strings are ~2x
+            // wide and would collide. Flow them at measured widths, wrapping
+            // under a right reserve for the wind label.
+            const phoneRows = K > 1
+                ? flowRows([
+                    { text: `x:${S.x} y:${S.y}`, ink: '#9fb4d8' },
+                    { text: S.ship ? `SHIP ${S.hull}` : 'FOOT', ink: hullInk },
+                    { text: clock, ink: '#9fb4d8' },
+                    { text: `MOONGATES ${S.visited.size}/${gates.length}`, ink: '#7fe8ff' },
+                    // #2345 purse: gold ink even when empty — the HUD carries
+                    // the purse as the original's did, so the toll and the
+                    // tithe stay legible. #2351: the purse looks MINTED — the
+                    // coin glyph and its flash ride the item.
+                    { text: `PURSE ${S.gold}`, ink: fl ? '#fff3c8' : (S.gold < FARE ? '#e06060' : '#e8d9a0'), coin: true },
+                ], (it) => widthOf(it.text) + (it.coin ? 26 * K : 0), 14 * K,
+                    VIEW_W - tx - (widthOf(wxTxt) + 32 * K + rx), titleW + 14 * K)
+                : null
+            const rowPitch = 24 * K
+            const baseY = Math.max(30 * K, ins.top + 26 * K)
+            const barH = K > 1
+                ? Math.max(46 * K, ins.top + 40 * K, baseY - 1 + (phoneRows.length - 1) * rowPitch + 12 * K)
+                : Math.max(46, ins.top + 40)
+            ctx.fillStyle = 'rgba(8,10,22,0.88)'
+            ctx.fillRect(0, 0, VIEW_W, barH)
+            ctx.fillStyle = '#e8d9a0'
+            ctx.font = titleFont
+            ctx.fillText('BRITANNIA', tx, baseY)
+            if (K > 1) {
+                ctx.font = rowFont
+                for (let ri = 0; ri < phoneRows.length; ri++) {
+                    const y = baseY - 1 + ri * rowPitch
+                    for (const { it, x } of phoneRows[ri]) {
+                        const ix = tx + x
+                        if (it.coin) {
+                            // #2351: bright when the next fare is payable,
+                            // dimmed when it is not, flashing when gold moves.
+                            ctx.beginPath(); ctx.arc(ix + 12 * K, y - 6 * K, (fl ? 5.6 : 5) * K, 0, 7)
+                            ctx.fillStyle = payeable ? (fl ? '#ffe9a0' : '#e8c860') : '#6a5a3c'
+                            ctx.fill()
+                            ctx.strokeStyle = payeable ? '#8a6a20' : '#4a3f2a'; ctx.lineWidth = 1.5 * K; ctx.stroke()
+                            ctx.fillStyle = payeable ? '#b8912e' : '#544730'
+                            ctx.beginPath(); ctx.arc(ix + 12 * K, y - 6 * K, 2.2 * K, 0, 7); ctx.fill() // the struck center
+                        }
+                        ctx.fillStyle = it.ink
+                        ctx.fillText(it.text, ix + (it.coin ? 26 * K : 0), y)
+                    }
+                }
             } else {
-                ctx.fillText('FOOT', Math.max(300, tx + 250), baseY - 1)
+                ctx.font = '15px monospace'
+                ctx.fillStyle = '#9fb4d8'
+                ctx.fillText(`x:${S.x} y:${S.y}`, Math.max(180, tx + 130), baseY - 1)
+                if (S.ship) {
+                    ctx.fillStyle = S.hull * 2 <= HULL_MAX ? (S.hull * 3 <= HULL_MAX ? '#e06060' : '#e0a060') : '#e8d9a0'
+                    ctx.fillText(`SHIP ${S.hull}`, Math.max(300, tx + 250), baseY - 1)
+                    ctx.fillStyle = '#9fb4d8'
+                } else {
+                    ctx.fillText('FOOT', Math.max(300, tx + 250), baseY - 1)
+                }
+                // tod() 0 is high sun (the night() curve is bright around it), so
+                // the clock is offset half a cycle — it used to read 00:00 DAY at
+                // noon (#1352). Midnight is tod 0.5, and the DAY/NIGHT label (n)
+                // then agrees with the hour: dusk ~19:00, dawn ~06:30.
+                ctx.fillText(clock, Math.max(380, tx + 330), baseY - 1)
+                ctx.fillStyle = '#7fe8ff'
+                ctx.fillText(`MOONGATES ${S.visited.size}/${gates.length}`, Math.max(540, tx + 490), baseY - 1)
+                const px_ = Math.max(700, tx + 650)
+                ctx.beginPath(); ctx.arc(px_ - 13, baseY - 6, fl ? 5.6 : 5, 0, 7)
+                ctx.fillStyle = payeable ? (fl ? '#ffe9a0' : '#e8c860') : '#6a5a3c'
+                ctx.fill()
+                ctx.strokeStyle = payeable ? '#8a6a20' : '#4a3f2a'; ctx.lineWidth = 1.5; ctx.stroke()
+                ctx.fillStyle = payeable ? '#b8912e' : '#544730'
+                ctx.beginPath(); ctx.arc(px_ - 13, baseY - 6, 2.2, 0, 7); ctx.fill() // the struck center
+                ctx.fillStyle = fl ? '#fff3c8' : (S.gold < FARE ? '#e06060' : '#e8d9a0')
+                ctx.fillText(`PURSE ${S.gold}`, px_, baseY - 1)
             }
-            // tod() 0 is high sun (the night() curve is bright around it), so
-            // the clock is offset half a cycle — it used to read 00:00 DAY at
-            // noon (#1352). Midnight is tod 0.5, and the DAY/NIGHT label (n)
-            // then agrees with the hour: dusk ~19:00, dawn ~06:30.
-            const hrs = Math.floor(((tod() + 0.5) % 1) * 24)
-            ctx.fillText(`${String(hrs).padStart(2, '0')}:00 ${n > 0.5 ? 'NIGHT' : 'DAY'}`, Math.max(380, tx + 330), baseY - 1)
-            ctx.fillStyle = '#7fe8ff'
-            ctx.fillText(`MOONGATES ${S.visited.size}/${gates.length}`, Math.max(540, tx + 490), baseY - 1)
-            // #2345 purse: gold ink even when empty — the HUD carries the purse
-            // as the original's did, so the toll and the tithe stay legible.
-            // #2351: the purse looks MINTED — a coin glyph before the number,
-            // bright when the next fare is payable, dimmed when it is not, and
-            // a brief flash whenever gold moves (paid out or tithe in), so the
-            // ledger reads with sound off.
-            const px_ = Math.max(700, tx + 650)
-            const payeable = S.gold >= FARE
-            const fl = S.purseFlash > 0
-            ctx.beginPath(); ctx.arc(px_ - 13, baseY - 6, fl ? 5.6 : 5, 0, 7)
-            ctx.fillStyle = payeable ? (fl ? '#ffe9a0' : '#e8c860') : '#6a5a3c'
-            ctx.fill()
-            ctx.strokeStyle = payeable ? '#8a6a20' : '#4a3f2a'; ctx.lineWidth = 1.5; ctx.stroke()
-            ctx.fillStyle = payeable ? '#b8912e' : '#544730'
-            ctx.beginPath(); ctx.arc(px_ - 13, baseY - 6, 2.2, 0, 7); ctx.fill() // the struck center
-            ctx.fillStyle = fl ? '#fff3c8' : (S.gold < FARE ? '#e06060' : '#e8d9a0')
-            ctx.fillText(`PURSE ${S.gold}`, px_, baseY - 1)
             ctx.textAlign = 'right'
             ctx.fillStyle = '#6a7b9a'
             // #11744: C and ? are keyboard-only — the pad has no second action
@@ -1401,19 +1458,40 @@ const BritanniaGame = () => {
             const helpMsg = IS_TOUCH ? '' : 'C classic · ? help'
             if (helpMsg) ctx.fillText(helpMsg, VIEW_W - rx, baseY - 1)
             const helpW = ctx.measureText(helpMsg).width
+            ctx.font = rowFont
             ctx.fillStyle = S.wx === WX.STORM ? '#e0a060' : S.wx === WX.SNOW ? '#e8f2ff' : S.wx === WX.RAIN ? '#7fb0e0' : '#9fb4d8'
             // #1853: the wind is named only when it is NOT the steady baseline —
             // a still or racing sky is what deserves the player's eye.
-            ctx.fillText(WX_NAME[S.wx] + (S.wind === 1 ? '' : ` ${WX_WIND_NAME[S.wind]}`), VIEW_W - rx - helpW - 16, baseY - 1)
+            ctx.fillText(wxTxt, VIEW_W - rx - helpW - 16, baseY - 1)
             ctx.textAlign = 'left'
             if (S.toast > 0) {
                 S.toast--
-                ctx.font = '18px monospace'
-                const w = ctx.measureText(S.toastMsg).width
-                ctx.fillStyle = 'rgba(8,10,22,0.8)'
-                ctx.fillRect(VIEW_W / 2 - w / 2 - 14, VIEW_H - 86, w + 28, 34)
-                ctx.fillStyle = '#ffe9a8'
-                ctx.fillText(S.toastMsg, VIEW_W / 2 - w / 2, VIEW_H - 63)
+                if (K > 1) {
+                    // #13424: the phone toast — the teaching lines are the
+                    // game's voice; at 18*K they wrap instead of running off
+                    // the plate, and the plate grows up from the booked bottom
+                    // gap instead of the words leaving it.
+                    ctx.font = `${18 * K}px monospace`
+                    const lines = wrapLines(S.toastMsg, widthOf, VIEW_W - 28 * K)
+                    const lineH = 24 * K
+                    const plateH = lines.length * lineH + 10 * K
+                    const plateTop = VIEW_H - 52 * K - plateH
+                    let wMax = 0
+                    for (const ln of lines) wMax = Math.max(wMax, widthOf(ln))
+                    ctx.fillStyle = 'rgba(8,10,22,0.8)'
+                    ctx.fillRect(VIEW_W / 2 - wMax / 2 - 14 * K, plateTop, wMax + 28 * K, plateH)
+                    ctx.fillStyle = '#ffe9a8'
+                    for (let i = 0; i < lines.length; i++) {
+                        ctx.fillText(lines[i], VIEW_W / 2 - widthOf(lines[i]) / 2, plateTop + 23 * K + i * lineH)
+                    }
+                } else {
+                    ctx.font = '18px monospace'
+                    const w = ctx.measureText(S.toastMsg).width
+                    ctx.fillStyle = 'rgba(8,10,22,0.8)'
+                    ctx.fillRect(VIEW_W / 2 - w / 2 - 14, VIEW_H - 86, w + 28, 34)
+                    ctx.fillStyle = '#ffe9a8'
+                    ctx.fillText(S.toastMsg, VIEW_W / 2 - w / 2, VIEW_H - 63)
+                }
             }
         }
 
