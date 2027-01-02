@@ -65,22 +65,37 @@ function texCanvas(w, h) {
     c.width = w; c.height = h
     return c
 }
+// #13353 (rung 7 art pass): the look page promises COOL GREY asphalt and the
+// 2D twin's band reads (58,50,68) with its grooves legible at play scale —
+// but the shipped tex was a warm-leaning #6a6678 whose grain dissolved under
+// the 7° sun + plum ambient, so the frame's dominant surface measured
+// ~(40,28,42) and read as a black void (#8227's failure mode, half-fixed by
+// the sky-fill alone). The albedo answers the fill instead: base lifted and
+// cooled to a grey-violet, grain with the contrast that survives
+// minification, grooves as worn polish rather than holes, tar cracks a step
+// lighter so they read as sealed, not as seams. Same material law, same
+// roughness — only the paint on the canvas moved.
 function asphaltTex() {
     const c = texCanvas(256, 256)
     const x = c.getContext('2d')
-    x.fillStyle = '#6a6678'; x.fillRect(0, 0, 256, 256)
-    for (let i = 0; i < 2600; i++) {
-        const g = 76 + jit(i * 1.7) * 50
-        x.fillStyle = `rgba(${g + 10},${g},${g + 18},0.5)`
+    x.fillStyle = '#8b8798'; x.fillRect(0, 0, 256, 256)
+    for (let i = 0; i < 3000; i++) {
+        const g = 96 + jit(i * 1.7) * 64
+        x.fillStyle = `rgba(${g + 6},${g + 2},${g + 22},0.55)`
         x.fillRect(jit(i * 3.1) * 256, jit(i * 5.3) * 256, 2, 2)
     }
+    // a sparse bright aggregate fleck so the grain sparkles under the fill
+    for (let i = 0; i < 240; i++) {
+        x.fillStyle = `rgba(196,192,210,${0.25 + jit(i * 6.7) * 0.3})`
+        x.fillRect(jit(i * 2.3) * 256, jit(i * 8.9) * 256, 2, 2)
+    }
     // worn wheel grooves, darker and slightly polished
-    x.fillStyle = 'rgba(40,34,46,0.32)'
+    x.fillStyle = 'rgba(52,48,64,0.34)'
     x.fillRect(78, 0, 20, 256); x.fillRect(158, 0, 20, 256)
-    x.fillStyle = 'rgba(150,144,164,0.32)'
+    x.fillStyle = 'rgba(176,172,194,0.36)'
     x.fillRect(82, 0, 3, 256); x.fillRect(162, 0, 3, 256)
     // sealed cracks with tar lines
-    x.strokeStyle = 'rgba(34,28,38,0.7)'; x.lineWidth = 1.4
+    x.strokeStyle = 'rgba(44,40,56,0.75)'; x.lineWidth = 1.4
     for (let k = 0; k < 7; k++) {
         x.beginPath()
         let px0 = jit(k * 7.7) * 256; let py0 = jit(k * 9.1) * 256
