@@ -775,7 +775,7 @@ export const GAMES = [
         // at 1280×720, over the game's own bottom band — the footer opts out
         // (Frogger #3436 precedent).
         footer: 'none',
-        pad: { layout: 'stick', buttons: [], analog: false, supports: ['stick', 'full'], reason: '#3118 rollout — chrome audit clean (top-right chip + pointer-events-none banner); full = d-pad+stick left, ✕ flaps (Space) right' },
+        pad: { layout: 'stick', aLabel: 'FLAP', buttons: [], analog: false, supports: ['stick', 'full'], reason: '#3118 rollout — chrome audit clean (top-right chip + pointer-events-none banner); full = d-pad+stick left, ✕ flaps (Space) right · #13317 item 5: the A face read FIRE in a game with no firing — the cabinet button is the wing-beat and the controls list calls it "beat the wings", so the face wears FLAP, riding THRUST\'s wing-sweeps (one meaning — sustained lift — one silhouette)' },
         builtBy: 'forge',
         genre: 'action',
         added: '2026-10-14',

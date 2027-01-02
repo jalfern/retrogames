@@ -56,7 +56,9 @@ check serves the promise (✓, CONFIRM, and ADMIT — #13311: the booth's yes is
 the same promise); the loop arrow serves the turning
 family (ROT, ROTATE, TURN R — and CCW, #13128: the loop is already drawn
 counter-clockwise and CCW is the name of that motion, so word and shape
-agree on direction); the projectile serves both spellings of throwing
+agree on direction); the wing sweeps serve the sustained-lift family
+(THRUST, and FLAP — #13317 item 5: Joust's wing-beat IS the lift THRUST
+already draws, one meaning, one silhouette); the projectile serves both spellings of throwing
 (THROW, TOSS); the speed chevrons serve the accelerate family (BOOST,
 FAST, SPEED, and GAS — #13222: OutRun's throttle is the accelerate family,
 so the chevrons serve it); the rising arc serves the leap family (JUMP, HOP — #11684:
