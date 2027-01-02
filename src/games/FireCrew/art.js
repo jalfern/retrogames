@@ -649,16 +649,35 @@ export function drawHud(ctx, g, CLOCK) {
         ctx.fillStyle = edge(0, 0, bar, 0); ctx.fillRect(0, 0, bar, VH)
         ctx.fillStyle = edge(VW, 0, VW - bar, 0); ctx.fillRect(VW - bar, 0, bar, VH)
     }
-    // wind vane
+    // wind vane — #13284 gap 3: the rule-carrying glyph (gust direction) was a
+    // 1 px tick; now it is an arrow: 2 px shaft, a real head (two strokes off
+    // the tip), a pivot dot, and weight that steps with the gust. Same palette
+    // family as the tank bar (calm cyan / gust amber / gale ember), 14 px read.
     const wx = VW - 40
     ctx.fillStyle = '#8b93a7'
     ctx.fillText('WIND', wx - 26, 10)
     if (g.wind.dir === -1) { ctx.fillStyle = '#5c6470'; ctx.fillText('CALM', wx, 10) }
     else {
         const d = [[1, 0], [0, 1], [-1, 0], [0, -1]][g.wind.dir]
+        const px = -d[1], py = d[0] // perpendicular for the head strokes
+        const cx = wx + 6, cy = 7
+        const tx = cx + d[0] * 7, ty = cy + d[1] * 5 // tip
         ctx.strokeStyle = g.wind.gust === 2 ? '#ff8a5a' : g.wind.gust === 1 ? '#ffd24a' : '#7fd8ff'
-        ctx.lineWidth = g.wind.gust + 1
-        ctx.beginPath(); ctx.moveTo(wx + 6 - d[0] * 6, 7 - d[1] * 4); ctx.lineTo(wx + 6 + d[0] * 6, 7 + d[1] * 4); ctx.stroke()
+        ctx.lineWidth = g.wind.gust === 2 ? 3 : 2
+        ctx.lineCap = 'butt'
+        ctx.beginPath()
+        ctx.moveTo(cx - d[0] * 7, cy - d[1] * 5)
+        ctx.lineTo(tx, ty)
+        ctx.stroke()
+        // head: two strokes from the tip back over the shaft, 3 px wide each way
+        ctx.beginPath()
+        ctx.moveTo(tx - d[0] * 4 + px * 3, ty - d[1] * 4 + py * 3)
+        ctx.lineTo(tx, ty)
+        ctx.lineTo(tx - d[0] * 4 - px * 3, ty - d[1] * 4 - py * 3)
+        ctx.stroke()
+        // pivot dot — the vane's bearing stays readable when the shaft is short
+        ctx.fillStyle = ctx.strokeStyle
+        ctx.fillRect(cx - 1, cy - 1, 3, 3)
         ctx.lineWidth = 1
     }
     // tank + battery
