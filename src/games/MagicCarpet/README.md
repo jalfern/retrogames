@@ -53,7 +53,11 @@ view with a MODERN GPU pass (`renderer.js`, WebGL2) while the HUD stays a crisp
   hearts, spell slots + gold SPELLS tab with twelve-spell tray, WORLD n/9) + the
   #1740 title WORLD SELECT (pulsing gold chevrons in the bottom corners, world name
   between them, drawn on the HUD overlay only in attract), the fixed-timestep loop, the `?` pause,
-  VirtualControls, DEV hooks, and the `window.__game` contract.
+  VirtualControls, DEV hooks, and the `window.__game` contract. `resize()` keeps the
+  one-frame law at every viewport: on a wrap taller than wide (height > 1.15×width)
+  the stage takes the whole column above the pad band and the HUD keeps ONE rect
+  inside it — band bottom == stage bottom, uniform pixel scale (#13219 scout r2);
+  landscape and desktop letterbox exactly as before.
 
 ## Rules that are load-bearing (each is a carpetcheck assertion)
 
@@ -346,6 +350,22 @@ see item 5).
   #1694: the gs.deforms queue is that write path.*
 
 ## Honest gaps (the polish pass owns these)
+
+- **CLOSED by #13219 scout round 2 — the portrait stage was a postage stamp:**
+  on any wrap taller than wide the 16:10 letterbox stranded world and HUD
+  alike in a ~240px band at 390×844 — two black deserts above and below, the
+  world view ~190px tall, every HUD line unreadable at a glance. That is the
+  shape RotateHint (#1147) asks around, and #8732's first-tap-answers-it rule
+  put a player straight into it without ever choosing. The stage now takes the
+  whole column above the pad band on tall wraps and the 320×200 HUD keeps ONE
+  rect inside it: band bottom == stage bottom, band width == stage width,
+  uniform pixel scale, the world filling everything above (measured at
+  390×844: play stage 390×652 with the dpad column reserved, band
+  [0,408,390,244]; attract stage the full column). Both canvases carry the
+  #1353 `data-adaptive` mark so the rotate card stands down — its premise,
+  "a barely-legible band", no longer holds here. carpetcheck's one-frame-law
+  pin is rewritten to the new shape plus a play-state pad-clearance gate; the
+  desktop and landscape letterboxes are untouched (same rect, as before).
 
 - **CLOSED by #11662 scout round 1 — THE ONE-FRAME LAW:** on any wrap taller than
   the 320×200 stage — every portrait phone, and a 40px bare strip top and bottom
