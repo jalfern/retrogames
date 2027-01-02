@@ -632,10 +632,25 @@ page errors.
   `stateHash` untouched, and the 12-seed sweep cannot feel a pixel. Pinned by
   contracheck's four source legs, proved red on the old bytes.
 
-- **OPEN — slice #13437 (squad shelf)**: the gorge has no bridges — the
-  cabinet's gorge (clip `waterfall-gorge-climb`) spans its gaps with rope and
-  plank suspension bridges in nearly every frame, some carrying flame jets;
-  our falls climb is slab-to-slab with nothing across the gaps.
+- **CLOSED by #13437**: scout round 5 (slot c, squad contra) held the falls
+  against clip `waterfall-gorge-climb` — the cabinet's gorge spans its shelf
+  notches with rope and plank suspension bridges in nearly every frame, while
+  our climb was slab-to-slab with nothing across the gaps. Now the two open
+  notches carry spans: a plank deck (the barrel family's wood idiom — lit top
+  line, seams, dark under-edge) on struts with a sagging hand line, a main
+  suspension rope arcing anchor-to-anchor with rope hangers, rock knobs the
+  rope ties into, and the gorge's spray under the deck. The deck is platform
+  law, not a new law: it enters the falls' ledge table as geometry, so
+  `seatStep`'s own ledge pass carries it — one-way from above, a seam you run
+  onto from the shelf below, a hop onto the shelf corner above. The targeting
+  tables (autopilot, ally brain, rappel landings) keep reading `FALLS_LEDGES`:
+  the bridges are a route the player takes, not a ladder the brains climb.
+  Zero `gs.r`, constant table (no new hash surface), and the 12-seed sweep
+  re-proved the climb under the new deck. Pinned by contracheck's seven legs
+  (table geometry, deck law, seam, one-way, hop, brains-never-climb, physics
+  merge), proved red on the broken merge line. Flame jets deferred: a hazard
+  flame needs its own telegraph law, and set-dress fire that does not burn
+  reads as a lie — a follow-up slice if the squad wants the clip's fire.
 
 - **OPEN — slice #13438 (squad shelf)**: the boss wall reads as three dots —
   the cabinet's base computer (clip `boss-gate-core`) is a two-row grid of

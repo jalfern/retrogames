@@ -768,6 +768,25 @@ export const FALLS_LEDGES = [
     { x: 0, y: 150, w: 384 },     // the arena floor before the gate
 ]
 
+// #13437 the gorge's suspension bridges: the cabinet's waterfall-gorge-climb
+// spans its shelf notches with ROPE/PLANK suspension bridges in nearly every
+// frame (reference clip `waterfall-gorge-climb`) — the signature set piece of
+// the section. Two spans across the climb's two open notches, slung from the
+// lower shelf's edge to under the shelf above's corner: a rideable deck
+// (platform law — seatStep's own ledge pass, one-way from above), rope rails
+// and rock anchors drawn in art.js. Constants only: geometry, zero gs.r, and
+// nothing here is sim truth beyond the platform it is — a rider's feet ride
+// the hash through gs.p.x/y like any ledge. The targeting tables (autopilot,
+// ally brain, rappel landings) keep reading FALLS_LEDGES: the bridges are a
+// route the player takes, not a ladder the brains climb; the 12-seed sweep
+// re-proves the climb under the new deck.
+export const FALLS_SPANS = [
+    { x0: 188, x1: 238, y: 530 },   // the 530 shelf's right edge (190) -> under the 486 shelf's corner (230)
+    { x0: 218, x1: 268, y: 354 },   // the 354 shelf's right edge (220) -> under the 310 shelf's corner (260)
+]
+export const FALLS_SPAN_LEDGES = FALLS_SPANS.map((s) => ({ x: s.x0, y: s.y, w: s.x1 - s.x0 }))
+const FALLS_LEDGES_WITH_SPANS = [...FALLS_LEDGES, ...FALLS_SPAN_LEDGES]
+
 const SOLDIERS = [
     { x: 300, y: 196, hold: false },
     { x: 600, y: 140, hold: true },   // platform gunner on the walkways
@@ -2344,7 +2363,9 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
     // with the world above (a dead hero's tick never returns here).
     bridgeStep(gs)
 
-    const ledges = gs.phase === 'jungle' ? JL_LEDGES : gs.phase === 'hull' ? HULL_RIBS : FALLS_LEDGES
+    // #13437 the falls' ledges carry the gorge's suspension spans: physics
+    // sees the decks, the targeting tables above and below never do.
+    const ledges = gs.phase === 'jungle' ? JL_LEDGES : gs.phase === 'hull' ? HULL_RIBS : gs.phase === 'falls' ? FALLS_LEDGES_WITH_SPANS : FALLS_LEDGES
     const floorY = gs.phase === 'jungle' || gs.phase === 'hull' ? CFG.ground : (gs.phase === 'boss' ? CFG.bossFloor : Infinity)
 
     // --- player: run, aim, jump, fire (the seat stays out once the pool is spent) ---

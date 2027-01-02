@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, SOCKET_AT, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, DR_BANDS, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, hangarBayRead, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS, battEyeState, BATT_WARM } from '../src/games/Contra/sim.js'
+import { makeGame, step, autopilot, stateHash, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, FALLS_SPANS, SOCKET_AT, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, DR_BANDS, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, hangarBayRead, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS, battEyeState, BATT_WARM } from '../src/games/Contra/sim.js'
 import { parseCall, intentKey } from '../src/games/Contra/voicecalls.js'
 import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle, outNotice, drawVine, drawSocket } from '../src/games/Contra/art.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -325,6 +325,58 @@ r.check('boots: makeGame/step/stateHash are wired', typeof makeGame === 'functio
         if (rise > 48 || gap > 55) bad.push(`${i}:rise${rise}/gap${gap}`)
     }
     r.check('the climb is honest: every shelf sits within one jump of the one below', bad.length === 0, bad.join(' ') || '12 hops ok')
+}
+{
+    // #13437 the gorge's suspension bridges — the slice's contract, pinned
+    // here: the table (two spans, each slung from a shelf's right edge to
+    // under the corner of the shelf 44 above it), the platform law on the
+    // deck (a fall from above lands, a rise passes through), the seam carry
+    // (the deck is flush with the shelf it hangs from), the hop from the
+    // deck onto the shelf corner above it, and the source law that the
+    // targeting tables never climb them: the autopilot, the ally brain and
+    // the rappel landings keep reading FALLS_LEDGES — the bridges are a
+    // route the player takes, not a ladder the brains climb.
+    r.check('#13437 the span table is the two notches: shelf edge to shelf corner',
+        FALLS_SPANS.length === 2 && FALLS_SPANS.every((s) => {
+            const below = FALLS_LEDGES.find((l) => l.y === s.y && Math.abs(l.x + l.w - s.x0) <= 2)
+            const above = FALLS_LEDGES.find((l) => l.y === s.y - 44 && l.x <= s.x1 && s.x1 <= l.x + l.w)
+            return below && above
+        }), JSON.stringify(FALLS_SPANS))
+    const gs = makeGame(5)
+    warpFalls(gs)
+    for (const s of gs.soldiers) s.dead = true
+    for (const t of gs.turrets) t.dead = true
+    for (const sn of gs.snipers) sn.dead = true
+    gs.p.inv = 1e9; gs.p2.out = true; gs.nextCapsule = 1e9
+    gs.rapT = 1e9; gs.droneT = 1e9; gs.jlT = 1e9
+    const s0 = FALLS_SPANS[0]
+    gs.p.x = (s0.x0 + s0.x1) / 2; gs.p.y = s0.y - 30; gs.p.vy = 2; gs.p.onGround = false; gs.p.drop = 0
+    let landed = false
+    for (let i = 0; i < 60 && !landed; i++) { step(gs, {}); if (gs.p.onGround && Math.abs(gs.p.y - s0.y) < 1) landed = true }
+    r.check('#13437 the span deck answers a fall from above — platform law', landed, `y=${gs.p.y}`)
+    gs.p.x = FALLS_LEDGES[3].x + 60; gs.p.y = s0.y; gs.p.vy = 0; gs.p.onGround = true; gs.p.drop = 0
+    let carried = true
+    for (let i = 0; i < 90; i++) { step(gs, { right: true }); if (gs.p.x > s0.x1 - 2) break }
+    if (!(gs.p.onGround && Math.abs(gs.p.y - s0.y) < 1 && gs.p.x > s0.x1 - 6)) carried = false
+    r.check('#13437 the seam carries: the deck is flush with the shelf it hangs from', carried, `x=${gs.p.x.toFixed(1)} y=${gs.p.y} onG=${gs.p.onGround}`)
+    gs.p.x = (s0.x0 + s0.x1) / 2; gs.p.y = s0.y + 26; gs.p.vy = -5; gs.p.onGround = false; gs.p.drop = 0
+    let prevVy = -5; let caughtRising = false; let caughtFalling = false
+    for (let i = 0; i < 80; i++) {
+        step(gs, {})
+        if (gs.p.onGround && Math.abs(gs.p.y - s0.y) < 1) { if (prevVy < 0) caughtRising = true; else caughtFalling = true }
+        prevVy = gs.p.vy
+    }
+    r.check('#13437 the span is one-way: through from below, caught from above', !caughtRising && caughtFalling, `rising=${caughtRising} falling=${caughtFalling}`)
+    const up = FALLS_LEDGES[4]
+    gs.p.x = s0.x1 - 4; gs.p.y = s0.y; gs.p.vy = 0; gs.p.onGround = true; gs.p.drop = 0
+    step(gs, { a: true })
+    let hopped = false
+    for (let i = 0; i < 80 && !hopped; i++) { step(gs, {}); if (gs.p.onGround && Math.abs(gs.p.y - up.y) < 1) hopped = true }
+    r.check('#13437 the deck hops to the shelf corner above it', hopped, `y=${gs.p.y}`)
+    const simSrc = readFileSync(SIM, 'utf8')
+    r.check('#13437 the targeting tables keep reading FALLS_LEDGES — the spans are a route, not a ladder',
+        simSrc.includes('FALLS_LEDGES.filter') && simSrc.includes('FALLS_LEDGES.find') && !simSrc.includes('FALLS_LEDGES_WITH_SPANS.filter'))
+    r.check('#13437 the falls ledges carry the spans into physics', simSrc.includes('FALLS_LEDGES_WITH_SPANS'))
 }
 
 // -------------------------------------------------------- S2: the gate ------
