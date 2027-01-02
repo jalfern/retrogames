@@ -12,6 +12,7 @@ import { GameLabelContext } from './components/gameLabelContext'
 import { padButton, extraButtonsOf } from './components/gamepadMap'
 import { clearPadVerbs } from './components/padVerbs'
 import { configurePadTypes, getChipDocked, subscribeChipDocked } from './components/padTypes'
+import { getBandYield, subscribeBandYield } from './utils/bandYield'   // #13503: the game's own bottom band (buy shelf) claims the footer's home
 import { footerYields, PAD_BAND_QUERY } from './components/padFit'
 import { methodOf } from './utils/onePad'
 import ArcadeShowcase from './pages/ArcadeShowcase'
@@ -169,6 +170,12 @@ function Layout({ children }) {
   // race configurePadTypes re-fires for, #3108).
   const chipDock = useSyncExternalStore(subscribeChipDocked, getChipDocked)
 
+  // #13503 — the same contract for the game's OWN bottom band: HOMEBODY's
+  // buy-mode catalog (tabs + cards on the canvas's bottom rows) sits exactly
+  // where the desktop footer lives. While the shelf is open the watermark
+  // fades; closing it (B again, or a new street) brings the mark home.
+  const bandBusy = useSyncExternalStore(subscribeBandYield, getBandYield)
+
   return (
     <GameLabelContext.Provider value={contextValue}>
       {/* #2155: `shell-viewport` = 100dvh (visible area) with a 100vh fallback.
@@ -180,7 +187,7 @@ function Layout({ children }) {
 
         {/* Footer Label (a route can opt out — MYST's caption bar owns the bottom) */}
         {info.footer !== 'none' && (
-          <div data-footer="1" className={`fixed left-0 right-0 text-center pointer-events-none transition-opacity duration-500 flex flex-col items-center gap-1 ${footerYields(padBand, chipDock, info.topHud) ? 'opacity-0' : 'opacity-40 hover:opacity-100'}`} style={padBand ? { top: 'calc(0.375rem + var(--sat, 0px))', paddingLeft: 'var(--sal, 0px)', paddingRight: 'var(--sar, 0px)' } : { bottom: 'calc(2rem + var(--sab, 0px))', paddingLeft: 'var(--sal, 0px)', paddingRight: 'var(--sar, 0px)' }}>
+          <div data-footer="1" className={`fixed left-0 right-0 text-center pointer-events-none transition-opacity duration-500 flex flex-col items-center gap-1 ${footerYields(padBand, chipDock, info.topHud, bandBusy) ? 'opacity-0' : 'opacity-40 hover:opacity-100'}`} style={padBand ? { top: 'calc(0.375rem + var(--sat, 0px))', paddingLeft: 'var(--sal, 0px)', paddingRight: 'var(--sar, 0px)' } : { bottom: 'calc(2rem + var(--sab, 0px))', paddingLeft: 'var(--sal, 0px)', paddingRight: 'var(--sar, 0px)' }}>
             <h1 className={`${textColor} font-mono text-sm tracking-widest border-b-2 border-transparent ${borderColor} inline-block pb-1`}>
               JALFERN.COM
             </h1>
