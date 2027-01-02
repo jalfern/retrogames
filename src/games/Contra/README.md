@@ -227,6 +227,37 @@ Three laws survive it untouched, all pinned in `contracheck`:
   HOPPED, not out-run") into a sim law: a hop is always the answer to an aimed
   round. Without it the first S3 build killed seeds with rounds aimed at heroes
   mid-jump — a dodge the cabinet never demands.
+- **The runner's stream (#13157, squad slice):** the cabinet's jungle window
+  fields sustained tracer streams (reference clip `jungle-run-8way-fire`), not
+  one silent round per rearm. A rifle runner (`!s.hold`, no lobber) commits a
+  short telegraphed volley — `burstMin`..`burstMax` (2-4) rounds — and only
+  then rearms on the usual 45+j (`burstRearm`). The volley rides the HOP CYCLE:
+  `burstGap` (33) ticks, inside one somersault flight (`SOMERSAULT_TICKS` 37),
+  so every round of the pull is individually hop-answerable — the clip's dense
+  tracer cadence (rounds a few ticks apart) violates the fairness contract's
+  own first clause, exactly as #12993's grammar predicts (a round fired at an
+  airborne seat crosses its falling arc, and a hop cannot be re-spent mid-air —
+  the loop bank's graves died that way). Two gates carry the law: the rifle
+  HOLDS its chambered rounds while the seat is airborne (the whole pull waits
+  for the deck — the stream fires at the deck, the hop stays the answer), and
+  holds within `streamMin` (60) — no point-blank: inside the hop's reaction
+  band a stream is a wall no hop can ride. The stream size rides the SAME `j`
+  draw the rearm has always consumed: ONE draw per round fired, ZERO new
+  `gs.r` — the tuned rnd stream is never re-rolled by the law itself, so the
+  autopilot never feels the burst except as the volume of fire the player
+  weaves through (the organic probe reads mean 1.14 rounds in flight vs the
+  old law's standing 0.2). Every round is the same lane-aimed report (the lane
+  law above, the muzzle flash, the range gates untouched — no new angles).
+  Hold gunners keep the single-round law (their steep fire carries the #12993
+  fairness grammar), and the leap spends the stream (the rifle stays silent
+  through coil and arc). The cadence's green window is narrow and patchy
+  (resonance luck — the tuned autopilot re-rolls into old-law crossings): the
+  sweep certifies 33 (green {32, 33, 34, 36, 37}, both neighbours of 33 green;
+  31, 35, 38 red). Pinned in contracheck's #13157 block: the exact CFG values,
+  volley shape on a range-pinned runner (|dx| 120 ≥ streamMin, scenario
+  control), exact hop-cycle spacing, the rearm, the zero-draw law, the hold law
+  and the organic-probe volume; the 12-seed sweep and the loop bank re-prove
+  winnability under the new cadence.
 - **Pierce tracking** rides the bullet: fire/laser bullets carry `hits` (stable
   index keys into soldiers/turrets/barrels), each body takes a piercing round
   once. Plain rounds stay single-target — piercing belongs to the wheel.
