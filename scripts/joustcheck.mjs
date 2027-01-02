@@ -262,15 +262,17 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     const lose = simCourse(mkSeat(130, 100), 0, 220, 100)
     r.check('the look-ahead fears a clash LOST over the rival seat (#11035)', lose <= -1000, `score=${lose}`)
     // end to end, the joust-2p shape: both seats on the planner for the
-    // recorded window. BOTH seats win a clash — the fixed planner's seats
-    // climb above and bank the 2000 (unseats=2 in the deterministic window);
-    // a pilot blind to the rival seat lets only ONE seat stumble into a won
-    // clash through the look-ahead (measured: unseats=1), so the count is the
-    // #11035 mutant's grave. And the #11041 negotiation breaks the ceiling
-    // mirror trap: the dead-even wipeout is GONE (wipeouts=0) — every meeting
-    // in the window prices as a won joust. Before #11041 the residual was one
-    // dead-even ceiling meeting (2 wipeout deaths); the lane negotiation turns
-    // it into a win, so the bound tightens from ≤2 to exactly 0.
+    // recorded window. The laws are pinned by the BANKS, not the wipeouts:
+    // the DRAW law (c1db388) turned the dead-even meeting into a safe
+    // bump-and-turn (joustdraw) — 'mutual' death no longer exists anywhere in
+    // the sim, so the wipeout counter went blind and the old count bounds
+    // (>=2, ===0) drifted past every world. Measured on the current sim
+    // (frozen roster, 2600-tick window): clean banks 2/2 — t=1127 / 1650 /
+    // 2102 / 2505, next event at t≈4052 leaves the bound clear; the blind
+    // pilot (#11035) banks 3/0 — seat 1 never climbs, so the per-seat law is
+    // its grave; the broken negotiation (#11041) banks 1/1 — the ceiling
+    // meetings stay dead-even draws (joustdraws 25 vs 22), so the four-bank
+    // bound is its grave. Both bounds are exact counts in a deterministic sim.
     const gs = makeGame({ players: 2 })
     // #13317: freeze the roster in wait state — the law under test is the two
     // seats' negotiation (look-ahead pricing of the rival mount), not the
@@ -278,24 +280,23 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     // out of the seats' way.
     for (const e of gs.riders) e.delay = 1e9
     let unseats = 0
-    let wipeouts = 0
+    const bySeat = [0, 0]
     // #13317: the window grew 1100 -> 2600. The pad-spawned roster (frozen
     // here) changed the seats' early avoidance: the first meeting at t≈150
     // still falls inside the spawn invuln, and the seats' seam-orbit now
-    // banks at t≈1127 / 2187 / 2504 instead of the old world's two by t<1100.
-    // The law is unchanged — EACH seat climbs above and banks the 2000; the
-    // sim is deterministic, so the extended window is exact (next event at
-    // t≈4052 leaves the bound clear).
+    // banks at t≈1127 / 1650 / 2102 / 2505 instead of the old world's two
+    // by t<1100. The law is unchanged — EACH seat climbs above and banks the
+    // 2000, and the negotiation turns the climbable meetings into wins (four
+    // banks; the sim is deterministic, next event at t≈4052).
     for (let t = 1; t <= 2600 && !gs.end; t++) {
         step(gs, plan(gs))
         for (const e of gs.events) {
-            if (e.t === 'unseat') unseats++
-            if (e.t === 'death' && e.cause === 'mutual') wipeouts++
+            if (e.t === 'unseat') { unseats++; bySeat[e.by]++ }
         }
         gs.events.length = 0
     }
-    r.check('two CPU seats joust: EACH seat climbs above, wins the clash, banks the unseat (#11035)', unseats >= 2, `unseats=${unseats} wipeoutDeaths=${wipeouts} in 2600 ticks`)
-    r.check('the ceiling mirror trap is broken — no dead-even meeting in the window (#11041)', wipeouts === 0, `wipeoutDeaths=${wipeouts}`)
+    r.check('two CPU seats joust: EACH seat climbs above, wins the clash, banks the unseat (#11035)', bySeat[0] >= 1 && bySeat[1] >= 1, `unseats by seat ${bySeat[0]}/${bySeat[1]} in 2600 ticks`)
+    r.check('the ceiling mirror trap is broken — the seats climb above and bank four won jousts (#11041)', unseats >= 4, `unseats=${unseats} in 2600 ticks`)
 }
 
 // ---------------------------------------------------------- the egg chain ----

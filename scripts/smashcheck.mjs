@@ -361,10 +361,16 @@ console.log('rules')
     ok(gs.cont !== null, 'the show asks again', `cont=${gs.cont ? 'up' : 'down'}`)
     step(gs, { bomb: true })
     ok(gs.end === 'over' && gs.cont === null, 'NO ends the run', `end=${gs.end}`)
-    // the clock running out ends it for good
-    spend(gs); spend(gs); spend(gs)
-    for (let i = 0; i < CFG.contTicks + 5 && gs.cont; i++) { step(gs, {}); gs.events.length = 0 }
-    ok(gs.end === 'over' && gs.cont === null, 'the clock running out ends the run', `end=${gs.end}`)
+    // the clock running out ends it for good — on a FRESH ask. (The old form
+    // spent bodies AFTER the NO that ended the run: step() early-returns once
+    // gs.end is set, so those spends did nothing, the countdown loop ran zero
+    // times and the check passed vacuously — the expiry went untested from the
+    // day the continue shipped, and the #13305 never-expires mutant walked.
+    // The cabinet's own law gets its own game: ask up, clock runs, run ends.)
+    const ge = makeGame(0)
+    spend(ge); spend(ge); spend(ge)
+    for (let i = 0; i < CFG.contTicks + 5 && ge.cont; i++) { step(ge, {}); ge.events.length = 0 }
+    ok(ge.end === 'over' && ge.cont === null, 'the clock running out ends the run', `end=${ge.end}`)
     // co-op: both seats down, the show still asks — and YES revives BOTH
     const gc = makeGame(0, { players: 2 })
     for (const q of gc.players) { q.invuln = 0; q.lives = 0; q.deadT = 1 }
