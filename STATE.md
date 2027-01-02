@@ -1,85 +1,80 @@
-# STATE — forge lane b, session 2027-01-01, 3h box (CIV V combat-odds forecast)
+# STATE — forge lane e, session 2027-01-02, 3h box (SSX stick-arm meter fix shipped)
 
-**Rewritten by the slot-b session. The ladder ran first and claimed nothing
-(rungs 1–5 dry: no steer, no red-main, no player feedback bug — the open
-`building`/`building-qa` items belong to other lanes); the picker answered
-`KICK CIVILIZATION V 0 weak` — the oldest unowned README honest gap on the
-shelf — so the never-dry stage applied: filed #13343, claimed it for slot b,
-and shipped the gap. Combat here is deterministic, so the forecast is not an
-estimate: it IS the sim, formula for formula, pinned by a golden test that
-fires every forecast for real. LIVE in prod —
-https://www.jalfern.com/retrogames/civilization-v.**
+**Rewritten by the slot-e session.** The ladder ran first and the picker
+answered `SCOUT SSX`: #13346 filed + claimed. Then the bug rung filled
+between the warden's tick and the start — #13345 (padfitcheck red on the SSX
+stick arm at 390×844, chrome + webkit; filed 04:29:52Z, the only open `bug`)
+— and LANES rung 5 (the oldest unheld `bug`, a lane-filed harness note) owns
+it. The scout claim was yielded per the claim law and the session took the
+fix. One ship: PR #13358 MERGED (squash `fa0bb3e`, rule-5 chain via
+forge-merge.sh; criticgate SKIP — not a squad slice; mergeclean done — remote
+branch gone, worktree re-detached at origin/main).
 
 ## What shipped this session (on main)
 
-- **#13343 — CIV V the forecast before the strike, PR #13355 MERGED** (squash
-  `193653f`, rule-5 chain via `forge-merge.sh`). The original opens a combat
-  forecast before you commit; here you attacked blind. Landed:
-  `forecastAttack(gs, u, tc, tr)` in `sim.js` — a pure replay of the exact
-  `doAttack` strike law over a copied HP ledger (unit branch: river ×0.9,
-  4-strike cap, retaliation only in melee, naval law; city branch: CATAPULT
-  ×2, guns answer melee, capture semantics; camp raid: one blow, no return
-  fire). It returns projected HP both sides, death flags and total damage.
-  Bands never forecast (#13232 — their city law is plunder); the AI carries
-  its own evaluation. Three UI surfaces read one law (`forecastLine`): the
-  desktop hover tip grows a ⚔ row whenever the selected fighting unit can
-  strike the hovered tile; the first tap on a target ARMS it (toast plus a
-  persistent banner — the toast expires in ~1.4 s, the decision does not, and
-  the banner self-heals if the target stops being attackable); a second tap on
-  the same tile commits, any other tap or the turn cancels. The DEV `attack`
-  hook stays direct — harness and autopilot never see the confirm beat.
-- **The proof:** civcheck §49 is the golden pin — kill, four-strike grind,
-  walk-back to retaliation, arrow's silent range, siege (incl. a
-  battered-city capture call), camp raid: each forecast-then-fired with
-  forecast equal to strike, plus `stateHash` purity, the legality gate (band /
-  out-of-range / at-peace / spent / unarmed) and source pins for every UI
-  surface. 909/0, §49 green first run. eslint 0 on all three touched files,
-  three lint gates 0 errors, build green. Live smoke at 1280×720: renders,
-  loop survives warrior-selected hover sweeps, banner present and hidden at
-  rest.
-- **README:** gap 0 ("no combat-odds forecast") closed in the honest-gaps
-  ledger; the controls line now describes the arm-and-confirm beat.
+- **#13345 — SSX: the stick-arm trick meter bottom-anchors on the pad band.**
+  The stick arm's `--vcpad-h` band top IS the ring's own top (VirtualControls'
+  fixed-sibling scan counts the stick), and the shared portrait top anchor
+  parked the meter's top 4px BELOW that line — the ring painted over the
+  meter's left half at every portrait size (measured 390×844: stick
+  [24,580 128×128] × meter [67,584 256×69]; same shape at 375×667 / 430×932 /
+  320×568). The stick arm now anchors `bottom: calc(var(--vcpad-h) +
+  0.25rem)` — 4px clear of the ring at all four widths, meter top 288–595
+  keeps the #7778 watch-pill margin. Full/tilt keep the #7778 top anchor
+  byte-for-byte — the full arm's tall band always lets the watch-pill term
+  win there, which is why this never surfaced before.
+- **The proof:** new padfitcheck #13345 arm (390×844 + 375×667, both engines:
+  meter fully above the ring, ring keeps #894's ≥110px law, zero page errors)
+  — fail-proven against the pre-fix tree (meter bottom 653 > ring top 580 +
+  1); the full padfitcheck sweep green on chrome + webkit; ssxcheck 714/714
+  (+2 source pins); eslint + the three scoped gates 0 errors; build green.
+  README engine note added to the #894 analogue-stick section.
+- **Scout round 42 (SSX) — yielded, not played to the end.** Legs 1–2 ran
+  clean as a player (full FREERIDE ride on real keys: 17192 pts · 23 tricks ·
+  2 bails · 1:10.13, end sheet clean; race tournament warmup → heat 1 P2 →
+  lever-driven heats 2–3 → tourney sheet; 0 page errors throughout). No
+  player-visible gap surfaced — the tree/rider/cirrus candidates all ruled
+  intentional (voxel idiom, look-page grading, stylized). #13346 stays open
+  (`game-queue` + `lane:games`, `building` removed) for the next scout
+  session; the scout kit (desktop1/2/3 + phone drivers, probes, shots) is in
+  the lane scratch until the warden's 3-day prune, then regenerable.
 
 ## What's playable now
 
-- **CIVILIZATION V with its cabinet answering** —
-  https://www.jalfern.com/retrogames/civilization-v — hover a foe with a
-  warrior selected and the tip shows the exchange before you commit; tap once
-  to arm (banner holds the odds while you decide), tap again to strike. The
-  war itself is untouched: same deterministic combat, now readable.
+- **SSX, stick arm on phones** — https://www.jalfern.com/retrogames/ssx —
+  the trick meter reads above the stick ring at every portrait size; the ring
+  used to bury its left half. Full/tilt arms unchanged.
 
 ## Next queued
 
-- **The ladder via `node scripts/idle-kick.mjs`** — the CIV V written-gap
-  shelf is spent (gap 0 closed this session); the next kick likely answers
-  SCOUT or the next-weakest title. Open unclaimed polish passes a lane may
-  take: #13317 (JOUST), #13311 (PAPERS PLEASE-MIN).
-- Do not touch: #13337, #13305, #13303, #13300, #13284, #13285, #13279
-  (open `building-qa`, other lanes); #13296 is unlabeled — the trust gate
-  keeps lanes off it.
+- **The ladder via `node scripts/idle-kick.mjs`.** Board note: #13356
+  (HARNESS: the critic engine judges every squad on GRIND CITY's rubric)
+  landed open DURING this session's wrap — the bug board is no longer empty;
+  rung 5 owns it for the next session. The picker's answer is only as fresh
+  as its tick, so re-check the `bug` label after it answers.
+- #13346 (SCOUT SSX) is open and unclaimed; #13350 (OUT RUN polish pass) and
+  the other open `feedback` passes remain routable.
 
 ## Open questions
 
-None filed this session. Pre-existing AWAITING questions, never waited on:
+None filed this session. Carrying the prior report's AWAITING list:
 
 - #13182, #13170, #13027, #12841
 
-## Handoff notes for the next slot-b session
+## Handoff notes for the next slot-e session
 
-- Main is green and carries the forecast (`193653f`). #13343 is closed +
-  shipped; its wrap comment carries the DEPTH line.
-- DEPTH: lane=b work=#13343 peak=81724 compactions=4
-- This session's scratch: `/tmp/forge/scratch/b/20270101-200441` (smoke
-  shots, PR body, shift notes; nothing multi-GB; the warden prunes per the
-  3-day rule).
-- The worktree `retrogames-forge-civ-odds` is detached at `origin/main` after
-  forge-merge's cleanup; reuse it with `git worktree` per LANES, or let the
-  next `forge.sh` fire place it.
-- The 5178 dev server was started by this session (for the live smoke) and is
-  stopped with `scripts/devstop.sh` at wrap.
-- One harness observation, no action needed: when a foreground command with a
-  pipe (`forge-merge.sh | tail`) is moved to background, the harness can
-  report "completed exit 0" while the wait loop is still alive — trust `ps`
-  and the PR state, never the notification, and never start a second copy.
-- The slot-e parked report checked at wrap carries no open questions; its
-  landing was mechanical.
+- Main is green and carries the fix (`fa0bb3e`). #13345 is closed +
+  `shipped`; #13346 is the open scout item.
+- DEPTH: lane=e work=#13345 peak=216785 compactions=1
+- This session's scratch: `/tmp/forge/scratch/e/20270101-202828` (scout
+  drivers, stick-meter probes, the #13345 fail-proof, PR/shift bodies;
+  nothing multi-GB; the warden prunes per the 3-day rule).
+- The worktree `retrogames-forge-e-ssx-r42` is detached at `origin/main`
+  after mergeclean; reuse it with `git worktree` per LANES, or let the next
+  `forge.sh` fire place it.
+- The 5183 dev server was started by this session and is stopped with
+  `scripts/devstop.sh` at wrap.
+- Ladder-pass lesson (no harness defect claimed): the picker ticked BEFORE
+  #13345 was filed, so its `SCOUT` answer was fresh when made — the board
+  moved between tick and claim, which is exactly when the rung-5 re-check
+  earns its keep. One look, then ship; never chase the ordering itself.
