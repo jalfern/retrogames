@@ -15,6 +15,11 @@
 //   - bonus rooms: timer, fleeing civilians, 100 + 50*combo per hit, exits
 //     open when the timer expires; the run advances like any other room.
 //   - killing THE ANNOUNCER (room 9) wins the game.
+//   - the coin-op's second chance (#13305 gap 2): zero lives does NOT end the
+//     run instantly — the show asks CONTINUE? and the countdown runs while the
+//     room you died in stays on screen. YES (fire) drops you back into that
+//     room with fresh lives, the bank intact; NO (bomb) or the clock running
+//     out ends it for good.
 //   - THE ANNOUNCER is always on camera (#2024): he paces the middle of the
 //     live camera window (the same cast midpoint the renderer pans to) and the
 //     finale boards wide with the rest of the show — fully framed everywhere.
@@ -49,6 +54,10 @@ export const CFG = {
     // harm's way while they audit other laws); the game itself never grants it.
     firebombCost: 34,
     maxEnergy: 100,
+    // #13305 gap 2 — the coin-op's second chance: the ask runs while the room
+    // you died in stays on screen. 600 ticks = 10 s, our measurement (the
+    // cabinet's exact countdown length is not in our references).
+    contTicks: 600,
     // #2507 dry-tank: the planner's reload threshold (#2491) — below this,
     // LASER lead is gone and the HUD screams (powerLow) before the gun does.
     dryLimit: 30,
@@ -140,7 +149,7 @@ export function makeGame(seed = 0, opts = {}) {
     const start = { x: cx(startColOf(roomGw(0))), y: cy(START.r) }
     const gs = {
         seed, rng: { v: (seed * 97 + 13) | 0 }, slack: !!opts.slack,
-        tick: 0, room: 0, lives: CFG.lives, score: 0, end: null,
+        tick: 0, room: 0, lives: CFG.lives, score: 0, end: null, cont: null,
         events: [], _nextId: 1, upTo: CFG.extraLife,
         players: [], player: null, enemies: [], bullets: [], ebullets: [], crates: [],
         items: [], civilians: [], grenades: [],
@@ -829,6 +838,36 @@ export function step(gs, inp = {}, inp2 = null) {
     // explodes — nothing moves, no add can land a hit, until the sequence runs
     // out and the world (and the WIN check) resumes.
     if (gs.bossDeath && gs.bossDeath.t > 0) { gs.bossDeath.t--; return gs }
+    // #13305 gap 2 — THE CONTINUE ASK: the show ended and asked; the world is
+    // frozen (the room you died in stays on screen, exactly as the cabinet
+    // holds it) while the countdown runs. YES = a fresh press of fire, NO =
+    // the bomb, and the clock running out ends the run for good.
+    if (gs.cont) {
+        const c = gs.cont
+        if (inp.fire || (inp2 && inp2.fire)) {
+            // yes — back into the room you died in: fresh lives, the bank
+            // (score / upTo / weapon) rides on, the room re-enters clean and
+            // the seat lands unshielded (#2491 — no mercy, not even here)
+            gs.cont = null
+            for (const q of gs.players) { q.lives = CFG.lives; q.out = false; q.blades = null; q.fastT = 0 }
+            gs.events.push({ type: 'cont-yes', room: c.room })
+            loadRoom(gs, c.room)
+            return gs
+        }
+        if (inp.bomb || (inp2 && inp2.bomb)) {
+            gs.cont = null
+            gs.end = 'over'
+            gs.events.push({ type: 'over', pi: 0 })
+            return gs
+        }
+        c.t--
+        if (c.t <= 0) {
+            gs.cont = null
+            gs.end = 'over'
+            gs.events.push({ type: 'over', pi: 0 })
+        }
+        return gs
+    }
     const p = gs.player
     const co = gs.players.length > 1
     // #2507 dry-tank alarm: once the tank drops into the planner's reload
@@ -843,7 +882,7 @@ export function step(gs, inp = {}, inp2 = null) {
         if (p.deadT > 0) {
             p.deadT--
             if (p.deadT === 0) {
-                if (p.lives <= 0) { gs.end = 'over'; gs.events.push({ type: 'over' }); return gs }
+                if (p.lives <= 0) { gs.cont = { t: CFG.contTicks, room: gs.room }; gs.events.push({ type: 'cont-start' }); return gs }
                 p.x = landX(gs, cy(START.r), p); p.y = cy(START.r)
                 p.invuln = 0 // #2491: respawn lands unshielded — the arcade gives none
                 p.fastT = 0 // #11680: death strips the quick-steps burst too
@@ -874,7 +913,7 @@ export function step(gs, inp = {}, inp2 = null) {
                 }
             }
         }
-        if (seats.every((q) => q.out)) { gs.end = 'over'; gs.events.push({ type: 'over', pi: 0 }); return gs }
+        if (seats.every((q) => q.out)) { gs.cont = { t: CFG.contTicks, room: gs.room }; gs.events.push({ type: 'cont-start' }); return gs }
         if (seats.every((q) => q.out || q.deadT > 0)) return gs
     }
 
@@ -966,6 +1005,9 @@ export function stateHash(gs) {
     // every pre-blades hash stays byte-identical.
     if (gs.player.blades) parts.push('B1', gs.player.blades.hits.join(''), gs.player.blades.ang.toFixed(2))
     if (gs.players[1] && gs.players[1].blades) parts.push('B2', gs.players[1].blades.hits.join(''), gs.players[1].blades.ang.toFixed(2))
+    // #13305 gap 2: the continue ask enters the digest only while it is up, so
+    // every pre-continue hash stays byte-identical (the #13238 precedent).
+    if (gs.cont) parts.push('C1', gs.cont.t, gs.cont.room)
     // co-op (#496): the partner's own bank and body enter the digest; a seat 2
     // that never exists adds nothing, so every single-player hash is untouched.
     if (gs.players.length > 1) {

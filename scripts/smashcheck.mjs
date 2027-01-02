@@ -323,6 +323,64 @@ console.log('rules')
     step(gs, {})
     ok(gs.lives === 0 || gs.end === 'over', 'three bodies spend the run', `lives ${gs.lives} end ${gs.end}`)
 }
+// #13305 gap 2 — the coin-op's second chance: zero lives does NOT end the run
+// instantly. The show asks CONTINUE? and the countdown runs while the room you
+// died in stays on screen (frozen). YES (fire) drops you back into that room
+// with fresh lives, the bank intact, landing unshielded (#2491); NO (bomb) or
+// the clock running out ends it for good. Mutants: the ask vanishes, the clock
+// never expires.
+{
+    const spend = (g) => {
+        g.player.invuln = 0
+        g.ebullets.push({ id: 9000 + g.tick, x: g.player.x + 2, y: g.player.y, dx: 1, dy: 0, dmg: 1, kind: 'shot' })
+        step(g, {})
+        for (let i = 0; i < 80 && g.player.deadT > 0; i++) { step(g, {}); g.events.length = 0 }
+    }
+    const gs = makeGame(0)
+    spend(gs); spend(gs)
+    ok(gs.lives === 1 && gs.end === null && gs.cont === null, 'two bodies in, the show still runs', `lives=${gs.lives}`)
+    gs.score = 4321 // a bank the show earned — the second chance must not touch it
+    const roomAtDeath = gs.room
+    const scoreAtDeath = gs.score
+    spend(gs)
+    ok(gs.lives === 0 && gs.end === null && gs.cont !== null, 'the third body asks — it does NOT end the run', `end=${gs.end} cont=${gs.cont ? 'up' : 'down'}`)
+    ok(gs.cont.room === roomAtDeath && gs.cont.t === CFG.contTicks, 'the ask holds the room you died in, countdown full', `room ${gs.cont.room}/${roomAtDeath} t=${gs.cont.t}`)
+    // the world is frozen while the ask is up — the room stays on screen
+    gs.enemies.push({ id: 9101, kind: 'walkcam', x: 100, y: 100, hp: 1, cd: 9999, wanderT: 999, wdx: 0, wdy: 0, hitT: 0, dir: 1 })
+    const ex = gs.enemies.map((e) => `${e.x},${e.y}`).join(';')
+    for (let i = 0; i < 60; i++) { step(gs, {}); gs.events.length = 0 }
+    ok(gs.cont !== null && gs.cont.t === CFG.contTicks - 60, 'the countdown ticks while the room waits', `t=${gs.cont ? gs.cont.t : 'gone'}`)
+    ok(gs.enemies.map((e) => `${e.x},${e.y}`).join(';') === ex, 'the room you died in stays on screen — frozen', 'an enemy moved under the ask')
+    // YES: fresh lives, same room, bank intact, unshielded landing (#2491)
+    step(gs, { fire: true })
+    ok(gs.cont === null && gs.end === null, 'YES answers the ask — the run goes on', `cont=${gs.cont ? 'up' : 'down'} end=${gs.end}`)
+    ok(gs.lives === CFG.lives && gs.room === roomAtDeath, 'YES drops you back into that room with fresh lives', `lives=${gs.lives} room=${gs.room}`)
+    ok(gs.score === scoreAtDeath && gs.player.invuln === 0 && gs.energy === CFG.maxEnergy, 'the bank rides on; the landing is unshielded and the POWER refills', `score ${gs.score}/${scoreAtDeath} invuln=${gs.player.invuln} energy=${gs.energy}`)
+    // NO ends it for good
+    spend(gs); spend(gs); spend(gs)
+    ok(gs.cont !== null, 'the show asks again', `cont=${gs.cont ? 'up' : 'down'}`)
+    step(gs, { bomb: true })
+    ok(gs.end === 'over' && gs.cont === null, 'NO ends the run', `end=${gs.end}`)
+    // the clock running out ends it for good
+    spend(gs); spend(gs); spend(gs)
+    for (let i = 0; i < CFG.contTicks + 5 && gs.cont; i++) { step(gs, {}); gs.events.length = 0 }
+    ok(gs.end === 'over' && gs.cont === null, 'the clock running out ends the run', `end=${gs.end}`)
+    // co-op: both seats down, the show still asks — and YES revives BOTH
+    const gc = makeGame(0, { players: 2 })
+    for (const q of gc.players) { q.invuln = 0; q.lives = 0; q.deadT = 1 }
+    for (let i = 0; i < 5 && !gc.cont; i++) { step(gc, {}); gc.events.length = 0 }
+    ok(gc.cont !== null && gc.end === null, 'co-op: both seats down, the show still asks', `cont=${gc.cont ? 'up' : 'down'}`)
+    step(gc, { fire: true })
+    ok(gc.cont === null && gc.players.every((q) => q.lives === CFG.lives && !q.out), 'co-op YES revives both seats', `lives=${gc.players.map((q) => q.lives).join(',')}`)
+    // the hash guard: the ask enters the digest only while it is up (#13238
+    // precedent — every pre-continue hash stays byte-identical)
+    const gh = makeGame(0)
+    const hPlain = stateHash(gh)
+    gh.cont = { t: 300, room: 2 }
+    const hUp = stateHash(gh)
+    gh.cont = null
+    ok(hUp !== hPlain && stateHash(gh) === hPlain, 'the ask enters the digest only while it is up', `plain ${hPlain} up ${hUp}`)
+}
 // #2491 — the arcade's law: NO mercy. Room entries and respawns land exposed;
 // the only shield left in the game is the telegraph (#1978). These pins die
 // the moment a shield creeps back (mutant: mercyBack).
@@ -980,7 +1038,8 @@ console.log('co-op')
     ok(g.players[1].y < y0, 'the partner keeps playing while seat 1 is down')
     ok(g.end === null, 'no game over while a hero is still standing')
 }
-// the show only ends when BOTH seats burn their last life
+// the show only asks when BOTH seats burn their last life (#13305 gap 2:
+// then the countdown runs while the room waits — it does not end instantly)
 {
     const g = makeGame(2, { players: 2 })
     for (const q of g.players) { q.lives = 1; q.invuln = 0 }
@@ -992,8 +1051,8 @@ console.log('co-op')
     step(g, {}, {})
     ok(g.players.every((q) => q.deadT > 0), 'both seats drop on the same tick')
     let n = 0
-    while (!g.end && n++ < CFG.deadFreeze + 4) step(g, {}, {})
-    ok(g.end === 'over', 'the show ends when both seats spend their last life', `n=${n} end=${g.end}`)
+    while (!g.cont && n++ < CFG.deadFreeze + 4) step(g, {}, {})
+    ok(g.cont !== null && g.end === null, 'both seats spend their last life — the show asks, it does not end', `n=${n} cont=${g.cont ? 'up' : 'down'} end=${g.end}`)
     ok(g.players.every((q) => q.out), 'both seats are out', g.players.map((q) => q.lives).join('/'))
 }
 // either hero walking an open door takes the whole cast onward
@@ -1948,7 +2007,9 @@ if (process.argv.includes('--mutate')) {
         ['the crowd never murmurs', 'gs.events.push({ type: \'murmur\' })', 'void 0'],
         ['the close alert never sounds', 'gs.events.push({ type: \'alert\', x: bx, y: by })', 'void 0'],
         ['the partner\'s kills pay seat 1 instead of the shooter', 'addScore(gs, ENEMIES[e.kind].pts, { kind: e.kind }, pi)\n        gs.events.push({ type: \'kill\', id: e.id, kind: e.kind, x: e.x, y: e.y, pts: ENEMIES[e.kind].pts, bossAdd: e.born !== undefined, pi })', 'addScore(gs, ENEMIES[e.kind].pts, { kind: e.kind }, 0)\n        gs.events.push({ type: \'kill\', id: e.id, kind: e.kind, x: e.x, y: e.y, pts: ENEMIES[e.kind].pts, bossAdd: e.born !== undefined, pi })'],
-        ['both seats out never ends the co-op show', 'if (seats.every((q) => q.out)) { gs.end = \'over\'', 'if (seats.every((q) => q.out && false)) { gs.end = \'over\''],
+        ['both seats out never ends the co-op show', 'if (seats.every((q) => q.out)) { gs.cont', 'if (seats.every((q) => q.out && false)) { gs.cont'],
+        ['#13305: the second chance vanishes — the third body ends the run instantly', 'if (p.lives <= 0) { gs.cont = { t: CFG.contTicks, room: gs.room }; gs.events.push({ type: \'cont-start\' }); return gs }', 'if (p.lives <= 0) { gs.end = \'over\'; gs.events.push({ type: \'over\' }); return gs }'],
+        ['#13305: the ask never expires — the countdown runs forever', 'c.t--\n        if (c.t <= 0) {', 'c.t--\n        if (false) {'],
         ['#1973: the board silently shrinks back to the screen', 'export const boardW = (gs) => gwOf(gs) * CELL', 'export const boardW = () => CW'],
         ['#1973: the far door forgets it moved with the border', 'const exits = exitsOf(gwOf(gs))', 'const exits = EXITS'],
         ['#2024: the host law off — THE ANNOUNCER paces fixed bounds', 'const lo = cam + 48\n            const hi = cam + CW - 48', 'const lo = 60\n            const hi = bw - 60'],

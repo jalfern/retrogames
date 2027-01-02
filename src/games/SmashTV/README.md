@@ -60,6 +60,19 @@ extra life every 20,000. Respawn keeps the room and lands **unshielded** —
 #2491 took out the last softener: the arcade gives no spawn invulnerability,
 and reading the opening volley is the pilot's (and the player's) own job.
 
+**The coin-op's second chance (#13305 gap 2):** zero lives does NOT end the
+run instantly — the show asks **CONTINUE?** and a countdown runs while the
+room you died in stays on screen, frozen, exactly as the cabinet holds it.
+**YES** (A / fire) drops you back into that room with fresh lives — the bank
+(score, 1UP ladder, weapon) rides on, POWER refills, and the landing is
+unshielded like every other one; **NO** (B / bomb), or the clock running out,
+ends the run for good and the end screen takes it. The countdown is
+`CFG.contTicks` = 600 (10 s — our measurement; the cabinet's exact length is
+not in our references). A trigger held through the death does not answer the
+ask — one fresh press does, so the beat is never skipped. In co-op the ask
+waits for BOTH seats and YES revives them both. `stateHash` carries the ask
+only while it is up, so every pre-continue replay hash stays byte-identical.
+
 ## Co-op (#496)
 The cabinet was two players on two sticks, so seat 2 is a player slot, not a
 skin. At the attract screen **C** adds a CPU partner, **P** opens seat 2 for a
@@ -69,7 +82,8 @@ co-op rather than a shared run:
   seats have independent lives, respawn, weapons and combo ladders.
 - **ONE shared POWER meter**: the studio's power, not per-hero — LASER shots
   and FIREBOMBS drain the same bar either way.
-- **The show ends only when both seats burn their last life**; a downed hero
+- **The show asks only when both seats burn their last life** (#13305: then
+  the CONTINUE? countdown runs — YES revives both); a downed hero
   freezes on his tile while the partner plays on, and either hero walking an
   open exit advances the whole cast.
 - **The aim stick**: `ax/ay` (analog, right stick) + `aimUp/Down/Left/Right`
