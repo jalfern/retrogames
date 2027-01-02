@@ -475,6 +475,7 @@
     "arkplay": "node scripts/arkanoidplay.mjs",
     "lint:myst": "eslint src/games/Myst src/components src/utils src/config src/main.jsx scripts",
     "mystcheck": "node scripts/mystcheck.mjs",
+    "mystdialcheck": "node scripts/mystdialcheck.mjs",
     "mystviewcheck": "node scripts/mystviewcheck.mjs",
     "mysttapcheck": "node scripts/mysttapcheck.mjs",
     "mystplay": "node scripts/mystplay.mjs",
