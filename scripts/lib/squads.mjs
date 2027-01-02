@@ -15,6 +15,18 @@
 //                    refused when it is also a build lane — the seat is a hat,
 //                    never a second claim on one lane. Missing = no seat yet
 //                    (the pre-#7941 shape: the gate has judge, no kicker).
+//   qualities        array of quality keys (optional) — the squad's EXHIBIT
+//                    SET (#13356): the rubric qualities this squad's game can
+//                    actually exhibit. The critic engine asks the judge only
+//                    these; a category the recording cannot show (no skater,
+//                    no board, no park, no tricks in a run-and-gun) reads as
+//                    noise, and noise that reads WORSE blocks a slice whose
+//                    named quality passed. Missing = the standard eight (the
+//                    brief's GRIND CITY rubric judges every squad exactly as
+//                    before — fail-closed: the conservative read stands where
+//                    the squad names no set). Keys are validated against the
+//                    eight by the reader (lib/critic.mjs squadExhibitKeys);
+//                    this file holds the structural law only.
 //
 // Only `lanes` did anything in #7557; the other settings ride the file so the
 // later briefs find them where Jon's plan says. `critic` is brief 5's seat.
@@ -104,7 +116,23 @@ export function parseSquadFile(obj, name = 'squad') {
             throw new Error(`${name}: "critic" lane "${critic}" is also a build lane — the seat takes no build work from the squad (#7941 item 1)`)
         }
     }
-    return { ...obj, game, lanes, criticStrictness, replanHours, referencePull, critic }
+    // #13356: the exhibit set — structural law here, key resolution (against
+    // the eight rubric qualities) lives with the reader (lib/critic.mjs).
+    // Missing = null (the standard eight judge); present must be a non-empty
+    // array of distinct, non-empty strings — an empty or malformed set would
+    // silently change what gets judged, so it is refused here (the loud half:
+    // squadcheck).
+    const qualities = obj.qualities == null ? null : obj.qualities
+    if (qualities != null) {
+        if (!Array.isArray(qualities) || qualities.length === 0) {
+            throw new Error(`${name}: "qualities" must be a non-empty array of quality keys (an empty set would judge nothing)`)
+        }
+        for (const q of qualities) {
+            if (typeof q !== 'string' || !q.trim()) throw new Error(`${name}: "qualities" entries must be non-empty strings (quality keys)`)
+        }
+        if (new Set(qualities).size !== qualities.length) throw new Error(`${name}: "qualities" lists a quality twice`)
+    }
+    return { ...obj, game, lanes, criticStrictness, replanHours, referencePull, critic, qualities }
 }
 
 // parseSquadsDir — read every *.json in the dir into validated squads.

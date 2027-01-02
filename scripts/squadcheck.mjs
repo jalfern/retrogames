@@ -99,6 +99,19 @@ throws(() => parseSquadFile({ game: 'x', lanes: ['c'], criticStrictness: 'ultra'
 throws(() => parseSquadFile({ game: 'x', lanes: ['c'], replanHours: 0 }), 'replanHours 0');
 throws(() => parseSquadFile({ game: 'x', lanes: ['c'], replanHours: '24' }), 'a non-integer replanHours');
 throws(() => parseSquadFile({ game: 'x', lanes: ['c'], referencePull: 'yes' }), 'a non-boolean referencePull');
+// #13356: the exhibit set — the structural law (key resolution against the
+// eight lives with the reader, lib/critic.mjs squadExhibitKeys).
+ok(parseSquadFile({ game: 'x', lanes: ['c'] }).qualities === null, 'no qualities = the standard eight judge exactly as before (null)');
+ok(parseSquadFile({ game: 'x', lanes: ['c'], qualities: ['camera', 'look'] }).qualities.join() === 'camera,look', 'qualities rides the config verbatim');
+throws(() => parseSquadFile({ game: 'x', lanes: ['c'], qualities: [] }), 'an empty qualities set (it would judge nothing)');
+throws(() => parseSquadFile({ game: 'x', lanes: ['c'], qualities: 'camera' }), 'a non-array qualities');
+throws(() => parseSquadFile({ game: 'x', lanes: ['c'], qualities: ['camera', 'camera'] }), 'a quality listed twice');
+throws(() => parseSquadFile({ game: 'x', lanes: ['c'], qualities: [''] }), 'an empty quality token');
+throws(() => parseSquadFile({ game: 'x', lanes: ['c'], qualities: [42] }), 'a non-string quality');
+// The real contra config carries the field — the #13356 fix's data half (a
+// run-and-gun game cannot exhibit skater animation, board, park or tricks).
+const contraReal = parseSquadFile(JSON.parse(readFileSync(join(ROOT, 'scripts', 'squads', 'contra.json'), 'utf8')), 'contra.json');
+ok(contraReal.qualities && contraReal.qualities.join() === 'camera,momentum,look,effects', 'the real contra.json names its exhibit set (#13356)');
 ok(parseSquadsDir(join(dir, 'no-such-dir')).length === 0, 'a missing dir = no squads (fail-open, the settled.json shape)');
 const badDir = join(dir, 'bad'); mkdirSync(badDir);
 writeFileSync(join(badDir, 'x.json'), '{oops');

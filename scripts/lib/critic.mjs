@@ -39,6 +39,13 @@
 //     recording does not carry — is JUDGED on the standard recorded runs at
 //     the low bar with a note, never refused before a judge call
 //     (scripts/critic.mjs).
+//   - the squad exhibit set (#13356): the judged quality set is squad-aware —
+//     scripts/squads/<slug>.json may name the qualities its game can exhibit
+//     ("qualities"); the judge asks only those, and a quality outside the set
+//     can never block. No config / no field = the standard eight judge exactly
+//     as before (the brief's GRIND CITY rubric is the default set; the brief
+//     itself is Jon's verbatim text and is never edited — the fix is the
+//     engine's routing, not the rubric law).
 //
 // Judge calls go to an OpenAI-compatible endpoint (oMLX). The key is read
 // from ~/.config/opencode/opencode.json (the same source the launch scripts
@@ -56,8 +63,10 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, statSy
 import { join, resolve, dirname, extname, basename } from 'node:path'
 import { hostname } from 'node:os'
 import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { launchChrome } from './chromeboot.mjs'
 import { scrub } from './scrub.mjs'
+import { parseSquadFile } from './squads.mjs'
 
 // The eight rubric qualities, in the brief's order, with the short keys the
 // verdict format uses and the camera that may judge each (#7781 item 2).
@@ -71,6 +80,59 @@ export const QUALITIES = [
   { key: 'look', name: 'look', camera: 'game' },
   { key: 'effects', name: 'feedback effects', camera: 'judging' },
 ]
+
+// #13356: the squad's EXHIBIT SET — the qualities the squad's game can actually
+// exhibit. The engine's eight are the brief's GRIND CITY rubric (docs/forge/
+// critic-brief.md — Jon's verbatim text, never edited); routing a squad to its
+// own set is the engine's job, not the brief's. A CONTRA slice — a run-and-gun
+// with no skater, no board, no park, no tricks — was judged on all eight
+// (#13220: animation 2->1, board 5->1 REJECTed a draw-only slice whose NAMED
+// quality read CAN'T TELL) because the engine asked the judge about categories
+// the recording cannot exhibit: the pair leg's "On skater animation, describe
+// what differs" over frames with no skater in them is category noise, and
+// noise that reads WORSE blocks a slice #8522 says passes. The #8828/#11246
+// family already reads a quality the evidence cannot show as `same` rather
+// than `worse`; this is the same reading one level up — the question is never
+// asked where the category cannot exist.
+//
+// The set rides the squad config (scripts/squads/<slug>.json "qualities", the
+// structural law in lib/squads.mjs). Fail-closed where the squad is unknown:
+// no config file or no "qualities" field -> null -> the standard eight judge
+// exactly as before. A config that EXISTS but is malformed (bad JSON, unknown
+// quality key, empty set) THROWS — the fire fails loudly with nothing posted,
+// nothing stored, nothing merged: an ambiguous exhibit set never guesses, and
+// silently falling back to the eight would reproduce the very defect this
+// fixes. Quality NAMES are accepted beside keys (the verdict format uses both)
+// and resolve to keys.
+const LIB_DIR = dirname(fileURLToPath(import.meta.url))
+export function squadExhibitKeys(slug, opts = {}) {
+  const s = String(slug || '').trim()
+  if (!s) return null
+  const dir = opts.squadsDir || join(LIB_DIR, '..', 'squads')
+  const file = join(dir, `${s}.json`)
+  if (!existsSync(file)) return null // no config: the standard eight (fail-closed)
+  let obj
+  try {
+    obj = JSON.parse(readFileSync(file, 'utf8'))
+  } catch (e) {
+    throw new Error(`#13356: ${file} is not valid JSON (${String(e.message).split('\n')[0]}) — fix the squad config; an ambiguous exhibit set never judges`)
+  }
+  let squad
+  try {
+    squad = parseSquadFile(obj, file)
+  } catch (e) {
+    throw new Error(`#13356: ${e.message}`)
+  }
+  if (squad.qualities == null) return null // no field: the standard eight judge
+  const keys = []
+  for (const q of squad.qualities) {
+    const hit = QUALITIES.find((x) => x.key === q || x.name === q)
+    if (!hit) throw new Error(`#13356: ${file} names quality "${q}", which is not one of the eight rubric qualities (${QUALITIES.map((x) => x.key).join(', ')}) — an unknown exhibit never guesses`)
+    if (!keys.includes(hit.key)) keys.push(hit.key)
+  }
+  if (!keys.length) throw new Error(`#13356: ${file}'s "qualities" resolved to nothing — name at least one quality`)
+  return keys
+}
 
 // The rubric lines (docs/forge/critic-brief.md — Jon's table; copied for the
 // absolute-scored legs, which ask each sheet against its own line).
@@ -261,11 +323,18 @@ export function runPairVerdict(runResults, opts = {}) {
 // absScores is accepted for the record but NEVER read here — the pair leg
 // is the decision (#7995 item 6; the 1–5 numbers are unverified until
 // #7511's stability leg closes).
-export function applyPassRule({ pairVerdicts, absScores, target, strictness = 'medium', gapsClosed = false }) {
+// exhibited (#13356): the squad's exhibit-set keys, or null (the standard
+// eight). A quality outside the set never blocks — defense in depth for a read
+// that somehow rides the record (the judge's routing never asks about it, so
+// this stands for hand-filed records and any future caller). The conservative
+// read (judge everything, block on anything worse) stands where the set is
+// unknown.
+export function applyPassRule({ pairVerdicts, absScores, target, strictness = 'medium', gapsClosed = false, exhibited = null }) {
   const reasons = []
   for (const q of QUALITIES) {
     const v = pairVerdicts[q.key]
     if (!v) continue
+    if (exhibited && !exhibited.includes(q.key)) continue // #13356: cannot exhibit, cannot block
     if (v.side === 'before') reasons.push(`${q.name} went DOWN (before is better)`)
   }
   return { pass: reasons.length === 0, reasons }
@@ -335,12 +404,16 @@ export function applyLegCoherence(pairVerdicts, absScores) {
 // Absolute-scored pass rule for route-changed pairs (#7554's recipe does not
 // apply — the route moved, so only each sheet against the rubric line counts).
 // #8522: the same relaxation — it blocks ONLY on a quality that went DOWN.
-export function applyAbsoluteRule({ absScores, target, strictness = 'medium' }) {
+// exhibited: the #13356 squad exhibit set (same defense-in-depth as the pair
+// rule — the abs leg never scores a quality outside it; this stands for any
+// record that carries one).
+export function applyAbsoluteRule({ absScores, target, strictness = 'medium', exhibited = null }) {
   const reasons = []
   for (const q of QUALITIES) {
     const b = absScores.before?.[q.key]
     const a = absScores.after?.[q.key]
     if (b == null || a == null) continue
+    if (exhibited && !exhibited.includes(q.key)) continue // #13356: cannot exhibit, cannot block
     if (a < b) reasons.push(`${q.name} went DOWN (${b} -> ${a})`)
   }
   return { pass: reasons.length === 0, reasons, absolute: true }
@@ -846,7 +919,7 @@ const fmtScores = (scores) => QUALITIES.map((q) => `${q.key} ${scores?.[q.key] ?
 // leg (applyPassRule — which never reads absScores) is what decides. The one
 // exception is a route-changed pair, where the absolute leg is the only
 // mechanism (#7554's recipe) — the verdict says so on its face.
-export function formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, targetCant, lowWhy = '', run = '', barNote = '', reasons = [] }) {
+export function formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, targetCant, lowWhy = '', run = '', barNote = '', reasons = [], exhibit = null }) {
   const lines = []
   lines.push(`VERDICT: ${verdict}`)
   // #8294: every verdict states the named quality and its word — the ten
@@ -861,6 +934,17 @@ export function formatVerdict({ verdict, pairVerdicts, absScores, target, strict
   if (barNote) lines.push(`note: ${barNote} (#8522 — a note, not a wall; the slice is judged on the standard recorded runs).`)
   if (lowWhy) lines.push(`judged at LOW: ${lowWhy} — the bar is "nothing got worse" (#7995, #8522).`)
   if (run) lines.push(`judged on run "${run}" — the run the slice names as showing its change (#7995).`)
+  // #13356: the routing is shown on the face of the verdict — what was judged,
+  // what was never asked, and why. A PER-QUALITY line reading "-" for an
+  // unexhibited quality is absence, not a can't-tell; this line says so.
+  if (exhibit) {
+    const skipped = QUALITIES.filter((q) => !exhibit.includes(q.key))
+    lines.push(`SQUAD EXHIBIT SET (#13356): judged ${exhibit.join(', ')} — never asked: ${skipped.map((q) => `${q.key} (${q.name})`).join(', ')}. The squad config names the qualities this game can exhibit; a category the recording cannot show reads as noise, and #8522 blocks only on a quality that really went WORSE.`)
+    const exhibitTargetKey = QUALITIES.find((q) => q.name === target || q.key === target)?.key || target
+    if (!exhibit.includes(exhibitTargetKey)) {
+      lines.push(`NOTE: the named quality "${qName}" is outside the squad's exhibit set — it was never judged, so it reads CAN'T TELL and passes with this note (#8522, #13356).`)
+    }
+  }
   lines.push(`SCORES after:  ${fmtScores(absScores?.after)}`)
   lines.push(`SCORES before: ${fmtScores(absScores?.before)}`)
   lines.push(routeChanged

@@ -7,6 +7,12 @@
     "mini"
   ],
   "criticStrictness": "low",
+  "qualities": [
+    "camera",
+    "momentum",
+    "look",
+    "effects"
+  ],
   "replanHours": 4,
   "referencePull": false,
   "critic": "e"
