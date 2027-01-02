@@ -7,6 +7,8 @@ scout file with `GrindCity → slot c`; the picker agreed on a bare re-run.
 rule-5 chain; `static` green, advisory ignored; mergeclean done — remote
 branch gone, lane re-detached at origin/main).
 
+DEPTH: lane=c work=#13376 peak=215550 compactions=1
+
 ## What shipped this session (on main)
 
 - **#13376 — GRIND CITY: the lobby arrows walk the grid the way it reads.**
