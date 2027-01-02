@@ -2464,6 +2464,66 @@ export function drawLedge (ctx, l) {
     }
 }
 
+// #13437 the gorge's suspension bridge — rope-and-plank across a shelf notch,
+// the cabinet's set piece in our own look language: a plank deck in the barrel
+// family's wood idiom (lit top line, seams every 5px, dark under-edge), struts
+// carrying a sagging hand line, a main suspension rope arcing anchor-to-anchor
+// with rope hangers down to the deck, rock knobs the rope ties into at both
+// ends, and the gorge's spray motes under the deck. Tick-driven spray is
+// draw-only: the sim, the platform law and the hash never see a pixel.
+export function drawFallsSpan (ctx, s, tick) {
+    const { x0, x1, y } = s
+    const w = x1 - x0
+    // rock anchors: knobs at both ends the suspension rope ties into
+    ctx.fillStyle = C.rockLo
+    ctx.fillRect(x0 - 4, y - 2, 6, 9)
+    ctx.fillRect(x1 - 2, y - 2, 6, 9)
+    ctx.fillStyle = C.rock
+    ctx.fillRect(x0 - 3, y - 3, 4, 5)
+    ctx.fillRect(x1 - 1, y - 3, 4, 5)
+    ctx.fillStyle = C.moss
+    ctx.fillRect(x0 - 4, y - 4, 3, 2)
+    ctx.fillRect(x1 + 1, y - 4, 3, 2)
+    // the deck: lit top line, plank body, dark under-edge
+    ctx.fillStyle = C.barrelBand
+    ctx.fillRect(x0, y, w, 1)
+    ctx.fillStyle = C.barrel
+    ctx.fillRect(x0, y + 1, w, 4)
+    ctx.fillStyle = C.barrelDark
+    ctx.fillRect(x0, y + 5, w, 1)
+    // plank seams every 5px, grain flecks hashed in (zero rng)
+    ctx.fillStyle = C.barrelDark
+    for (let px = x0 + 4; px < x1 - 1; px += 5) ctx.fillRect(px, y + 1, 1, 4)
+    ctx.fillStyle = C.barrelBand
+    for (let px = x0 + 2; px < x1 - 2; px += 9) {
+        if (h1(px * 3.7) > 0.6) ctx.fillRect(px, y + 2 + ((px >> 3) % 2), 2, 1)
+    }
+    // struts up from the deck, carrying the sagging hand line
+    ctx.fillStyle = C.trunkDark
+    for (let px = x0 + 3; px < x1; px += 10) ctx.fillRect(px, y - 8, 2, 8)
+    ctx.fillStyle = C.sand
+    for (let px = x0 + 3; px < x1 - 1; px += 2) {
+        const sag = Math.round(2 * Math.sin(Math.PI * (px - x0) / w))
+        ctx.fillRect(px, y - 8 + sag, 2, 1)
+    }
+    // the main suspension rope: one sag from anchor to anchor, and a rope
+    // hanger from it down to every strut head
+    ctx.fillStyle = C.barrelDark
+    const ropeY = (px) => y - 12 + Math.round(5 * Math.sin(Math.PI * (px - x0) / w))
+    for (let px = x0; px <= x1; px += 2) ctx.fillRect(px, ropeY(px), 2, 1)
+    for (let px = x0 + 3; px < x1; px += 10) {
+        const ry = ropeY(px + 1)
+        for (let yy = ry + 1; yy < y - 8; yy += 1) ctx.fillRect(px, yy, 1, 1)
+    }
+    // spray motes under the deck — the gorge's own breath, on the world clock
+    ctx.fillStyle = 'rgba(207,232,242,0.45)'
+    for (let i = 0; i < 6; i++) {
+        const mx = x0 + ((i * 37 + Math.round(tick * 0.6)) % w)
+        const my = y + 8 + ((i * 13 + tick) % 12)
+        ctx.fillRect(Math.round(mx), Math.round(my), 1, 1)
+    }
+}
+
 // The torrent at the bottom of the screen — screen space, drawn last.
 export function drawWater (ctx, tick) {
     const top = 208
