@@ -307,6 +307,56 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **OPEN (forge slot d 2027-01-02 — scout round 35's find, SCOUT #13523):
+   the DRY LAKE left run-off frames the recovery behind the wall wedge.**
+   A player's first mistake on the lakebed is off the LEFT side: drift the
+   opening bend too far and the kart stalls at v≈1 in the left run-off (the
+   teaching band lights, "OFF-ROAD! TAP-TAP THE STEER"). The chase frame in
+   that pose does not read as a recovery: a brown wall wedge crosses the
+   middle of the frame and a white platform with red trim sits at the eye's
+   shoulder, so the kart — the one thing the player must see to steer out —
+   is half-hidden behind the wedge's edge. TWO frames from ONE reproducible
+   trajectory (the scout's heat leg at tick 584 and the probe re-run at
+   tick 571/653, same keys, same pose: offroad true, v 0.83, idx 16) — the
+   re-chase bar's "two frames from a reproducible state" half is met.
+   Census: `nearEye(30)` names the white platform (`Scene/Group/Mesh`
+   #ffffff, `rubberOverlay`) at 0–1.4 u ON-screen, and the left ray culls
+   `plateauL` at 3 u (`vis:false` — round 34's law holds there) — but the
+   census CANNOT name the brown wedge: its bbox spans the world, the same
+   axis-aligned blind spot #13431 fixed for the terrain slabs' RIDES half,
+   now biting the segment/fan half's naming. The wedge's mesh is unnamed in
+   the census (`Scene/Group/Mesh`, #ffffff is the platform, not it), so a
+   fix would be blind in the most law-dense code in the game — do not chase
+   it without first naming the wedge: a census that follows ribbons by
+   SEGMENT not bbox (the rayAt census hits per-segment, nearEye hits per
+   bbox), or a pose replay that raycasts a fan of eye→kart rays and names
+   what they cross. Evidence: `/tmp/forge/scratch/d/20270102-075821/comet35/`
+   (`heat-race.png`, `lake-pin.png`, `lakeprobe.mjs`); legs and the other
+   seven candidates chased-and-ruled-out this round are in the round record
+   below. Ruled OUT this round, do not re-chase without new evidence: the
+   defend tell at race+0.9 s (round 28 item 3, GO-gated shipped law), the
+   attract grid dwell (early-loop captures; the demo is gated and round 30
+   saw live motion), the gantry sign's big number (`SIGN_NUMS` seeded
+   sponsor decor, scenery.js:113), the "missing" cup-break continue prompt
+   (`drawCupBreak` blinks `TAP OR ANY KEY` 3-in-5, index.jsx:2890 — the
+   captured frames caught off-phases), the phone drift chip charging nothing
+   (sequential/2-finger CDP driver artifacts; two-thumb drift is rounds 23/30
+   + `cometdrifthdphonecheck`), the absent stall band on the corkscomb leg
+   (the kart never left the course; the law is #12337's and gated), and
+   `spinT` staying 0 at the wall (spins are the run-off/rival `forceSpin`
+   path, sim.js:529-533; a wall scrape is not a spin by design).
+   Round-35 legs, zero pageerrors on every one: desktop 1280x720 real keys
+   (attract dwell, ‹› cycle over all four circuits, C cup arm/disarm,
+   countdown+grid, manual race — drift ladder + turbo release, stall +
+   recovery, 5-page pause pager), the hand-driven certified race P7→P1
+   (defend tell ×12 named, FINAL LAP callout, LINK ×2, end table with splits
+   + standings, restart round-trip), the COMET CUP armed through leg 1's
+   four laps to break 1 and (via the probe) break 2 (SANDBANK WON BY COMET /
+   RACE 3/3 CORKSCOMB, cumulative points table), phone 390x844 + 844x390
+   trusted CDP touch (tap-to-start, float-stick gas + steer, DRIFT chip
+   present and tappable), and short player legs on SAND BANK (noon) and DRY
+   LAKE (lakebed) — the latter the find above.
+
 - **CLOSED (#13431, forge slot a 2027-01-02 — scout round 34's own find
    and fix): the wall-pin bury came back — the sight law's fan half was
    dead twice over.** Scout play on the Gulch pinned the kart against the

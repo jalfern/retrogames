@@ -275,9 +275,9 @@
     "note": "scout (#12340): played as a player — attract, desktop run, landscape phone run, loop apex and boss via the contract. Ring/roll/boss/sky read clean; three new player-visible gaps: no music bed at all (top gap, built same session), kills have no visual feedback (foe vanishes, ART.md rule 5 juice unmet), rider leaves the ribbon at committed strafe. Recorded in the game README scout-round-2 section."
   },
   "CometDriftHD": {
-    "last": "2027-01-02T02:30:00Z",
+    "last": "2027-01-02T17:35:00Z",
     "found": 1,
-    "note": "scout (SCOUT COMET DRIFT HD round 34, #13431, slot a): played as a player — desktop 1280x720 manual run (GULCH dusk, drift feel good), the prover's full-race leg, phone 390x844 CDP touch — zero pageerrors on every leg. Found 1: the wall-pin bury came back — pinning the kart against the Gulch's left wall (lat -219.5, offroad) filled the chase frame with rock: census named wallL/plateauL at 1-3u while sightDiag showed the law ON with all four terrain meshes rides:true — nothing culls. Two dead halves of #10604's fan, BUILT same session: the rides guard tested axis-aligned world bboxes (a curved wall ribbon's bbox spans most of the world, so terrain rode everywhere and the fan never decided) — rides is now surface contact (a down-ray the kart's column hits the mesh; props keep the band test), and the fan primed fanRc for all five FAN_NDC points before the mesh loop so the inner loop re-tested the last point 5x — each ray now set where cast. Kart's standing surface in run-off is the gutter/sand, in no cull list: no float risk; on-course frames byte-identical (offSight gate). Proof: pin frame reads kart + racing line (wallL seg-culled, plateauL fan-culled), sandbank stall/escape seats re-measured, stall gate witness re-pointed to the new law (sightDiag now names the kart's own floor via a scene-wide down-ray), cometdrifthdcheck 936/0. Ruled out by play: drift feel, the four palettes, the phone pad, the demo. Left open: the buried-pose rescue (off-road pin recovery) belongs to the #8751/#11164 class, not this law.",
+    "note": "scout (SCOUT COMET DRIFT HD round 35, #13523, slot d): played as a player — desktop 1280x720 real keys (attract, cycle over all four circuits, cup arm/disarm, manual race with the drift ladder + stall/recovery + the 5-page pause pager), the hand-driven certified race P7→P1 (defend tell x12, FINAL LAP, LINK x2, end table, restart), the COMET CUP armed through leg 1 to breaks 1 and 2, phone 390x844 + 844x390 trusted CDP touch, short legs on SAND BANK and DRY LAKE — zero pageerrors on every leg. Found 1, LEFT OPEN for the next session: the DRY LAKE left run-off frames the recovery behind the wall wedge (two frames from one reproducible trajectory; census names the white platform at 0-1.4u but cannot name the brown wedge — its bbox spans the world, the axis-aligned blind spot #13431 fixed for rides; the fix would be blind in the sight law without a segment-following census first). Ruled out this round: the race-start defend tell (round 28 law), the attract grid dwell, the gantry sign number (SIGN_NUMS decor), the cup-break continue prompt (it blinks, frames caught off-phases), the phone drift chip (CDP driver artifacts; two-thumb drift gated), the corkscomb stall band (never off-road), spinT at the wall (forceSpin path only).",
     "issues": [
       "#10747",
       "#10895",
@@ -294,7 +294,8 @@
       "#12555",
       "#12690",
       "#13191",
-      "#13431"
+      "#13431",
+      "#13523"
     ]
   },
   "ArmorOptional": {
