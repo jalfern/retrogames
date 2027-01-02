@@ -468,6 +468,28 @@ the pickup blips a short high square (PLAYER-only, the mix's own law).
 Render-only chrome over the sim's state — the pinned determinism laws
 stand.
 
+## The coin item (#13434)
+
+The manual's twelve-item table's own dispenser, the purse's other half:
+the COIN item — "adds 2 coins to your total", the manual's figure, GP/MATCH
+only. It joins EVERY place's cycle as its LAST entry under the append
+law's spirit — the first rolls of every proven cycle stay put, and the
+pinned 7-roll cycle audits never moved (the coin is the ninth roll of the
+back tables, the fifth of the front). The spend is a GIFT, not a weapon:
+`spendItem` adds 2 to the purse (the total grows past the road cap like
+course gold does — `coinTop`/`coinCap` still meter the speed bonus), the
+slot clears in one press, and CPUs and the autopilot spend it the instant
+it lands (the mushroom's rude-neighbour law — no aim, no wait; a held coin
+would only clog the slot). The arena's table filter (`boxes()`) never
+hands it out: the battle fields no gold, the purse law's own spirit
+(#13249). The chrome: the slot draws the course-gold disc, the pickup
+arpeggio grows a coin entry under the star's top voice, and the spend
+chimes a two-note gold double of the course blip (PLAYER-only, the mix's
+own law). `kartcheck` proves the dispenser: +2 and a clear on the spend,
+the instant spend on both brains, the road rolls it at the coin index and
+the arena never does (the filtered cycle keeps its shape — the filter, not
+a re-roll), and the icon/chime source-pinned.
+
 ## Gates
 
 - `npm run kartcheck` (~4 s, Node): circuit audit, the proven autopilot win
@@ -516,9 +538,10 @@ stand.
   cart still hands out that ours does not: ~~fake item boxes~~ **RETIRED
   by scout round 2 research (#13249)** — the fake item box debuted in MK64;
   the 1992 cart has none, so the claim was never a gap. What the manual's
-  twelve-item table still hands out that ours does not: the COIN item
+  twelve-item table still hands out that ours does not: ~~the COIN item
   itself ("adds 2 coins to your total", GP/MATCH only — the gold economy's
-  own dispenser), the character weapons (Bowser's bouncing Fireball,
+  own dispenser)~~ **SHIPPED by #13434** (see "The coin item" above), the
+  character weapons (Bowser's bouncing Fireball,
   Yoshi's egg, Peach/Toad's Poison Mushroom) and Boo's item theft.
 - ~~**No engine classes**~~ **CLOSED by #11165 item 2** (scout round 1):
   50cc / 100cc / 150cc ship — the attract screen picks the class (←/→ or

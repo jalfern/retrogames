@@ -123,6 +123,10 @@ export function decide(g) {
             // traffic it was rolled in (#11165 item 1, the star's
             // rude-neighbour law).
             inp.item = true
+        } else if (k.item === 'coin') {
+            // the dispenser is a gift, not a weapon (#13434) — spend it the
+            // instant it lands and keep the slot free for a tool.
+            inp.item = true
         } else if (k.item === 'banana' && kmax > 0.0022) inp.item = true
     }
     // a rider shakes loose by ALTERNATING (#11411): the phantom thumb mashes

@@ -122,11 +122,17 @@ export const CFG = {
 
 // Items by standing, fixed cycles — no dice, but last place still gets the
 // good stuff, like the original's weighted boxes.
+// The coin item (#13434): the manual's twelve-item table's own dispenser —
+// "adds 2 coins to your total", GP/MATCH only. It is a GIFT, not a weapon:
+// it joins EVERY cycle as its LAST entry (the append law's spirit — the
+// first rolls of every proven cycle stay put), and the arena's table filter
+// (boxes()) never hands it out: the purse is the road's economy, and the
+// battle fields no gold.
 const ITEM_TABLES = {
-    1: ['banana', 'banana', 'mushroom', 'banana'],
-    2: ['shell', 'banana', 'shell', 'mushroom'],
-    3: ['shell', 'mushroom', 'shell', 'banana'],
-    4: ['mushroom', 'shell', 'shell', 'mushroom'],
+    1: ['banana', 'banana', 'mushroom', 'banana', 'coin'],
+    2: ['shell', 'banana', 'shell', 'mushroom', 'coin'],
+    3: ['shell', 'mushroom', 'shell', 'banana', 'coin'],
+    4: ['mushroom', 'shell', 'shell', 'mushroom', 'coin'],
     // last place carries the pursuit weapon — the back-of-the-grid comeback
     // law (#11170): the red shell joins the cycle at slot 2, where the shell
     // used to be. The starman (#11179) extends the cycle to five: the
@@ -139,7 +145,7 @@ const ITEM_TABLES = {
     // cart's three-shell volley the back of the grid fires at the pack it
     // is stuck behind — appended, so the first seven rolls stay the proven
     // cycle (the streams re-pin once, the append law's spirit).
-    5: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'lightning', 'feather', 'tripleshell'],
+    5: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'lightning', 'feather', 'tripleshell', 'coin'],
     // The back tier (#11384 stage 2): places 6-8 join the field of eight,
     // and the comeback ladder keeps climbing — personal arsenal first
     // (pursuit weapon, club, leap), the pack-wide verdict last. Mushroom
@@ -151,9 +157,9 @@ const ITEM_TABLES = {
     // 5th 4/7, 6th 4/7, 7th 5/7, 8th 6/7. Tables 1-5 never move — the
     // proven cycles stand (the append law's spirit: a re-pinned stream,
     // not a re-rolled one).
-    6: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'feather', 'redshell', 'tripleshell'],
-    7: ['mushroom', 'redshell', 'star', 'shell', 'feather', 'redshell', 'star', 'tripleshell'],
-    8: ['mushroom', 'redshell', 'star', 'lightning', 'feather', 'redshell', 'star', 'tripleshell'],
+    6: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'feather', 'redshell', 'tripleshell', 'coin'],
+    7: ['mushroom', 'redshell', 'star', 'shell', 'feather', 'redshell', 'star', 'tripleshell', 'coin'],
+    8: ['mushroom', 'redshell', 'star', 'lightning', 'feather', 'redshell', 'star', 'tripleshell', 'coin'],
 }
 
 // The driver's seat (#11384): the 1992 cart's eight-driver roster — each
@@ -405,6 +411,16 @@ function spendItem(g, k) {
         // gate as every item, same instant spend for CPUs and autopilot.
         k.featherT = CFG.featherDur
         g.events.push({ e: 'feather', who: k.name })
+    } else if (it === 'coin') {
+        // the gold economy's own dispenser (#13434): the manual's twelve-item
+        // table's COIN — "adds 2 coins to your total", its own figure. A gift,
+        // not a weapon: the purse only ever feeds the road cap (coinTop per
+        // coin, coinCap), so the spend is instant for CPUs and the autopilot
+        // (the same rude-neighbour law as the mushroom — no aim, no wait),
+        // and the slot clears in one press. GP/MATCH only: the arena's table
+        // filter (boxes()) never hands it out — the battle fields no gold.
+        k.coins += 2
+        g.events.push({ e: 'coinItem', who: k.name, n: k.coins })
     } else if (it === 'banana') {
         g.bananas.push({ x: k.x - Math.cos(k.a) * 34, y: k.y - Math.sin(k.a) * 34, from: k.name })
         // the road is not a landfill: two live peels per kart, five on the
@@ -638,7 +654,11 @@ function boxes(g, k) {
     for (const b of g.boxes) {
         if (b.taken > 0) continue
         if (Math.hypot(k.x - b.x, k.y - b.y) < 46 && k.v > 1) {
-            const table = ITEM_TABLES[k.place] || ITEM_TABLES[3]
+            const full = ITEM_TABLES[k.place] || ITEM_TABLES[3]
+            // GP/MATCH only (#13434, the manual's own mode law): the coin
+            // item is the road's gold economy, and the arena fields no gold —
+            // the battle's table never hands it out.
+            const table = g.battle ? full.filter((t) => t !== 'coin') : full
             b.taken = CFG.respawnBox
             k.item = table[k.boxes++ % table.length]
             // the triple shells (#11165 item 1) arrive as a volley: three
@@ -898,6 +918,11 @@ function cpuInput(g, k) {
             // the leap needs no aim — spend it the instant it lands, in the
             // traffic it was rolled in (#11165 item 1, the star's
             // rude-neighbour law).
+            inp.item = true
+        } else if (k.item === 'coin') {
+            // the dispenser is a gift, not a weapon (#13434) — the purse
+            // only ever feeds the road cap, so spend it the instant it
+            // lands and keep the slot free for a tool.
             inp.item = true
         } else if (k.item === 'banana' && kmax > 0.0028) inp.item = true
     }

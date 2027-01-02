@@ -364,7 +364,7 @@ export default function MarioKart() {
                     // (#11165 item 1) zigzags: a jagged up-down arpeggio in
                     // the same square family, topping out below the star's
                     // 2093 so the star keeps the highest voice of all.
-                    const seq = { mushroom: [784, 988, 1318], shell: [660, 880, 1174], redshell: [988, 1244, 1480], star: [1046, 1318, 1568, 2093], lightning: [1568, 1046, 1864, 1244], feather: [1244, 1568, 1976], banana: [620, 830, 1040] }[ev.item] || [740]
+                    const seq = { mushroom: [784, 988, 1318], shell: [660, 880, 1174], redshell: [988, 1244, 1480], star: [1046, 1318, 1568, 2093], lightning: [1568, 1046, 1864, 1244], feather: [1244, 1568, 1976], banana: [620, 830, 1040], coin: [1046, 1318, 1760] }[ev.item] || [740]
                     const type = ev.item === 'banana' ? 'triangle' : 'square'
                     seq.forEach((f, i) => audioController.playTone(f, 0.11, type, 0.12, i * 0.055))
                 }
@@ -389,6 +389,10 @@ export default function MarioKart() {
                 // the purse (#13249): a short high blip at pickup — the coin's
                 // own voice, PLAYER-only like the rest of the mix.
                 if (ev.e === 'coin' && ev.who === 'PLAYER') audioController.playTone(1568, 0.05, 'square', 0.06)
+                // the coin item's dispenser (#13434): a two-note gold chime —
+                // the course blip's own family, doubled and held a beat longer
+                // (the gift announces itself; the star keeps the highest voice).
+                if (ev.e === 'coinItem' && ev.who === 'PLAYER') { audioController.playTone(1568, 0.07, 'square', 0.09); audioController.playTone(1976, 0.11, 'square', 0.09, 0.08) }
                 // the castle's stage 2 (#11411): the zipper's hotter chirp
                 // above the dash's, and the Thwomp's landing thud — the
                 // castle's own voice (an ambient event: the block slams on
@@ -1106,7 +1110,7 @@ export default function MarioKart() {
             ctx.strokeStyle = '#f8d800'; ctx.lineWidth = 2
             ctx.strokeRect(8, PLAY_H + 6, 34, 16)
             if (P.item) {
-                const im = { banana: S.banana, shell: S.shell, redshell: S.redshell, star: S.star, mushroom: S.mushroom, lightning: S.lightning, feather: S.feather, tripleshell: S.shell }[P.item]
+                const im = { banana: S.banana, shell: S.shell, redshell: S.redshell, star: S.star, mushroom: S.mushroom, lightning: S.lightning, feather: S.feather, tripleshell: S.shell, coin: S.coin }[P.item]
                 if (fx.itemSpinT > 0) {
                     // #7046 gap 4 — the slot springs: gold flash behind the icon
                     // and a squash-stretch spin (never Math.random; prog derives
