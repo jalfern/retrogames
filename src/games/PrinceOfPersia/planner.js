@@ -146,6 +146,10 @@ export function decide(g) {
 
     // ---- floor obstacles straight ahead: spikes, a step up, or a gap --------
     const footAhead = groundAt(g, fc + 1, fr)
+    // #13457: the sword lies as a pickup on the floor — the sim lets you walk
+    // through it, and the draw needs your feet on the tile, so walk onto it
+    // instead of hopping the tile like a wall (the hop skipped the draw).
+    const pickupAhead = footAhead === 11
     const stepUp = roomSolid(g, cell(g, fc + 1, fr - 1), fc + 1) && !roomSolid(g, cell(g, fc + 1, fr), fc + 1)
     const ledgeAhead = roomSolid(g, cell(g, fc + 1, fr - 2), fc + 1) && !roomSolid(g, cell(g, fc + 1, fr - 1), fc + 1)
     const spikeDist = [1, 2, 3].map((d) => (groundAt(g, fc + d, fr) === SPIKE ? d : 9)).reduce((a, b) => Math.min(a, b), 9)
@@ -161,7 +165,7 @@ export function decide(g) {
         if (p.onGround && ((speedReady && spikeDist <= 2) || spikeDist <= 1 || gapAhead)) inp.jump = true
         return inp
     }
-    if (stepUp || ledgeAhead || wallAhead) {
+    if (!pickupAhead && (stepUp || ledgeAhead || wallAhead)) {
         inp.right = true
         inp.jump = p.onGround
         return inp

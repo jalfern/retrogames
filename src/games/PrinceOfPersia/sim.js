@@ -569,7 +569,11 @@ export function step(g, inp = {}) {
         p.animT++
         // Stage-4 gait: one footfall per stride of travel while the feet are
         // actually walking (a careful step is softer, a run hammers faster).
-        if (Math.abs(p.vx) > 0.2 && (p.anim === 'walk' || p.anim === 'run' || p.anim === 'start' || p.anim === 'careful')) {
+        // #13457: the draw is an upper-body flourish — the gait keeps stepping
+        // while the sword comes out; silencing feet mid-walk left an audio hole
+        // at the pickup beat (the old spawn-tile sword hid it: the draw fired
+        // before the first footprint).
+        if (Math.abs(p.vx) > 0.2 && (p.anim === 'walk' || p.anim === 'run' || p.anim === 'start' || p.anim === 'careful' || p.anim === 'draw')) {
             p.stepPhase += Math.abs(p.vx)
             if (p.stepPhase >= CFG.stride) {
                 p.stepPhase = 0

@@ -50,6 +50,11 @@ const mkGuard = (x, y, room, hp = 3) => ({
     const g = makeGame(0)
     ok('boots: level 0, full clock, play', g.levelIndex === 0 && g.clock === CFG.clock && g.status === 'play')
     ok('boots: you start UNARMED', g.sword === false)
+    // #13457: the sword lies a walk from the spawn — idle must NOT arm the
+    // prince (the old placement put the sword tile ON the start tile, so the
+    // proximity pickup fired at tick 1), and walking to the tile must draw it.
+    ok('boots: the sword is not auto-picked at spawn', (() => { const k = makeGame(0); run(k, 60); return k.sword === false })())
+    ok('boots: walking to the sword draws it', (() => { const k = makeGame(0); run(k, 60); run(k, 120, { right: true }); return k.sword === true })())
     ok('clock is 60 real minutes', CFG.clock === 60 * 60 * 60)
     ok('there is no lives counter anymore', !('lives' in g))
     run(g, 120)

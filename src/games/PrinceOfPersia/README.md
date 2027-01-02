@@ -532,4 +532,13 @@ red, parity ternaries removed → 2 red; restored → 350/350.
   level's max-HP baseline (`bonusLevelBase`, recorded at load), so a level's gift
   is undone by dying and carried forward by clearing; `popcheck` 415/415,
   `popplay` 31/31 and a sim check pin both no-farm and carry-forward.
+- ~~**The sword auto-picked at spawn.** L1's sword tile was the start tile
+  (`start: { room: 0, c: 1 }` over `'#w########'`) and the pickup is
+  proximity-only, so the `sword` event fired at **tick 1** with zero input:
+  the prince stood up already armed and the original's first beat — start
+  unarmed, walk to the sword, draw it — never happened in play, against this
+  README's own "you start unarmed" rule.~~ **CLOSED by #13457**: the sword
+  lies three tiles east of the spawn as a deliberate pickup; two boot clauses
+  pin it both ways — idle at spawn leaves you unarmed, walking to the tile
+  draws the sword (`popcheck`).
 
