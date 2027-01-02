@@ -311,7 +311,7 @@ function climbFlightThreat(gs, p, cx, margin = 18) {
         // row — pricing it only stalls (measured: the L3 blubba wall). Below-row
         // walkers are the falling band's (#7138), not the climb's.
         if (w.y >= p.y - 13) continue
-        let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+        let sp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
         if (w.snail) sp = 0.3
         sp *= w.angry ? CFG.angryMul : 1
         // The projection WALKS the patrol, not a ray (#7607 stage 8). Two
@@ -773,6 +773,30 @@ export function decide(gs, idx = 0) {
     const pr = clamp(rowFeet(p.y + 8), 1, FLOOR_ROW)
     const pc = clamp(Math.floor(p.x / CELL), 0, COLS - 1)
     const free = gs.enemies.filter((e) => e.state !== 'trap')
+
+    // THE STALL HUNT READS THE WALK ROSTER (#9484). The cave clock prices
+    // waiting (progressT, #7607), but the measured L1 wander showed the price
+    // firing against the wrong target: for 4400 ticks (t=8400-12862, probe5)
+    // the NEAREST enemy was the hovering pulppul every tick, so 6a's
+    // `e.state === 'walk'` gate never opened, the dodge kept juggling the
+    // floater, the pilot never fired (zero fires in the whole window), and
+    // Blubba collected at 12862 — a death loop the sim's own hatch economy
+    // made worse: nothing trapped, nothing popped, no baby, no bounty. When
+    // the clock bites — grounded, nothing trapped waiting to pop, no boss,
+    // cave silent for stallTicks or more — the commit target is the nearest
+    // WALKER (adult or baby: both are state 'walk' with a priced span,
+    // sim.js hatchBaby), because walkers are the only roster the fire
+    // geometry can trap and the only thing the door counts down to a clear.
+    // Floaters change rows (the dodge's own law); the stall hunt does not
+    // chase them. Computed once: tactic 2's stall yield and tactic 6's
+    // commit/steer both read it.
+    const stallHunt = p.onGround && !gs.bubbles.some((b) => b.trapped)
+        && !gs.enemies.some((x) => x.kind === 'boss')
+        && gs.levelT - gs.progressT >= CFG.stallTicks
+    const stallWalker = stallHunt
+        ? free.filter((x) => x.state === 'walk')
+            .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
+        : null
 
     // The dip danger for this tick (#7335), computed once: 1b's flight has no
     // boss-safe scan, 1c's reposition must not climb into a loaded dip, and
@@ -1320,7 +1344,7 @@ export function decide(gs, idx = 0) {
         let clear = true
         for (const w of free) {
             if (w.state !== 'walk' || !w.span || w.span.row !== lr) continue
-            let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+            let sp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
             if (w.snail) sp = 0.3
             sp *= w.angry ? 1.6 : 1
             const isHot = w.kind === 'monsta' && w.hot && !w.snail
@@ -1386,6 +1410,18 @@ export function decide(gs, idx = 0) {
             if (dDead || dThreat) dodgeYields = true
         }
     }
+    // THE STALL YIELD (#9484). The dodge's juggling is the measured L1 death
+    // loop: a pulppul hovering inside 52px keeps `near` non-empty every tick,
+    // the distance roll flip-flops the pilot between corners (probe5's
+    // t=8400-12862 window: mostly AIR, inputs left/right/idle only), the
+    // engage's grounded fire gate never opens, and the linger clock collects
+    // at 12862. The dodge survives nothing while the cave is silent — the
+    // stall hunt is the only mechanism that resets progressT, and its own
+    // guards (first-hop threat price, clearance ≥ 20, directional head guard,
+    // boss stand-down) price the route the dodge's 30-tick roll never sees.
+    // Yield only when the hunt is armed (grounded, silent cave, a walker to
+    // commit to); every other cave keeps the dodge byte-identical.
+    if (!dodgeYields && near.length && stallHunt && stallWalker) dodgeYields = true
     if (near.length && !dodgeYields) {
         const candidates = []
         for (const cx2 of [-1, 0, 1]) {
@@ -2049,12 +2085,23 @@ export function decide(gs, idx = 0) {
         // The dodge rollout owns anything closing after the landing; a held
         // row at zero budget is a death row, and the priced risk is the
         // arcade's own answer. Thinking is never priced — thinking traps.
-        if (p.onGround && e.state === 'walk' && targetRow !== pr
+        // THE COMMIT TARGET (#9484): the stall hunt reads the WALK ROSTER,
+        // not the nearest enemy. Measured L1: the pulppul was nearest for
+        // 4400 straight ticks, `e.state === 'walk'` never opened, and the
+        // clock collected. stallWalker is the nearest free walker (adult or
+        // baby — babies are 'walk' with a priced span); when it is not the
+        // nearest enemy, the commit re-derives its row from IT, never from
+        // the floater's hover. No stall (or no walker): the old gate stands
+        // byte-identical — `ce` falls back to `e` and the stall conditions
+        // below still veto a non-stalled cave.
+        const ce = stallWalker || (e.state === 'walk' ? e : null)
+        const cRow = ce ? (ce.span ? clamp(ce.span.row, 1, FLOOR_ROW) : clamp(rowFeet(ce.y + 8), 1, FLOOR_ROW)) : -1
+        if (p.onGround && ce && cRow !== pr
             && !gs.bubbles.some((b) => b.trapped)
             && !gs.enemies.some((x) => x.kind === 'boss')
             && gs.levelT - gs.progressT >= CFG.stallTicks) {
-            const sx0 = e.span ? e.span.c0 * CELL : e.x - 8
-            const sx1 = e.span ? (e.span.c1 + 1) * CELL : e.x + 8
+            const sx0 = ce.span ? ce.span.c0 * CELL : ce.x - 8
+            const sx1 = ce.span ? (ce.span.c1 + 1) * CELL : ce.x + 8
             // The commit's flight is the ROUTE'S FIRST HOP from the current
             // cell — steer hops the BFS path, it never walks to the cell
             // first (measured: L22 t=949 priced the far cell's OWN column
@@ -2064,8 +2111,8 @@ export function decide(gs, idx = 0) {
             // makes; threatened, no cell is committable — the ladder (6c,
             // the same price on the same route) owns the climb from here.
             let firstHopThreat = false
-            if (targetRow < pr) {
-                const route6a = bfsPath(gs, pr, pc, targetRow, clamp(Math.floor(e.x / CELL), 0, COLS - 1))
+            if (cRow < pr) {
+                const route6a = bfsPath(gs, pr, pc, cRow, clamp(Math.floor(ce.x / CELL), 0, COLS - 1))
                 let legC = -1
                 if (route6a && route6a.length) {
                     const nk = route6a[0]
@@ -2075,9 +2122,9 @@ export function decide(gs, idx = 0) {
             }
             let bestC = -1, bestClear = -1
             for (let c = 0; c < COLS && !firstHopThreat; c++) {
-                if (!stand(gs.lv, targetRow, c)) continue
+                if (!stand(gs.lv, cRow, c)) continue
                 const cx = c * CELL + 8
-                const dx = cx - e.x
+                const dx = cx - ce.x
                 // fire-range gate: gap from the cell to the patrol span. The
                 // walker turns at the span edges, so gap < 130 means the
                 // walker WILL pass within firing distance of this cell.
@@ -2087,7 +2134,7 @@ export function decide(gs, idx = 0) {
                 // when the walker's own heading moves AWAY from it; a walker
                 // walking toward the cell owns it.
                 if (Math.abs(dx) < 16) continue
-                const away = (dx > 0 && e.dir < 0) || (dx < 0 && e.dir > 0)
+                const away = (dx > 0 && ce.dir < 0) || (dx < 0 && ce.dir > 0)
                 if (Math.abs(dx) < 34 && !away) continue
                 // (the flight-window price of stage 3 moved UP to the
                 // first-hop gate: the hop the pilot actually makes, not a
@@ -2096,10 +2143,10 @@ export function decide(gs, idx = 0) {
                 // landing.)
                 let clear = Infinity
                 for (const w of free) {
-                    if (w.state !== 'walk' || !w.span || w.span.row !== targetRow) continue
+                    if (w.state !== 'walk' || !w.span || w.span.row !== cRow) continue
                     // the same patrol speeds the drop-guard projects (#7605's
                     // monsta rides monstaSpd while hot — the price sees them too)
-                    let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+                    let sp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
                     if (w.snail) sp = 0.3
                     sp *= w.angry ? CFG.angryMul : 1
                     clear = Math.min(clear, Math.abs(w.x + w.dir * sp * 48 - cx))
@@ -2116,9 +2163,13 @@ export function decide(gs, idx = 0) {
             // projection tick is a death, not a commit (#7607's first cut
             // measured the band — contact kills at |dx|<14, so 20 is the
             // band plus slack). No clear cell → the old guards stand.
-            if (bestC >= 0 && bestClear >= 20) { steer(gs, p, pr, pc, targetRow, bestC, inp); return inp }
+            if (bestC >= 0 && bestClear >= 20) { steer(gs, p, pr, pc, cRow, bestC, inp); return inp }
         }
-        const tc = clamp(Math.floor(e.x / CELL), 0, COLS - 1)
+        // THE COLUMN TRACK (#9484): when the stall hunt is armed the fallback
+        // column reads the WALKER — tracking the nearest enemy's column was
+        // the wander itself (the pulppul hovered at x=206-248 and the pilot
+        // paced its edges for 4400 ticks, zero fires). No stall: old line.
+        const tc = clamp(Math.floor((stallWalker || e).x / CELL), 0, COLS - 1)
         // 6c) THE CLIMB PRICES ITS ROUTE (#7607 stage 8 — the L22 density
         // wall). The measured wall: GRAVEYARD 02 opens with the floor pair
         // trapped and popped (t=62-233), and every survivor then sits on
@@ -2181,10 +2232,14 @@ export function decide(gs, idx = 0) {
         // progress (measured: L20's baseline C4559 clear became a 3-attempt
         // sil=9381 hang — the hold starved the hunt of its trap window and
         // the generic steer never recovered). No boss, no ladder.
-        if (targetRow < pr && e.state === 'walk' && p.onGround
+        // THE LADDER READS THE WALK ROSTER TOO (#9484): same disease as 6a's
+        // old gate — the nearest enemy was a floater, so the climb ladder
+        // never armed while the cave went silent. ce/cRow: no stall → the
+        // old line byte-identical (ce = e, cRow = targetRow for a walker).
+        if (cRow < pr && ce && p.onGround
             && !gs.enemies.some((x) => x.kind === 'boss')
             && gs.levelT - gs.progressT >= CFG.stallTicks) {
-            const route = bfsPath(gs, pr, pc, targetRow, tc)
+            const route = bfsPath(gs, pr, pc, cRow, tc)
             let legC = -1
             if (route && route.length) {
                 const nk = route[0]
@@ -2203,7 +2258,7 @@ export function decide(gs, idx = 0) {
                     let clear = Infinity
                     for (const w of free) {
                         if (w.state !== 'walk' || !w.span || w.span.row !== lr) continue
-                        let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+                        let sp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
                         if (w.snail) sp = 0.3
                         sp *= w.angry ? CFG.angryMul : 1
                         clear = Math.min(clear, Math.abs(w.x + w.dir * sp * 48 - px))
@@ -2298,7 +2353,7 @@ export function decide(gs, idx = 0) {
             let threatened = false, hotThreat = false
             for (const w of free) {
                 if (w.state !== 'walk' || !w.span || w.span.row !== lr) continue
-                let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+                let sp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
                 if (w.snail) sp = 0.3
                 // Angry-for-the-whole-flight is the conservative read (#7335):
                 // a burst that cools mid-fall only makes this projection
@@ -2377,7 +2432,7 @@ export function decide(gs, idx = 0) {
                         let clear = Infinity
                         for (const w of free) {
                             if (w.state !== 'walk' || !w.span || w.span.row !== r2) continue
-                            let wsp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+                            let wsp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
                             if (w.snail) wsp = 0.3
                             wsp *= w.angry ? CFG.angryMul : 1
                             const wlo = w.span.c0 * CELL + HALF, whi = w.span.c1 * CELL + HALF
