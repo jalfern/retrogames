@@ -1250,7 +1250,11 @@ export function buildSeaMesh(sea) {
                 float cZ = vnoise((dAx + vec2(0.0, dE)) * dC + 17.3);
                 vec2 dGrad = uSwell * ((aX - a0) / dE * dA.x + (cX - c0) / dE * dC.x * 0.4)
                            + dPerp * ((aZ - a0) / dE * dA.y + (cZ - c0) / dE * dC.y * 0.4);
-                n = normalize(n + vec3(-dGrad.x, 0.0, -dGrad.y) * (0.16 * dFade));
+                // (#13365 art pass) the tilt was too weak to show: at play
+                // altitude the swell faces barely differed in sky-mirror value,
+                // so the water read as one flat slate slab. Stronger chop tilt
+                // lets the mirror bands and the glitter reach more faces.
+                n = normalize(n + vec3(-dGrad.x, 0.0, -dGrad.y) * (0.34 * dFade));
                 // the crest re-evaluated PER FRAGMENT: the vertex-interpolated
                 // one quantised the foam mask onto the 10 m mesh triangles and
                 // the storm sea read as a blocky quilt (#6166 art pass).
@@ -1286,14 +1290,25 @@ export function buildSeaMesh(sea) {
                 // pinhole
                 vec3 hf = normalize(uMoonDir + v);
                 float ndh = max(dot(n, hf), 0.0);
-                col += uMoon * (pow(ndh, 45.0) * 0.9 + pow(ndh, 10.0) * 0.16);
+                // (#13365 art pass) a third, broad lobe: with the moon's azimuth
+                // out of frame the two tight lobes gave the water zero specular
+                // response and the sea went matte. The wide lobe keeps moon-side
+                // faces breathing even when the disc is off-screen.
+                col += uMoon * (pow(ndh, 45.0) * 0.9 + pow(ndh, 10.0) * 0.16
+                              + pow(ndh, 3.0) * 0.05);
                 // foam: crest caps stretched ALONG the main swell — windrows,
                 // not snow. Cross-swell frequency is high, along-swell low.
                 vec2 q = vec2(dot(vWorld.xz, uSwell), dot(vWorld.xz, vec2(-uSwell.y, uSwell.x)));
-                float nz = vnoise(vec2(q.x * 0.22, q.y * 1.6));
-                float foam = smoothstep(uFoamLo, uFoamHi, cn + (nz - 0.5) * 0.3)
+                // (#13365 art pass) windrows, not confetti: longer along-swell
+                // cells and a louder noise term break the mask into streaks that
+                // follow the crest, and the foam takes the light it sits in
+                // (moon diffuse + a touch of the sky it mirrors) instead of
+                // landing as pasted white at 0.8.
+                float nz = vnoise(vec2(q.x * 0.13, q.y * 2.2));
+                float foam = smoothstep(uFoamLo, uFoamHi, cn + (nz - 0.5) * 0.45)
                            * (0.3 + 0.7 * uStorm);
-                col = mix(col, uFoam, foam * 0.8);
+                vec3 foamCol = uFoam * (0.62 + 0.38 * diff) + skyRefl * 0.18;
+                col = mix(col, foamCol, foam * 0.66);
                 gl_FragColor = vec4(col, 1.0);
                 #include <fog_fragment>
                 // The sea writes its own colour (ShaderMaterial, no built-in
