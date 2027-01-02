@@ -101,11 +101,13 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
   riders** — no team wave is built here, so wave 7 fields as standard `S`
   (letter kept faithful, roster shape a known gap). Score keeps its
   1UP-every-10k anyway.
-- **Scores** (200/400/800, terrain 50, death mercy 50, wave bonus 500·n,
-  PERFECT 1000) are the cabinet's value family, not a ROM-verified table.
-  Eggs are the exception — they now follow the documented chain (250→500→750→
-  1000 per wave, reset on a death or a new wave, +500 caught mid-air); the
-  old flat +100 was never a cabinet value (#10816 round 3).
+- **Scores**: the enemy table is the documented cabinet one — Bounder 500 /
+  Hunter 750 / Shadow Lord 1500 (7800 manual scoring; StrategyWiki; #13317
+  item 2 replaced the port's 200/400/800). Terrain 50, death mercy 50, wave
+  bonus 500·n and PERFECT 1000 remain the port's own value family. Eggs
+  follow the documented chain (250→500→750→1000 per wave, reset on a death
+  or a new wave, +500 caught mid-air); the old flat +100 was never a cabinet
+  value (#10816 round 3).
 - **Crumbling ledges** are the issue's request (the cabinet's are static);
   the ride tolerance is 100 ticks, then the ledge is gone for the wave.
 - **Hands** rise from fixed columns with per-wave periods (360→210 ticks);
@@ -183,13 +185,14 @@ gates (#5200).
   `joustdraw` event carries the grey burst, the DRAW popup and its own dull
   double-thock; the joustcheck legs pin the draw in both paths, the grace
   and the timbre.
-- **The enemy score table is not the cabinet's** (scout round 4): this port
-  ships Bounder 200 / Hunter 400 / Shadow Lord 800 (sim.js `CFG.score`);
-  every documented table reads 500 / 750 / 1500 (7800 manual scoring;
-  StrategyWiki) or 500 / 750 / 1000 (TV Tropes; the classicgaming
-  walkthrough). This port's own ledger already admits the table is "not a
-  ROM-verified table". Every score popup and the final score disagree with
-  the cabinet by a factor of 2–2.5.
+- ~~**The enemy score table is not the cabinet's**~~ **CLOSED (#13317
+  item 2)** (scout round 4): every documented table reads 500 / 750 / 1500
+  for Bounder / Hunter / Shadow Lord (7800 manual scoring; StrategyWiki;
+  TV Tropes reads 500/750/1000 — the 1500 shadow price wins as the more
+  widely documented). `CFG.score` now ships that table, every popup and the
+  final score agree with it, and the joustcheck wave-ledger audit reads the
+  SAME `CFG.score` the sim prices with — the hard-coded copy that hid the
+  200/400/800 drift is gone.
 - **No gray spawn pads and no materialize beat** (scout round 4): the
   cabinet's riders — both sides — "materialize for the first time in the
   gray spaces on top of the ledges", protected from attack until fully

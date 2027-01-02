@@ -127,7 +127,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     Object.assign(foe, { state: 'hunt', x: 100, y: 120, vx: 0, vy: 0 })
     play(gs)
     r.check('the higher lance wins: foe dies', foe.state === 'dead')
-    r.check('winner scores 200 for a bounder', gs.players[0].score === 200, `score=${gs.players[0].score}`)
+    r.check('winner scores 500 for a bounder (the cabinet table, #13317)', gs.players[0].score === 500, `score=${gs.players[0].score}`)
     r.check('the dead rider drops an egg', gs.eggs.length === 1 && gs.eggs[0].kind === 'bounder')
     r.check('the winner bounces (vy < 0)', gs.players[0].rider.vy < 0)
     // lower loses
@@ -338,7 +338,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     sh.kind = 'shadow'
     Object.assign(sh, { state: 'hunt', x: 30, y: 80, vx: 0, vy: 0 })
     play(gs3)
-    r.check('a shadow lord drops NO egg (the chain ends)', sh.state === 'dead' && gs3.eggs.length === 0 && gs3.players[0].score === 800, `score=${gs3.players[0].score}`)
+    r.check('a shadow lord drops NO egg (the chain ends)', sh.state === 'dead' && gs3.eggs.length === 0 && gs3.players[0].score === 1500, `score=${gs3.players[0].score}`)
 }
 
 // --------------------------------------------- the egg's bounce (#10915) ----
@@ -865,7 +865,7 @@ function waveRun(maxTick = 60 * 60 * 15) {
             // the target (killRider's cred rule) — the event's pts is the
             // honest amount actually credited (#4206: a bounder walking into
             // lava during a respawn pays nobody, popup included).
-            if (e.t === 'kill') ledger += e.cause === 'terrain' ? e.pts : ({ bounder: 200, hunter: 400, shadow: 800, ptero: 1000 }[e.kind] || 0)
+            if (e.t === 'kill') ledger += e.cause === 'terrain' ? e.pts : ({ bounder: CFG.score.bounder, hunter: CFG.score.hunter, shadow: CFG.score.shadow, ptero: CFG.score.ptero }[e.kind] || 0) // #13317: the audit reads the SAME table the tab prices with — a hard-coded copy here is how the 200/400/800 drift hid
             if (e.t === 'death') ledger += e.pts // the death mercy pays 50 (#10913)
             if (e.t === 'eggget') { ledger += e.pts; collected++ }
             if (e.t === 'hatchkill') ledger += e.pts // the touch-kill pays through the chain (#10951)

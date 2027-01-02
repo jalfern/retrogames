@@ -91,7 +91,12 @@ export const CFG = {
     // the seat-vs-seat unseat prices (#10914): the manual rates unseating
     // another PLAYER at 2000, and 3000 in a Gladiator wave (AtariAge manual,
     // label 253 — the G waves are WAVES[3] and WAVES[8])
-    score: { bounder: 200, hunter: 400, shadow: 800, ptero: 1000, terrain: 50, death: 50, unseat: 2000, unseatGladiator: 3000 },
+    // #13317 item 2: the cabinet's enemy score table — every documented table
+    // reads 500 / 750 / 1500 for Bounder / Hunter / Shadow Lord (Atari 7800
+    // manual scoring; StrategyWiki). The port's old 200/400/800 disagreed
+    // with the cabinet by a factor of 2-2.5; the ptero/terrain/death/unseat
+    // prices are the port's own and stay.
+    score: { bounder: 500, hunter: 750, shadow: 1500, ptero: 1000, terrain: 50, death: 50, unseat: 2000, unseatGladiator: 3000 },
     // the stall punisher (#10982): the cabinet fields its pterodactyl after a
     // predetermined time on any wave — 20 s of play, then one more every 10 s,
     // at most three in one wave (TV Tropes / the arcade FAQs agree on the cap)
