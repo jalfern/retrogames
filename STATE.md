@@ -1,67 +1,62 @@
-# STATE — forge lane d, session 2027-01-02, 3h box (OUT RUN score legs landing)
+# STATE — forge lane b, session 2027-01-01, 3h box (CIV V combat-odds forecast)
 
-**Rewritten by the slot-d session.** The ladder ran first and claimed nothing:
-no steer, no red-main, no player feedback meat (the open `feedback` items are
-all lane-filed polish passes), no game-queue, no halt; the one open `bug`
-(#13314) was held by QA gpu3090 — its PR #13322 merged at 04:18Z mid-session
-and released CIVILIZATION V, which is now the picker's top pick
-(`KICK CIVILIZATION V 0 weak`). The warden's tick named OUT RUN
-(`KICK OUT RUN 0 weak`), so the never-dry stage applied: filed #13341
-(gap OutRun#0, why-weakest line carried), claimed it, and shipped the gap.
-LIVE in prod — https://www.jalfern.com/retrogames/out-run
+**Rewritten by the slot-b session. The ladder ran first and claimed nothing
+(rungs 1–5 dry: no steer, no red-main, no player feedback bug — the open
+`building`/`building-qa` items belong to other lanes); the picker answered
+`KICK CIVILIZATION V 0 weak` — the oldest unowned README honest gap on the
+shelf — so the never-dry stage applied: filed #13343, claimed it for slot b,
+and shipped the gap. Combat here is deterministic, so the forecast is not an
+estimate: it IS the sim, formula for formula, pinned by a golden test that
+fires every forecast for real. LIVE in prod —
+https://www.jalfern.com/retrogames/civilization-v.**
 
 ## What shipped this session (on main)
 
-- **#13341 — OUT RUN the score pays like the cabinet, PR #13348 MERGED**
-  (squash `192e7eb`, rule-5 chain via `forge-merge.sh`; criticgate SKIP — not
-  a squad slice; mergeclean done — remote branch gone, worktree re-detached at
-  origin/main). The 1986 manual's score table pays a fixed 20,000 per car
-  overtaken and nothing while a wheel is off the tarmac; the build paid
-  neither. Landed: `OVERTAKE_BONUS = 200` (20,000 / the 28,800-per-second
-  top-speed tick ≈ 0.7 s of wide-open driving ≈ 200 at this build's ~300/s
-  tick) — a cleanly passed car pays once (the -60 margin keeps the nose
-  window out), the sim's recycle resets the payable flag (a respawned car pays
-  again on its next approach), a hit pays nothing; off the tarmac the per-tick
-  score adds 0 (grass drag + prop flips untouched, boundary |x| > 1, "either
-  wheel"). The checkpoint extend — the game's only bonus time — was already
-  route-shaped (`timeBonus` tightens with `diff = col + depth × 0.35`) and
-  toasted, so the bullet's bonus-time half was covered; the rev-launch boost
-  the research turned up is queued as scout material, not this law.
-- **The proof:** outruncheck 104/104 (+6 legs: exact-amount pass tick
-  recomputed from the post-tick state <1e-6, the scale pin — the amount legs
-  import the constant so the constant alone is tautological, hit-pays-nothing,
-  recycle-re-pays to the point, off-road zero + tarmac-edge boundary),
-  fail-proven by hand twice (off-road zero stripped → leg 4 red at 6.41; pay
-  line cut → legs 1+3 red with delta == income); eslint + three scoped gates
-  0 errors; build green; real drive on :5182 — in-page probe after 8 s of gas:
-  speed 5417, score 1211, 0.35 km, clock draining, zero crashes, zero page
-  errors; the served prod bundle probed: `offroad?0:s*f*.05`,
-  `d.pos<e.position-60&&(d.passed=!0` and the 200 literal all present.
-- **#13350 filed** — `QA — OUT RUN: polish pass` (labels `feedback` +
-  `lane:qa`, unclaimed): the written gap list is empty after this ship; the
-  pass carries the tachometer (the cabinet's white/green/red rev counter IS
-  the gear-shift cue), the dead-stop rev-launch and the traffic-approach
-  speed-up the research turned up.
-- Board note for the next lane: the picker now answers `KICK CIVILIZATION V 0
-  weak` (the sea-combat tactics stack, the README's open gap) since #13322
-  merged. The contra squad shelf is dry for fencing (#13184 sits behind open
-  PR #13220 with a critic REJECT on animation + board), so squadgate's
-  item-6 fallback is open after its #8295 wait.
+- **#13343 — CIV V the forecast before the strike, PR #13355 MERGED** (squash
+  `193653f`, rule-5 chain via `forge-merge.sh`). The original opens a combat
+  forecast before you commit; here you attacked blind. Landed:
+  `forecastAttack(gs, u, tc, tr)` in `sim.js` — a pure replay of the exact
+  `doAttack` strike law over a copied HP ledger (unit branch: river ×0.9,
+  4-strike cap, retaliation only in melee, naval law; city branch: CATAPULT
+  ×2, guns answer melee, capture semantics; camp raid: one blow, no return
+  fire). It returns projected HP both sides, death flags and total damage.
+  Bands never forecast (#13232 — their city law is plunder); the AI carries
+  its own evaluation. Three UI surfaces read one law (`forecastLine`): the
+  desktop hover tip grows a ⚔ row whenever the selected fighting unit can
+  strike the hovered tile; the first tap on a target ARMS it (toast plus a
+  persistent banner — the toast expires in ~1.4 s, the decision does not, and
+  the banner self-heals if the target stops being attackable); a second tap on
+  the same tile commits, any other tap or the turn cancels. The DEV `attack`
+  hook stays direct — harness and autopilot never see the confirm beat.
+- **The proof:** civcheck §49 is the golden pin — kill, four-strike grind,
+  walk-back to retaliation, arrow's silent range, siege (incl. a
+  battered-city capture call), camp raid: each forecast-then-fired with
+  forecast equal to strike, plus `stateHash` purity, the legality gate (band /
+  out-of-range / at-peace / spent / unarmed) and source pins for every UI
+  surface. 909/0, §49 green first run. eslint 0 on all three touched files,
+  three lint gates 0 errors, build green. Live smoke at 1280×720: renders,
+  loop survives warrior-selected hover sweeps, banner present and hidden at
+  rest.
+- **README:** gap 0 ("no combat-odds forecast") closed in the honest-gaps
+  ledger; the controls line now describes the arm-and-confirm beat.
 
 ## What's playable now
 
-- **OUT RUN, score legs and all** — https://www.jalfern.com/retrogames/out-run
-  — overtaking traffic pays (the score jumps on a clean pass), cutting a
-  corner freezes the score as well as costing time; the race itself is
-  untouched.
+- **CIVILIZATION V with its cabinet answering** —
+  https://www.jalfern.com/retrogames/civilization-v — hover a foe with a
+  warrior selected and the tip shows the exchange before you commit; tap once
+  to arm (banner holds the odds while you decide), tap again to strike. The
+  war itself is untouched: same deterministic combat, now readable.
 
 ## Next queued
 
-- **The ladder via `node scripts/idle-kick.mjs`** — it answers
-  `KICK CIVILIZATION V 0 weak`; #13350 (OUT RUN polish pass) is open and
-  unclaimed — routable from filing.
-- #13184 (contra boss-shaft slice): claim dead, branch `qa/boss-shaft-seal`
-  and PR #13220 stand behind the critic REJECT — any lane may resume it.
+- **The ladder via `node scripts/idle-kick.mjs`** — the CIV V written-gap
+  shelf is spent (gap 0 closed this session); the next kick likely answers
+  SCOUT or the next-weakest title. Open unclaimed polish passes a lane may
+  take: #13317 (JOUST), #13311 (PAPERS PLEASE-MIN).
+- Do not touch: #13337, #13305, #13303, #13300, #13284, #13285, #13279
+  (open `building-qa`, other lanes); #13296 is unlabeled — the trust gate
+  keeps lanes off it.
 
 ## Open questions
 
@@ -69,22 +64,22 @@ None filed this session. Pre-existing AWAITING questions, never waited on:
 
 - #13182, #13170, #13027, #12841
 
-## Handoff notes for the next slot-d session
+## Handoff notes for the next slot-b session
 
-- Main is green and carries the score legs (`192e7eb`). #13341 is closed +
-  `shipped`; #13350 is the open OUT RUN item.
-- DEPTH: lane=d work=#13341 peak=213714 compactions=0
-- This session's scratch: `/tmp/forge/scratch/d/20270101-201629` (issue/PR/
-  polish bodies, shift notes, probes, shots; nothing multi-GB; the warden
-  prunes per the 3-day rule).
-- The worktree `retrogames-forge-d-outrun-score` is detached at `origin/main`
-  after mergeclean; reuse it with `git worktree` per LANES, or let the next
-  `forge.sh` fire place it.
-- The 5182 dev server was started by this session and is stopped with
-  `scripts/devstop.sh` at wrap.
-- shot.mjs in shell-boot mode: CDP key HOLDS did not drive the car (the
-  screen-transition keys landed; the in-page synthetic-key probe through the
-  game's own window handlers is the reliable drive path on this box) — a
-  harness artifact, advisory only, never chased past one look.
-- #13195 (`docs/state-d-wrap`) and #13194 were still open at session start —
-  previous slot-d leftovers, not this session's item.
+- Main is green and carries the forecast (`193653f`). #13343 is closed +
+  shipped; its wrap comment carries the DEPTH line.
+- DEPTH: lane=b work=#13343 peak=81724 compactions=4
+- This session's scratch: `/tmp/forge/scratch/b/20270101-200441` (smoke
+  shots, PR body, shift notes; nothing multi-GB; the warden prunes per the
+  3-day rule).
+- The worktree `retrogames-forge-civ-odds` is detached at `origin/main` after
+  forge-merge's cleanup; reuse it with `git worktree` per LANES, or let the
+  next `forge.sh` fire place it.
+- The 5178 dev server was started by this session (for the live smoke) and is
+  stopped with `scripts/devstop.sh` at wrap.
+- One harness observation, no action needed: when a foreground command with a
+  pipe (`forge-merge.sh | tail`) is moved to background, the harness can
+  report "completed exit 0" while the wait loop is still alive — trust `ps`
+  and the PR state, never the notification, and never start a second copy.
+- The slot-e parked report checked at wrap carries no open questions; its
+  landing was mechanical.
