@@ -130,6 +130,19 @@ const ROSTERS = [
 // BONUS rounds instead (see genRoom), where the routes don't fight.
 const CRATE_WEAPONS = ['spread', 'laser', 'gun', null, 'gun', 'spread', null, 'laser', 'laser']
 
+// #13305 gap 1 stage 3 — the wiring. The cabinet's later rooms carry the
+// orb-train family: room 5 gets one, the last combat board (7) gets two, and
+// each snakes in LAST in the spawn queue — the chain arrives as the room
+// escalates. The cells are deterministic per (seed, idx) picks from the room's
+// own free list that DO NOT touch the LCG stream: #2032's law keeps the
+// combat boards' crate/prize/power ladder byte-identical (every swap tested
+// re-routed the pilot's label-sensitive crate-find), so the train rides a
+// top-band cell — the seat starts low (r 11) — chosen after every loot pick
+// and spliced out of the free list only afterwards, when nothing reads it.
+// A band too small for the count degrades to the whole free list; a board
+// that still cannot seat the trains spawns none (never forces a wall cell).
+export const TRAIN_ROOMS = { 5: 1, 7: 2 }
+
 export const isBonus = (idx) => ROSTERS[idx] === null
 export const isBoss = (idx) => idx === TOTAL_ROOMS - 1
 
@@ -242,6 +255,24 @@ export function genRoom(seed, idx) {
     // one per board, rarer than the prizes, deterministic per (seed, room).
     const [wc, wr] = pick()
     room.powers.push({ c: wc, r: wr, v: POWER_MIX[(seed + idx) % POWER_MIX.length] })
+
+    // #13305 gap 1 stage 3 — the train wiring (TRAIN_ROOMS above). Runs AFTER
+    // every loot pick so the LCG stream and the crate/prize/power cells stay
+    // byte-identical to the shipped show (#2032's law); the chosen cells are
+    // spliced out of the free list only now, when nothing else reads it.
+    const nTrains = TRAIN_ROOMS[idx] || 0
+    if (nTrains) {
+        const band = free.filter(([, r]) => r < 6)
+        const pool = band.length >= nTrains ? band : free
+        if (pool.length >= nTrains) {
+            const step = Math.max(1, Math.floor(pool.length / (nTrains + 1)))
+            const base = (seed * 31 + idx * 17) % pool.length
+            for (let t = 0; t < nTrains; t++) {
+                const [c, r] = pool.splice((base + t * step) % pool.length, 1)[0]
+                room.spawns.push({ kind: 'train', c, r })
+            }
+        }
+    }
     return room
 }
 
