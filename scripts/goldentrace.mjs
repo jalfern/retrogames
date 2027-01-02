@@ -135,8 +135,12 @@ const SCENARIOS = {
         pad: (ctx) => joustPads(ctx.gs),
     },
     'joust-2p': {
-        seed: 1, players: 2, ticks: 1100, kinds: ['cpu', 'cpu'],
-        why: 'both seats on the planner — the two-seat pad contract; the seats climb above and win the seat joust (#11035) with the ceiling mirror trap broken (#11041 — no dead-even wipeout), and the run crosses the wave-2 banner',
+        // #13509: the window grew 1100 -> 3000. The seats' first seat-joust
+        // bank now lands at ~t2564 (second ~t2889) on the evolved sim — the
+        // old 1100-tick window ended before either (shape: unseats=0). The
+        // wave-4 banner at ~t3598 keeps the bound clear.
+        seed: 1, players: 2, ticks: 3000, kinds: ['cpu', 'cpu'],
+        why: 'both seats on the planner — the two-seat pad contract; the run crosses the wave-2 banner (~t762) and the seats climb above and bank the seat joust (#11035 — first bank ~t2564, second ~t2889 on the current sim), the #11041 lane negotiation keeping the ceiling meetings winnable',
         pad: (ctx) => joustPads(ctx.gs),
     },
     'joust-death': {
