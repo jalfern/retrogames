@@ -423,17 +423,16 @@ survived as a player-visible gap:
   world focus-cycle has nothing to walk while a panel is up. A player sees
   the panel and closes it with A / Enter as it says; the driver now closes
   any open panel before walking.
-- The iron safe's dials took input that never landed twice inside the
-  full-route driver (a middle dial on mouse, then an outer dial on mouse
-  and on trusted key), while six isolated probes — focus-walk open,
-  coordinate clicks at the button's own rect, a DOM click, a post-
-  Spectator session, trusted-key presses, a keyboard-dial loop — answered
-  every click, and the pure dial law is pinned by mystcheck. Unresolved
-  and recorded here as a watch item for the next rotation: the stall lives
-  in the long driver session, not in the panel, and no player or probe
-  ever met a dead dial. The route's last leg (safe → Stoneship → the
-  pedestal) was therefore walked on desktop by the targeted probe above
-  and on phone by the touch walk, not by one unbroken driver route.
+- **CHASED AND RULED OUT (#13418, slot b 2027-01-02):** the watch item is
+  spent — one unbroken real-input driver route re-walked the full seed-27
+  script end to end: all 156 steps, every one verified against a replayed
+  pure-reducer oracle, all 129 dial clicks asserted +1 on the live digit
+  (the safe's three included), then the pedestal flight landed D'ni on its
+  own tick and the meeting was taken by a real click for the true ending
+  (`ending: atrus`), 0 pageerrors. The safe's dials never went dead inside
+  a route this time: no stall reproduced, no panel change was needed, and
+  the route's last leg no longer needs targeted probes — one driver walks
+  it whole. Do not re-chase without new evidence.
 - **CHASED AND RULED OUT (#13380, slot d 2027-01-02 — scout round 44):**
   the phone's early pad taps landed while the book act still owned the
   world (#11978 — the book is the whole world until its page is touched);
