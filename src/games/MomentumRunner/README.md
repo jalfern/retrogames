@@ -184,8 +184,20 @@ Painters only; `sim.js` untouched (`runnercheck` 323/323 green).
   visibly different values and each plate reads as its own unit. Same `rnd`
   sequence (two draws per plate, as before), so the plate layout is unchanged;
   still one baked strip per zone, no draw-time RNG.
-- Gap 2 of the #13378 critique (gap 1, sky sameness, shipped via #13382; gap 3,
-  zone identity above the deck, stays filed).
+- Gap 3 of the #13378 critique (zone identity above the deck) ships here —
+  painters only, `sim.js` untouched:
+  - **SKY LOOP drops the city silhouette**: the mid layer was still megacity
+    boxes wearing the window grid. They are station trusses now — twin rails
+    with rungs and X-bracing stroked in the zone's cool blues, rim
+    catch-light and a tick-blinking station beacon. The planet wears a ring
+    system read edge-on (far arc behind the disc, near arc across its face),
+    a slow satellite pass with solar wings and a blinking nav light drifts
+    overhead, and the near debris tumbles torn panel shards beside the crates.
+  - **EMBER gets heat**: seven seeded shimmer columns wobble and drift upward
+    over the molten band, in the same warm family as `skyHaze` — air, not
+    light, and they never reach the deck.
+  - GREEN HILL keeps its own identity (moon, textured skyline, sky traffic);
+    untouched.
 
 ## Art & fidelity pass — the sash (#10473)
 Painters only; `sim.js` untouched (`runnercheck` 321/321 green).
