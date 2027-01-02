@@ -417,6 +417,28 @@ export function handSprite() {
 // through. The fissure is the hole's lip (jagged, dark, deepest mid-span), the
 // chips are stone the hand shoved aside when it broke through, and the embers
 // are the hole still breathing heat. Paint-only: every hitbox stays in sim.js.
+// #13317 item 3: the gray spawn pads — the cabinet's "gray spaces on top of
+// the ledges" where riders materialize ("noted by the gray platforms", the
+// arcade walkthrough). A flat cool-grey slab with a lit top edge and a slow
+// glint, deliberately apart from the warm sandstone of the ride surfaces: the
+// pads read as MARKED ground, not more rock. Original art, generated in code.
+export function paintPads(ctx, pads, t) {
+    if (!pads) return
+    for (const [x, y] of pads) {
+        const w = 30, h = 4
+        const px = Math.round(x - w / 2), py = Math.round(y - h)
+        ctx.fillStyle = '#3c3c46'
+        ctx.fillRect(px, py + 1, w, h - 1)
+        ctx.fillStyle = '#8c8c9c'
+        ctx.fillRect(px, py, w, 2)
+        // the glint rides the top edge while the wave is live — the eye finds
+        // the spawn points before a rider does
+        const gl = Math.floor(t / 20) % 10
+        ctx.fillStyle = '#c8c8d8'
+        ctx.fillRect(px + gl * 3, py, 3, 1)
+    }
+}
+
 export function paintHandAnchor(ctx, x, surfY, t, out, lava) {
     const seed = (x * 7919) >>> 0
     const rnd = (n) => ((Math.imul(seed + n * 31, 2654435761) >>> 16) & 255) / 255

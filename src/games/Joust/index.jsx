@@ -18,10 +18,10 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, WAVES, LAVA_TOP, GROUND_Y, FIXED_DT, spawnPtero } from './sim.js'
+import { makeGame, step, stateHash, WAVES, LAVA_TOP, GROUND_Y, FIXED_DT, spawnPtero, CFG } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
-import { riderSprite, pteroSprite, buzzardSprite, hatchlingSprite, eggSprite, handSprite, stoneTile, slabUnderside, text5, textWidth, paintSky, paintLava, paintBedrock, lifeGlyph, paintHandAnchor, paintHandShaft } from './art.js'
+import { riderSprite, pteroSprite, buzzardSprite, hatchlingSprite, eggSprite, handSprite, stoneTile, slabUnderside, text5, textWidth, paintSky, paintLava, paintBedrock, lifeGlyph, paintHandAnchor, paintHandShaft, paintPads } from './art.js'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 
 const SIM_MS = FIXED_DT
@@ -181,6 +181,28 @@ const JoustGame = () => {
                 ctx.restore()
                 return
             }
+            // #13317 item 3: materializing on a gray pad — the sprite fades in
+            // under a grey scanline veil until the mate timer runs out (the
+            // cabinet's "gray spaces on top of the ledges"). No invuln blink:
+            // the fade IS the tell, and the joust path refuses mate riders.
+            if (rd.state === 'mate') {
+                const p = 1 - rd.mateT / CFG.mate
+                const sp = riderSprite(kind, 1)
+                ctx.save()
+                ctx.globalAlpha = 0.2 + 0.8 * p
+                ctx.translate(Math.round(rd.x), Math.round(rd.y))
+                ctx.drawImage(sp, -sp.width / 2, -(sp.height / 2 + 8), sp.width, sp.height)
+                ctx.restore()
+                ctx.save()
+                ctx.globalAlpha = 0.15 + 0.4 * (1 - p)
+                ctx.fillStyle = '#c8c8d8'
+                const vw = sp.width, vh = sp.height + 8
+                for (let vy = -Math.floor(vh / 2); vy < Math.ceil(vh / 2); vy += 4) {
+                    ctx.fillRect(Math.round(rd.x - vw / 2), Math.round(rd.y + vy), vw, 1)
+                }
+                ctx.restore()
+                return
+            }
             if (rd.invuln > 0 && Math.floor(rd.invuln / 4) % 2 === 0 && screenRef.current === 'play') return
             // the pterodactyl (#10982) has no flapT of its own — its wings beat
             // on the world clock, two beats, no glide: it is always flapping
@@ -240,6 +262,10 @@ const JoustGame = () => {
                     if (g.y < GROUND_Y) ctx.drawImage(slabUnderside(crumbled, heat, x >> 4), x, g.y + 8, w, 3)
                 }
             }
+            // #13317 item 3: the gray spawn pads sit ON the slab tops the
+            // riders materialize from — painted after the rock so they read
+            // as marked ground, under every rider and effect
+            paintPads(ctx, s.pads, t)
             // #8388 emergence anchors: the fissure, chips and rising embers at
             // the surface each hand climbs through — drawn after the stone so
             // the crack is never tiled over — plus the shadow shaft only while

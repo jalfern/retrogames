@@ -193,15 +193,21 @@ gates (#5200).
   final score agree with it, and the joustcheck wave-ledger audit reads the
   SAME `CFG.score` the sim prices with — the hard-coded copy that hid the
   200/400/800 drift is gone.
-- **No gray spawn pads and no materialize beat** (scout round 4): the
-  cabinet's riders — both sides — "materialize for the first time in the
-  gray spaces on top of the ledges", protected from attack until fully
-  materialized (7800 manual); the arcade walkthrough: enemy knights appear
-  "at one of four gray 'spawn points' … noted by the gray platforms". This
-  port's foes descend from off-screen top after a delay (state `enter`),
-  no spawn markers are drawn anywhere, and the materialize staging is
-  absent — a player comparing sees riders rain from the sky instead of
-  appearing on marked pads.
+- ~~**No gray spawn pads and no materialize beat**~~ **CLOSED (#13317
+  item 3)** (scout round 4): the cabinet's riders "materialize for the first
+  time in the gray spaces on top of the ledges", protected from attack until
+  fully materialized (7800 manual); enemy knights appear "at one of four gray
+  'spawn points' … noted by the gray platforms". The port now derives 2-4
+  gray pads per wave from its own terrain (`padsOf` — ground slabs first,
+  then floating ledges), paints them as cool-grey slabs with a lit top edge
+  and a slow glint (`paintPads`), and the roster materializes on them in
+  order: the wait delay expires into a 45-tick `mate` beat — the sprite fades
+  in under a grey scanline veil — and the joust path refuses a `mate` rider
+  outright; the beat ends in flight (`hunt`). Two deliberate residuals: the
+  PLAYER side still respawns with the invuln blink rather than a pad
+  materialize (the respawn-protection law predates this round and its pins
+  stay), and the egg-hatch mount stays immediate (the cabinet gives that
+  mount no materialize beat of its own).
 - **The hazard progression starts at full strength** (scout round 4): the
   cabinet's waves 1–2 sit on a floor covering the lava pit, the floor burns
   away on wave 3, and the troll inhabits the pit from wave 4 ("After the
