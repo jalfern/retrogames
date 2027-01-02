@@ -6808,6 +6808,26 @@ export function buildCity(scene) {
                 const ad = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.03), bulbMat)
                 ad.position.set(0, 1.35, -0.46)
                 grp.add(roof, fascia, back, ad)
+                // #13557 — the outer face wore bare iron into the plaza: the
+                // largest near-black mass in a sun-baked frame, mid-frame at
+                // the drop line (ART bar 3: texture, not flat fills). A real
+                // stop's back wears posted paper and scuffs; hash-free fixed
+                // offsets keep every stop in the kit language.
+                const paperMats = [0xcfc2a6, 0xa8442f, 0x39655f].map(
+                    (col) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.92 }))
+                const papers = [[-0.78, 1.45, 0.52, 0.7, 0.05], [-0.1, 1.3, 0.6, 0.82, -0.04], [0.66, 1.5, 0.46, 0.6, 0.08]]
+                papers.forEach(([ox, oy, w, h, rz], i) => {
+                    const p = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.02), paperMats[i % 3])
+                    p.position.set(ox, oy, -0.535)
+                    p.rotation.z = rz
+                    grp.add(p)
+                })
+                const scuffMat = new THREE.MeshStandardMaterial({ color: 0x6b6154, roughness: 0.95 })
+                for (const [sy, sw] of [[0.72, 2.2], [1.92, 1.7]]) {
+                    const s = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.06, 0.012), scuffMat)
+                    s.position.set(0, sy, -0.532)
+                    grp.add(s)
+                }
                 const seat = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.06, 0.4), palmTrunkMat)
                 seat.position.set(0, 0.52, -0.22)
                 const slat = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.3, 0.05), palmTrunkMat)
