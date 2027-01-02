@@ -1758,6 +1758,33 @@ function figure(ctx, st, p, opts) {
         ctx.lineTo(s * 3, -head + 11)
         ctx.stroke()
     }
+    // lit-top / shadowed-underside planes (#13446): the tunic is the brightest
+    // flat field in the darkest frame, so seat it in the room light the way the
+    // stone seats — a lit lip along the shoulder cap where the light lands from
+    // above, and a shadowed plane at the hem where the cloth turns away from it
+    // into the belt. Look only: two bands over the torso stroke, no geometry or
+    // pose input, so the motion grammar is untouched.
+    // endpoints stay inside the torso column (half-width ~3.5 about the lean
+    // line) so neither a bright dash nor a dark pool spills onto the room stone.
+    ctx.strokeStyle = `rgba(${Math.min(255, rim.r + 70)},${Math.min(255, rim.g + 66)},${Math.min(255, rim.b + 60)},${(0.5 + warm * 0.2).toFixed(3)})`
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    ctx.moveTo(-0.5, -head + 12)
+    ctx.lineTo(4, -head + 11)
+    ctx.stroke()
+    const under = `rgba(12,10,${Math.round(34 + (1 - temp) * 24)},`
+    ctx.strokeStyle = under + `${(0.42 + (1 - warm) * 0.14).toFixed(3)})`
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.moveTo(-1, -hip - 2)
+    ctx.lineTo(3.5, -hip - 3)
+    ctx.stroke()
+    ctx.strokeStyle = under + `${(0.34 + (1 - warm) * 0.12).toFixed(3)})`
+    ctx.lineWidth = 3.5
+    ctx.beginPath()
+    ctx.moveTo(-1.5, -hip + 2.5)
+    ctx.lineTo(3, -hip + 2)
+    ctx.stroke()
 
     // back arm
     limb(ctx, 2, -head + 12, pose.armB, armLen, 3.5, shade(cloth))
