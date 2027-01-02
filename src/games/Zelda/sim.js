@@ -9,7 +9,7 @@ import { TILE, COLS, ROWS, W, PLAY_H, screenOf, at, isWall } from './world.js'
 
 export const CFG = {
     spd: 1.05, dmgBig: 2, dmgSmall: 1, iframe: 72, swingDur: 12,
-    bombFuse: 70, bombR: 26, shopPrice: 8, invulnPickup: 0,
+    bombFuse: 70, bombR: 26, shopPrice: 20, invulnPickup: 0,
     // #13126: the 1986 manual's law — "Link can carry at most eight bombs."
     // The purse never counts past the cabinet's capacity: a gift that would
     // overflow lands at the cap (the capacity is the cabinet's, not the
@@ -307,7 +307,11 @@ function killEnemy(s, e, idx) {
     // the modal row is the chart's C group — 5 rupees — the #11282 comment
     // always claimed the stalfos wore. Now it does.
     if (e.type === 'stalfos') s.items.push({ kind: 'rupee', worth: 5, x: e.x, y: e.y, t: 0 })
-    if (e.type === 'blueoc' || e.type === 'octorok' || e.type === 'keese' || (e.type === 'gel' && e.i % 3 === 0)) s.items.push({ kind: 'heart', x: e.x, y: e.y, t: 0 })
+    // #13524: one drop per enemy, the port's own law (#13113). The keese used
+    // to sit on BOTH lines — a heart from the feeder row plus its table drop
+    // — paying a double purse for one kill. It wears the table only: hearts
+    // on the even slots, the rent rupee on the odd ones.
+    if (e.type === 'blueoc' || e.type === 'octorok' || (e.type === 'gel' && e.i % 3 === 0)) s.items.push({ kind: 'heart', x: e.x, y: e.y, t: 0 })
     if (e.type === 'keese') s.items.push(e.i % 2 === 0 ? { kind: 'heart', x: e.x, y: e.y, t: 0 } : { kind: 'rupee', worth: 1, x: e.x, y: e.y, t: 0 })
     if (e.type === 'aquamentus') { s.flags.bossDead = true; s.events.push({ e: 'bossdown' }) }
     s.enemies.splice(idx, 1)
