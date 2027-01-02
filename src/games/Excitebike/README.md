@@ -161,6 +161,28 @@ faster heat.
 
 ## Honest gaps
 
+- **CLOSED by #13265 (2027-01-01):** SCOUT ROUND 3 (slot a)'s gaps 1 and 2 —
+  **the HUD lied at the seat, twice.** (a) The attract demo talks through the
+  same renderer-side toast the race reads: seat inside the demo's 90-tick
+  window and the countdown opened with `BIG AIR +100` floating in the start-
+  light gantry above a `000000` score — points the player never earned.
+  `startPlay` now clears the toast line before the seat-law messages speak.
+  (b) `ENGINE HOT` pulsed on screen in every race, hot or not: `animate-pulse`
+  is a CSS animation and out-shouts the inline `opacity: 0` `syncHud` writes
+  (measured inline 0 / computed 0.40), so a cold engine cried ENGINE HOT on
+  desktop and phone alike; the pulse now rides an INNER span under the
+  opacity gate `syncHud` writes (Polarity #10796's law — a running CSS
+  animation out-shouts an inline style, so gate the wrapper, pulse the
+  child) and keeps its juice when the engine boils. Proven by
+  exciteplay's four scout r2 checks (demo toast lit → seated inside its window
+  → countdown clean; hidden cold, visible hot) — 181/181.
+- **OPEN (scout round 3, #13257):** the shared `▶ WATCH` attract pill (wrapper
+  pinned `bottom: 24%`) sits on top of the attract help copy block (anchored
+  `top: 62%`, `attract.js` `COPY_BELOW`) at short stage heights — the pill
+  covers the PRESS / hint / AttractMessage lines. SpaceInvaders (#4454) and
+  RallyCoDriver (#11980) moved or re-anchored their pill; Excitebike's also has
+  to keep the #1656 phone contract window clean, so the move needs care.
+  Not built in the session that found it.
 - **CLOSED by #13089 (2027-01-01):** SCOUT ROUND 2 (slot d)'s top gap —
   **the over screen announced FIRST PLACE! on every finish.** The headline
   spoke `end.win` — "the clock was beaten" — not the placing: the desktop
