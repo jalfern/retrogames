@@ -44,6 +44,23 @@ export function decide(g) {
             if (Math.abs(side - lat) < 60) lat = side >= 0 ? lat - 110 : lat + 110
         }
     }
+    // the character weapons on the line (#13434 gap 2): the CPU's fireballs,
+    // eggs and poison mushrooms seek the HUMAN seat (the sim's own law — the
+    // pack passes through), so the dodge is the player's own survival: the
+    // peel law's OWN shape, see it, step to the open side — same band, same
+    // step. A thrown fireball or egg closes at 10-19 px per tick; a narrow
+    // late band gave the steering no time to answer (measured: the egg hit
+    // through a 150 px dodge). The peel's 300 px is the proven warning
+    // distance for a road hazard; the slick law runs AFTER this one and
+    // keeps the final say on the line.
+    for (const w of g.weapons) {
+        const dx = w.x - k.x; const dy = w.y - k.y
+        const ahead = dx * Math.cos(k.a) + dy * Math.sin(k.a)
+        if (ahead > 15 && ahead < 300) {
+            const side = dx * -Math.sin(k.a) + dy * Math.cos(k.a)
+            if (Math.abs(side - lat) < 60) lat = side >= 0 ? lat - 110 : lat + 110
+        }
+    }
     // oil stains on the line (#11384 stage 2): the slick law asks a good
     // line to steer around them — "the rest ask the line for a steer, never
     // a coin flip" (#11165 item 6). The planner ate every stain on MARIO
@@ -126,6 +143,11 @@ export function decide(g) {
         } else if (k.item === 'coin') {
             // the dispenser is a gift, not a weapon (#13434) — spend it the
             // instant it lands and keep the slot free for a tool.
+            inp.item = true
+        } else if (k.item === 'boo') {
+            // the ghost needs no aim either (#13434) — it robs the nearest
+            // holder and wraps the thief in its window. Spend it the
+            // instant it lands: the autopilot is the pack's own thief.
             inp.item = true
         } else if (k.item === 'banana' && kmax > 0.0022) inp.item = true
     }

@@ -506,6 +506,48 @@ export function buildSprites() {
             x.beginPath(); x.ellipse(13, 12, 11, 6, -0.4, 0, 7); x.fill()
             x.fillStyle = '#a87800'; x.fillRect(3, 12, 5, 4); x.fillRect(18, 6, 5, 4)
         }),
+        // the character weapons (#13434 gap 2): BOWSER's curling fireball,
+        // YOSHI's egg, and the poison mushroom PEACH/TOAD lay. Original
+        // shapes in the house language — flat fills, the palette bounded at
+        // its named roles; no cart's sprite was traced or copied (ART.md
+        // law). The fireball's tail curl reads its arc; the egg's spots and
+        // shaded base read the hop chrome at size.
+        fireball: sprite('fireball', 18, 18, (x) => {
+            x.fillStyle = '#f85800'
+            x.beginPath(); x.arc(10, 9, 7, 0, 7); x.fill()
+            x.fillStyle = '#f8d800'
+            x.beginPath(); x.arc(10, 9, 3.5, 0, 7); x.fill()
+            x.fillStyle = '#f85800'
+            x.beginPath(); x.moveTo(4, 13); x.quadraticCurveTo(-1, 9, 4, 3); x.quadraticCurveTo(5, 8, 7, 11); x.fill()
+        }),
+        egg: sprite('egg', 20, 24, (x) => {
+            x.fillStyle = '#f8f8f8'
+            x.beginPath(); x.ellipse(10, 13, 8, 10, 0, 0, 7); x.fill()
+            x.fillStyle = '#c8c8d8'
+            x.beginPath(); x.ellipse(10, 17, 6, 4.5, 0, 0, 7); x.fill()
+            x.fillStyle = '#a87800'
+            x.fillRect(6, 6, 3, 3); x.fillRect(12, 9, 2, 2); x.fillRect(8, 12, 2, 2)
+        }),
+        poison: sprite('poison', 22, 20, (x) => {
+            x.fillStyle = '#f8f8f8'
+            x.fillRect(8, 10, 6, 9)
+            x.fillStyle = '#a020c8'
+            x.beginPath(); x.ellipse(11, 9, 10, 7, 0, Math.PI, Math.PI * 2); x.fill()
+            x.fillStyle = '#f8f8f8'
+            x.fillRect(4, 5, 3, 3); x.fillRect(14, 4, 3, 3); x.fillRect(9, 2, 3, 3)
+        }),
+        // the ghost's own portrait (#13434 gap 2): the HUD slot icon for the
+        // boo — a wisp with the hem scallops, dark eyes and the tongue out.
+        boo: sprite('boo', 24, 24, (x) => {
+            x.fillStyle = '#f8f8f8'
+            x.beginPath(); x.arc(12, 10, 8, 0, 7); x.fill()
+            x.fillRect(4, 10, 16, 9)
+            x.beginPath(); x.arc(7, 19, 3, 0, Math.PI); x.arc(12, 19, 3, 0, Math.PI); x.arc(17, 19, 3, 0, Math.PI); x.fill()
+            x.fillStyle = '#101018'
+            x.fillRect(8, 7, 3, 5); x.fillRect(14, 7, 3, 5)
+            x.fillStyle = '#f85858'
+            x.fillRect(9, 14, 6, 3)
+        }),
         // the gopher (#11411): an original burrower in the bank's language —
         // the banana/shell family's literals (the palette stays bounded at
         // its named roles), round eared head, buck teeth and forepaws up,
