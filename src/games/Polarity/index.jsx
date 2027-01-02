@@ -514,10 +514,15 @@ const PolarityGame = () => {
             // tinted half-screen), hue-lerped on the same fieldMix, breathing on
             // the same sine as the pool.
             const bandTop = 176
+            // #13332 rung-7 gap-1: the shelf deepens — at play scale the old
+            // 0.07/0.15 stops were a hint nobody sees, and the look page's
+            // "the stage answers the mechanic" read as engine wash. Same
+            // families, same breath, still a wash under the vignette edge
+            // (#9443's law holds: upper void keeps its navy).
             const band = ctx.createLinearGradient(0, bandTop, 0, H)
             band.addColorStop(0, `rgba(${fogR},${fogG},255,0)`)
-            band.addColorStop(0.45, `rgba(${fogR},${fogG},255,${(0.07 + 0.02 * br + 0.018 * br2).toFixed(3)})`)
-            band.addColorStop(1, `rgba(${fogR},${fogG},255,${(0.15 + 0.03 * br + 0.024 * br2).toFixed(3)})`)
+            band.addColorStop(0.45, `rgba(${fogR},${fogG},255,${(0.1 + 0.02 * br + 0.018 * br2).toFixed(3)})`)
+            band.addColorStop(1, `rgba(${fogR},${fogG},255,${(0.19 + 0.03 * br + 0.024 * br2).toFixed(3)})`)
             ctx.fillStyle = band
             ctx.fillRect(0, bandTop, W, H - bandTop)
             // Squashed ellipse anchored in the flight band (y 196–274): the
@@ -532,6 +537,20 @@ const PolarityGame = () => {
             fog.addColorStop(1, `rgba(${fogR},${fogG},255,0)`)
             ctx.fillStyle = fog
             ctx.fillRect(-140, -140, 280, 280)
+            // #13332 rung-7 gap-1: the field gets a SHAPE — two concentric
+            // pole rings ride the pool's breathe inside the fog radius, so
+            // the void answers the carried pole with a structure a stranger
+            // can name in a still, not only a glow. Squashed by the same
+            // scale(1, 0.55) as the pool; same families; renderer-only.
+            ctx.lineWidth = 2
+            ctx.strokeStyle = `rgba(${fogR},${fogG},255,${(0.06 + 0.04 * br).toFixed(3)})`
+            ctx.beginPath()
+            ctx.ellipse(0, 0, 62, 62, 0, 0, Math.PI * 2)
+            ctx.stroke()
+            ctx.strokeStyle = `rgba(${fogR},${fogG},255,${(0.04 + 0.03 * br2).toFixed(3)})`
+            ctx.beginPath()
+            ctx.ellipse(0, 0, 96, 96, 0, 0, Math.PI * 2)
+            ctx.stroke()
             // #9443 gap-1: a brighter core pool rides directly under the
             // fighter — same families, same fieldMix lerp, renderer-only — so
             // the pole state reads on the STAGE, not only in the HUD chip.
