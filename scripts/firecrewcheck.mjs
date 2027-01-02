@@ -13,6 +13,7 @@ import {
     CRY_RANGE, CRY_BEATS, helpCry, cryAt, stateHash,
 } from '../src/games/FireCrew/sim.js'
 import { parseRadio, radioLabel } from '../src/games/FireCrew/voiceradio.js'
+import { nextSeat, SEATS } from '../src/games/FireCrew/picker.js'
 import { featurize, FEAT_NAMES, N_FEAT } from '../src/games/FireCrew/model.js'
 import { parseGaps } from './lib/idle.mjs'
 import {
@@ -753,6 +754,21 @@ console.log('watch-seat polish — #2029')
     // the crew picker says the truth about who seats
     ok(/WATCH \(Y OR PILL\) STEPS ASIDE/.test(srcIdx) && /PARTNERS STAY HUMAN/.test(srcIdx),
         'the picker names the HOSE seat as the watched seat and partners as staying human')
+
+    // the crew picker's step law (#13513): LEFT/RIGHT size the crew 1–3, and
+    // BOTH keys walk the same order in opposite directions, wrapping at both
+    // ends. The shipped formula no-opped LEFT at every seat (1→1, 2→2, 3→3)
+    // and sent RIGHT 1→3→2→1 — one RIGHT from 1P landed the highlight on 3P.
+    {
+        const walk = (from, dir, n = SEATS) => { let s = from; const out = []; for (let i = 0; i < n; i++) { s = nextSeat(s, dir); out.push(s) } return out }
+        ok(walk(1, 1).join('') === '231', 'RIGHT cycles 1→2→3→1 — the ordered walk, no skip', walk(1, 1).join(''))
+        ok(walk(1, -1).join('') === '321', 'LEFT cycles 1→3→2→1 — the same order backwards, no dead key', walk(1, -1).join(''))
+        ok([1, 2, 3].every((n) => nextSeat(n, -1) !== n), 'no seat is a LEFT no-op')
+        ok([1, 2, 3].every((n) => nextSeat(nextSeat(n, 1), -1) === n && nextSeat(nextSeat(n, -1), 1) === n),
+            'the keys are exact inverses at every seat')
+        ok(/nextSeat\(selectRef\.current/.test(srcIdx) && !/\(\(selectRef\.current \+/.test(srcIdx),
+            'the select screen routes through nextSeat — the dead-key formula is gone')
+    }
 
     // the losing-route tell: ember edges on a red-zone clock (or a lost life)
     // with people still inside — and only then.

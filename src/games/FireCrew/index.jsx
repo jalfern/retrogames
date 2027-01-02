@@ -21,6 +21,7 @@ import { initAutoRecord, askConsent, beginRun, endRun, startBusy, setStartBusy }
 import { audioController } from '../../utils/AudioController'
 import { makeRun, step, state, setSources, CLOCK, W, stepToward, inLoft, applyRadio, lightAt, windVoice, ladderCreak, windWhistle, crewTail, TANK_LOW, tankAlarm, CRY_BEATS, CRY_RANGE, helpCry, cryAt, WALL, OUT, LOFT_Y0, LOFT_Y1 } from './sim.js'
 import { parseRadio } from './voiceradio.js'
+import { nextSeat } from './picker.js'
 import { askVoiceConsent, createVoiceSession } from '../../utils/voiceCapture'
 import { startSpeechListen, speechSupported } from '../../utils/speechListen'
 import { VW, VH, drawBackdrop, drawCrew, drawVictim, drawFire, drawFx, drawSmoke, drawDarkness, drawFireGlow, drawProps, drawHud } from './art.js'
@@ -391,7 +392,10 @@ export default function FireCrew() {
             }
             if (screenRef.current === 'select') {
                 if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
-                    selectRef.current = 1 + ((selectRef.current + (e.code === 'ArrowRight' ? 1 : 2)) % 3)
+                    // #13513: both keys walk the same order 1→2→3→1 in opposite
+                    // directions, wrapping at both ends — the old formula no-opped
+                    // LEFT at every seat and skipped RIGHT past a size.
+                    selectRef.current = nextSeat(selectRef.current, e.code === 'ArrowRight' ? 1 : -1)
                     setSeats(selectRef.current)
                     sfx.move()
                 }
