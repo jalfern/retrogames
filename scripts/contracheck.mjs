@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, CFG, BRIDGE, PLATFORMS, FALLS_LEDGES, FALLS_SPANS, SOCKET_AT, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, DR_BANDS, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, hangarBayRead, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS, battEyeState, BATT_WARM } from '../src/games/Contra/sim.js'
+import { makeGame, step, autopilot, stateHash, CFG, W, H, BRIDGE, PLATFORMS, FALLS_LEDGES, FALLS_SPANS, SOCKET_AT, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, DR_BANDS, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, hangarBayRead, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS, battEyeState, BATT_WARM } from '../src/games/Contra/sim.js'
 import { parseCall, intentKey } from '../src/games/Contra/voicecalls.js'
 import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle, outNotice, drawVine, drawSocket } from '../src/games/Contra/art.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -1718,6 +1718,46 @@ const mkBoss = (seed = 7) => {
         r.check('#13123 every pod round is telegraphed (the glow precedes it by drTele)', fires > 0 && teleViol === 0, `fires=${fires} teleViol=${teleViol}`)
         r.check('#13123 a pod never sits in a vine-grab or ledge-landing box (fairness by geometry)', vineViol === 0 && ledgeViol === 0, `vine=${vineViol} ledge=${ledgeViol}`)
         r.check('#13123 pods fly only the honest bands', bandViol === 0, `bandViol=${bandViol}`)
+    }
+    {
+        // #13146 item 2 — the demo line SHOWS the air war. The leg above warps
+        // the climb; this one runs the ATTRACT demo line exactly as the shell
+        // does (makeGame at the cycle seed — the shell mounts 1987 and
+        // attractReset adds +7 per pass — autopilot every tick, no warp). The
+        // band law keeps a whole crossing inside the view, so "the demo reaches
+        // the gorge" and "the demo shows a pod" are the same promise: every
+        // cycle seed that gets to the falls must catch a crossing on screen for
+        // at least half a second, and the line must reach the falls often
+        // enough to advertise at all. A cadence change that lets the climb
+        // outrun the sortie (item 3's tempo work is the candidate) turns the
+        // mechanic invisible until a human climbs — this leg is the pin that
+        // says so. Measured 2027-01-02: 13/16 reach, all 13 show (min 32
+        // ticks); 3 die in the jungle before the gorge — recorded as an honest
+        // gap, not a failure (a demo death is legitimate variance; the shell
+        // holds two beats and resets to the next cycle seed).
+        let reached = 0, shown = 0, minVis = Infinity
+        const thin = []
+        for (let k = 0; k < 16; k++) {
+            const gs = makeGame((1987 + 7 * k) >>> 0)
+            let fallsAt = -1, vis = 0, tick = 0
+            while (!gs.end && tick < 60000) {
+                step(gs, autopilot(gs))
+                tick++
+                if (gs.phase === 'falls' && fallsAt < 0) fallsAt = gs.tick
+                for (const dr of gs.drones) {
+                    const sy = dr.y - gs.camY
+                    if (!dr.dead && dr.x >= -14 && dr.x <= W + 14 && sy >= 0 && sy <= H) vis++
+                }
+                gs.ev.length = 0
+            }
+            if (fallsAt >= 0) {
+                reached++
+                if (vis >= 24) shown++
+                else thin.push(`${gs.seed}:${vis}`)
+                minVis = Math.min(minVis, vis)
+            }
+        }
+        r.check('#13146 the demo line advertises the pods: every cycle seed that reaches the gorge shows a crossing', reached >= 10 && shown === reached, `shown=${shown}/${reached} min=${minVis === Infinity ? '-' : minVis} thin=${thin.join(' ') || '-'}`)
     }
     {
         // The scripted leg: the torrent stalls (the camera is pinned) so the
