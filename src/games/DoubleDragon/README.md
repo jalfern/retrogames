@@ -924,6 +924,39 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 51 (2027-01-02, scout #13518, slot e, played as a player) — two
+  player-visible deltas; the top built here. Found: 2.** Desktop 1280×720 on
+  real keys: the attract demo fights on its own autopilot, the #2891 movie
+  watched to its taken beat and the street reopened clean, then an organic
+  bot run on real keys (the wave locks held, one death to the street with the
+  chicken drop landing beside the fallen seat). The roster walked on tap: the
+  climb to the roof with the bat goon answering it, the ropes cut on real
+  punches, Bolo announced with the segmented BOSS bar, Willy's magazine
+  costing a life outright, and Linda / Roper / Jeff / the twins / Mibobo all
+  walking in. Phones 390×844 + 844×390 on trusted CDP touch: tap-seat, the
+  held d-pad segment walks the street (x 24→90), the PUNCH/KICK/JUMP chips
+  land at 150 ms holds. Zero pageerrors on every leg.
+  **(1) BUILT — the phone-landscape mark printed through the canvas HUD band.**
+  Measured, not eyeballed: at 844×390 the pad-band footer's two lines sit at
+  y 6–52 over the canvas's own y 0–46 HUD row (both lines overHud), grey
+  "DOUBLE DRAGON" glyphs through "1-1 TIME 99" — the #885/#11499 top move
+  landing on a title whose HUD owns that band on every form factor. The
+  registry now declares it (#4715, the Mario/#6264 precedent): the mark yields
+  on pad-band phones, the shell pills recede, the desktop bottom band stays
+  byte-identical; two ddragoncheck browser legs pin both ends.
+  **(2) OPEN — portrait keeps a stamp field in dead glass.** At 390×844 the
+  playfield is the 390×273 band pinned to the thumb row (#9218's law, which
+  holds) with ~270 px of black void above it and the mark + header floating
+  in the void: the sprites read at ~1.2× while the glass goes unused. A
+  portrait-crop view is an app-level slice (the Hexwardens #12292 and Inklet
+  precedents logged the same shape), so it is logged, not built. Ruled out by
+  play, not filed: the street's dead lamp posts (#7189's law — the businesses
+  are closed), the climb and the ropes (both walk on a clean field — this
+  round's first read was a driver artifact: a stacked warp left a crowd that
+  ate a one-life Billy off the game-over screen), Jeff's mirror and the
+  steel-thrower's cast (suite-pinned laws; the round's first read missed the
+  reach and spawned the thrower on the street, where cast is not its law).
+
 - **Round 50 (2027-01-02, scout, slot d, played as a player) — no new
   player-visible delta; the round's seven anomalies all resolved into pinned
   laws. Found: 0.** Desktop 1280×720 on real keys: the attract demo fights on

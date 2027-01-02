@@ -1932,6 +1932,16 @@ export const GAMES = [
         added: '2026-11-20',
         visibility: 'public',
         tapStart: true,
+        // #4715 mechanism (#13518 scout r51): this title paints its own HUD
+        // band inside the canvas top on EVERY form factor (1UP/HI, the stage
+        // pill, TIME, the BOSS bar) — and on pad-band phones the shared
+        // JALFERN.COM mark moves to that same top band (#885/#11499). Measured
+        // at 844x390: the mark's two lines sit at y 6-52 over the canvas's own
+        // y 0-46 HUD row, grey glyphs printed through "1-1 TIME 99". Declare
+        // the band its own: the mark yields on pad-band phones and the shell
+        // pills recede (#4715, the Mario/#6264 precedent); the desktop bottom
+        // band stays byte-identical.
+        topHud: true,
         component: DoubleDragonGame,
         label: 'DOUBLE DRAGON',
         theme: 'dark',
