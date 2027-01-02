@@ -3048,7 +3048,18 @@ const SSXGame = () => {
     // anchors are consts, not inline: inlining both ternaries pushed `!paused`
     // out of watchphonecheck's 600-char window around the pill.
     const chipDocked = useSyncExternalStore(subscribeChipDocked, getChipDocked)
-    const corridorLeft = `calc(50% + ${!chipDocked && liftRoom ? 9 : 4.5}rem)`
+    // scout r42 (#13346): the top-docked (FULL arm) corridor home moved
+    // 4.5 → 10.5rem. The corridor strip is the only chrome-free band at
+    // 844×390, but it is ALSO the rider's lane — the chase cam parks the
+    // rider at screen centre, and at +4.5rem the pill read x438..550 with its
+    // left edge 7px inside the rider's right edge (x445): every landscape
+    // ride slid the hero under the pill. The rider↔GRAB gap (445..656) is the
+    // one sub-band that is neither: at +10.5rem the pill reads x534..646 —
+    // 89px clear of the rider, 10px of GRAB, 4px under the meter bar, the
+    // footer/--sab law untouched. The TILT arm's bottom-docked chip keeps its
+    // +9 sub-band (right of the chip, x510..622 — rider-clear already), and
+    // below 321px of height the base 4.5 anchor stays (no lift room).
+    const corridorLeft = `calc(50% + ${!chipDocked && liftRoom ? 9 : liftRoom ? 10.5 : 4.5}rem)`
     const corridorBottom = `calc(${liftRoom ? 5.25 : 2}rem + var(--sab, 0px))`
     // #7778 — touch portrait: the bottom band belongs to the pad, so the trick
     // meter rides below the WATCH pill instead of under the stick ring at

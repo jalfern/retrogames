@@ -198,15 +198,19 @@ for (const g of games) {
         // the clear strip between the footer text (top 4.875rem) and the
         // compact meter / TILT trick row; below 321px of height the strip does
         // not exist and the base anchor stays. Horizontally the corridor
-        // follows the pad-type chip's home (corridorLeft): centred while the
-        // chip top-docks, 9rem right of centre while it bottom-docks into the
-        // corridor (the TILT arm, measured x361..482 y269..291 at 844×390).
+        // follows the pad-type chip's home (corridorLeft): 9rem right of
+        // centre while the chip bottom-docks into the corridor (the TILT arm,
+        // measured x361..482 y269..291 at 844×390), 10.5rem while it top-docks
+        // (the FULL arm) — scout r42 (#13346): the old 4.5 home put the pill's
+        // left edge 7px inside the rider's right edge (x445 vs x438), every
+        // landscape ride slid the hero under the pill; 10.5 lands the pill in
+        // the rider↔GRAB gap (x534..646, 89px / 10px clearances measured).
         // The pin reads the corridor object itself (marker -> ? { ... }) plus
         // the two anchor consts, so the stick branch's 2rem literal can never
         // pass for the corridor and a silent revert goes red.
-        rep.check(`${g}: corridor pill centres the pad gap, rides --sab and clears the footer band (#3960, #11187)`,
+        rep.check(`${g}: corridor pill clears the rider lane and the footer band, rides --sab (#3960, #11187, #13346)`,
             /watch-wrapper-corridor \*\/\s*\? \{ left: corridorLeft, transform: 'translateX\(-50%\)', bottom: corridorBottom \}/.test(src)
-            && /const corridorLeft = `calc\(50% \+ \$\{!chipDocked && liftRoom \? 9 : 4\.5\}rem\)`/.test(src)
+            && /const corridorLeft = `calc\(50% \+ \$\{!chipDocked && liftRoom \? 9 : liftRoom \? 10\.5 : 4\.5\}rem\)`/.test(src)
             && /const corridorBottom = `calc\(\$\{liftRoom \? 5\.25 : 2\}rem \+ var\(--sab, 0px\)\)`/.test(src))
         continue
     }

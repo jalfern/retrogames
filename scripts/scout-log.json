@@ -219,27 +219,11 @@
     ]
   },
   "SSX": {
-    "last": "2027-01-01T14:05:00Z",
-    "found": 1,
-    "note": "scout (SCOUT SSX round 41, #13226, slot a): played as a player - desktop 1280x720 freeride (12071 pts / 18 tricks / 3 bails), race warmup + heat with the five-rig field, showoff 17856 against the house bank, and phone 390x844 + 844x390 real touch (13/13 [data-vc] controls in view while playing); zero page errors on every leg. found: 1, built: 1 - no switch stance anywhere in the build: every ride forwards-only, so the ALPINE plate's one-law identity (the rack the original never meant for reverse riding) had nothing to bite on. The original's board racks made stance a board law (English Wikipedia's SSX board list calls the ALPINE plate not intended for reverse riding; SSX3's rider controller carries a switch-stance flag and its FAQ banks tricks with a SWITCH prefix). Built as the series law: one tap (KeyN / pad SWITCH chip) flips stance - rig half-turn to face uphill, steer inverts with the rider, spin/invert/grab read the inverted steer, backwards landings bank with a SWITCH prefix, ALPINE keeps its drag law in switch, CPU/autopilot never switch, replay hash carries the stance conditionally (#9022 pattern - unswitched rides stay byte-identical). Component laws: the key rides the grab latch's pulse law but with a 200ms gate - measured on the phone pad the compat-mouse pair of a chip tap lands 58ms after touchend, past KeyX's 40ms window, double-toggling the stance to net zero; and the FULL pad renders declared verbs only, so the chip had to be declared as the R2 shoulder slot (#10689 precedent) not the thirdAction prop. Proof: ssxcheck 712/712 (+27 pins), desktop+phone browser proof legs all green, eslint 0 errors, build green. Round 40 residuals re-checked and held (vanishing field / boost meter / chain - probe artifacts, do not re-file).",
+    "last": "2027-01-02T07:52:00Z",
+    "found": 2,
+    "note": "scout (SCOUT SSX round 42, #13346, slot e): played as a player — desktop 1280x720 showoff session to the clock (61217 pts through two OVER!! windows, venue row, COUCH 2P split, pause card paged/resumed) AND phone 390x844 + 844x390 trusted CDP touch (attract dwell, FREERIDE chip + tap-anywhere into select, rider-card tap into the ride, stick-well steering, SWITCH/BST/GRAB chips, pause pill + resume, rotation mid-ride); zero pageerrors on every leg. Found 2, built 1: (1) the landscape WATCH/TAKE pill parked in the rider's lane — the corridor's top-docked +4.5rem home put the pill at x438..550, 7px inside the rider's right edge at 844x390, every landscape ride slid the hero under it -> BUILT same session: home 4.5 -> 10.5rem into the rider-GRAB gap (pill x534..646 y262..306, rect probe six samples worst overlap 0, TILT +9 subband and sub-321px base anchor untouched, portrait home byte-identical; watchpillcheck pin rewritten to the three-branch const); (2) OPEN residual: the portrait trick-chip row (F-FLIP/SWITCH x162..283 y557..590) paints over the rider's torso on every portrait ride — the row home is VirtualControls' shared chip-row law, needs its own round. Ruled out by play: tap-to-start (the old driver's taps landed on the mode-chip row's stopPropagation gap — harness error, not a game bug), the showoff ceremony sheet (the driver's own ride keys dismissed it between samples; the end law sets it), stick steering and pause on phone (both work at the live rects).",
     "issues": [
-      "#10689",
-      "#10774",
-      "#10983",
-      "#11045",
-      "#11129",
-      "#11187",
-      "#11423",
-      "#11477",
-      "#11631",
-      "#11673",
-      "#11793",
-      "#11976",
-      "#12528",
-      "#12558",
-      "#12685",
-      "#12969",
-      "#13226"
+      "#13346"
     ]
   },
   "Myst": {

@@ -820,6 +820,53 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout round 42 (#13346, forge slot e, 2027-01-02) — played as a player:
+### desktop 1280×720 (a whole SHOWOFF session on real keys to the clock —
+### 61217 pts banked through two OVER!! windows, the venue row and the COUCH
+### 2P split ride, the pause card paged and resumed) AND phone 390×844 +
+### 844×390 on trusted CDP touch (attract dwell with the demo tick advancing,
+### the FREERIDE chip lit and tap-anywhere into the select, the rider card
+### tapped into the ride, the stick well steering x −0.3 → −0.11 → −0.4, the
+### SWITCH/BST/GRAB chips flipping stance and boosting, the pause pill and its
+### resume, the rotation mid-ride) — zero page errors on every leg. The
+### warden's tick had answered SCOUT EMBERWOOD; the board filled between the
+### tick and this start (#13346 sat open after the bug rung took the claim),
+### so the ladder ran first and this round is SSX's. Found: 2, built: 1.
+
+- ~~**Bullet 1 (top gap, found AND built this session) — on a landscape phone
+  the WATCH/TAKE pill parked in the rider's own lane.** The corridor strip is
+  the one chrome-free band at 844×390 (footer below, meter above), but it is
+  ALSO where the chase cam parks the hero: at the top-docked FULL arm's
+  +4.5rem home the pill read x438..550 with its left edge 7px inside the
+  rider's right edge (x445), so every landscape ride slid the rider under a
+  112×44 emerald pill mid-run (frame proof: round-42 shot 48). Built as the
+  corridor's own law, one number: the top-docked home moves 4.5 → 10.5rem
+  into the rider↔GRAB gap — the pill now reads x534..646 y262..306, 89px
+  clear of the rider and 10px of GRAB (rect probe, six ride samples, worst
+  overlap 0 px; PUNCH 0, the meter bar 4px under, the footer/--sab lift law
+  and the toast band untouched). The TILT arm keeps its +9 sub-band right of
+  the bottom-docked chip (x510..622, rider-clear already) and below 321px of
+  height the base 4.5 anchor stays — no lift room, no move. Portrait keeps
+  its top-right home byte-identical (x266 y212 re-measured). The pin that
+  read the old formula goes with it: watchpillcheck's SSX corridor check now
+  reads the three-branch const (it rides the static job), check renamed to
+  the rider-lane law. Proof: ssxcheck 714/714, watchpillcheck 263/263,
+  watchphonecheck 515/515, eslint 0 errors, build green; rect probe above;
+  0 page errors on both form factors.~~
+  #13346: BUILT this session.
+The residual rides with the fix and is NOT a bullet here — `neverbudry` pins
+`parseGaps(SSX) === 0`, this list's spent state is the SCOUT rotation's
+premise: on a portrait phone the trick-chip row (PUNCH · B-FLIP · F-FLIP ·
+SWITCH at y557..590) crosses the rider's torso — the chase cam's hero lives at
+screen centre and F-FLIP/SWITCH (x162..283) paint opaque over the rider's
+board and hips (x178..213) on every portrait ride (frame proof: round-42 shot
+45). It is not a one-game nudge: the row's home is VirtualControls' shared
+chip-row law (#8775 two regimes, #10021 the actzone lane, #10774 the
+hideActions duplicate), so moving it is a cross-game change against the
+thumb-reach and padfit pins and wants its own round with the row law
+redesigned (a centre-column gap or a ghost-at-rest row). It lives in the
+scout-log note and here, with the measurements, for the next round to pick up.
+
 ### Scout #13226 round 41 (forge slot a, 2027-01-01) — played as a player:
 ### desktop 1280×720 freeride + race + showoff on real keys (12071 pts ·
 ### 18 tricks · 3 bails; the race field live; showoff 17856 against the
