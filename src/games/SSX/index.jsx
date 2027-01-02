@@ -3167,12 +3167,32 @@ const SSXGame = () => {
     // 57px; x12-172 clears it by 39px. Residual 1's portrait bar keeps w-64.
     const meterW = compact && watching && !twoP ? 'w-40' : 'w-64'
     const meterAnchor = TOUCH && tallPhone
-        ? {
-            cls: 'left-1/2 -translate-x-1/2',
-            style: {
-                top: 'max(calc(34% + 6rem + 0.25rem + var(--sat, 0px)), calc(100% - var(--vcpad-h, 15rem) + 0.25rem))',
-            },
-        }
+        ? padTypeUI === 'stick'
+            ? {
+                cls: 'left-1/2 -translate-x-1/2',
+                style: {
+                    // #13345: the stick arm's --vcpad-h band top IS the stick's
+                    // own top (VirtualControls' fixed-sibling scan counts the
+                    // ring), and the shared top anchor parked the meter's top
+                    // 4px BELOW that line — the ring painted over the meter's
+                    // left half at every portrait size (measured 390x844:
+                    // stick [24,580 128x128] X meter [67,584 256x69], and the
+                    // same shape at 375x667 / 430x932 / 320x568). Bottom-anchor
+                    // on the published band instead: the meter grows upward,
+                    // 4px clear of the ring at all four widths, and its top
+                    // (288-595 measured) keeps the #7778 watch-pill margin.
+                    // Full/tilt keep the top anchor byte-for-byte — the full
+                    // arm's band is tall enough that its first term always
+                    // wins there, which is why this never surfaced before.
+                    bottom: 'calc(var(--vcpad-h, 15rem) + 0.25rem)',
+                },
+            }
+            : {
+                cls: 'left-1/2 -translate-x-1/2',
+                style: {
+                    top: 'max(calc(34% + 6rem + 0.25rem + var(--sat, 0px)), calc(100% - var(--vcpad-h, 15rem) + 0.25rem))',
+                },
+            }
         : compact && watching && !twoP
             ? { cls: '', style: { top: 'calc(7.25rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' } }
             : compact

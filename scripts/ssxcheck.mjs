@@ -923,6 +923,20 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok('#12989 residual 2: the right-column compact anchor is untouched outside watch',
         jsx.includes("top: 'calc(7.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))'"))
 }
+{ // #13345: the stick arm bottom-anchors its trick meter on the published pad
+  // band. The band top IS the ring's own top (VirtualControls' fixed-sibling
+  // scan counts the stick), and the shared portrait top anchor parked the
+  // meter 4px below that line — the ring painted over the meter's left half
+  // at every portrait size, red on chrome + webkit at 390x844. The full/tilt
+  // top anchor stays byte-for-byte (the full arm's tall band always lets the
+  // watch-pill term win there). Behavior proof: padfitcheck's #13345 arm.
+    const jsx = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#13345: the stick-arm meter bottom-anchors on --vcpad-h, 4px clear of the ring',
+        /TOUCH && tallPhone\s*\n\s*\?\s*padTypeUI === 'stick'/.test(jsx) &&
+        jsx.includes("bottom: 'calc(var(--vcpad-h, 15rem) + 0.25rem)'"))
+    ok('#13345: the full/tilt portrait meter keeps the #7778 top anchor',
+        jsx.includes("top: 'max(calc(34% + 6rem + 0.25rem + var(--sat, 0px)), calc(100% - var(--vcpad-h, 15rem) + 0.25rem))'"))
+}
 { // #10430 unit: couch 2P gives seat 2 its own trick-meter plate — the right
   // half's strip already mirrored score/rank/speed from rider 1's book, but
   // the meter, the readout the whole OVER economy lives on, had no seat-2
