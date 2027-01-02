@@ -218,11 +218,15 @@ gates (#5200).
   now sit on a full floor with no troll hands; wave 3 burns the floor away
   (the pit opens, still no hands); the hands ride from wave 4 on — the
   cabinet's gentle introduction, per the 7800 manual and the walkthrough.
-- **The phone's A button reads FIRE in a game with no firing** (scout round
+- ~~**The phone's A button reads FIRE in a game with no firing** (scout round
   4): the pad's face button carries the default FIRE glyph, while the
   cabinet's button is the wing-beat control and this game's own controls
   list calls it "beat the wings". On a phone the one visible control
-  mislabels the game's core verb.
+  mislabels the game's core verb.~~ **CLOSED by #13317 item 5**: the
+  registry pad declares `aLabel: 'FLAP'` — the cabinet's wing-beat, in the
+  game's own word — and `vpadcheck` pins the face; the glyph rides
+  THRUST's wing-sweeps (one meaning — sustained lift — one silhouette,
+  per `docs/art/pad-verb-glyphs.md`).
 
 - ~~The autopilot clears waves 1–2 and dies in wave 3; the attract demo
   therefore loops the first two waves' worth.~~ **CLOSED by #4182**: the

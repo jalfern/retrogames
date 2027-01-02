@@ -694,6 +694,11 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
         // faceLayout defaults its label to FIRE. Fire lives nowhere in this
         // game, so the A face must read ADMIT.
         '/papers-please': { aLabel: 'ADMIT' },
+        // #13317 item 5: Joust's A face dispatches Space — the wing-beat, the
+        // cabinet's one button and the controls list's "beat the wings" —
+        // while faceLayout defaults its label to FIRE. Fire lives nowhere in
+        // this game, so the A face must read FLAP.
+        '/joust': { aLabel: 'FLAP' },
     }
     for (const [path, want] of Object.entries(verbs)) {
         const g = GAMES.find((e) => e.path === path)
@@ -1517,6 +1522,8 @@ clearAllSlots()
     const same = (a, b) => JSON.stringify(glyphPathsFor(a)) === JSON.stringify(glyphPathsFor(b))
     ok(same('TOSS', 'THROW') && same('FAST', 'BOOST') && same('SPEED', 'BOOST'),
         "#11444 TOSS/FAST/SPEED wear their synonym's shape (one truth per silhouette)")
+    ok(same('FLAP', 'THRUST'),
+        "#13317 FLAP beats the wings like THRUST flies — one sustained-lift meaning, one silhouette")
     // Mutant: the bolt back on the B face. The gate above reddens on it.
     const mutant = vc.replace('<AGlyph verb={bLabelLive} s={Math.round(sz.btn * ICON_F)} />', '<IconBolt s={Math.round(sz.btn * ICON_F)} />')
     ok(/<IconBolt s=\{Math\.round/.test(mutant) && !vc.includes('IconBolt'),

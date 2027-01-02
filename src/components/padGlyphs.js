@@ -224,7 +224,10 @@ export const VERB_GLYPH_PATHS = {
 // not the meaning, and the accelerate family already has one shape.
 // #13277 scout: SWING swings the sword — the blade IS the shape of the stroke
 // (Gauntlet's A face: same stroke, same silhouette, #11444 one-truth law).
-const SYNONYMS = { TOSS: 'THROW', FAST: 'BOOST', SPEED: 'BOOST', GAS: 'BOOST', 'TURN R': 'ROTATE', CCW: 'ROTATE', HOP: 'JUMP', 'END TURN': 'TURN', PICK: 'GRAB', TAKE: 'GRAB', SWING: 'STRIKE' }
+// #13317 item 5: FLAP beats the wings to climb — Joust's hold-to-flap IS the
+// sustained-lift meaning THRUST's wing sweeps already draw (one meaning, one
+// silhouette; the word carries the cabinet's verb, the shape the lift).
+const SYNONYMS = { TOSS: 'THROW', FAST: 'BOOST', SPEED: 'BOOST', GAS: 'BOOST', 'TURN R': 'ROTATE', CCW: 'ROTATE', HOP: 'JUMP', 'END TURN': 'TURN', PICK: 'GRAB', TAKE: 'GRAB', SWING: 'STRIKE', FLAP: 'THRUST' }
 
 // The glyph for a verb: an array of SVG path strings, or null when the verb
 // has no honest glyph (FIRE keeps its flame in VirtualControls; an unmapped
