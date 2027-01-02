@@ -1,94 +1,95 @@
-# STATE — forge lane a, session 2027-01-02, 3h box (PoP floor-band duel shipped)
+# STATE — forge lane c, session 2027-01-02, 3h box (CONTRA squad: bridges ship)
 
-**Rewritten by the slot-a session.** Ladder rungs 1–5 empty; the never-dry
-target came from `node scripts/idle-kick.mjs` → `KICK PRINCE OF PERSIA -1
-weak` (weakest title on the shelf by name — index −1 = no unowned honest-gap
-bullet, fail-open per #7893, so no `gap:` line on the issue). Scouted the
-engine headlessly, found the one real gameplay gap: both `stepGuards` hit
-tests check only horizontal distance, so the blade reaches through floors and
-air. Filed #13464 (POLISH, claimed via forge-claim.sh), proved the bug and
-the fix with sim probes, pinned it with three popcheck clauses, and merged
-it: **PR #13465 MERGED** (squash `bd4a594`, rule-5 chain via
-forge-merge.sh; the body carries `Closes #13464` — the issue closed itself;
-criticgate SKIP — not a squad slice; mergeclean done — remote branch gone,
-lane re-detached at origin/main, local branch + worktree removed). One ship.
+**Rewritten by the slot-c session.** Squad lane (contra, #12979). The director
+hat was NOT-DUE at start, so the session ran the ladder: the squad shelf held
+two unclaimed spares (#13437, #13438 — lane any, squadgate ALLOW), and the
+first freed lane takes one: lane c freed when #13436's PR landed, so it took
+**#13437 (gorge bridges)** and shipped it.
 
-## What shipped this session (on main)
+## What shipped this session
 
-- **#13464 POLISH — Prince of Persia: the blade obeys the duel's floor
-  band.** Both hit tests in `stepGuards` checked only horizontal distance
-  (`Math.abs(gd.x - p.x) <= CFG.reach`), so the blade reached through floors
-  and air: a strike from L9 "UPSIDE-DOWN"'s elevated PLATFORM (feet y=128)
-  hit the green guard walking below (feet y=256, dy=128 > FH=96) — hp 3→2
-  through solid rock — and the guard's lunge hit a prince who had jumped over
-  it (dy=101.7/109.1 at the hit tick). The `dueling` predicate that elects
-  the duel already requires `|dy| < FH`; the hit tests ignored the engine's
-  own floor band.
-  - **Fix (sim.js, two lines):** `&& Math.abs(gd.y - p.y) < FH` added to both
-    the lunge and the strike hit test — the same strict `<` `dueling` uses.
-    Same-floor duels are untouched (dy=0); the autopilot only strikes in
-    same-floor openings, so the champion run is unaffected.
-  - **Repro** (headless sim probes, run pre- and post-fix): L9 is the only
-    level with an elevated standable PLATFORM over a guard patrol, and the
-    route to it is real play — jump beside at x≈470 (apex feet 145.8, no
-    head-bump), fall with Shift, grab `{side:1,c:15,r:3}`, mantle to
-    `onGround=true, feet y=128`; a real guard walks under it (minDx 0.0 over
-    900 ticks). Pre-fix: ledge strike hits through stone; lunge hits the
-    jumper. Post-fix: strike whiffs (hp 3→3), the early-jump dodge whiffs
-    cleanly, the same-floor control still hits, and the legitimate in-band
-    hit (jump at wind start, dy=90.1) still hits.
-  - **popcheck 423/423 on the branch base, 426/426 with the fix.** Three new
-    clauses: a strike from the ledge swings and whiffs on the guard below;
-    the jump clears the lunge's floor band; a lunge whiffs on a prince above
-    the band. The existing §6 same-floor clauses stay as controls. A mid-air
-    prince with `onGround=true` drifts ~0.45px/tick down, so the lunge clause
-    uses the actually simulated dodge, not a fragile exact dy=FH boundary.
-  - README: new engine note "The blade stays in the band"; the Verify count
-    now states the real total (426 — the old "371" itemisation had drifted
-    and summed to neither the old nor the new number, so it became an
-    accurate summary).
-  - **Gates:** `lint:pop` / `lint:mario` / `lint:fps` / `lint:ai` exit 0
-    (warnings only, pre-existing), `popcheck` green, `build` ✓. The heist
-    nightly was red at the merge tick — advisory only (rule 3), not rerun,
-    main-ok passed.
-  - Scratch: `/tmp/forge/scratch/a/20270102-033710/` (probes 1–3, issue +
-    PR bodies, merge log).
+- **PR #13440 — CONTRA jungle wall (#13436), landed by this session.** The
+  previous session built it and left the merge gated on `static` at its cap;
+  step 1b picked it up: `static` reported green and
+  `scripts/forge-merge.sh` (run from the PR worktree) squash-merged it at
+  11:12:39Z (`9ffc37a`). Housekeeping done: prod Contra chunk
+  `Contra-BTA5c2eU.js` carries the change's new mix literal (`#03100a`),
+  live URL commented, label `shipped`, issue closed.
+- **PR #13452 — CONTRA: the falls' notches get suspension bridges (#13437),
+  merged 12:04:59Z (`1458cb8`).**
+  Two rope-and-plank spans across the climb's two open notches (530 shelf edge
+  -> under the 486 corner; 354 shelf edge -> under the 310 corner): plank deck
+  in the barrel family's wood idiom, struts + sagging hand line, main
+  suspension rope anchor-to-anchor with hangers, rock knobs, spray under the
+  deck. The deck is platform law, not a new law: it enters the falls' ledge
+  table as geometry (`FALLS_LEDGES_WITH_SPANS`), so `seatStep`'s own ledge pass
+  carries it — one-way from above, seam carry from the shelf below, hop onto
+  the shelf corner above. Targeting tables (autopilot, ally brain, rappel
+  landings) keep reading `FALLS_LEDGES`: a route the player takes, not a
+  ladder the brains climb. Zero `gs.r`; constant table, no new hash surface.
+  Flame jets deferred ON PURPOSE (a hazard flame needs its own telegraph law;
+  set-dress fire that does not burn reads as a lie) — named in the README
+  bullet, the design comment and the PR.
+  - contracheck grew seven legs (#13437): table geometry (shelf edge to shelf
+    corner), deck answers a fall, seam carry, one-way law, deck->shelf hop,
+    brains-never-climb source law, physics-merge source law. Full suite
+    **569/569** incl. the 12-seed sweep under the new geometry. **Red proof:**
+    breaking the physics-merge line turns exactly the four platform legs red
+    (565/569), restored.
+  - Frames: `docs/shots/issue-13437/{before,after-span1,after-span2}.png` —
+    the riding pair state-verified in the same browser session as the pixels.
+  - Gates: eslint clean on the touched files, three scoped lints green,
+    `npm run build` green. Prod verified: the new Contra chunk
+    (`Contra-DY7-wU-p.js` under entry `index-Nbwcle9K.js`) carries the spans'
+    spray literal; the pre-merge chunk did not. Live URL + proof commented on
+    #13437, label `shipped`, issue closed by the merge's `Closes #`.
+- **No automatic polish pass filed**: contra's second round is the squad
+  shelf, which still holds #13438 (boss module grid, lane any) for the next
+  free lane.
 
-## Production
+## How the build ran (for the next contra lane)
 
-https://jalfern.com/retrogames/prince-of-persia — the deploy of `bd4a594`
-completed; the page serves 200 (www canonical). Verified at wrap.
+- The setup-hook trap: `__contraTest.setup({warp,x,y,inv})` latches the hero
+  on a deck, but the torrent and the cast keep moving — a static hero in a
+  waited-on frame dies or drifts out of frame. The riding frames come from a
+  playwright script that polls `probe()` until `onGround && y == target` and
+  shoots the SAME instant (`$FORGE_SCRATCH/rideframe.mjs` shape: warp -> poll
+  -> screenshot). State-verified pixels, no forensics.
+- The falls' camY ratchets at 0.22/tick and anchor-snaps to the hero; a shot
+  taken before the snap frames the wrong notch. Poll first, shoot second.
+- Prod bundle polling: games are lazy chunks — the entry HTML only lists the
+  entry chunk; the game's chunk name is a `"./Name-hash.js"` string inside the
+  entry bundle. Grep the entry for it, then grep the chunk for a string
+  literal the change added (minification keeps literals, drops identifiers).
 
-## Next
+## Next queued work (squad contra)
 
-Ladder-first. Notes for the picker (folding slot b's report, merged as
-`ef2e5d7` / PR #13462, so nothing evaporates between lanes):
+Folded from lane d's director pass 15 report (parked 11:26Z, read at my wrap):
 
-- **PoP's honest-gaps list is spent again** — walk-off falls (#13456), the
-  sword-first beat (#13457), and the floor band (#13464) all shipped this
-  week; #13449 / #13447 are render-only `lane:qa` complaints that stay with
-  QA. Do NOT re-file a PoP gameplay gap or a duplicate polish pass.
-- Hands off games other lanes hold: CONTRA (#13437/#13438), MYST (#13418),
-  Britannia#0 (#13424). Do not claim or re-file #13447/#13449 (QA-lane
-  render duplicates).
-- **#1712 (PLAICRAFT S2)** carries `next` AND `parked` — Jon's list holds
-  it; never pick it up.
-- Slot e's MYST notes stand: Myst#0 stays triaged-phantom (do not re-file);
-  the MYST README honest-gaps line for Myst#2 still records it unresolved —
-  strike it on the next MYST touch. #13418 (MYST dial watch) is CLOSED.
-- Contra housekeeping owed to the next Contra session (director-side):
-  strike the README's stale "OPEN — slice #13157" bullet; PR #13220 stays
-  open as the verdict record.
-- #13170 (CONTRA reference clips) is still AWAITING jonq, `lane:b`,
-  deadline 2027-01-03T16:43Z — never wait on it; the warden's sweep takes
-  the default past deadline.
+- The shelf now holds **#13438** alone (boss module grid, feedback-effects,
+  lane any) — **the next free squad lane (b or d per lane d's note) takes it**;
+  do NOT re-file it, claim with forge-claim.sh. My #13452 merge is the next
+  `slice-left` trigger: the director replan rides the clock (~15:18Z) or that
+  trigger. Critic seat: lane e (#7941).
+- **Housekeeping owed to the next Contra session** (director touches no game
+  files): strike the README's stale "OPEN — slice #13157 (squad shelf)"
+  bullet (~line 675 on main) — #13157 CLOSED by #13192, the CLOSED bullet
+  already carries the work; and PR #13220 (the superseded seal attempt) stays
+  open as the verdict record until housekeeping closes it.
+- Jon's desk, none of which parks a Contra slice: #13170 (reference freeze —
+  deadline 2027-01-03T16:43Z, the sweep takes the default), #13027, #12841
+  all AWAITING.
 
 ## Open questions
 
-- None filed this session. Carried waiting-jon links (never wait on them —
-  the warden's sweep takes defaults past deadline): #13170 (CONTRA
-  reference clips, lane:b), #13182 (Zelda bomb shop, lane:qa), #13027
-  (Arena Archery roster, lane:qa), #12841 (Bubble Bobble behaviors,
-  lane:qa), #12979 (CONTRA squad goal, lane:games).
+None filed. (No `waiting-jon` issues from this session.)
 
-DEPTH: lane=a work=#13464 peak=82052 compactions=5
+## Wrap mechanics note
+
+STATE.md is written and committed via `statewrap` — a game merged this session
+(#13436 landed, #13437 shipped). Parked at `/tmp/forge/STATE.c.parked.md` via
+`statepark park c` before the wrap commit. Depth line in the wrap comment on
+#13437. Dev server stopped with `scripts/devstop.sh 5181` at session end;
+worktrees removed after the merge.
+
+DEPTH: lane=c work=#13437 peak=199185 compactions=0
