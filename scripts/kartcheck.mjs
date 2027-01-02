@@ -606,14 +606,17 @@ console.log('— rules (proven by state, not prose) —')
 {
     // #7046 gap 1 — the rocket presentation. The sim only says the rocket
     // fired; the renderer owes a flame burst, a screen flash and a camera
-    // kick, live-only (the attract replay stays quiet). Source-pinned like
-    // the engine voice: the headless sim cannot see any of it.
+    // kick, live-only (the attract replay stays quiet). #13429: the wiring
+    // is per-seat — the seat gate routes 'PLAYER' to seat 1's pool and the
+    // sim's own 'PLAYER 2' to seat 2's; a CPU's event rides neither.
+    // Source-pinned like the engine voice: the headless sim cannot see any
+    // of it.
     const jsx1 = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
-    const g1Found = /if \(!live\) return[\s\S]*?if \(ev\.e === 'rocket' && ev\.who === 'PLAYER'\) \{ fx\.burstT = 26; fx\.flashT = 16; shake = 14 \}/.test(jsx1) &&
-        /if \(fx\.burstT > 0\) \{/.test(jsx1) && /fx\.flames\.push\(\{/.test(jsx1)
+    const g1Found = /if \(!live\) return[\s\S]*?const pool = ev\.who === 'PLAYER' \? fx : ev\.who === 'PLAYER 2' \? fx2 : null[\s\S]*?if \(ev\.e === 'rocket' && pool\) \{ pool\.burstT = 26; pool\.flashT = 16; shake = 14 \}/.test(jsx1) &&
+        /if \(pool\.burstT > 0\) \{/.test(jsx1) && /pool\.flames\.push\(\{/.test(jsx1)
     check('the rocket is presented: burst flames + flash + camera kick, live-only (#7046)',
         g1Found,
-        g1Found ? 'recipe: burstT 26 frame + flashT 16 + shake 14, 3 flames/frame, cap 220' : 'rocket presentation wiring not found in index.jsx')
+        g1Found ? 'recipe: burstT 26 frame + flashT 16 + shake 14, 3 flames/frame, cap 220, per-seat pool via the who-gate (#13429)' : 'rocket presentation wiring not found in index.jsx')
 }
 {
     // #7046 gap 4 — the item pickup. A lone tone reads as a generic chirp;
@@ -637,14 +640,16 @@ console.log('— rules (proven by state, not prose) —')
     // #7046 gap 5 — the finish sting. Win-only: the stock playFanfare stays
     // untouched; the win layers a rising triangle sweep, a lingering note and
     // a rumble on top, plus confetti that freezes its seeds at spawn and a
-    // camera kick. Losses keep the bare playDeath.
+    // camera kick. Losses keep the bare playDeath. #13429: the sting rides
+    // the seat that WON — MATCH reads the human who crossed first (fin2),
+    // solo reads the event's own place as shipped.
     const jsx3 = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
-    const g3Found = /if \(ev\.e === 'end'\) \{\s*if \(ev\.place === 1\) \{[\s\S]*?audioController\.playFanfare\(\)[\s\S]*?playSweep\(440, 1760, 0\.9, 'triangle', 0\.16, null, 0\.05\)[\s\S]*?audioController\.playTone\(1568, 0\.4, 'square', 0\.14, 0\.75\)[\s\S]*?rumble\(500, 0\.8\)[\s\S]*?\} else audioController\.playDeath\(\)/.test(jsx3) &&
-        /if \(ev\.e === 'end' && ev\.place === 1\) \{ spawnConfetti\(\); shake = 18 \}/.test(jsx3) &&
-        /fx\.confetti = confetti/.test(jsx3)
+    const g3Found = /if \(ev\.e === 'end'\) \{[\s\S]*?const wonPlace = fin2 \? g\.karts\[1\]\.place : ev\.place[\s\S]*?if \(wonPlace === 1\) \{[\s\S]*?audioController\.playFanfare\(\)[\s\S]*?playSweep\(440, 1760, 0\.9, 'triangle', 0\.16, null, 0\.05\)[\s\S]*?audioController\.playTone\(1568, 0\.4, 'square', 0\.14, 0\.75\)[\s\S]*?rumble\(500, 0\.8\)[\s\S]*?\} else audioController\.playDeath\(\)/.test(jsx3) &&
+        /if \(wonPlace === 1\) \{ spawnConfetti\(fin2 \? fx2 : fx\); shake = 18 \}/.test(jsx3) &&
+        /pool\.confetti = confetti/.test(jsx3)
     check('the win is a sting: layered fanfare + confetti + kick, losses untouched (#7046)',
         g3Found,
-        g3Found ? 'recipe: playFanfare + 440->1760 triangle 0.9s + 1568 Hz tail + rumble, win only, confetti frozen at spawn' : 'win sting wiring not found in index.jsx')
+        g3Found ? 'recipe: playFanfare + 440->1760 triangle 0.9s + 1568 Hz tail + rumble, win only, confetti frozen at spawn, sting rides the winning seat (#13429)' : 'win sting wiring not found in index.jsx')
 }
 {
     // #8152 items 1-2 — HUD legibility. The speed bar's track must clamp to the

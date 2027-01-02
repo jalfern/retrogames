@@ -428,7 +428,12 @@ export default function MarioKart() {
                 if (ev.e === 'bump' && ev.who === 'PLAYER') { audioController.playNoise(0.12, 0.15); shake = 10; rumble(100, 0.4) }
                 if (ev.e === 'lap' && ev.who === 'PLAYER') { audioController.playTone(880, 0.1, 'square', 0.12); audioController.playTone(1320, 0.1, 'square', 0.08) }
                 if (ev.e === 'end') {
-                    if (ev.place === 1) {
+                    // #13429: the sting rides the seat that WON it — MATCH
+                    // reads the human who crossed first (the end card says the
+                    // same), solo reads the event's own place as shipped.
+                    const fin2 = g.twoP && g.karts[1].finished && (!g.karts[0].finished || g.karts[1].finishT < g.karts[0].finishT)
+                    const wonPlace = fin2 ? g.karts[1].place : ev.place
+                    if (wonPlace === 1) {
                         // #7046 gap 5 — the finish sting: the stock fanfare
                         // stays untouched; the win stacks a rising sweep, a
                         // lingering 1568 Hz note and a low rumble on top, win
@@ -784,11 +789,20 @@ export default function MarioKart() {
         // memory (like the camera and shake), never the sim — kartcheck
         // stays hash-for-hash. Jitter is a pure function of the tick, so a
         // replayed attract demo jitters identically (no Math.random). ----
-        const fx = { sparks: [], dust: [], sparkTotal: 0, flames: [], confetti: [], skids: [], burstT: 0, flashT: 0, boltT: 0, itemSpinT: 0 }
+        // #13429: the screen-space fx layer is PER-SEAT — each MATCH view
+        // paints its own pool from its own kart and its own events; solo runs
+        // seat 1's pool exactly as shipped (fx2 idles). Render-only memory,
+        // never the sim — kartcheck stays hash-for-hash.
+        const makeFx = () => ({ sparks: [], dust: [], sparkTotal: 0, flames: [], confetti: [], skids: [], burstT: 0, flashT: 0, boltT: 0, itemSpinT: 0 })
+        const fx = makeFx()
+        const fx2 = makeFx()
         const jit = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v) }
+        // #13429: fx spawns in VIEW-local x — the seat's own half — so each
+        // pool reads at its own seat's centre (solo: W, byte-identical).
+        const fxW = () => (g.twoP && viewFrames ? viewFrames[0].width : W)
         // #7046 gap 5 — confetti is frozen at spawn (seeds derived from the
         // tick), then aged purely by frame: no Math.random in the pool.
-        const spawnConfetti = () => {
+        const spawnConfetti = (pool) => {
             const confetti = []
             for (let i = 0; i < 38; i++) {
                 confetti.push({
@@ -800,37 +814,58 @@ export default function MarioKart() {
                     life: 85 + Math.round(jit(g.tick + i * 11.7) * 45),
                 })
             }
-            fx.confetti = confetti
+            pool.confetti = confetti
         }
         const fxFromEvents = (evs, live) => {
             if (!live) return
             for (const ev of evs) {
+                // #13429: the seat gate — 'PLAYER' rides seat 1's pool, the
+                // sim's own 'PLAYER 2' rides seat 2's; a CPU's event rides
+                // neither (the shipped law: the fx layer is the humans').
+                const pool = ev.who === 'PLAYER' ? fx : ev.who === 'PLAYER 2' ? fx2 : null
                 // #7046 gap 1 — the rocket launch: flame burst + screen flash +
                 // camera kick. Live only: the attract replay stays quiet.
-                if (ev.e === 'rocket' && ev.who === 'PLAYER') { fx.burstT = 26; fx.flashT = 16; shake = 14 }
+                if (ev.e === 'rocket' && pool) { pool.burstT = 26; pool.flashT = 16; shake = 14 }
                 // the starman (#11179): a gold flash and a small kick at the
                 // launch, live-only like the rest of the presentation layer
-                if (ev.e === 'star' && ev.who === 'PLAYER') { fx.flashT = 12; shake = 8 }
+                if (ev.e === 'star' && pool) { pool.flashT = 12; shake = 8 }
                 // the lightning (#11165 item 1): a white crack and a kick —
-                // but only when the PLAYER feels it, as shooter or as victim:
-                // the flash belongs to the one under the sky's verdict.
-                if (ev.e === 'lightning' && (ev.who === 'PLAYER' || g.karts[0].smallT > 0)) { fx.boltT = 14; shake = 12 }
-                // #7046 gap 4 — the pickup layer: the slot springs once per pickup
+                // but only when the human feels it, as shooter or as victim:
+                // the flash belongs to the one under the sky's verdict, in
+                // THAT seat's view (#13429).
+                if (ev.e === 'lightning') {
+                    const v1 = ev.who === 'PLAYER' || g.karts[0].smallT > 0
+                    const v2 = g.twoP && (ev.who === 'PLAYER 2' || g.karts[1].smallT > 0)
+                    if (v1) { fx.boltT = 14; shake = 12 }
+                    if (v2) { fx2.boltT = 14; shake = 12 }
+                }
+                // #7046 gap 4 — the pickup layer: the slot springs once per
+                // pickup. The slot itself is seat 1's HUD chrome (it reads
+                // fx.itemSpinT), so the spring stays P1-keyed; P2's slot
+                // spring waits for a later slice.
                 if (ev.e === 'pickup' && ev.who === 'PLAYER') { fx.itemSpinT = 16 }
-                // #7046 gap 5 — the finish sting: confetti + kick, win only
-                if (ev.e === 'end' && ev.place === 1) { spawnConfetti(); shake = 18 }
+                // #7046 gap 5 — the finish sting: confetti + kick, win only —
+                // and #13429: the sting rides the seat that WON it. Solo reads
+                // the event's own place (P1 is the only human); MATCH reads the
+                // human who crossed first — a P2-first finish with P2 at the
+                // flag stings seat 2, P1-first stings seat 1.
+                if (ev.e === 'end') {
+                    const fin2 = g.twoP && g.karts[1].finished && (!g.karts[0].finished || g.karts[1].finishT < g.karts[0].finishT)
+                    const wonPlace = fin2 ? g.karts[1].place : ev.place
+                    if (wonPlace === 1) { spawnConfetti(fin2 ? fx2 : fx); shake = 18 }
+                }
                 // #7087 — the landing puff: the pop's punctuation, dust at
                 // the tires the instant the kart touches back down
-                if (ev.e === 'land' && ev.who === 'PLAYER') {
-                    for (let i = 0; i < 6; i++) fx.dust.push({
-                        x: W / 2 + (jit(g.tick * 3.7 + i) - 0.5) * 46,
+                if (ev.e === 'land' && pool) {
+                    for (let i = 0; i < 6; i++) pool.dust.push({
+                        x: fxW() / 2 + (jit(g.tick * 3.7 + i) - 0.5) * 46,
                         y: PLAY_H - 8, vx: (jit(g.tick * 1.9 + i) - 0.5) * 1.7,
                         vy: 0.1 + jit(g.tick * 2.3 + i) * 0.4, life: 14 })
                 }
             }
         }
-        const clearFx = () => { fx.flames = []; fx.confetti = []; fx.burstT = 0; fx.flashT = 0; fx.boltT = 0; fx.itemSpinT = 0 }
-        const stepFx = (P) => {
+        const clearFx = (pool) => { pool.flames = []; pool.confetti = []; pool.burstT = 0; pool.flashT = 0; pool.boltT = 0; pool.itemSpinT = 0 }
+        const stepFx = (pool, P) => {
             if (P.driftT > 0 && P.v > 1) {
                 // the charge tell (#7045): pale sparks until the mini-turbo
                 // threshold, ORANGE at mt1, BLUE at mt2. The colour is fixed
@@ -840,7 +875,7 @@ export default function MarioKart() {
                 const n = lvl === 2 ? 3 : 2
                 for (let i = 0; i < n; i++) {
                     const side = i % 2 ? 1 : -1
-                    fx.sparks.push({ x: W / 2 + side * 26, y: PLAY_H - 8,
+                    pool.sparks.push({ x: fxW() / 2 + side * 26, y: PLAY_H - 8,
                         vx: -dir * (0.3 + jit(g.tick + i) * 0.7) + side * 0.7,
                         // charged sparks pop UP off the tire instead of
                         // dropping straight out of the playfield clip — the
@@ -850,39 +885,39 @@ export default function MarioKart() {
                         life: lvl ? 16 : 12,
                         c: lvl === 2 ? '#48c8f8' : lvl === 1 ? '#f89020' : null, sz: lvl === 2 ? 3 : 2 })
                 }
-                fx.sparkTotal += n
+                pool.sparkTotal += n
                 // skid traces (#8172): every 2nd tick while the drift is on,
                 // two marks drop under the rear tires and slide down with the
                 // road — the squeal made visible. The tick gate is the only
                 // seed, so a replayed attract demo lays the same rubber.
                 if (g.tick % 2 === 0) {
                     for (const side of [-1, 1]) {
-                        fx.skids.push({ x: W / 2 + side * PW * 0.42, y: PLAY_H - 12,
+                        pool.skids.push({ x: fxW() / 2 + side * PW * 0.42, y: PLAY_H - 12,
                             len: 5 + Math.abs(P.steerVis || 0) * 7,
                             vy: 1.6 + P.v * 0.12, life: 22, dir })
                     }
                 }
             } else if (P.spinT > 0) {
-                for (let i = 0; i < 3; i++) fx.dust.push({ x: W / 2 + (jit(g.tick * 3.1 + i) - 0.5) * 44,
+                for (let i = 0; i < 3; i++) pool.dust.push({ x: fxW() / 2 + (jit(g.tick * 3.1 + i) - 0.5) * 44,
                     y: PLAY_H - 10, vx: (jit(g.tick * 1.3 + i) - 0.5) * 1.3, vy: 0.2 + jit(g.tick * 2.1 + i) * 0.5, life: 18 })
             }
-            for (const s of fx.sparks) { s.x += s.vx; s.y += s.vy; s.vy += 0.12; s.life-- }
-            fx.sparks = fx.sparks.filter((s) => s.life > 0 && s.y < PLAY_H + 4)
+            for (const s of pool.sparks) { s.x += s.vx; s.y += s.vy; s.vy += 0.12; s.life-- }
+            pool.sparks = pool.sparks.filter((s) => s.life > 0 && s.y < PLAY_H + 4)
             // skid marks ride the road down, aging out like the dust
-            for (const s of fx.skids) { s.y += s.vy; s.life-- }
-            fx.skids = fx.skids.filter((s) => s.life > 0 && s.y < PLAY_H + 6)
-            if (fx.skids.length > 120) fx.skids.splice(0, fx.skids.length - 120)
-            for (const d of fx.dust) { d.x += d.vx; d.y += d.vy; d.life-- }
-            fx.dust = fx.dust.filter((d) => d.life > 0)
-            if (fx.sparks.length > 160) fx.sparks.splice(0, fx.sparks.length - 160)
-            if (fx.dust.length > 120) fx.dust.splice(0, fx.dust.length - 120)
+            for (const s of pool.skids) { s.y += s.vy; s.life-- }
+            pool.skids = pool.skids.filter((s) => s.life > 0 && s.y < PLAY_H + 6)
+            if (pool.skids.length > 120) pool.skids.splice(0, pool.skids.length - 120)
+            for (const d of pool.dust) { d.x += d.vx; d.y += d.vy; d.life-- }
+            pool.dust = pool.dust.filter((d) => d.life > 0)
+            if (pool.sparks.length > 160) pool.sparks.splice(0, pool.sparks.length - 160)
+            if (pool.dust.length > 120) pool.dust.splice(0, pool.dust.length - 120)
             // #7046 gap 1 — 3 burst flames per frame while the burst window is
             // live (26 frames ≈ 0.43 s), ink-bright at the kart's base
-            if (fx.burstT > 0) {
-                fx.burstT--
+            if (pool.burstT > 0) {
+                pool.burstT--
                 for (let i = 0; i < 3; i++) {
-                    fx.flames.push({
-                        x: W / 2 + (jit(g.tick * 1.9 + i * 3.1) - 0.5) * 68,
+                    pool.flames.push({
+                        x: fxW() / 2 + (jit(g.tick * 1.9 + i * 3.1) - 0.5) * 68,
                         y: PLAY_H - 16,
                         vx: (jit(g.tick * 2.7 + i) - 0.5) * 1.1,
                         vy: 0.8 + jit(g.tick * 3.7 + i * 1.3) * 1.4,
@@ -891,21 +926,21 @@ export default function MarioKart() {
                     })
                 }
             }
-            if (fx.flashT > 0) fx.flashT--
-            if (fx.boltT > 0) fx.boltT--
-            if (fx.itemSpinT > 0) fx.itemSpinT--
-            for (const f of fx.flames) { f.x += f.vx; f.y += f.vy; f.life-- }
-            fx.flames = fx.flames.filter((f) => f.life > 0 && f.y < PLAY_H + 6)
-            if (fx.flames.length > 220) fx.flames.splice(0, fx.flames.length - 220)
+            if (pool.flashT > 0) pool.flashT--
+            if (pool.boltT > 0) pool.boltT--
+            if (pool.itemSpinT > 0) pool.itemSpinT--
+            for (const f of pool.flames) { f.x += f.vx; f.y += f.vy; f.life-- }
+            pool.flames = pool.flames.filter((f) => f.life > 0 && f.y < PLAY_H + 6)
+            if (pool.flames.length > 220) pool.flames.splice(0, pool.flames.length - 220)
             // #7046 gap 5 — confetti drifts and wobbles, then ages out
-            for (const c of fx.confetti) {
+            for (const c of pool.confetti) {
                 c.x += c.vx + Math.sin(g.tick * 0.2 + c.seed * 6.28) * 0.6
                 c.y += c.vy
                 c.life--
             }
-            fx.confetti = fx.confetti.filter((c) => c.life > 0 && c.y < PLAY_H - 4)
+            pool.confetti = pool.confetti.filter((c) => c.life > 0 && c.y < PLAY_H - 4)
         }
-        const drawLaunchFx = () => {
+        const drawLaunchFx = (pool) => {
             // #7046 gap 1 — the launch flash, drawn over the sprites: a soft
             // gold wash decaying over the first 16 frames of the burst — a
             // screen flash, not a star. And the flame burst sprayed from the
@@ -913,20 +948,20 @@ export default function MarioKart() {
             // actually reads).
             ctx.save()
             ctx.beginPath(); ctx.rect(0, 0, W, PLAY_H); ctx.clip()
-            if (fx.flashT > 0) {
-                ctx.globalAlpha = (fx.flashT / 16) * 0.38
+            if (pool.flashT > 0) {
+                ctx.globalAlpha = (pool.flashT / 16) * 0.38
                 ctx.fillStyle = '#fff2a0'
                 ctx.fillRect(0, 0, W, PLAY_H)
             }
             // the lightning's crack (#11165 item 1): a hard WHITE wash over
             // the gold one — the bolt's own named white, not the burst's
             // gold. Sharper and shorter: 14 frames at 0.5, an electric snap.
-            if (fx.boltT > 0) {
-                ctx.globalAlpha = (fx.boltT / 14) * 0.5
+            if (pool.boltT > 0) {
+                ctx.globalAlpha = (pool.boltT / 14) * 0.5
                 ctx.fillStyle = SNES.startA
                 ctx.fillRect(0, 0, W, PLAY_H)
             }
-            for (const f of fx.flames) {
+            for (const f of pool.flames) {
                 ctx.globalAlpha = Math.max(0, f.life / 25)
                 ctx.fillStyle = f.life > 17 ? '#fff2a0' : f.life > 8 ? '#f8b020' : '#f85800'
                 ctx.fillRect(f.x - f.w / 2, f.y, f.w, 12)
@@ -934,12 +969,12 @@ export default function MarioKart() {
             ctx.globalAlpha = 1
             ctx.restore()
         }
-        const drawFx = () => {
+        const drawFx = (pool) => {
             ctx.save()
             ctx.beginPath(); ctx.rect(0, 0, W, PLAY_H); ctx.clip()
             // skid traces first — road-level marks under the kart, bending
             // with the steer pose so a long drift arcs like real rubber
-            for (const s of fx.skids) {
+            for (const s of pool.skids) {
                 ctx.globalAlpha = Math.max(0, s.life / 22) * 0.5
                 ctx.strokeStyle = '#2a2a34'
                 ctx.lineWidth = 3
@@ -948,11 +983,11 @@ export default function MarioKart() {
                 ctx.quadraticCurveTo(s.x - s.dir * s.len * 0.4, s.y + s.len * 0.55, s.x - s.dir * s.len, s.y + s.len)
                 ctx.stroke()
             }
-            for (const d of fx.dust) {
+            for (const d of pool.dust) {
                 ctx.globalAlpha = Math.max(0, d.life / 24) * 0.6
                 ctx.fillStyle = '#9a8a68'; ctx.fillRect(d.x, d.y, 3, 3)
             }
-            for (const s of fx.sparks) {
+            for (const s of pool.sparks) {
                 ctx.globalAlpha = Math.min(1, Math.max(0, s.life / 12))
                 ctx.fillStyle = s.c || (s.life > 7 ? '#fff2a0' : s.life > 3 ? '#f8b020' : '#f85800')
                 ctx.fillRect(s.x, s.y, s.sz || 2, s.sz || 2)
@@ -961,12 +996,14 @@ export default function MarioKart() {
             ctx.restore()
         }
         // #7046 gap 5 — the finish sting: confetti raining over the end panel,
-        // clipped to the playfield above the top chrome and the HUD strip
+        // clipped to the playfield above the top chrome and the HUD strip.
+        // #13429: BOTH seats' pools rain — the panel spans the whole screen,
+        // and the winning seat's sting rides its own pool.
         const drawConfetti = () => {
-            if (!fx.confetti.length) return
+            if (!fx.confetti.length && !fx2.confetti.length) return
             ctx.save()
             ctx.beginPath(); ctx.rect(0, 30, W, PLAY_H - 30); ctx.clip()
-            for (const c of fx.confetti) {
+            for (const pool of [fx, fx2]) for (const c of pool.confetti) {
                 ctx.globalAlpha = 0.55 + 0.4 * Math.sin(g.tick * 0.3 + c.seed * 6.28)
                 ctx.fillStyle = ['#f8d800', '#f85800', '#20c020', '#a8c8f8', '#f8f8f8'][Math.floor(c.seed * 5) % 5]
                 ctx.fillRect(c.x, c.y, 4, 3)
@@ -1563,15 +1600,26 @@ export default function MarioKart() {
             ctx.fillStyle = 'rgba(0,0,20,0.7)'; ctx.fillRect(0, 26, W, 150)
             ctx.textAlign = 'center'
             ctx.font = 'bold 24px monospace'
-            ctx.fillStyle = g.end === 'win' ? '#f8d800' : '#f85800'
-            ctx.fillText(g.end === 'win' ? 'YOU WIN!' : `${P.place}TH PLACE`, W / 2, 56)
+            // #13429: the card reads the human who ACTUALLY crossed the line —
+            // in MATCH that is not always index 0 (a P2-first finish used to
+            // score P1 "lose" and name nobody). The finisher is the human with
+            // the earlier flag; the place suffix is the chip's own ordinal law
+            // ("2ND", never "2TH"). Solo: F is P and the shipped text stands
+            // byte-identical but for the suffix.
+            const ORD = ['st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th']
+            const F = g.twoP && g.karts[1].finished && (!g.karts[0].finished || g.karts[1].finishT < g.karts[0].finishT) ? g.karts[1] : P
+            const seat = F === g.karts[1] ? 'PLAYER 2' : 'PLAYER 1'
+            ctx.fillStyle = F.place === 1 ? '#f8d800' : '#f85800'
+            ctx.fillText(g.twoP
+                ? (F.place === 1 ? `${seat} WINS!` : `${seat} — ${F.place}${ORD[F.place - 1]} PLACE`)
+                : (g.end === 'win' ? 'YOU WIN!' : `${F.place}${ORD[F.place - 1]} PLACE`), W / 2, 56)
             ctx.font = 'bold 12px monospace'
             ctx.fillStyle = '#f8f8f8'
-            ctx.fillText(`TIME ${fmtTime(P.finishT || g.tick)}  BEST ${st.best ? fmtTime(st.best) : '--'}  ${CCS[g.cc].name}`, W / 2, 74)
-            if (P.lapTimes.length) {
+            ctx.fillText(`TIME ${fmtTime(F.finishT || g.tick)}  BEST ${st.best ? fmtTime(st.best) : '--'}  ${CCS[g.cc].name}`, W / 2, 74)
+            if (F.lapTimes.length) {
                 ctx.font = 'bold 8px monospace'
                 ctx.fillStyle = '#a8c8f8'
-                ctx.fillText('SPLITS ' + P.lapTimes.map((t) => (t / 60).toFixed(1)).join(' '), W / 2, 84)
+                ctx.fillText('SPLITS ' + F.lapTimes.map((t) => (t / 60).toFixed(1)).join(' '), W / 2, 84)
             }
             // #11165 item 7 — the flag falls on the whole field (the COMET
             // DRIFT #10157 family): standings at the moment you crossed. The
@@ -1696,7 +1744,7 @@ export default function MarioKart() {
             // card stands still until it is left, and the select screen is a
             // menu OVER the demo — its world looping is the point (#11384:
             // and so is the driver's seat, one menu on).
-            if (!live && g.end && (st.screen === 'attract' || st.screen === 'select' || st.screen === 'driver')) { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame()); clearFx(); st.endT = 0 } }
+            if (!live && g.end && (st.screen === 'attract' || st.screen === 'select' || st.screen === 'driver')) { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame()); clearFx(fx); clearFx(fx2); st.endT = 0 } }
             // #11165 item 8 — the bed belongs to the run: the checkered flag
             // stops it. The win path already stopped it inside playFanfare;
             // this is the loss path, and the one seam that covers both.
@@ -1715,13 +1763,14 @@ export default function MarioKart() {
             ctx.save()
             ctx.translate(ox, 0)
             raster()
-            // the fx layer is ONE screen-space system driven by the PLAYER's
-            // events (who === 'PLAYER') — it belongs to the left seat. The
-            // right seat keeps the sprite-attached feedback (charge flames,
-            // boost jets, star aura), which rides the swap for free.
-            if (i === 0) drawFx()
+            // #13429: the fx layer is per-seat screen space — each view paints
+            // its OWN pool (sparks, launch flash); the seat's drift/dust rides
+            // stepFx's per-seat kart, its kicks ride fxFromEvents' seat gate.
+            // Sprite-attached feedback (charge flames, boost jets, star aura)
+            // still rides the kart swap for free.
+            drawFx(i === 1 ? fx2 : fx)
             drawSprites()
-            if (i === 0) drawLaunchFx()
+            drawLaunchFx(i === 1 ? fx2 : fx)
             drawHud()
             ctx.restore()
             W = sW; frame = sFrame; px = sPx; camA = sCam; g.karts[0] = sK; viewOX = sOX
@@ -1750,7 +1799,10 @@ export default function MarioKart() {
                 }
             }
             const shk = shake > 0 ? ((shake-- % 4) - 1.5) : 0
-            stepFx(g.karts[0])
+            // #13429: each seat's pool steps on its own kart — seat 2's drift
+            // sparks, dust and skids are born in seat 2's view now.
+            stepFx(fx, g.karts[0])
+            if (g.twoP) stepFx(fx2, g.karts[1])
             ctx.save()
             ctx.translate(shk, 0)
             if (g.twoP && (st.screen === 'race' || st.screen === 'end')) {
@@ -1767,9 +1819,9 @@ export default function MarioKart() {
                 if (W > viewFrames[0].width * 2) ctx.fillRect(viewFrames[0].width * 2, 0, W - viewFrames[0].width * 2, H)
             } else {
                 raster()
-                drawFx()
+                drawFx(fx)
                 drawSprites()
-                drawLaunchFx()
+                drawLaunchFx(fx)
             }
             ctx.restore()
             // the select screen is a menu over the live world: its cards carry
@@ -1803,7 +1855,7 @@ export default function MarioKart() {
             Object.assign(g, makeGame(demo ? 1 : st.cc, demo ? COURSES[0] : COURSES[st.course], demo ? 0 : st.driver, solo, twoP, battle))
             gnd = gndFor(g.trk)
             spal = skyFor(g.trk) // #11411: the sky palette follows the course
-            clearFx()
+            clearFx(fx); clearFx(fx2) // #13429: both seats' pools reset with the run
             st.screen = screen; screenRef.current = screen
             st.endT = 0
             st.ttNew = -1 // the fresh-run flag belongs to one run, not the board
