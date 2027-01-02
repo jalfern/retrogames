@@ -2159,8 +2159,14 @@ const MystGame = () => {
       {hud.panel === 'safe' && screen === 'play' && (
         <Panel title="IRON SAFE — three dials" onClose={() => closeHud(false)} skin="iron" ink="#fbbf24">
           <div className="flex flex-wrap gap-6 justify-center my-2">
+            {/* #13408 — the dial button turns the LIVE digit: it passes no `v`, so
+                the reducer increments s.safeDial itself. Setting v from the stale
+                hud.dial snapshot dropped rapid clicks — two clicks inside one frame
+                read the same digit and dispatched the same v, and a lagging HUD
+                could even turn the dial backwards. Sphere/star/wheel/markers all
+                omit v the same way; the safe was the lone exception. */}
             {[0, 1, 2].map((i) => (
-              <button key={i} className="px-4 py-2 border border-amber-500 text-amber-200 text-2xl" onClick={() => ctl.current?.action({ t: 'dial', pad: 'safe', i, v: (Number(hud.dial[i]) + 1) % 10 })}>
+              <button key={i} className="px-4 py-2 border border-amber-500 text-amber-200 text-2xl" onClick={() => ctl.current?.action({ t: 'dial', pad: 'safe', i })}>
                 {hud.dial[i]}
               </button>
             ))}

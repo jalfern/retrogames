@@ -494,6 +494,9 @@ export const MANUAL_CHECKS = [
   // #4854: MURMURATION — browser-driven demo gate (Chrome via CDP over
   // file://, no dev server); advisory from the lane: npm run murmurationcheck.
   "scripts/murmurationcheck.mjs",
+  // #13408: MYST iron-safe dials — browser-driven click gate (needs the dev
+  // server); advisory from the lane: DEV_PORT=<p> npm run mystdialcheck.
+  "scripts/mystdialcheck.mjs",
   // #10159: MYST phone tap targets — browser-driven pick gate (needs the dev
   // server); advisory from the lane: DEV_PORT=<p> npm run mysttapcheck.
   "scripts/mysttapcheck.mjs",
