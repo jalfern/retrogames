@@ -364,7 +364,7 @@ export default function MarioKart() {
                     // (#11165 item 1) zigzags: a jagged up-down arpeggio in
                     // the same square family, topping out below the star's
                     // 2093 so the star keeps the highest voice of all.
-                    const seq = { mushroom: [784, 988, 1318], shell: [660, 880, 1174], redshell: [988, 1244, 1480], star: [1046, 1318, 1568, 2093], lightning: [1568, 1046, 1864, 1244], feather: [1244, 1568, 1976], banana: [620, 830, 1040], coin: [1046, 1318, 1760] }[ev.item] || [740]
+                    const seq = { mushroom: [784, 988, 1318], shell: [660, 880, 1174], redshell: [988, 1244, 1480], star: [1046, 1318, 1568, 2093], lightning: [1568, 1046, 1864, 1244], feather: [1244, 1568, 1976], banana: [620, 830, 1040], coin: [1046, 1318, 1760], boo: [988, 830, 660] }[ev.item] || [740]
                     const type = ev.item === 'banana' ? 'triangle' : 'square'
                     seq.forEach((f, i) => audioController.playTone(f, 0.11, type, 0.12, i * 0.055))
                 }
@@ -393,6 +393,16 @@ export default function MarioKart() {
                 // the course blip's own family, doubled and held a beat longer
                 // (the gift announces itself; the star keeps the highest voice).
                 if (ev.e === 'coinItem' && ev.who === 'PLAYER') { audioController.playTone(1568, 0.07, 'square', 0.09); audioController.playTone(1976, 0.11, 'square', 0.09, 0.08) }
+                // the character weapons' own voices (#13434 gap 2): a CPU's
+                // fire is a low sweep — the shot leaving the cart (thrown
+                // rides higher than laid); the ghost's theft is a falling
+                // glide, the stolen item landing a tone below; the poison's
+                // shrink and cure ride the lightning family's down/up shape.
+                // A weapon's own crash is the spin event's noise above.
+                if (ev.e === 'weapon') audioController.playSweep(ev.thrown ? 880 : 520, 260, 0.13, 'sawtooth', 0.07)
+                if (ev.e === 'boo' && ev.who === 'PLAYER') { audioController.playSweep(1300, 420, 0.22, 'sine', 0.1); if (ev.stole) audioController.playTone(392, 0.12, 'sine', 0.08, 0.16) }
+                if (ev.e === 'shrink' && ev.who === 'PLAYER') audioController.playSweep(740, 240, 0.24, 'square', 0.1)
+                if (ev.e === 'cure' && ev.who === 'PLAYER') audioController.playSweep(370, 1100, 0.2, 'square', 0.09)
                 // the castle's stage 2 (#11411): the zipper's hotter chirp
                 // above the dash's, and the Thwomp's landing thud — the
                 // castle's own voice (an ambient event: the block slams on
@@ -577,7 +587,7 @@ export default function MarioKart() {
             // the lightning's shrink (#11165 item 1): a struck kart's sprite
             // box takes lightShrink — the bottom stays on its ground
             // projection (sy), so the kart reads as smaller, not as floating.
-            if (tab <= 0) for (const k of g.karts.slice(1)) { if (k.out) continue; const sf = k.steerVis < 0 ? 0 : k.steerVis > 0 ? 2 : 1; const shrunk = k.smallT > 0 ? CFG.lightShrink : 1; items.push({ x: k.x, y: k.y, a: k.a, img: S[k.color][sf][(k.anim >> 2) & 1], w: KART.w * shrunk, h: KART.h * shrunk, o: k }) }
+            if (tab <= 0) for (const k of g.karts.slice(1)) { if (k.out) continue; const sf = k.steerVis < 0 ? 0 : k.steerVis > 0 ? 2 : 1; const shrunk = k.smallT > 0 ? CFG.lightShrink : 1; items.push({ x: k.x, y: k.y, a: k.a, img: S[k.color][sf][(k.anim >> 2) & 1], w: KART.w * shrunk, h: KART.h * shrunk, o: k, ghost: k.booT > 0 }) }
             // the ghost races in its own world and vanishes at its own
             // finish line — a finished phantom would freeze mid-track
             if (gGhost && !gGhost.end) {
@@ -595,6 +605,19 @@ export default function MarioKart() {
             // the bob reads as idle weight-shifting; a rider is drawn on the
             // kart below. Render-only: the sim's gophersStep() owns the law.
             for (const gp of g.gophers) if (gp.state === 'lurk' && gp.cd === 0) items.push({ x: gp.x, y: gp.y, a: 0, img: S.gopher, w: 26, h: 22, bob: true })
+            // the character weapons (#13434 gap 2): the CPU arsenal on the
+            // asphalt — BOWSER's curl, YOSHI's egg, the poison's cap. The
+            // thrown forms ride their heading (the fireball's arc reads as
+            // the sprite's own rotation); the egg's little hops are
+            // render-only chrome (the sim's egg simply sits); a newborn
+            // weapon is still in the firer's hands (the grace window) and
+            // draws faded until it leaves. Render-only: weaponsStep owns
+            // the law.
+            for (const w of g.weapons) {
+                const wi = w.kind === 'fireball' ? [S.fireball, 18, 18] : w.kind === 'egg' ? [S.egg, 20, 24] : [S.poison, 22, 20]
+                const hop = w.kind === 'egg' && w.thrown ? Math.abs(Math.sin(w.life * 0.4)) * 5 : 0
+                items.push({ x: w.x, y: w.y, a: w.thrown ? w.a : 0, img: wi[0], w: wi[1], h: wi[2], liftPx: hop, ghost: w.grace > 0 })
+            }
             // Thwomps (#11411 stage 2): the keep's hammering stone — the block
             // hangs over the track and slams on the sim's own clock
             // (thwompCycle, a pure function of g.tick + phase, so a replayed
@@ -744,7 +767,13 @@ export default function MarioKart() {
             // #11411: the chase sprite is the SEAT's driver — P.color rides
             // the view swap, so the right half draws PLAYER 2's own kart.
             // The default pick is MARIO: the shipped stream's pixels.
+            // the ghost's invisibility on the player too (#13434 gap 2):
+            // the boo window fades the kart to a wisp — the rivals' ghost
+            // flag's own read. Pure function of booT, so a replayed demo
+            // ghosts identically.
+            if (P.booT > 0) ctx.globalAlpha = 0.45
             ctx.drawImage(S[P.color][sf][rf], -PW / 2, PBOT - PH, PW, PH)
+            if (P.booT > 0) ctx.globalAlpha = 1
             if (P.boostT > 0) {
                 ctx.fillStyle = (g.tick >> 1) % 2 ? '#f8d800' : '#f85800'
                 ctx.fillRect(-PW * 0.3, PBOT - 8, 12, 10 + (g.tick % 6)); ctx.fillRect(PW * 0.3 - 12, PBOT - 8, 12, 10 + ((g.tick + 3) % 6))
@@ -1110,7 +1139,7 @@ export default function MarioKart() {
             ctx.strokeStyle = '#f8d800'; ctx.lineWidth = 2
             ctx.strokeRect(8, PLAY_H + 6, 34, 16)
             if (P.item) {
-                const im = { banana: S.banana, shell: S.shell, redshell: S.redshell, star: S.star, mushroom: S.mushroom, lightning: S.lightning, feather: S.feather, tripleshell: S.shell, coin: S.coin }[P.item]
+                const im = { banana: S.banana, shell: S.shell, redshell: S.redshell, star: S.star, mushroom: S.mushroom, lightning: S.lightning, feather: S.feather, boo: S.boo, tripleshell: S.shell, coin: S.coin }[P.item]
                 if (fx.itemSpinT > 0) {
                     // #7046 gap 4 — the slot springs: gold flash behind the icon
                     // and a squash-stretch spin (never Math.random; prog derives

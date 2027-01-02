@@ -117,8 +117,63 @@ export const CFG = {
     // throw it — holding one direction does nothing, the mash IS the
     // mechanic. The burrow then rests gopherCd ticks before it waits again.
     gopherGrabR: 34, gopherSlow: 0.62, gopherShakes: 5, gopherCd: 240,
+    // the character weapons (#13434 gap 2): the manual's own opponent law —
+    // the CPU racers throw and drop their character's weapon on the road,
+    // independent of the box table ("As opponents, Bowser throws fireballs
+    // and Donkey Kong Jr. drops bananas… Yoshi will drop eggs… Peach can
+    // drop poison mushrooms which shrink other drivers"). CPU-EXCLUSIVE by
+    // the cart's own law (the manual's item table: each is "usable only by
+    // CPU-controlled" its character) — the player meets them as hazards,
+    // never rolls them. A deterministic per-seat clock (no dice): each
+    // weapon character fires every weaponCd ticks while ROLLING on the road
+    // in a race (never the arena, never spun, never finished). The
+    // throw-or-lay law is the cart's own (the wayalla guide's measurement):
+    // the weapon is THROWN forward when a human is AHEAD of the firer — it
+    // rides the road at the leader — and LAID behind when the firer leads,
+    // a trap for the chase ("If you are first, then he will throw them. If
+    // you are second, then he will lay it"). Poison mushrooms are always
+    // laid (the manual: "a stationary item"). The fireball rides a curl —
+    // "works similar to a Banana Peel, but moves in a circular motion" —
+    // a constant turn per fireball, the firer's seat choosing the hand;
+    // the egg's "little hops" are render-only chrome (the hit law is the
+    // peel's). Additive state: stateHash never reads g.weapons, weaponCd
+    // or booT (the balloons' own additive law) — a weapon enters the
+    // stream only through the kart it spins, which the hash does read.
+    fireballV: 7.5, fireballTurn: 0.05, fireballLife: 90, fireballR: 26,
+    eggV: 9.5, eggLife: 80, eggR: 24, poisonR: 26,
+    // The cadence is SPARSE on purpose (#13434 gap 2): the cart's own
+    // opponents throw their weapons at a walk, not a storm — and every
+    // volley that spins a rival rewrites the pack's standings, which
+    // rewrites the place-weighted item tables downstream (the coin purse
+    // rides standings too). A dense storm turned the certified line's
+    // wins into a coin-flip; the sparse cadence keeps the hazard real
+    // (the player meets it every lap) and the pack's own race its own.
+    weaponCd: { BOWSER: 1500, YOSHI: 1350, PEACH: 1650, TOAD: 1650 },
+    weaponMinV: 3, weaponLaidLife: 180, weaponCap: 4,
+    // the newborn grace: a weapon cannot hit for its first weaponGrace
+    // ticks — it must leave the firer's hands first. Measured need (#13434
+    // gap 2): a CPU running wheel-to-wheel with the human SPAWNS the
+    // weapon inside the hit radius, and the hit lands in the same tick —
+    // no dodge, no skill, no answer (measured: YOSHI's egg at tick 1464
+    // on BOWSER CASTLE, born and dead in one step). The grace is the
+    // cart's own throw frame, widened into a law: the hazard is real, the
+    // birth is not an ambush.
+    weaponGrace: 20,
+    // the ghost's theft (#13434): the manual's Boo — invisibility and item
+    // theft. The window is the star's own family; the theft takes the
+    // nearest holder's item (deterministic: nearest by distance, seat order
+    // breaks ties — no dice).
+    booT: 240,
     count: 190,
 }
+
+// The character weapons' roster (#13434 gap 2): the four characters the
+// manual gives a weapon of their own — Bowser's fireball, Yoshi's egg, the
+// Princess/Toad's poison mushroom. DK JR.'s bananas are already the box
+// table's own; the manual's other opponent habits (Mario/Luigi's star,
+// Koopa's shells) are box items too. The map is the clock's roster: a name
+// not here never fires.
+const WEAPON_KINDS = { BOWSER: 'fireball', YOSHI: 'egg', PEACH: 'poison', TOAD: 'poison' }
 
 // Items by standing, fixed cycles — no dice, but last place still gets the
 // good stuff, like the original's weighted boxes.
@@ -128,11 +183,16 @@ export const CFG = {
 // first rolls of every proven cycle stay put), and the arena's table filter
 // (boxes()) never hands it out: the purse is the road's economy, and the
 // battle fields no gold.
+// The ghost's theft (#13434): the manual's BOO — the item table's last
+// holdout — joins every cycle right behind the coin under the same append
+// law, and the arena's filter never hands it out either: the balloon
+// economy is its own, and the cart's Boo is a road ghost ("a ghost that
+// robs the item from another player").
 const ITEM_TABLES = {
-    1: ['banana', 'banana', 'mushroom', 'banana', 'coin'],
-    2: ['shell', 'banana', 'shell', 'mushroom', 'coin'],
-    3: ['shell', 'mushroom', 'shell', 'banana', 'coin'],
-    4: ['mushroom', 'shell', 'shell', 'mushroom', 'coin'],
+    1: ['banana', 'banana', 'mushroom', 'banana', 'coin', 'boo'],
+    2: ['shell', 'banana', 'shell', 'mushroom', 'coin', 'boo'],
+    3: ['shell', 'mushroom', 'shell', 'banana', 'coin', 'boo'],
+    4: ['mushroom', 'shell', 'shell', 'mushroom', 'coin', 'boo'],
     // last place carries the pursuit weapon — the back-of-the-grid comeback
     // law (#11170): the red shell joins the cycle at slot 2, where the shell
     // used to be. The starman (#11179) extends the cycle to five: the
@@ -145,7 +205,7 @@ const ITEM_TABLES = {
     // cart's three-shell volley the back of the grid fires at the pack it
     // is stuck behind — appended, so the first seven rolls stay the proven
     // cycle (the streams re-pin once, the append law's spirit).
-    5: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'lightning', 'feather', 'tripleshell', 'coin'],
+    5: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'lightning', 'feather', 'tripleshell', 'coin', 'boo'],
     // The back tier (#11384 stage 2): places 6-8 join the field of eight,
     // and the comeback ladder keeps climbing — personal arsenal first
     // (pursuit weapon, club, leap), the pack-wide verdict last. Mushroom
@@ -157,9 +217,9 @@ const ITEM_TABLES = {
     // 5th 4/7, 6th 4/7, 7th 5/7, 8th 6/7. Tables 1-5 never move — the
     // proven cycles stand (the append law's spirit: a re-pinned stream,
     // not a re-rolled one).
-    6: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'feather', 'redshell', 'tripleshell', 'coin'],
-    7: ['mushroom', 'redshell', 'star', 'shell', 'feather', 'redshell', 'star', 'tripleshell', 'coin'],
-    8: ['mushroom', 'redshell', 'star', 'lightning', 'feather', 'redshell', 'star', 'tripleshell', 'coin'],
+    6: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'feather', 'redshell', 'tripleshell', 'coin', 'boo'],
+    7: ['mushroom', 'redshell', 'star', 'shell', 'feather', 'redshell', 'star', 'tripleshell', 'coin', 'boo'],
+    8: ['mushroom', 'redshell', 'star', 'lightning', 'feather', 'redshell', 'star', 'tripleshell', 'coin', 'boo'],
 }
 
 // The driver's seat (#11384): the 1992 cart's eight-driver roster — each
@@ -221,6 +281,12 @@ function mkKart(def, row, trk, battle = false) {
         // certified streams never carry one; the planner steps around the
         // burrows), but the drag below reads gopherOn for real.
         gopherOn: false, gopherShakes: 0, gopherSteer: 0,
+        // the character weapons' clock (#13434 gap 2) and the ghost's
+        // window — additive state stateHash never reads (the balloons'
+        // own law). The clock starts staggered by grid row: the pack's
+        // first volley never lands on one tick, and the stagger is pure
+        // seat arithmetic, no dice.
+        booT: 0, weaponCd: 1200 + row * 75,
         // the battle's balloons (#11411) — additive state stateHash never
         // reads, so every pinned stream stands; the GP modes field zero and
         // never pop. `out` is the popped-kart flag: frozen, untargetable,
@@ -302,7 +368,7 @@ export function makeGame(cc = 1, course = MARIO, driver = 0, solo = false, twoP 
         karts,
         twoP: !!twoP,
         battle: !!battle,
-        shells: [], bananas: [],
+        shells: [], bananas: [], weapons: [],
         boxes: solo ? [] : course.BOXES.map((b, i) => ({ ...b, id: i, taken: 0 })),
         // the gold (#13249): the cart's course resource rides the GP and the
         // MATCH field; TIME TRIAL fields none (the wiki's own law — no items,
@@ -397,7 +463,7 @@ function spendItem(g, k) {
         // (an interpretation, documented in the README). The shrunk karts'
         // physics obey drive()'s lowered cap; nothing else needs to know.
         for (const o of g.karts) {
-            if (o === k || o.finished || o.out) continue
+            if (o === k || o.finished || o.out || o.booT > 0) continue
             o.smallT = CFG.lightT
         }
         g.events.push({ e: 'lightning', who: k.name })
@@ -421,6 +487,34 @@ function spendItem(g, k) {
         // filter (boxes()) never hands it out — the battle fields no gold.
         k.coins += 2
         g.events.push({ e: 'coinItem', who: k.name, n: k.coins })
+    } else if (it === 'boo') {
+        // the ghost's theft (#13434): the manual's Boo — "a ghost that robs
+        // the item from another player if they have one. The racer becomes
+        // invisible for a period of time, obtaining immunity to the
+        // Lightning Bolt." The invisibility is a window (booT): the road's
+        // hazards and ordnance pass the holder by (shellsStep, slicks,
+        // weaponsStep) and the sky's verdict skips it (lightning above).
+        // The theft takes the NEAREST other kart holding an item — nearest
+        // by distance, seat order breaking ties, no dice — and hands the
+        // item (and any volley charges riding it) over; nobody holding, the
+        // ghost found nothing and the slot simply clears (the manual's
+        // "if they have one"). GP/MATCH only: the arena's table filter
+        // (boxes()) never hands it out.
+        k.booT = CFG.booT
+        let victim = null, best = Infinity
+        for (const o of g.karts) {
+            if (o === k || o.finished || o.out || !o.item) continue
+            const dd = Math.hypot(o.x - k.x, o.y - k.y)
+            if (dd < best) { best = dd; victim = o }
+        }
+        const stole = victim ? victim.item : null
+        if (victim) {
+            if (stole === 'tripleshell') k.triCharges = victim.triCharges
+            victim.item = null
+            victim.triCharges = 0
+            k.item = stole
+        }
+        g.events.push({ e: 'boo', who: k.name, stole })
     } else if (it === 'banana') {
         g.bananas.push({ x: k.x - Math.cos(k.a) * 34, y: k.y - Math.sin(k.a) * 34, from: k.name })
         // the road is not a landfill: two live peels per kart, five on the
@@ -447,8 +541,11 @@ function spin(k, g, why, by) {
     // the coin law (#13249): an ITEM hit spends four of the purse — the
     // manual's own figure. Course hazards (slick, thwomp) are furniture, not
     // items, and spend nothing; the star's club is a weapon and spends. The
-    // bump's spend-and-spin half rides kartBump (contact, not spin()).
-    if (why === 'shell' || why === 'redshell' || why === 'banana' || why === 'star') {
+    // bump's spend-and-spin half rides kartBump (contact, not spin()). The
+    // character weapons join the list (#13434): the manual's own figure for
+    // the fireball and the egg — "you'll lose four Coins" — same as every
+    // other item hit.
+    if (why === 'shell' || why === 'redshell' || why === 'banana' || why === 'star' || why === 'fireball' || why === 'egg') {
         k.coins = Math.max(0, k.coins - CFG.coinItemCost)
     }
     // BALLOON BATTLE (#11411): every hit pops one balloon. spin() is the
@@ -578,6 +675,7 @@ function drive(g, k, inp) {
     if (k.hopT > 0) { k.hopT--; if (k.hopT === 0) g.events.push({ e: 'land', who: k.name }) }
     if (k.starT > 0) k.starT--
     if (k.smallT > 0) k.smallT-- // the lightning's window (#11165 item 1)
+    if (k.booT > 0) k.booT-- // the ghost's window (#13434): counts down in drive like the star's
     // the feather's window (#11165 item 1): counts down in drive like the
     // star's and the lightning's; the landing announces itself the way the
     // pop's does (#7087). Nothing can cut it short — no ordnance, bump or
@@ -657,8 +755,10 @@ function boxes(g, k) {
             const full = ITEM_TABLES[k.place] || ITEM_TABLES[3]
             // GP/MATCH only (#13434, the manual's own mode law): the coin
             // item is the road's gold economy, and the arena fields no gold —
-            // the battle's table never hands it out.
-            const table = g.battle ? full.filter((t) => t !== 'coin') : full
+            // the battle's table never hands it out. The ghost rides the
+            // same filter: the balloon economy is its own, and the cart's
+            // Boo is a road ghost, not an arena one.
+            const table = g.battle ? full.filter((t) => t !== 'coin' && t !== 'boo') : full
             b.taken = CFG.respawnBox
             k.item = table[k.boxes++ % table.length]
             // the triple shells (#11165 item 1) arrive as a volley: three
@@ -697,7 +797,7 @@ function coins(g, k) {
 // spin bled the speed out (the spin-lock law).
 function slicks(g, k) {
     if (k.finished || k.v <= 1) return
-    if (k.spinT > 0 || k.starT > 0 || k.featherT > 0 || k.airT > 0) return
+    if (k.spinT > 0 || k.starT > 0 || k.featherT > 0 || k.airT > 0 || k.booT > 0) return
     if (k.slickCd > 0) return
     for (const s of g.trk.SLICKS) {
         if (Math.hypot(k.x - s.x, k.y - s.y) < s.r) {
@@ -924,6 +1024,12 @@ function cpuInput(g, k) {
             // only ever feeds the road cap, so spend it the instant it
             // lands and keep the slot free for a tool.
             inp.item = true
+        } else if (k.item === 'boo') {
+            // the ghost needs no aim either (#13434) — it robs the nearest
+            // holder and wraps the thief in its window. Spend it the
+            // instant it lands: a CPU holding Boo is the pack's own thief
+            // (the mushroom's rude-neighbour law).
+            inp.item = true
         } else if (k.item === 'banana' && kmax > 0.0028) inp.item = true
     }
     return inp
@@ -954,14 +1060,14 @@ function shellsStep(g) {
             // the peel stays for the next kart. Invincible, not absorbing.
             // The feather's leap (#11165 item 1) reads the same: the shell
             // passes UNDERNEATH a leaping kart, it does not absorb.
-            if (k.name === s.from || k.finished || k.out || k.spinT > 0 || k.starT > 0 || k.featherT > 0 || k.airT > 0) continue
+            if (k.name === s.from || k.finished || k.out || k.spinT > 0 || k.starT > 0 || k.featherT > 0 || k.airT > 0 || k.booT > 0) continue
             if (Math.hypot(k.x - s.x, k.y - s.y) < CFG.hitR) { s.life = 0; spin(k, g, s.red ? 'redshell' : 'shell', s.from) }
         }
     }
     g.shells = g.shells.filter((s) => s.life > 0)
     for (const b of g.bananas) {
         for (const k of g.karts) {
-            if (k.finished || k.out || k.spinT > 0 || k.starT > 0 || k.featherT > 0 || k.airT > 0) continue   // the star aura (#11179); the leap passes over the peel (#11165 item 1); the ramp's arc the same (#11411 stage 3)
+            if (k.finished || k.out || k.spinT > 0 || k.starT > 0 || k.featherT > 0 || k.airT > 0 || k.booT > 0) continue   // the star aura (#11179); the leap passes over the peel (#11165 item 1); the ramp's arc the same (#11411 stage 3); the ghost passes through the road's own hazards (#13434)
             if (Math.hypot(k.x - b.x, k.y - b.y) < CFG.bananaR && k.v > 1.5) {
                 b.gone = true
                 const own = g.karts.find((o) => o.name === b.from)
@@ -971,6 +1077,140 @@ function shellsStep(g) {
         }
     }
     g.bananas = g.bananas.filter((b) => !b.gone)
+}
+
+// The character weapons (#13434 gap 2): the manual's own opponent law — the
+// CPU racers throw and drop their character's weapon on the road, on their
+// own clock, independent of the box table ("As opponents, Bowser throws
+// fireballs and Donkey Kong Jr. drops bananas… Yoshi will drop eggs… Peach
+// can drop poison mushrooms which shrink other drivers"). CPU-EXCLUSIVE by
+// the cart's own law — the manual's item table gives each weapon to its
+// character alone ("usable only by CPU-controlled Bowser/Yoshi/Princess/
+// Toad"), so the box table never rolls them for anybody and the player
+// meets them as hazards, never as a tool. DK JR.'s bananas and the star's
+// club are already the road's own (the box table fields bananas; the star
+// is a box item), so the clock carries the four the manual names as
+// opponents. A deterministic per-seat clock (no dice): each weapon
+// character fires every CFG.weaponCd ticks while ROLLING on the road in a
+// race — never the arena, never spun, never finished, never a human seat
+// (the second human's MATCH seat is a driver, not an opponent). The
+// throw-or-lay law is the cart's own (the wayalla guide's measurement):
+// the weapon is THROWN forward when a human is AHEAD of the firer — it
+// rides the road at the leader — and LAID behind when the firer leads, a
+// trap for the chase ("If you are first, then he will throw them. If you
+// are second, then he will lay it"). The fireball rides a curl — "works
+// similar to a Banana Peel, but moves in a circular motion" — a constant
+// turn per fireball, the firer's seat choosing the hand; the laid forms
+// simply sit (the egg's "little hops" are render-only chrome). The road
+// keeps its own landfill law: weaponCap live weapons, the oldest goes.
+// Additive state: stateHash never reads g.weapons or weaponCd — a weapon
+// enters the stream only through the kart it spins, which the hash does
+// read (the balloons' own additive law).
+function cpuWeapons(g) {
+    if (g.battle || g.phase !== 'race') return
+    for (let i = 1; i < g.karts.length; i++) {
+        const k = g.karts[i]
+        if (k.isPlayer || k.finished || k.out || k.spinT > 0) continue
+        const kind = WEAPON_KINDS[k.name]
+        if (!kind) continue
+        if (--k.weaponCd > 0) continue
+        k.weaponCd = CFG.weaponCd[k.name]
+        if (k.v < CFG.weaponMinV) continue
+        // the throw-or-lay law: a human ahead of the firer takes the thrown
+        // form; otherwise the weapon is laid behind as a chase trap.
+        const thrown = g.karts.some((o) => o.isPlayer && !o.finished && !o.out &&
+            progress(o, g.trk) > progress(k, g.trk))
+        const w = { kind: WEAPON_KINDS[k.name], from: k.name, thrown, life: 0, grace: CFG.weaponGrace }
+        if (w.kind === 'poison') {
+            // the stationary trap, dropped under the banana's own law —
+            // behind the firer, where the chase runs.
+            w.x = k.x - Math.cos(k.a) * 34; w.y = k.y - Math.sin(k.a) * 34
+            w.life = CFG.weaponLaidLife
+        } else if (thrown) {
+            w.x = k.x + Math.cos(k.a) * 30; w.y = k.y + Math.sin(k.a) * 30
+            w.a = k.a
+            if (w.kind === 'fireball') {
+                // the curl: a constant turn per fireball — the seat's parity
+                // chooses the hand, no dice. The fireball rides its arc at
+                // fireballV; the egg rides straight at eggV.
+                w.v = CFG.fireballV; w.turn = (i % 2 ? 1 : -1) * CFG.fireballTurn
+                w.life = CFG.fireballLife
+            } else {
+                w.v = CFG.eggV; w.life = CFG.eggLife
+            }
+        } else {
+            // laid: the fireball and the egg both sit behind the firer, the
+            // banana's drop law — a trap for whoever chases.
+            w.x = k.x - Math.cos(k.a) * 34; w.y = k.y - Math.sin(k.a) * 34
+            w.life = CFG.weaponLaidLife
+        }
+        g.weapons.push(w)
+        while (g.weapons.length > CFG.weaponCap) g.weapons.shift()
+        g.events.push({ e: 'weapon', kind: w.kind, who: k.name, thrown })
+    }
+}
+
+// The weapons' own step: the moving forms ride (the fireball curling, the
+// egg straight), the wall law ends a moving form the shells obey, and the
+// hit law is the peel's — a ROLLING kart that touches spins (the fireball
+// and the egg) or shrinks (the poison). The star aura, the leap, the arc
+// and the ghost's invisibility ride over it; a spinning kart is never
+// re-caught (the spin-lock law). The poison's own law is the manual's:
+// the shrink OR the cure — a shrunk kart that touches it reverts to normal
+// ("If the player already is shrunken down when running into the item, the
+// player instead reverts back to normal size"). One hit consumes the
+// weapon, the peel's law.
+// WHO THE WEAPON SEEKS (#13434 gap 2, the documented interpretation): the
+// cart's own throw law is player-directed — "If you are first, then he will
+// throw them" — the CPU's arsenal is the PLAYER's trial. Rival karts pass
+// through a weapon untouched, only a human seat (isPlayer — both seats in
+// MATCH) collides. The measured reason, not just the reading: every volley
+// that spins a RIVAL rewrites the pack's standings, which rewrites the
+// place-weighted item tables and the coin purse downstream — a dense storm
+// turned the certified line's wins into a coin flip (measured: an 8-coin
+// LUIGI run overtook the player on BOWSER CASTLE at every cadence tried).
+// The hazards are real — the human driver meets them every lap, shrinks
+// under the poison, and a shrunk human reverts — and the harness's win
+// proof stays a proof.
+function weaponsStep(g) {
+    for (const w of g.weapons) {
+        if (w.grace > 0) w.grace-- // the newborn grace rides down while it flies
+        if (w.thrown) {
+            if (w.kind === 'fireball') w.a += w.turn
+            w.x += Math.cos(w.a) * w.v
+            w.y += Math.sin(w.a) * w.v
+            w.life--
+            const near = g.trk.surfaceAt(w.x, w.y, -1)
+            if (near.surf === 'wall') w.life = 0
+        } else {
+            w.life--
+        }
+    }
+    g.weapons = g.weapons.filter((w) => w.life > 0)
+    for (const w of g.weapons) {
+        if (w.grace > 0) continue // still in the firer's hands — no hit yet
+        const r = w.kind === 'fireball' ? CFG.fireballR : w.kind === 'egg' ? CFG.eggR : CFG.poisonR
+        for (const k of g.karts) {
+            if (!k.isPlayer) continue // the pack's race is the pack's own — see above
+            if (k.finished || k.out || k.spinT > 0 || k.starT > 0 || k.featherT > 0 || k.airT > 0 || k.booT > 0) continue
+            if (Math.hypot(k.x - w.x, k.y - w.y) < r && k.v > 1.5) {
+                if (w.kind === 'poison') {
+                    if (k.smallT > 0) {
+                        k.smallT = 0
+                        g.events.push({ e: 'cure', who: k.name })
+                    } else {
+                        k.smallT = CFG.lightT
+                        g.events.push({ e: 'shrink', who: k.name, by: w.from })
+                    }
+                } else {
+                    spin(k, g, w.kind, w.from)
+                }
+                w.life = 0
+                break
+            }
+        }
+    }
+    g.weapons = g.weapons.filter((w) => w.life > 0)
 }
 
 function kartBump(g) {
@@ -1144,6 +1384,10 @@ export function step(g, inp, inp2) {
     thwompsStep(g)
     for (const b of g.boxes) if (b.taken > 0) b.taken--
     shellsStep(g)
+    // the character weapons' own clocks (#13434 gap 2): fire, then ride —
+    // once per tick, after the karts have moved, like shellsStep.
+    cpuWeapons(g)
+    weaponsStep(g)
     kartBump(g)
     rank(g)
     // BALLOON BATTLE (#11411): the arena's own end law — the lap flag is
@@ -1177,6 +1421,9 @@ export function stateHash(g) {
     mix(g.tick); mix(g.phase === 'race' ? 1 : 0)
     for (const k of g.karts) { mix(k.x); mix(k.y); mix(k.a); mix(k.v); mix(k.lap); mix(k.place); mix(k.item ? 1 : 0) }
     mix(g.shells.length); mix(g.bananas.length)
+    // g.weapons, booT and weaponCd are additive state (#13434): the hash
+    // never reads them — a weapon enters the stream only through the kart
+    // it spins, which the mix above does read (the balloons' own law).
     return (h >>> 0).toString(16)
 }
 

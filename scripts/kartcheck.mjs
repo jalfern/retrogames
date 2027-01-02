@@ -628,13 +628,13 @@ console.log('— rules (proven by state, not prose) —')
     // #11179: the starman adds a fifth, the highest of all — invincibility
     // announces itself from above the pack.
     const jsx2 = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
-    const g2Found = /const seq = \{ mushroom: \[784, 988, 1318\], shell: \[660, 880, 1174\], redshell: \[988, 1244, 1480\], star: \[1046, 1318, 1568, 2093\], lightning: \[1568, 1046, 1864, 1244\], feather: \[1244, 1568, 1976\], banana: \[620, 830, 1040\], coin: \[1046, 1318, 1760\] \}/.test(jsx2) &&
+    const g2Found = /const seq = \{ mushroom: \[784, 988, 1318\], shell: \[660, 880, 1174\], redshell: \[988, 1244, 1480\], star: \[1046, 1318, 1568, 2093\], lightning: \[1568, 1046, 1864, 1244\], feather: \[1244, 1568, 1976\], banana: \[620, 830, 1040\], coin: \[1046, 1318, 1760\], boo: \[988, 830, 660\] \}/.test(jsx2) &&
         /seq\.forEach\(\(f, i\) => audioController\.playTone\(f, 0\.11, type, 0\.12, i \* 0\.055\)\)/.test(jsx2) &&
         /if \(ev\.e === 'pickup' && ev\.who === 'PLAYER'\) \{ fx\.itemSpinT = 16 \}/.test(jsx2) &&
         /const prog = 1 - fx\.itemSpinT \/ 16/.test(jsx2)
     check('the item pickup is an arpeggio + slot spring, live-gated (#7046, #11170, #11179, #11165)',
         g2Found,
-        g2Found ? 'recipe: 5-note seq (banana triangle, redshell above shell, star highest, lightning zigzag below it, feather rising under the star, coin under the star\'s top), 0.11/0.055 spacing, slot spin 16 frames' : 'pickup arpeggio or slot spring not found in index.jsx')
+        g2Found ? 'recipe: 5-note seq (banana triangle, redshell above shell, star highest, lightning zigzag below it, feather rising under the star, coin under the star\'s top, boo falling under the coin), 0.11/0.055 spacing, slot spin 16 frames' : 'pickup arpeggio or slot spring not found in index.jsx')
 }
 {
     // #7046 gap 5 — the finish sting. Win-only: the stock playFanfare stays
@@ -1729,6 +1729,193 @@ console.log('— the coin item (#13434): the gold economy\'s own dispenser —')
             && /ev\.e === 'coinItem' && ev\.who === 'PLAYER'/.test(jsx3)
         check('the slot draws the coin and the dispenser chimes (source-pinned)', coinFound,
             coinFound ? 'icon map + coinItem chime in index.jsx' : 'coin icon or chime missing in index.jsx')
+    }
+}
+console.log('— the character weapons & the ghost\'s theft (#13434 gap 2) —')
+{
+    // BOWSER's bouncing fireball, YOSHI's egg, PEACH/TOAD's poison mushroom:
+    // the CPU's own arsenal on a deterministic seat clock — never a table
+    // item, and (the throw law's documented reading) the PLAYER's trial
+    // only: rival karts pass through a weapon untouched. The boo is the
+    // table's own theft item: the invisibility window (booT), the
+    // hazard/ordnance immunity, and the nearest rival's item. All additive:
+    // stateHash never reads g.weapons / weaponCd / booT (the balloons' own
+    // law). The certified win pins above race WITH the arsenal live — the
+    // laws below are the contract those wins rest on.
+
+    // — the append law: boo joins EVERY cycle LAST, behind the coin —
+    {
+        const rollAt = (battle) => {
+            const g2 = makeGame(1, TRACK, 0, false, false, battle)
+            g2.phase = 'race'
+            for (const b of g2.boxes) b.taken = 1e9
+            const aheadPark = [500, 530, 560, 590, 620, 650, 680]
+            g2.karts.slice(1).forEach((o, na) => {
+                const pi = aheadPark[na]
+                const p = T.pts[pi]
+                o.x = p.x; o.y = p.y; o.a = p.a; o.idx = pi; o.hint = pi; o.v = 0
+                o.spinT = 1e9
+            })
+            const k = g2.karts[0]
+            k.boxes = 9 // the boo slot of the ten-entry table (the player rides 8th)
+            const p0 = T.pts[4]
+            k.x = p0.x; k.y = p0.y; k.a = p0.a; k.idx = 4; k.hint = 4; k.v = 2.5
+            const b = g2.boxes[0]
+            b.taken = 0
+            b.x = k.x + Math.cos(k.a) * 60
+            b.y = k.y + Math.sin(k.a) * 60
+            for (let i = 0; i < 90 && !k.item; i++) step(g2, { u: true })
+            return k.item
+        }
+        const gpItem = rollAt(false)
+        const btItem = rollAt(true)
+        check('the road hands the ghost out at the boo index', gpItem === 'boo', `item ${gpItem}`)
+        check('the arena never hands it out — GP/MATCH only', btItem !== 'boo', `item ${btItem}`)
+    }
+
+    // — the seat clock in the wild: the certified stream, censused —
+    {
+        const g2 = makeGame(); g2.phase = 'race'
+        const fired = []
+        let t = 0
+        while (!g2.end && t < 4000) {
+            step(g2, decide(g2))
+            for (const e of g2.events) if (e.e === 'weapon') fired.push(e)
+            g2.events.length = 0
+            t++
+        }
+        const bySeat = {}
+        for (const e of fired) bySeat[e.who] = e.kind
+        check('the CPU arsenal fires in the wild — every seat its own weapon',
+            bySeat.BOWSER === 'fireball' && bySeat.YOSHI === 'egg'
+            && bySeat.PEACH === 'poison' && bySeat.TOAD === 'poison',
+            JSON.stringify(bySeat))
+        check('the throw-or-lay law shows both forms across the race',
+            fired.some((e) => e.thrown) && fired.some((e) => !e.thrown),
+            `thrown ${fired.filter((e) => e.thrown).length}, laid ${fired.filter((e) => !e.thrown).length}`)
+    }
+
+    // — the hit laws, staged on the peel's own anvil —
+    {
+        const g2 = makeGame(); g2.phase = 'race'
+        const k = g2.karts[0]
+        for (let i = 0; i < 40; i++) step(g2, {})
+        const stage = (over, kind, grace) => {
+            g2.weapons.length = 0; g2.events.length = 0
+            k.v = 3; k.spinT = 0 // a ROLLING kart — the peel's law needs speed
+            g2.weapons.push({ kind, from: 'BOWSER', thrown: true, x: over.x, y: over.y, a: over.a, v: 0, turn: 0, life: 100, grace })
+        }
+        // the newborn grace: a weapon cannot hit for its first weaponGrace
+        // ticks — it must leave the firer's hands first (the measured BOWSER
+        // CASTLE ambush: born and dead in one step, tick 1464).
+        stage(k, 'fireball', CFG.weaponGrace)
+        step(g2, {})
+        check('a newborn weapon cannot hit — the grace window', k.spinT === 0 && !g2.events.some((e) => e.e === 'spin'),
+            `spinT ${k.spinT}`)
+        // the grace spent: the same weapon, point-blank, spins and pays the
+        // coin law — four of the purse, the fireball/egg's own figure.
+        const w = g2.weapons[0]
+        w.grace = 1; k.coins = 10
+        step(g2, {})
+        check('the spent grace lands the hit — spin plus four coins',
+            k.spinT > 0 && k.coins === 6 && g2.events.some((e) => e.e === 'spin' && e.why === 'fireball' && e.by === 'BOWSER'),
+            `spinT ${k.spinT} coins ${k.coins}`)
+        // the human-only law: a rival running the same wheel-to-wheel line
+        // passes through untouched — the arsenal is the PLAYER's trial.
+        const r = g2.karts[1]
+        r.v = 3; r.spinT = 0; r.starT = 0; r.featherT = 0; r.airT = 0; r.booT = 0
+        stage(r, 'fireball', 0)
+        const w2 = g2.weapons[0]
+        w2.x = r.x; w2.y = r.y
+        step(g2, {})
+        check('the pack\'s race is the pack\'s own — rivals pass through untouched',
+            r.spinT === 0 && !g2.events.some((e) => e.e === 'spin'), `rival spinT ${r.spinT}`)
+        // the poison's own law: the shrink OR the cure.
+        const g3 = makeGame(); g3.phase = 'race'
+        const k3 = g3.karts[0]
+        for (let i = 0; i < 40; i++) step(g3, {})
+        const lay = (kind) => {
+            g3.weapons.length = 0; g3.events.length = 0
+            k3.v = 3; k3.spinT = 0
+            g3.weapons.push({ kind, from: 'PEACH', thrown: false, x: k3.x + Math.cos(k3.a) * 2, y: k3.y + Math.sin(k3.a) * 2, life: 100, grace: 0 })
+        }
+        k3.smallT = 0
+        lay('poison')
+        step(g3, {})
+        check('the poison shrinks a normal kart', k3.smallT > 0 && g3.events.some((e) => e.e === 'shrink' && e.who === 'PLAYER' && e.by === 'PEACH'),
+            `smallT ${k3.smallT}`)
+        lay('poison')
+        step(g3, {})
+        check('the poison cures a shrunk kart — the manual\'s own revert',
+            k3.smallT === 0 && g3.events.some((e) => e.e === 'cure' && e.who === 'PLAYER'), `smallT ${k3.smallT}`)
+        // the ghost's window rides over the arsenal: no hit while booT lives.
+        k3.booT = 100
+        g3.weapons.length = 0; g3.events.length = 0
+        k3.v = 3; k3.spinT = 0
+        g3.weapons.push({ kind: 'fireball', from: 'BOWSER', thrown: true, x: k3.x, y: k3.y, a: k3.a, v: 0, turn: 0, life: 100, grace: 0 })
+        step(g3, {})
+        check('the ghost\'s window rides over the arsenal — no hit while booT lives',
+            k3.spinT === 0 && !g3.events.some((e) => e.e === 'spin'), `spinT ${k3.spinT}`)
+    }
+
+    // — the ghost's theft —
+    {
+        const g2 = makeGame(); g2.phase = 'race'
+        g2.boxes = [] // no pickups mid-probe: the field is frozen at the stage
+        const k = g2.karts[0]
+        for (let i = 0; i < 40; i++) step(g2, {})
+        g2.boxes = []
+        for (const o of g2.karts) o.item = null
+        const r = g2.karts[1]
+        r.item = 'tripleshell'; r.triCharges = 2 // the nearest holder, the volley riding it
+        k.item = 'boo'
+        g2.events.length = 0
+        step(g2, { u: true, item: true })
+        check('the boo takes the nearest rival\'s item and its volley charges',
+            k.item === 'tripleshell' && k.triCharges === 2 && r.item === null && r.triCharges === 0
+            && g2.events.some((e) => e.e === 'boo' && e.who === 'PLAYER' && e.stole === 'tripleshell'),
+            `k.item ${k.item} x${k.triCharges}, r.item ${r.item}`)
+        check('the theft opens the invisibility window', k.booT > 0, `booT ${k.booT}`)
+        // nobody holding: the ghost found nothing and the slot simply clears.
+        const g3 = makeGame(); g3.phase = 'race'
+        const k3 = g3.karts[0]
+        for (let i = 0; i < 40; i++) step(g3, {})
+        g3.boxes = []
+        for (const o of g3.karts) o.item = null
+        k3.item = 'boo'
+        g3.events.length = 0
+        step(g3, { u: true, item: true })
+        check('with nobody holding, the ghost finds nothing and clears',
+            k3.item === null && g3.events.some((e) => e.e === 'boo' && e.who === 'PLAYER' && e.stole === null),
+            `item ${k3.item}`)
+        const gP = makeGame(); gP.phase = 'race'
+        gP.karts[0].item = 'boo'
+        check('the autopilot spends the boo the instant it lands', decide(gP).item === true)
+    }
+
+    // — the additive law & the landfill —
+    {
+        const gA = makeGame(); const gB = makeGame()
+        for (let i = 0; i < 200; i++) { step(gA, {}); step(gB, {}) }
+        gB.weapons.push({ kind: 'fireball', from: 'BOWSER', thrown: true, x: 0, y: 0, a: 0, v: 1, turn: 0, life: 50, grace: 5 })
+        for (const o of gB.karts) { o.weaponCd = 9999; o.booT = 120 }
+        check('the arsenal and the ghost are additive — stateHash never reads them',
+            stateHash(gA) === stateHash(gB), `${stateHash(gA)} vs ${stateHash(gB)}`)
+        const simSrc = readFileSync(new URL('../src/games/MarioKart/sim.js', import.meta.url), 'utf8')
+        check('the landfill law caps the live weapons (source-pinned)',
+            /while \(g\.weapons\.length > CFG\.weaponCap\) g\.weapons\.shift\(\)/.test(simSrc), 'weaponCap shift law')
+    }
+
+    // — the renderer's share (source-pinned, the coin item's own pattern) —
+    {
+        const jsx4 = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
+        const artSrc = readFileSync(new URL('../src/games/MarioKart/art.js', import.meta.url), 'utf8')
+        const rend = /for \(const w of g\.weapons\)/.test(jsx4) && /boo: S\.boo/.test(jsx4)
+            && /ev\.e === 'boo' && ev\.who === 'PLAYER'/.test(jsx4) && /ghost: k\.booT > 0/.test(jsx4)
+            && /fireball: sprite/.test(artSrc) && /egg: sprite/.test(artSrc)
+            && /poison: sprite/.test(artSrc) && /boo: sprite/.test(artSrc)
+        check('the arsenal renders, the slot knows the ghost, the theft chimes (source-pinned)', rend,
+            rend ? 'weapons + boo visuals, HUD icon and chime in place' : 'a weapon/boo visual or sound is missing')
     }
 }
 console.log('— mini-turbo (#7045) —')
