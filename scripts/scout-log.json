@@ -155,10 +155,11 @@
     ]
   },
   "DoubleDragon": {
-    "last": "2027-01-02T12:50:58Z",
-    "found": 0,
-    "note": "scout (SCOUT DOUBLE DRAGON round 50, slot d): played as a player on both sizes — desktop 1280x720 real keys walked stages 1-3 (wave locks, the stick in hand, the roast bird, Bolo's card + the BOSS bar, the chain popup) and the attract demo fights on its own autopilot; phone 390x844 trusted CDP touch: tap-start, held-dpad walk x 24->204, the PUNCH/KICK/JUMP chips land. Zero pageerrors on every leg. Every anomaly the round chased resolved into a pinned law: one-side spawns (every wave table pairs left+right), the chain popup over the BOSS bar (separate native rows), the factory seat above the walk band (the giant's toss, #11139), rock/carton pickups (the chapter table, #7775 gap 3), the goon's overhead bar (the hoist carry), the empty wave-open frame (spawn-inv flicker), static attract (the demo fights). The honest-gaps list stays spent. Found: 0.",
+    "last": "2027-01-02T13:31:47Z",
+    "found": 1,
+    "note": "scout (SCOUT DOUBLE DRAGON round 50, slot d): played as a player on both sizes — desktop 1280x720 real keys walked stages 1-3 (wave locks, the stick in hand, the roast bird, Bolo's card + the BOSS bar, the chain popup) and the attract demo fights on its own autopilot; phone 390x844 trusted CDP touch: tap-start, held-dpad walk x 24->204, the PUNCH/KICK/JUMP chips land. Zero pageerrors on every leg. Every anomaly the round chased resolved into a pinned law: one-side spawns (every wave table pairs left+right), the chain popup over the BOSS bar (separate native rows), the factory seat above the walk band (the giant's toss, #11139), rock/carton pickups (the chapter table, #7775 gap 3), the goon's overhead bar (the hoist carry), the empty wave-open frame (spawn-inv flicker), static attract (the demo fights). The honest-gaps list stays spent. Slot a continued the same round with deeper legs and found what the first run missed — a real crash: Walnuts Street with every barrel broken and the camera on the billboard building throws the whole sim every frame (an entering thug blocked by the facade's masonry seeds its dodge off gs.barrels[0], which is undefined on a clean street; TypeError reading 'y' at sim.js:2423 — 1241 pageerrors on one scout leg). Plain-Node repro shipped with the fix; the guard mirrors the depthSlip law (no barrels, no barrel slip). Driver lessons pinned: the DD d-pad is fixed-position (touch the direction segment, never drag a floating stick), and key presses need >=90-250ms holds (a 0ms tap skips nothing). Found: 1 (#13481).",
     "issues": [
+      "#13481",
       "#13244",
       "#13160",
       "#12139",

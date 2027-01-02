@@ -2419,8 +2419,16 @@ function updateEnemy(gs, e) {
             // can cover the whole pocket, so the only open lane may be the
             // barrels own side - hence try both directions, keep the first one
             // that actually moves.
-            const bar = gs.barrels.reduce((a, q) => (Math.abs(q.x - e.x) < Math.abs(a.x - e.x) ? q : a), gs.barrels[0])
-            let dir = e.dodge || (e.y >= bar.y ? CFG.deepSpeed : -CFG.deepSpeed)
+            // #13481: a clean street has no barrel to dodge around — but the
+            // stage-1 facade still blocks (blocked()'s masonry footprint, line
+            // 903), and an entering thug pinned by it used to seed the dodge
+            // off gs.barrels[0], which is undefined on an empty street: the
+            // whole sim threw every frame. No barrel, no seed — the k-slip
+            // below finds the open lane on its own (the law depthSlip pins at
+            // line 967: no barrels, no barrel slip).
+            const bar = gs.barrels.length === 0 ? null
+                : gs.barrels.reduce((a, q) => (Math.abs(q.x - e.x) < Math.abs(a.x - e.x) ? q : a), gs.barrels[0])
+            let dir = e.dodge || (bar ? (e.y >= bar.y ? CFG.deepSpeed : -CFG.deepSpeed) : 0)
             let ny = clamp(e.y + dir, DEEP_TOP, DEEP_BOT)
             if (ny === e.y || blocked(gs, e.x, ny, rad)) {
                 const f = -dir
