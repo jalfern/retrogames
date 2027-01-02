@@ -1277,7 +1277,15 @@ const GauntletGame = () => {
                 text(gs.end === 'win' ? 'THE GAUNTLET IS DONE!' : 'THE MAZE CLAIMS YOU', CW / 2, 96, 18, gs.end === 'win' ? '#5dff8f' : '#ff5d5d', 10)
                 text(`SCORE ${String(gs.score).padStart(6, '0')}  GOLD ${gs.gold}`, CW / 2, 122, 10, '#ffd23f', 4)
                 text(gs.end === 'win' ? `${HEROES[gs.heroKey].who} SURVIVES ALL TEN MAZES` : `${HEROES[gs.heroKey].who} IS DEAD`, CW / 2, 140, 8, '#8fa3d8')
-                if (Math.floor(gs.tick / 24) % 2 === 0) text('PRESS ANY KEY', CW / 2, 168, 9, '#e9f7ff', 4)
+                // #13277: the way back never blinks dark. A hard 50% blink let a
+                // still frame of THE MAZE CLAIMS YOU land with no visible prompt —
+                // a dead screen. The pulse now breathes between 70% and full
+                // brightness: alive for the motion bar, never gone for the
+                // readability bar. gs.tick keeps counting on the over screen
+                // (step() increments before its end guard), so it never freezes.
+                ctx.globalAlpha = 0.7 + 0.3 * (0.5 + 0.5 * Math.sin(gs.tick / 20))
+                text('PRESS ANY KEY', CW / 2, 168, 9, '#e9f7ff', 4)
+                ctx.globalAlpha = 1
             }
             ctx.fillStyle = 'rgba(0,0,0,0.12)'
             for (let y = 0; y < CH; y += 3) ctx.fillRect(0, y, CW, 1)

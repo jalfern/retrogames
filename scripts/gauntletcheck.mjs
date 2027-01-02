@@ -1166,6 +1166,29 @@ console.log('driver hygiene (#2100)')
     ok(play.includes('c1.p2.y - c0.p2.y'), 'the #494 travel leg subtracts the two probe snapshots', 'travel formula')
 }
 
+// ------------------------------------------- the pad and the way back (#13277) ----
+// Round-2 scout: on a phone the pad IS the control surface, and the A face
+// wore faceLayout's default FIRE in a game whose A verb is the sword (the
+// #11970/#12060/#12436 family — a shipped title declares its own verb). And
+// the game-over continue prompt blinked at 50% duty, so a still frame of THE
+// MAZE CLAIMS YOU could land with no visible way back: a dead screen on the
+// readability bar. Pin both declarations in source so neither can regress.
+console.log('the pad says SWING and the way back never blinks dark (#13277)')
+{
+    const reg = readFileSync('src/config/games.js', 'utf8')
+    const i = reg.indexOf("path: '/gauntlet'")
+    const entry = reg.slice(i, reg.indexOf('path:', i + 10))
+    ok(entry.includes("aLabel: 'SWING'"),
+        'FACE-VERB: the /gauntlet registry pad declares aLabel SWING — the A face says the game\'s own verb, not faceLayout\'s FIRE default (#13277)')
+    ok(!/label:\s*'FIRE'/.test(entry),
+        'FACE-VERB: no FIRE face rides the /gauntlet pad — fire lives nowhere in this game (#13277)')
+    const shell = readFileSync('src/games/Gauntlet/index.jsx', 'utf8')
+    ok(shell.includes("text('PRESS ANY KEY', CW / 2, 168, 9, '#e9f7ff', 4)") &&
+        /ctx\.globalAlpha = 0\.7 \+ 0\.3/.test(shell) &&
+        !/Math\.floor\(gs\.tick \/ 24\) % 2 === 0\) text\('PRESS ANY KEY'/.test(shell),
+        'PROMPT: the continue prompt breathes (70-100% alpha), never blinks to nothing (#13277)')
+}
+
 // ------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     console.log('mutants (must die)')

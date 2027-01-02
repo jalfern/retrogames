@@ -219,7 +219,9 @@ export const VERB_GLYPH_PATHS = {
 // accelerate family (OutRun's A face: hold it and the car goes), so the
 // speed chevrons serve it; a pedal silhouette would draw the instrument,
 // not the meaning, and the accelerate family already has one shape.
-const SYNONYMS = { TOSS: 'THROW', FAST: 'BOOST', SPEED: 'BOOST', GAS: 'BOOST', 'TURN R': 'ROTATE', CCW: 'ROTATE', HOP: 'JUMP', 'END TURN': 'TURN', PICK: 'GRAB', TAKE: 'GRAB' }
+// #13277 scout: SWING swings the sword — the blade IS the shape of the stroke
+// (Gauntlet's A face: same stroke, same silhouette, #11444 one-truth law).
+const SYNONYMS = { TOSS: 'THROW', FAST: 'BOOST', SPEED: 'BOOST', GAS: 'BOOST', 'TURN R': 'ROTATE', CCW: 'ROTATE', HOP: 'JUMP', 'END TURN': 'TURN', PICK: 'GRAB', TAKE: 'GRAB', SWING: 'STRIKE' }
 
 // The glyph for a verb: an array of SVG path strings, or null when the verb
 // has no honest glyph (FIRE keeps its flame in VirtualControls; an unmapped
