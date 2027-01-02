@@ -1448,6 +1448,9 @@ const ArenaArcheryGame = () => {
                     stage: { ms: Math.max(0, stageMs), name: stageName, sub: stageSub, beat: stageBeat },
                 }),
                 start: startPlay,
+                // #13543 the browser harness walks the roster: park at the
+                // marquee (where the kit is picked) without a page reload.
+                marquee: () => setMode('attract'),
                 hash: () => stateHash(gs),
                 // #1637 watchcheck pilot drives these.
                 watching: () => watchingRef.current,
