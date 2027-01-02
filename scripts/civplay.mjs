@@ -746,6 +746,68 @@ for (const shape of [{ w: 760, h: 620, tag: 'desktop' }, { w: 390, h: 844, tag: 
     await by.close()
 }
 
+// ---- 11. #13314 — the sword's choice is a REAL click: take a rival's ORIGINAL
+//      capital, the KNEEL card rises, and its buttons speak the fate instead of
+//      throwing ReferenceError from JSX scope (chooseKneel lived in the sim
+//      effect; the card now reaches it through actRef + kneelChoiceRef) ----
+{
+    const kx = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })
+    kx.setDefaultTimeout(180000)
+    const kErrors = []
+    kx.on('pageerror', (e) => kErrors.push(`[pageerror] ${e.message}`))
+    kx.on('console', (m) => { if (m.type() === 'error' && !relayNoise(m.text(), m.location())) kErrors.push(`[console.error] ${m.text()}`) })
+    await kx.goto(URL, { waitUntil: 'domcontentloaded' })
+    for (let i = 0; i < 120; i++) { if (await kx.evaluate(() => !!window.__civTest)) break; await wait(200) }
+    // the #11679 pacing: no golden-age crown ends the run mid-storm
+    const cfgOk = await kx.evaluate(async () => {
+        try {
+            const m = await import('/retrogames/src/games/CivilizationV/sim.js')
+            Object.assign(m.CFG, { capitalSizeToWin: 99, turnLimit: 999, cultureWin: 1e9, tourismWin: 1e9, arkShields: 1e9 })
+            return m.CFG.capitalSizeToWin === 99
+        } catch { return false }
+    })
+    r.check('#13314 the storm run is paced past the golden age', cfgOk === true)
+    await kx.keyboard.press('Enter')
+    await wait(400)
+    await kx.keyboard.press('KeyE')          // settle the capital: a live realm, and the help overlay bows out
+    await wait(400)
+    // pace turns until a two-city realm stands, then storm its original seat
+    let storm = null
+    for (let i = 0; i < 40 && !storm; i++) {
+        const t = await kx.evaluate(() => window.__civTest.turn())
+        if (t.end) break
+        for (const civ of [1, 2, 3]) {
+            const res = await kx.evaluate((c) => window.__civTest.forceKneel(c), civ)
+            if (res.ok) { storm = res; break }
+        }
+    }
+    r.check('#13314 a two-city realm kneels at the sword (original capital taken by assault)', !!storm && storm.pending === true,
+        storm ? JSON.stringify(storm) : 'no realm knelt within 40 turns')
+    if (storm) {
+        await wait(400)   // React paints the card
+        const body = await kx.evaluate(() => document.body.innerText)
+        r.check(`#13314 the KNEEL card rises — ${storm.capital} HAS FALLEN is spoken`,
+            body.includes('KNEELS') && body.includes('HAS FALLEN'), 'the card text is not on screen')
+        const card = kx.locator('button', { hasText: 'KNEEL AS PUPPET' })
+        const before = await kx.evaluate(() => window.__civTest.fates())
+        await card.first().click()
+        await wait(400)
+        const gone = (await card.isVisible().catch(() => false)) === false
+        r.check('#13314 the real click dismisses the card — no ReferenceError from JSX scope', gone)
+        const after = await kx.evaluate(() => window.__civTest.fates())
+        const kneeler = after[storm.civ]
+        r.check(`#13314 the click speaks the fate: the realm kneels as a puppet (vassal of the sword hand)`,
+            !!kneeler && kneeler.vassal === 0 && kneeler.fate === null && kneeler.alive,
+            `before ${JSON.stringify(before[storm.civ])} -> after ${JSON.stringify(kneeler)}`)
+    } else {
+        r.check('#13314 the KNEEL card rises', false, 'no storm')
+        r.check('#13314 the real click dismisses the card', false, 'no storm')
+        r.check('#13314 the click speaks the fate', false, 'no storm')
+    }
+    r.check('#13314 the kneeling run is error-free', kErrors.length === 0, kErrors.slice(0, 2).join(' | '))
+    await kx.close()
+}
+
 const clean = errors.filter((e) => !/favicon|Download the React DevTools|WebGL|GPU stall|Automatic fallback|SwiftShader/i.test(e))
 r.check('zero page errors', clean.length === 0, clean.slice(0, 3).join(' | '))
 

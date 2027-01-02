@@ -21,7 +21,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import * as THREE from 'three'
-import { CFG, T, newGame, step, stateHash, canFound, CIVS, findPath, hexDist, UNIT, BARB, atWar, neighbors, reachTiles, TECH, TECH_IDS, ERAS, hasTech, availableTechs, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, connectedResources, resRevealed, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, gpReady, gpThreshold, gpCost, canRecruit, canUseGP, canDeclareWar, canMakePeace, canTrade, canGift, csInfo, applyKneelChoice, CS_IDS, coastalCityOf, canEmbark, canLand, hullSupplied, suppliedSea, workedTileYield, workedYieldMap, canQueue, queueDeny, bldKind, bldDeny, BUILDINGS, BUILDING_IDS, BLD_PREFIX, arkKind, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, vetLevel, grantXp, VET_MAX_LEVEL, VET_XP_PER_LEVEL } from './sim.js'
+import { CFG, T, newGame, step, stateHash, canFound, CIVS, findPath, hexDist, UNIT, BARB, atWar, neighbors, reachTiles, TECH, TECH_IDS, ERAS, hasTech, availableTechs, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, connectedResources, resRevealed, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, gpReady, gpThreshold, gpCost, canRecruit, canUseGP, canDeclareWar, canMakePeace, canTrade, canGift, csInfo, applyKneelChoice, declareWar, doAttack, spawnUnit, CS_IDS, coastalCityOf, canEmbark, canLand, hullSupplied, suppliedSea, workedTileYield, workedYieldMap, canQueue, queueDeny, bldKind, bldDeny, BUILDINGS, BUILDING_IDS, BLD_PREFIX, arkKind, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, vetLevel, grantXp, VET_MAX_LEVEL, VET_XP_PER_LEVEL } from './sim.js'
 import { decide, RESEARCH_ORDER } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -54,6 +54,7 @@ const CivilizationVGame = () => {
     const [end, setEnd] = useState(null)
     const [helpOpen, setHelpOpen] = useState(false)
     const [kneelChoice, setKneelChoice] = useState(null)   // #11765: the sword's choice at a kneeling realm
+    const kneelChoiceRef = useRef(null)                    // #13314: the sim scope reads the fresh choice through this (the effect closes over the mount-time value)
     const helpOpenRef = useRef(false)
     const [panel, setPanel] = useState(null)
     const [panelOpen, setPanelOpen] = useState(false)
@@ -103,6 +104,7 @@ const CivilizationVGame = () => {
     const actRef = useRef({})
 
     useEffect(() => { helpOpenRef.current = helpOpen }, [helpOpen])
+    useEffect(() => { kneelChoiceRef.current = kneelChoice }, [kneelChoice])
 
     useEffect(() => {
         const wrap = stageRef.current
@@ -416,8 +418,11 @@ const CivilizationVGame = () => {
         const doSim = (inp) => { step(gs, inp); handleEvents(gs.events.splice(0)); if (gs.end && screenRef.current === 'play') finish(gs.end === 'win') }
         // #11765 — the sword's choice: speak the fate of a kneeling realm and
         // let the fresh events (civFall / liberated / annex) toast immediately.
+        // #13314: read the choice through kneelChoiceRef — this effect closes over
+        // the mount-time kneelChoice (null), so the old direct read could never
+        // see the card's choice; exposed on actRef for the card's buttons.
         const chooseKneel = (fate) => {
-            const kc = kneelChoice
+            const kc = kneelChoiceRef.current
             setKneelChoice(null)
             if (!kc || gs.end) return
             applyKneelChoice(gs, kc.civ, fate)
@@ -1004,7 +1009,7 @@ const CivilizationVGame = () => {
             if (vOpenRef.current) refreshVPanel()
             audioController.playTone(vOpenRef.current ? 330 : 240, 0.05, 'triangle', 0.05)
         }
-        actRef.current = { togglePanel, closePanel, pickResearch, toggleWPanel, closeWPanel, pickImprove, togglePPanel, closePPanel, pickPolicy, toggleUPanel, closeUPanel, pickWonder, toggleGPanel, closeGPanel, pickRecruit, pickUseGP, toggleDPanel, closeDPanel, pickDeclare, pickPeace, pickTrade, pickGift, pickPlate, cycleYard, pickBuilding, toggleBPanel, closeBPanel, toggleVPanel, closeVPanel, recenter }
+        actRef.current = { togglePanel, closePanel, pickResearch, toggleWPanel, closeWPanel, pickImprove, togglePPanel, closePPanel, pickPolicy, toggleUPanel, closeUPanel, pickWonder, toggleGPanel, closeGPanel, pickRecruit, pickUseGP, toggleDPanel, closeDPanel, pickDeclare, pickPeace, pickTrade, pickGift, pickPlate, cycleYard, pickBuilding, toggleBPanel, closeBPanel, toggleVPanel, closeVPanel, recenter, chooseKneel }
 
         const onDown = (e) => {
             const code = e.shiftKey && e.code === 'Slash' ? 'Question' : e.code
@@ -1240,6 +1245,35 @@ const CivilizationVGame = () => {
                         wonders: WONDER_IDS.filter((id) => gs.wonders[id] != null).length,
                         cities: gs.cities.filter((c) => c.alive).length, units: gs.units.filter((u) => u.alive).length, end: gs.end }
                 },
+                // #13314 proof: storm a rival's ORIGINAL capital by the book — declare
+                // the war, whittle the seat with doAttack (the same storm civcheck §35
+                // uses), then drain the events so the sword's card rises through the
+                // real handleEvents path. Returns why-not when the realm cannot kneel.
+                forceKneel: (civ = 1) => {
+                    if (!gs || gs.end) return { ok: false, why: 'no live game' }
+                    const old = gs.origCapOf[civ]
+                    const city = old != null ? gs.cities[old] : null
+                    if (!city || !city.alive || city.civ !== civ || !city.orig) return { ok: false, why: 'no living original capital' }
+                    const holds = gs.cities.some((c) => c.alive && c.civ === civ && c.id !== city.id)
+                    if (!holds) return { ok: false, why: 'the realm holds no second city to kneel for' }
+                    if (gs.civs[civ].vassal != null || gs.civs[civ].fate != null) return { ok: false, why: 'that realm already knelt' }
+                    if (!atWar(gs, 0, civ)) declareWar(gs, 0, civ)
+                    const spot = neighbors(city.c, city.r).find(([c, r]) => c >= 0 && r >= 0 && c < CFG.W && r < CFG.H
+                        && gs.tiles[r * CFG.W + c].terr >= T.GRASS && gs.tiles[r * CFG.W + c].terr !== T.MOUNTAIN)
+                    if (!spot) return { ok: false, why: 'no land beside the seat' }
+                    let guard = 0
+                    while (city.alive && city.civ === civ && guard++ < 14) {
+                        const u = spawnUnit(gs, 0, 'WARRIOR', spot[0], spot[1], { str: 30 })
+                        u.moves = 9
+                        if (!doAttack(gs, u, city.c, city.r)) break
+                    }
+                    if (city.alive && city.civ === civ) return { ok: false, why: 'the storm did not take the seat' }
+                    handleEvents(gs.events.splice(0))
+                    // NOTE: `old` is origCapOf's CITY index; the realm is `civ`.
+                    return { ok: true, civ, capital: city.name, pending: gs.civs[civ].fate === 'pending' }
+                },
+                fates: () => gs.civs.map((c, i) => ({ i, alive: c.alive, vassal: c.vassal ?? null, fate: c.fate ?? null,
+                    cities: gs.cities.filter((x) => x.alive && x.civ === i).length })),
             }
             mountDbg({
                 title: 'CIVILIZATION V',
@@ -1747,9 +1781,9 @@ const CivilizationVGame = () => {
                         <b className="text-amber-300 tracking-widest">{kneelChoice.name.toUpperCase()} KNEELS</b> — {kneelChoice.capital.toUpperCase()} HAS FALLEN. {kneelChoice.casus.toUpperCase()}.
                         <div className="opacity-80 mt-1">Speak the fate of the realm:</div>
                         <div className="flex flex-wrap gap-2 mt-2">
-                            <button onClick={() => chooseKneel('puppet')} className="border border-amber-300/50 rounded px-3 py-1 hover:bg-amber-300/10 text-amber-200 text-left">KNEEL AS PUPPET<span className="block opacity-70">tribute pays uphill · it keeps its banner</span></button>
-                            <button onClick={() => chooseKneel('liberate')} className="border border-amber-300/50 rounded px-3 py-1 hover:bg-amber-300/10 text-amber-200 text-left">LIBERATE<span className="block opacity-70">it walks free · your gift, your friend · the seat stays your spoil</span></button>
-                            <button onClick={() => chooseKneel('annex')} className="border border-amber-300/50 rounded px-3 py-1 hover:bg-amber-300/10 text-amber-200 text-left">ANNEX<span className="block opacity-70">all its cities and treasury · unrest may defect</span></button>
+                            <button onClick={() => actRef.current.chooseKneel && actRef.current.chooseKneel('puppet')} className="border border-amber-300/50 rounded px-3 py-1 hover:bg-amber-300/10 text-amber-200 text-left">KNEEL AS PUPPET<span className="block opacity-70">tribute pays uphill · it keeps its banner</span></button>
+                            <button onClick={() => actRef.current.chooseKneel && actRef.current.chooseKneel('liberate')} className="border border-amber-300/50 rounded px-3 py-1 hover:bg-amber-300/10 text-amber-200 text-left">LIBERATE<span className="block opacity-70">it walks free · your gift, your friend · the seat stays your spoil</span></button>
+                            <button onClick={() => actRef.current.chooseKneel && actRef.current.chooseKneel('annex')} className="border border-amber-300/50 rounded px-3 py-1 hover:bg-amber-300/10 text-amber-200 text-left">ANNEX<span className="block opacity-70">all its cities and treasury · unrest may defect</span></button>
                         </div>
                     </div>
                 </div>
