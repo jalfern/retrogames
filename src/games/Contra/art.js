@@ -2789,6 +2789,20 @@ function recharging (g, tick) { return g.t < 24 && Math.floor(tick / 3) % 2 === 
 // battery is this boss's air layer, so the bay never grinds and the beacon
 // stays dark. The caved-mount idiom is the gate's (#2880): soot ring,
 // collapsed stub, dying ember, rising smoke.
+// #13438 the bastion's module grid: two staggered courses of boxed seats
+// across the shaft face — the face's own brickwork language — seating the
+// three pinned mounts and leaving the open seats unlit. Art-only: the seats
+// are draw-side; the mounts' law (positions, countdowns, telegraph) never
+// sees them, so gs.r and stateHash are untouched and the 12-seed sweep
+// cannot know they exist. The open seats stay dark on purpose: a seat with
+// no mount has no state to report, and a lit eye there would be a false
+// target — the ladder reads the mounts only (#13156's law, fairness kept).
+const BATT_SEATS = [
+    { x: 184, y: 24 }, { x: 296, y: 24 }, { x: 328, y: 24 }, { x: 360, y: 24 },
+    { x: 252, y: 44 }, { x: 284, y: 44 }, { x: 316, y: 44 }, { x: 348, y: 44 },
+    { x: 248, y: 88 }, { x: 280, y: 88 }, { x: 352, y: 88 },
+]
+
 export function drawBastionStructure (ctx, boss, tick) {
     const open = (boss.coreT % boss.cycle) < boss.openWin
     // wall blocks the whole right reach — the same fortress the gate wears
@@ -2812,12 +2826,36 @@ export function drawBastionStructure (ctx, boss, tick) {
     // bolts along the wall face
     ctx.fillStyle = C.steelLit
     for (let by = 24; by < 148; by += 22) { ctx.fillRect(172, by, 2, 2); ctx.fillRect(378, by, 2, 2) }
-    // the battery — three barrel mounts, each with its own telegraph glow
+    // #13438 the open seats — boxed housings with an UNLIT socket: the grid
+    // reads as a battery of states between volleys, and the dark sockets say
+    // "no mount here" without ever competing with a live eye.
+    for (const s of BATT_SEATS) {
+        ctx.fillStyle = C.steelLo
+        ctx.fillRect(s.x - 14, s.y - 8, 28, 18)
+        ctx.fillStyle = C.steel
+        ctx.fillRect(s.x - 14, s.y - 8, 28, 1)
+        ctx.fillStyle = C.rockDeep
+        ctx.fillRect(s.x - 11, s.y - 5, 22, 12)
+        ctx.fillStyle = '#0a0e14'
+        ctx.fillRect(s.x + 1, s.y - 3, 7, 6)
+        ctx.fillStyle = C.steelLo
+        ctx.fillRect(s.x + 1, s.y - 4, 7, 1)
+        ctx.fillStyle = C.rockLo
+        ctx.fillRect(s.x - 9, s.y - 2, 6, 1)
+        ctx.fillRect(s.x - 9, s.y + 1, 6, 1)
+    }
+    // the battery — the mounts SEATED in the module grid (#13438), each with
+    // its own telegraph glow
     const ph = boss.phase || 1
     for (const g of boss.guns) {
-        // mount housing: a wider slab than the gate's gun box — a battery mount
+        // the seat frame — the same boxed language the open seats wear
+        ctx.fillStyle = C.steelLo
+        ctx.fillRect(g.x - 14, g.y - 8, 28, 18)
+        ctx.fillStyle = C.steel
+        ctx.fillRect(g.x - 14, g.y - 8, 28, 1)
+        // mount housing: a slab inside the seat frame — a battery mount
         ctx.fillStyle = C.rockLo
-        ctx.fillRect(g.x - 13, g.y - 8, 26, 16)
+        ctx.fillRect(g.x - 13, g.y - 7, 26, 15)
         ctx.fillStyle = C.rockDeep
         ctx.fillRect(g.x - 13, g.y + 5, 26, 3)
         // phase chevrons on the mount's lintel — the escalation reads off the wall

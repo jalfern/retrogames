@@ -7625,6 +7625,29 @@ const browser = await launch()
         !culm.includes('gs.r') && !culm.includes('stateHash'), 'gs.r/stateHash leaked into the backdrop code')
 }
 
+// ---------------------------------------------------------------- #13438 ---
+// Squad slice (contra, mini): the bastion wall read as three lone slabs in a
+// brick field — the cabinet's base computer is a TWO-ROW grid of boxed core
+// modules (clip boss-gate-core), and #13156 gave the mounts eyes but never a
+// grid for them to sit in. The uplift seats the three pinned mounts in a
+// staggered course of boxed housings and leaves the open seats unlit: a seat
+// with no mount has no state, and a lit eye there would be a false target.
+// Art-only — zero gs.r, stateHash untouched, the sweep cannot know.
+{
+    const src = readFileSync(join(ROOT, 'src/games/Contra/art.js'), 'utf8')
+    const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
+    const seats = strip(src.slice(src.indexOf('const BATT_SEATS'), src.indexOf('export function drawBastionStructure')))
+    const openSeat = strip(src.slice(src.indexOf('for (const s of BATT_SEATS)'), src.indexOf('ctx.fillRect(g.x - 14, g.y - 8, 28, 18)')))
+    r.check('#13438 the module grid exists — BATT_SEATS lays eleven open seats in two staggered courses',
+        src.includes('const BATT_SEATS = [') && (seats.match(/\{ x: \d+, y: \d+ \}/g) || []).length === 11)
+    r.check('#13438 the open seats are unlit — the seat loop draws a dark socket and never calls the eye ladder',
+        src.includes('for (const s of BATT_SEATS)') && openSeat.includes("'#0a0e14'") && !openSeat.includes('battEyeState'))
+    r.check('#13438 the mounts are seated — the guns loop frames each mount in the same boxed language',
+        src.includes('ctx.fillRect(g.x - 14, g.y - 8, 28, 18)') && src.includes('ctx.fillRect(g.x - 13, g.y - 7, 26, 15)'))
+    r.check('#13438 the grid is art-only — no gs.r and no hash surface in the seat code',
+        !seats.includes('gs.r') && !seats.includes('stateHash') && !openSeat.includes('gs.r') && !openSeat.includes('stateHash'))
+}
+
 // ---------------------------------------------------------------- #13157 ---
 // The runner's stream: the cabinet's jungle window fields sustained tracer
 // streams (clip jungle-run-8way-fire — run-and-gun feel), so a rifle runner
