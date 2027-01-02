@@ -422,6 +422,18 @@ spike, radius 0.64-1.41× size instead of 0.75-1.25× — with the SAME rand()
 calls per vertex, so the seeded stream's positions and every downstream roll
 stay byte-identical. Draw-side shape only: no rule, no dice, no sim change.
 
+## The attract performs (#13297 art pass, round 2)
+The #365 veil dimmed the whole frame uniformly, so the drifting rocks behind
+the title were a whisper at play scale — bar 6 wants the attract to show the
+game off, and the show was there and unseen. The attract now runs a soft
+pool: each rock is re-struck toward play brightness by its distance from the
+copy block (`copyBlock` in `attract.js`, the single source the layout comes
+from), the veil holds at the frame edges, and a feathered quiet plate keeps
+feathers because a hard rectangle edge read as a seam across the frame once
+the pool lit around it. Draw-time only: no sim field, no dice, no hash; the
+world-layer rock stroke moved into `strokeRock` so both passes strike the
+same geometry.
+
 ## Honest gaps
 - **DISCLAIMER**: No rock-vs-rock interaction (the machine had neither).
 - **CLOSED by #3553:** Small saucers ease their aim over time in the original;

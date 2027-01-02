@@ -42,3 +42,25 @@ export function attractFrame(tick, w, h) {
 }
 
 export const estWidth = (l) => measureStrokeText(l.text, l.size)
+
+// #13297 — the copy block's geometry, one source for the shell and the
+// audit: the quiet plate behind the copy (#12448 doctrine — beams land on a
+// quiet patch and read on ANY field) and the soft pool of the bright rock
+// pass that frames it (bar 6: the attract shows the game off). Stable across
+// the prompt's blink — the plate and the pool never move while the copy
+// cycles, so the frame never flickers with it.
+export function copyBlock(w, h) {
+    const titleSize = fitSize('ASTEROIDS', w, Math.floor(h * 0.16))
+    const widths = [measureStrokeText('ASTEROIDS', titleSize), measureStrokeText(PRESS, fitSize(PRESS, w, 18))]
+    for (const m of INFO_MSGS) widths.push(measureStrokeText(m, fitSize(m, w, 15)))
+    const plateW = Math.min(Math.max(...widths) + 36, w - 12)
+    const top = h * 0.26 - titleSize / 2 - 10
+    const bottom = h * 0.52 + 19
+    return {
+        plate: { x: w / 2 - plateW / 2, y: top, w: plateW, h: bottom - top },
+        cx: w / 2,
+        cy: (top + bottom) / 2,
+        rx: plateW / 2 + 170,
+        ry: (bottom - top) / 2 + 170,
+    }
+}

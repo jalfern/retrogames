@@ -10,7 +10,7 @@ import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, s
 import { fitStage } from '../../utils/fitCanvas'
 import { SHIP_HULL, START_LIVES, makeRun, tickAsteroids, rebuildBoard, stateHash, saucerTell, SAUCER_TELL_PITCH, SAUCER_SCORE } from './sim.js'
 import { drawStrokeText, measureStrokeText } from './strokefont'
-import { attractFrame, DIM } from './attract.js'
+import { attractFrame, DIM, copyBlock } from './attract.js'
 
 // ASTEROIDS (#1473 batch 16) — the Feb port had no score, no lives and no
 // terminal: the ship could not die and the field never refilled. Restored to
@@ -407,6 +407,33 @@ const AsteroidsGame = () => {
             const INK = '#cfe3ff'
             const INK_BRIGHT = '#eaf6ff'
 
+            // #13297 — one rock stroke, shared by the world layer and the
+            // attract's bright pass: the tumble, the vertices, the phosphor
+            // burn (faint overplot under the core, #5612/#8632 doctrine).
+            // `core` scales both strokes — 1 is play brightness, less is a
+            // whisper. Draw-time only: no sim field, no dice, no hash.
+            const strokeRock = (a, core = 1) => {
+                ctx.save()
+                ctx.translate(a.x, a.y)
+                const tumble = a.size >= 30 ? 0.014 : a.size >= 20 ? 0.021 : 0.03
+                ctx.rotate(gs.tickN * tumble + Math.atan2(a.vy, a.vx))
+                ctx.beginPath()
+                a.vertices.forEach((v, i) => {
+                    if (i === 0) ctx.moveTo(v.x, v.y)
+                    else ctx.lineTo(v.x, v.y)
+                })
+                ctx.closePath()
+                const lw = a.size >= 30 ? 1.8 : a.size >= 20 ? 1.45 : 1.2
+                ctx.strokeStyle = INK
+                ctx.globalAlpha = 0.12 * core
+                ctx.lineWidth = lw + 1.7
+                ctx.stroke()
+                ctx.globalAlpha = core
+                ctx.lineWidth = lw
+                ctx.stroke()
+                ctx.restore()
+            }
+
             // Depth bloom — e″ (#6775): the old "edge vignette" painted
             // rgba(0,0,0,0.42) over the #000000 clear, black on black: zero
             // pixels of difference, the stated depth cue was dead code. On a
@@ -522,34 +549,10 @@ const AsteroidsGame = () => {
             // Draw Asteroids — tumble on their own draw-time angle (#4423).
             // Large rocks drift slow, small rocks zip; the phase rides the
             // rock's own velocity, so no two same-tier rocks trace the same
-            // figure. Draw-time only: no sim field, no dice, no hash change.
-            gs.asteroids.forEach(a => {
-                ctx.save()
-                ctx.translate(a.x, a.y)
-                const tumble = a.size >= 30 ? 0.014 : a.size >= 20 ? 0.021 : 0.03
-                ctx.rotate(gs.tickN * tumble + Math.atan2(a.vy, a.vx))
-                ctx.beginPath()
-                a.vertices.forEach((v, i) => {
-                    if (i === 0) ctx.moveTo(v.x, v.y)
-                    else ctx.lineTo(v.x, v.y)
-                })
-                ctx.closePath()
-                // Phosphor halo (#5612) — a vector beam burns, it doesn't draw:
-                // a faint overplot under the core stroke, the saucers' own
-                // doctrine (#3568) extended to the rocks. Draw-time only.
-                // #8632: the burn narrowed to the centre (#2001's jag was being
-                // smoothed into bubbles by the tube-wide halo) and the core
-                // thinned per tier so the etched silhouette reads at play scale.
-                const lw = a.size >= 30 ? 1.8 : a.size >= 20 ? 1.45 : 1.2
-                ctx.strokeStyle = INK
-                ctx.globalAlpha = 0.12
-                ctx.lineWidth = lw + 1.7
-                ctx.stroke()
-                ctx.globalAlpha = 1
-                ctx.lineWidth = lw
-                ctx.stroke()
-                ctx.restore()
-            })
+            // figure. The stroke itself lives in strokeRock (#13297) — the
+            // attract's bright pass re-strikes the same geometry. Draw-time
+            // only: no sim field, no dice, no hash change.
+            gs.asteroids.forEach(a => strokeRock(a))
 
             // Draw Saucers — wire-frame hull + dome (docs/ART.md: the original
             // draws them as a stacked ellipse with a cap, lines only).
@@ -752,6 +755,39 @@ const AsteroidsGame = () => {
                 // stays live in the play HUD and on game over.
                 ctx.fillStyle = DIM
                 ctx.fillRect(0, 0, gs.width, gs.height)
+
+                // #13297 — the veil kept the demo quiet, but bar 6 wants the
+                // attract to show the game off: the drifting rocks behind the
+                // title were a whisper at desktop scale, the show there and
+                // unseen. A soft pool re-strikes the rocks around the copy
+                // block toward play brightness — the cabinet's own rocks
+                // performing behind the title — while the veil holds at the
+                // frame edges and the quiet plate keeps every line legible
+                // (#12448 doctrine: beams land on a quiet patch). Geometry
+                // lives in ./attract.js with the rest of the layout.
+                // Draw-time only: no sim field, no dice, no hash.
+                const block = copyBlock(gs.width, gs.height)
+                for (const a of gs.asteroids) {
+                    const dx = (a.x - block.cx) / block.rx
+                    const dy = (a.y - block.cy) / block.ry
+                    const lift = Math.min(1, 1.1 * Math.max(0, 1 - Math.hypot(dx, dy)))
+                    if (lift > 0.02) strokeRock(a, lift)
+                }
+                // The plate feathers into the veil — a hard rectangle edge
+                // read as a seam across the frame once the pool lit around
+                // it (#13297 first pass). Vertical feather only: the plate
+                // spans the canvas width, so its side edges sit at the frame
+                // border already.
+                const F = 28
+                const pg = ctx.createLinearGradient(0, block.plate.y - F, 0, block.plate.y + block.plate.h + F)
+                const fi = F / (block.plate.h + 2 * F)
+                pg.addColorStop(0, 'rgba(0,0,0,0)')
+                pg.addColorStop(fi, 'rgba(0,0,0,0.55)')
+                pg.addColorStop(1 - fi, 'rgba(0,0,0,0.55)')
+                pg.addColorStop(1, 'rgba(0,0,0,0)')
+                ctx.fillStyle = pg
+                ctx.fillRect(block.plate.x, block.plate.y - F, block.plate.w, block.plate.h + 2 * F)
+
                 for (const l of attractFrame(gs.tickN, gs.width, gs.height)) {
                     drawStrokeText(ctx, l.text, l.x, l.y - l.size / 2, l.size, { color: l.col, align: 'center' })
                 }
