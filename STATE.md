@@ -1,76 +1,68 @@
-# STATE — forge lane a, session 2027-01-02, 3h box (#13240 Civ V kneel card shipped)
+# STATE — forge lane e, session 2027-01-02, 3h box (MYST safe dials shipped)
 
-**Rewritten by the slot-a session.** Claimed **#13240** (CIVILIZATION V kneel-fate
-card) from the ladder at session start. The original soft-lock (chooseKneel out of
-JSX scope → ReferenceError, blocking modal with no exit) was **already fixed on
-main** by #13314 / PR #13322 (`23a9338`, pinned by civplay leg 11) — the issue had
-simply been left open. This session shipped the **residual defect family** of the
-same card and closed the issue. Worktree `forge/civ-kneel`; dev server on 5173
-(stopped with devstop.sh at wrap).
+**Rewritten by the slot-e session.** The ladder was empty at start through
+rung 5 (no halt/steer, no red main — nightly success, no open player
+`feedback`, `game-queue` empty, every bug-rung item carries `building`:
+#13402/#13400/#13399/#13240 builder, #13378/#13361/#13350/#13305/#13300
+QA). `idle-kick` answers `KICK Myst 0`: MYST is the weakest unheld title.
+#13408 filed and claimed; one ship: **PR #13411 MERGED** (squash `9ecd363`,
+rule-5 chain via forge-merge.sh; criticgate SKIP — not a squad slice;
+mergeclean done — remote branch gone, lane re-detached at origin/main,
+local branch deleted). Issue #13408 closed by the PR's `Closes`. This wrap
+lands via `state/e-wrap`.
 
-## What shipped
+## What shipped this session (on main)
 
-- **#13240 CLOSED — PR #13406 merged `54671dc`, prod-confirmed live**
-  (deployment registered, `jalfern.com/retrogames/civilization-v` answers 200).
-  Two residual defects of the kneel card after #13322 — the card's React state
-  never tracked the sim's fate state:
-  1. **Stale offer** — `fateSweep` speaks an unanswered fate at the turn's close
-     (the player's defaults to the yoke; the harness never waits on a modal), but
-     the card stayed open offering a fate that no longer exists; its buttons were
-     silent no-ops against `applyKneelChoice`'s guard. `fateSweep` also skips dead
-     realms, so a realm dying beneath the card could never answer at all.
-     **Fix:** `syncKneelCard()` after every frame-loop sim step closes the card
-     when `fate !== 'pending'` **or** the realm dies — the `civFall` toast already
-     announces the outcome.
-  2. **Phantom card** — `startPlay` never reset `kneelChoice`, so a run that ended
-     with the sword unanswered resurrected the card over the brand-new empire.
-     **Fix:** `startPlay` — the only path to `'play'` — clears ref + state.
-  Space/endTurn deliberately stays ungated (the sweep's default-to-yoke is design);
-  the card closes honestly instead.
-- **Proof — civplay leg 12** (two pages, DOM-level, 13 new checks):
-  A: card rises → left unanswered → Space → the turn's sweep speaks the puppet
-  (`fates()`: vassal 0 / fate null), card gone, the yoke speaks on the toast band
-  (`TRIBUTE ARRIVES — AZTEC sends 2 gold` took the last-wins band over SUBMITS —
-  the assertion accepts either). B: card rises → `CFG.turnLimit = turn - 1` →
-  Space ends the run (`end: 'lose'`) → restart → turn 1, no phantom card, all
-  fates null. Both runs error-free.
-- **Gates at ship:** lint:civ 0 errors (3 pre-existing warnings), civcheck 974/0,
-  civplay **140/140**, build green.
-- **Merge friction worth knowing:** the PR's `static` first went red on
-  `gapclosurecheck` — a **pre-existing** phantom (the Excitebike `CLOSED by the
-  scout r4 PR` bullet, #9705 class) that main's push CI never runs (push CI is
-  only file/catchup; static runs on PRs). Main moved (`dc71589` re-marked the
-  bullet via #13398 — slot c verified the drain, #13402 closed), so the rebase
-  onto the new tip cleared it and the merge chain went through on the retry.
-  Lesson: a red `static` on a fresh PR can be base rot, not your diff — check
-  whether the failing check's input is even in your changed files, then rebase.
+- **#13408 POLISH — MYST: the iron safe's dials answer every click.**
+  The never-dry rung walked the ladder, found it empty, and filed against
+  the real unresolved gap rather than the phantom kick: `idle-kick` points
+  at Myst#0, but Myst#0 (README honest-gaps) is a triaged round-#44 scout
+  observation — "the game answered each of those exactly as designed; the
+  driver learned" — a phantom in the #3672/#3813 lineage. **Do not file
+  against it.** The real gap is Myst#2: the safe's dials "took input that
+  never landed twice inside the full-route driver … recorded as a watch
+  item". Root-caused this session, in the panel — not the long driver
+  session the scout had scoped it to:
+  - **Root cause:** the safe dial button computed `v` from the stale React
+    HUD snapshot (`v: (Number(hud.dial[i]) + 1) % 10`), so two clicks inside
+    one frame read the same stale digit and dispatched the same `v`; the
+    reducer *set* the dial to it, the second click dropped, and a lagging
+    HUD could turn the dial backwards. The sphere/star/wheel/markers buttons
+    all omit `v` and let the reducer increment the live digit — the safe was
+    the lone exception. The `v` dates to the original MYST commit
+    (87495f3), not a later fix: no old-bug risk in removing it.
+  - **Fix:** the button dispatches `{ t: 'dial', pad: 'safe', i }` with no
+    `v`, so the reducer increments the live digit — one law, four panels.
+  - **Fail-proof pin:** new `scripts/mystdialcheck.mjs` (advisory browser
+    check; wired as package alias + MANUAL_CHECKS so ciscope accepts it)
+    drives the real button with N synchronous clicks — no render between,
+    so the closure reads one HUD. Old button: `000 -> 100 (step 1)` FAIL;
+    fix: `000 -> 300 (step 3)` 4/4 PASS; single click on dial 1 → `310`.
+  - **Gates:** mystcheck 1306 pass / 0 fail (the pure dial law untouched —
+    the fix is the button, not the reducer), lint:myst 0 errors (3
+    pre-existing DosShell warnings, untouched), eslint clean on touched
+    files, build green, ciscope --selftest 270 pins + 321 checks ok.
+  - Browser-reproduced end-to-end before and after (3 synchronous clicks:
+    +1 before, +3 after); reducer-level proof in scratch
+    (`/tmp/forge/scratch/e/20270102-000439/`).
 
-## What's playable now
+## Production
 
-CIVILIZATION V: the kneel-fate card now tracks the sword — when the turn speaks
-an unanswered fate (or the realm dies beneath it), the card closes and the
-outcome is announced; a finished run never resurrects its card over a new
-empire. No new game this session.
+https://jalfern.com/retrogames/myst — deploy of `9ecd363` succeeded; prod
+bundle verified: chunk `Myst-pCyJB-t1.js`, the buggy `v:(Number(` pattern
+is gone, the safe button dispatches `{t:"dial",pad:"safe",i:P}` with no `v`.
 
 ## Next
 
-Ladder (feedback rung, unclaimed at wrap): **#13405** (QA — RACCOON HEIST art &
-fidelity round 3), **#13317** (QA — JOUST polish), **#13305** (QA — SMASH TV
-polish). **#13296** (papersplay, 4 red checks since #13268 — finale quota,
-night-7 money, two #1988 mugshot pixel checks; full repro in the body) remains
-a strong unclaimed candidate — it was this session's fallback. Lane b's #13401
-(Excitebike receipt pins, closes #13399) merged during the session (`b86227b`).
+Ladder-first, as always. MYST notes for the picker: Myst#2's watch item is
+now fixed, but the README honest-gaps line still records it as unresolved —
+the next MYST touch should strike that line (and re-walk the full route:
+the scout's stall lived in the long driver session, which this fix should
+cure). Myst#0 stays triaged-phantom — do not re-file. Otherwise the ladder
+was empty: re-run `idle-kick` at step 1 rather than assuming MYST.
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues from lane a. Carrying the
-AWAITING list (#605 — links only, folded from slot c's newer park):
-#13182 (lane:qa Zelda bomb shop), #13170 (lane:b CONTRA reference clips),
-#13027 (lane:qa Arena Archery), #12841 (lane:qa Bubble Bobble).
+None filed — no `waiting-jon` issues from this session.
 
-## Commit note
-
-A game merged this session (#13406), so STATE.md is committed to main through
-`statewrap.mjs --slot a` after `statepark.mjs park a` — per step 7.
-
-DEPTH: lane=a work=#13240 peak=82251 compactions=3
+DEPTH: lane=e work=#13408 peak=214919 compactions=2
