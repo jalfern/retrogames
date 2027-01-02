@@ -4,14 +4,18 @@
 // card every key but ◀ ▶ raced again, Escape/Backquote/Slash/Tab were dead and
 // no button led back — a player wanting TIME TRIAL after a RACE had to reload
 // the page; a plain race's pause offered only RESUME; WR64 returns you to the
-// menu from every surface. This check pins the three ways back:
-//   1. the finish card's BACK TO BAY button (race AND time-trial variants)
+// menu from every surface. This check pins the ways back:
+//   1. #13372 scout r38: the bay behind a SOLO run (TT/STUNT strike both
+//      rivals) carries one hull — the picker's seat verbs used to index the
+//      missing swap seat and unmount the app on one R press; the picker now
+//      stays field-blind and the solo-field picker keeps working;
+//   2. the finish card's BACK TO BAY button (race AND time-trial variants)
 //      lands on the attract picker with its mode chips;
-//   2. Escape / Backquote on the finish card does the same (Slash stays dead —
+//   3. Escape / Backquote on the finish card does the same (Slash stays dead —
 //      it is the rules' key);
-//   3. a plain race's pause sheet carries CONTINUE / QUIT TO BAY (the series
+//   4. a plain race's pause sheet carries CONTINUE / QUIT TO BAY (the series
 //      sheet keeps its four WR64 rows), and the cursor walks + picks them;
-//   4. regression: the championship pause sheet still offers the four season
+//   5. regression: the championship pause sheet still offers the four season
 //      rows and QUIT THE GAME still ends the season to the bay.
 // Sim is frozen by design — every leg is screen + DOM; tidalcheck owns the
 // laws. Advisory lane tool (#9267). Needs `npm run dev`; DEV_PORT selects it.
@@ -74,7 +78,58 @@ try {
         }
     }
 
-    // --- 1. finish card button (RACE variant) ---
+    // --- 1. #13372 scout r38: the bay picker survives the solo field ---
+    // TT and STUNT strike both rivals through THE CUT's out law, so the bay
+    // behind a solo run carries ONE hull — and the picker's seat verbs (R,
+    // the MAKO/TUNDRA chips) indexed the missing swap seat inside the hull
+    // repaint effect: one R press unmounted the app (black screen). The
+    // picker stays field-blind — WR64's menu seats the full roster — and a
+    // pick on a solo field is a no-op on the water that wears at the line
+    // (#10141). This leg rides the exact repro: solo run -> bay -> RACE ->
+    // R -> the app lives, the seat moves, and a race still seats. autoDrive
+    // (not the brain) so the leg is deterministic and never blocks the rest.
+    await chip('TIME TRIAL').click()
+    await wait(300)
+    await page.keyboard.press('Space')
+    await wait(600)
+    for (let i = 0; i < 70; i++) {
+        await page.evaluate(() => window.__tidalTest.autoDrive(150))
+        await wait(40)
+        if ((await screen()) === 'over') break
+    }
+    ok('solo run reaches the finish card', (await screen()) === 'over', `screen=${await screen()}`)
+    await page.keyboard.press('Backquote')
+    await wait(600)
+    ok('the solo card backs out to the bay on a ONE-hull field', (await screen()) === 'attract', `screen=${await screen()}`)
+    await chip('RACE').click()
+    await wait(300)
+    const litRide = () => page.evaluate(() => {
+        const c = [...document.querySelectorAll('[data-ride-chip]')].find((b) => b.style.borderColor)
+        return c ? c.getAttribute('data-ride-chip') : 'NONE'
+    })
+    const seat0 = await litRide()
+    await page.keyboard.press('KeyR')
+    await wait(300)
+    const seat1 = await litRide()
+    ok('R moves the rider seat on the solo-field picker (app alive)', seat0 === 'KAI' && seat1 === 'MAKO' && errors.length === 0, `${seat0}->${seat1} errors=${errors.length}`)
+    await page.keyboard.press('Space')
+    await wait(600)
+    ok('a race still seats from the solo-field picker', (await screen()) === 'play', `screen=${await screen()}`)
+    // leave the bay clean for the legs below: seat back to KAI, race ended
+    await page.keyboard.press('Slash')
+    await wait(400)
+    await page.evaluate(() => {
+        const b = [...document.querySelectorAll('button')].find((x) => (x.textContent || '').includes('QUIT TO BAY'))
+        if (b) b.click()
+    })
+    await page.waitForFunction(() => window.__tidalTest.probe().screen === 'attract', { timeout: 8000 })
+    await chip('RACE').click()
+    await wait(300)
+    await page.keyboard.press('KeyR')
+    await page.keyboard.press('KeyR')
+    await wait(300)
+
+    // --- 2. finish card button (RACE variant) ---
     await wait(1200)
     await chip('RACE').click()
     await chip('SUNNY BAY').click()
@@ -90,7 +145,7 @@ try {
     const chipsBack = await page.evaluate(() => [...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'TIME TRIAL').length)
     ok('button lands on the bay picker (mode chips live)', (await screen()) === 'attract' && chipsBack === 1, `screen=${await screen()}`)
 
-    // --- 2. Escape / Backquote on the TT finish card ---
+    // --- 3. Escape / Backquote on the TT finish card ---
     await chip('TIME TRIAL').click()
     await wait(300)
     await page.keyboard.press('Space')
@@ -108,7 +163,7 @@ try {
     await wait(600)
     ok('Escape on the card backs out to the bay', (await screen()) === 'attract', `screen=${await screen()}`)
 
-    // --- 3. plain race pause sheet: CONTINUE / QUIT TO BAY ---
+    // --- 4. plain race pause sheet: CONTINUE / QUIT TO BAY ---
     await chip('RACE').click()
     await page.keyboard.press('Space')
     await wait(900)
@@ -122,7 +177,7 @@ try {
     await wait(600)
     ok('cursor walk + Enter on QUIT TO BAY ends the race to the bay', (await screen()) === 'attract', `screen=${await screen()}`)
 
-    // --- 4. regression: the championship sheet keeps its four rows ---
+    // --- 5. regression: the championship sheet keeps its four rows ---
     await chip('BAY SERIES · 4 RACES').click()
     await wait(300)
     await page.keyboard.press('Space')

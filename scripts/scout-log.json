@@ -109,9 +109,9 @@
     ]
   },
   "TidalRush": {
-    "last": "2027-01-01T21:22:47Z",
-    "found": 0,
-    "note": "scout (SCOUT TIDAL RUSH round 37, #13230, slot e): played as a player on desktop 1280x720 and phone 390x844/844x390, all four modes to their sheets - real-key RACE pins (throttle/steer #6168/hop) + pause round-trip with the tick-delta proof + full autoDrive run to the FIELD RESULT book per #7342; STUNT via the real-key chip walk to 9/20 rings, POINTS BOOK stamped and surviving a reload; TIME TRIAL splits card (null hole = missed gate, by design) + streak + 719-sample ghost trace, ghost hull verified in source (TT-only, clamped, translucent) after two frames caught it out of camera; STORM lap wore rain in band + front mid-sweep + swell re-roll; phone trusted tap-to-start + stick drag 0.785/-0.607 returning to zero + landscape pad band reserved (r33 law) + context A chip; couch 2P C-seats P2, race runs. Zero new gaps filed: the setMode-hook leg ran a RACE (driver flaw - the chip walk, the player path, seats cleanly), rounds 32/35/36 rulings all held under fresh play. Second straight found-0 round; docs-only ship: the round's record is the deliverable.",
+    "last": "2027-01-02T06:32:19Z",
+    "found": 1,
+    "note": "scout (SCOUT TIDAL RUSH round 38, #13372, slot b): played as a player on desktop 1280x720 and phone 390x844/844x390 - a 25-leg hunt green (attract aliveness, real-key seat+GO, throttle/steer #6168/hop pins, HUD==state, pause, autopilot race to the FIELD RESULT book, mode-chip walk, storm bay, BAY SERIES season, couch 2P, TT persistence, RECORD BOOK reload; zero pageerrors), then a 6-leg F probe found the round gap: (1) THE BAY PICKER CRASHED ON A SOLO FIELD - after a TT/STUNT run (THE CUT strikes both rivals, gs.crafts carries ONE hull) one R press or one MAKO/TUNDRA chip tap indexed the missing swap seat inside the hull repaint effect (rideInk/rideName read crafts[r] unguarded); the TypeError threw in the React effect and unmounted the app - one keypress, black screen. BUILT same session: both verbs guard the seat (a pick on a solo field is a no-op on the water; the line rebuilds the field and the seat wears there, #10141 law), the picker stays field-blind (WR64 menu seats the full roster), render-layer only (sim/hash/wire never read colour; tidalcheck 765/765 under the fix); regression leg rides the exact repro in tidalbaycheck leg 1 (solo run -> bay -> RACE -> R -> app alive, seat moves, race still seats; full check 17/17 on rerun). Also proven this round: the ghost trace end to end (chunked autoDrive TT banks a real 94-sample trace; the translucent hull rides visibly beside the live run and retires when the trace ends - the earlier n=1 was the driver: autoDrive blocks rAF and starves the frame loop trace push) and STUNT points banking into the POINTS BOOK across reloads. Round 38 ships game code - the r36/r37 found-0 streak ends here, reported not hidden.",
     "issues": [
       "#9831",
       "#9868",
@@ -149,7 +149,8 @@
       "#12858",
       "#13055",
       "#13072",
-      "#13230"
+      "#13230",
+      "#13372"
     ]
   },
   "DoubleDragon": {
