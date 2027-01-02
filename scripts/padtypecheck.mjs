@@ -387,6 +387,17 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
     ok(chipHome(140, 390, 844, { x: 102, y: 0, w: 640, h: 390 }, 292) === 'bar', 'narrow side bars (102px): no chrome home — the #4323 above-bar anchor stands, never worse (#13015)')
     ok(chipHome(140, 390, 844, { x: 122, y: 0, w: 600, h: 360 }, 292) === 'bar', 'width-bound canvas (ends above the bar): the bar home IS chrome — the side law never reaches it (#13015)')
     ok(chipHome(140, 390, 844, { x: 122, y: 0, w: 600, h: 390 }, 100) === 'bar', 'no free side band (the bar crowds the corner pills): the above-bar anchor stands (#13015)')
+    // #13503 — the -8 breathing slack. The shell's resize convention keeps 8px
+    // of slack (Homebody, GardenGuard: (r.width - 8) / W, (r.height - 8) / H),
+    // so a height-bound canvas ends 4px above the viewport bottom — the old 2px
+    // slack read that as width-bound and HOMEBODY's PAD·STICK pill kept the
+    // above-bar anchor over the lot at 844x390 while both side bands sat empty
+    // (measured: bar {y:292,h:90}, canvas {x:168,y:4,w:509,h:382}, chip y269).
+    // 386 >= 390 - 8: height-bound; the floating stick (no registry pad → the
+    // legacy default, floatMode) owns the left drag band → the chip docks RIGHT.
+    ok(chipHome(90, 390, 844, { x: 168, y: 4, w: 509, h: 382 }, 292, 0, 0, true) === 'right', 'homebody 844x390 undocked: the 8px breathing margin makes the canvas height-bound — the floating-stick well owns the left drag band, the chip takes the right letterbox off the lot (#13503)')
+    ok(chipHome(90, 390, 844, { x: 168, y: 4, w: 509, h: 382 }, 292) === 'left', 'same geometry without a full left band: symmetric letterboxes — the chip takes the left (#13503)')
+    ok(chipHome(90, 390, 844, { x: 168, y: 4, w: 509, h: 377 }, 292, 0, 0, true) === 'bar', 'a canvas that truly ends above the bar (381 < 382) keeps the bar home — the slack widened, the law did not invert (#13503)')
     ok(vc.includes('stickWell || floatMode'), 'the well floor and the float stick zone are declared as full-height left drag bands (#13015)')
     ok(CHIP_TOP_BAND_MIN_PX >= 34 && CHIP_SIDE_TOP_MIN_PX > 73 && CHIP_SIDE_CHIP_H >= 22, 'the chrome thresholds are sane: past the chip box, past the corner-pill stack, a real chip height (#8880)')
     ok(/data-vc="typecycle"[\s\S]{0,1600}?chipSide \? `\$\{PAD_TYPE_LABELS/.test(vc), 'the side-docked chip wears the compact label — the full PAD · form (154px) cannot fit a 144px letterbox (#8880)')
@@ -429,12 +440,25 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
     // mark yields there even with no chip docked; desktop keeps it regardless.
     ok(footerYields(true, false, true) === true, 'padBand phone + topHud route: the footer yields its band (#9537)')
     ok(footerYields(false, false, true) === false, 'desktop + topHud route: the footer owns the BOTTOM band — no yield (#9537)')
+    // #13503 — the game's OWN bottom band: HOMEBODY's buy-mode catalog (tab
+    // row + cards on the canvas's bottom rows) sits exactly where the desktop
+    // footer lives. While the shelf is open the watermark fades on EVERY form
+    // factor; closing it brings the mark home. Pinned as the pure law on the
+    // busy combinations, then the wiring on all three ends.
+    ok(footerYields(false, false, false, true) === true, 'desktop + the game bottom band busy: the footer yields the shelf — the desktop home IS the band (#13503)')
+    ok(footerYields(true, false, false, true) === true, 'padBand phone + the game bottom band busy: the footer yields the shelf (#13503)')
+    ok(footerYields(false, false, false, false) === false, 'nothing claimed: the footer keeps its band (#13503)')
     // (the publish expression itself is pinned in the #8880 block below: the
     // store now carries chipHome === 'top', not the old bare chipDock)
     ok(vc.includes('useEffect(() => () => setChipDocked(false), [])'), 'unmounting the pad frees the top band for the next route (#7040)')
     ok(app.includes('useSyncExternalStore(subscribeChipDocked, getChipDocked)'), 'Layout subscribes through the external-store contract — the snapshot re-read catches the pad-fires-first race, no setState-in-effect (#7040)')
-    ok(/footerYields\(padBand, chipDock, info\.topHud\)/.test(app), 'the footer yield is the pure law gated on padBand — not a raw boolean (#7040, #9537)')
+    ok(/footerYields\(padBand, chipDock, info\.topHud, bandBusy\)/.test(app), 'the footer yield is the pure law gated on padBand + the band claim — not a raw boolean (#7040, #9537, #13503)')
     ok(app.includes('data-footer="1"'), 'the footer carries a probe hook so the live arm can find it (#7040)')
+    const by = readFileSync(new URL('../src/utils/bandYield.js', import.meta.url), 'utf8')
+    ok(/retrogames:bandyield/.test(by) && /export function setBandYield/.test(by) && /export function getBandYield/.test(by) && /export function subscribeBandYield/.test(by), 'the band-yield store: module state + CustomEvent + get/subscribe — the same one-line contract as the chip-dock store (#13503)')
+    const hb = readFileSync(new URL('../src/games/Homebody/index.jsx', import.meta.url), 'utf8')
+    ok(hb.includes('setBandYield(gs.build)') && hb.includes('setBandYield(false)'), 'HOMEBODY publishes the shelf claim on toggle, on a new street and on unmount (#13503)')
+    ok(app.includes('useSyncExternalStore(subscribeBandYield, getBandYield)'), 'Layout subscribes to the band claim through the external-store contract — the pad-fires-first race, same as chipDock (#13503)')
     const pcx = readFileSync(new URL('../src/components/padCross.jsx', import.meta.url), 'utf8')
     ok(pcx.includes('data-vc="dpadcross"') && pcx.includes('function crossPath('), 'padCross.jsx draws the moulded cross (visual only)')
     ok(pcx.includes('crossPath(a, R, r)') && pcx.includes("'Z'"), 'the plus path is one closed shape')

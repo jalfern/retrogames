@@ -107,13 +107,18 @@ export function chipHome(barH, viewH, viewW, canvas, barTop, sal = 0, sar = 0, l
         // ARCHERY's PAD·STICK pill sat on the stone row at 844x390 while the
         // letterboxes stayed empty. The same chrome logic as the docked case
         // below: a chip whose bar home lands on a height-bound canvas rides
-        // the side letterbox in its compact form. `leftFull` marks a bar whose
+        // the side letterbox in its compact form. #13503 widened the bottom
+        // test's slack from 2px to 8px: the shell's -8 resize convention
+        // (Homebody, GardenGuard) leaves a 4px letterbox under a height-bound
+        // canvas, and the old slack read it as width-bound — HOMEBODY's pill
+        // kept the above-bar anchor over the lot at 844x390 while both side
+        // bands sat empty. `leftFull` marks a bar whose
         // left cluster is a full-height stick well — that drag zone owns the
         // left band, and a chip parked in it steals aim drags — so the chip
         // takes the right band instead. Where no chrome home clears, the #4323
         // anchor stands: never worse than today.
         if (!canvas || !(canvas.h > 0) || !(barTop > 0)) return 'bar'
-        if (canvas.y + canvas.h < viewH - 2 || canvas.y >= CHIP_TOP_BAND_MIN_PX) return 'bar'
+        if (canvas.y + canvas.h < viewH - 8 || canvas.y >= CHIP_TOP_BAND_MIN_PX) return 'bar'
         if (barTop - CHIP_SIDE_TOP_MIN_PX < CHIP_SIDE_CHIP_H) return 'bar' // no free side band: the anchor stands
         const side = (viewW - canvas.w) / 2
         const left = side - sal
@@ -180,8 +185,12 @@ export const PAD_BAND_QUERY =
 // phone, so the watermark has no home there and fades like the chip does.
 // Boulder Dash's phone HUD is the case that surfaced it: the top-centre mark
 // printed grey through the level/clock/score dock at 390×844.
-export const footerYields = (padBand, chipDocked, topHud = false) =>
-    padBand === true && (chipDocked === true || topHud === true)
+// #13503 — the same law covers the game's OWN bottom band: a title whose
+// canvas bottom row is its buy shelf (HOMEBODY's catalog tabs + cards, drawn
+// under the fixed footer on desktop) publishes bandYield while the shelf is
+// open, and the watermark fades exactly while the player is choosing.
+export const footerYields = (padBand, chipDocked, topHud = false, bandBusy = false) =>
+    (padBand === true && (chipDocked === true || topHud === true)) || bandBusy === true
 
 // #10073 — the landscape side-band release. In the landscape side layout the
 // pad's clusters pin to the margins (justify-between) and the dead centre

@@ -18,6 +18,7 @@ import AttractMessage from '../../components/AttractMessage'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
+import { setBandYield } from '../../utils/bandYield'   // #13503: the footer fades while the buy shelf owns the canvas bottom
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
@@ -842,7 +843,7 @@ const HomebodyGame = () => {
             if (gs.build && (dx || dy)) {
                 gs.cursor = { r: Math.max(0, Math.min(12, gs.cursor.r + dy)), c: Math.max(0, Math.min(15, gs.cursor.c + dx)) }
             }
-            if (pad.b && !prev.b) { gs.build = !gs.build; audioController.playSweep(gs.build ? 320 : 620, gs.build ? 620 : 320, 0.14, 'square', 0.05) }
+            if (pad.b && !prev.b) { gs.build = !gs.build; audioController.playSweep(gs.build ? 320 : 620, gs.build ? 620 : 320, 0.14, 'square', 0.05); setBandYield(gs.build) }   // #13503: publish the buy-mode band claim
             const pdown = !!(pad.pointer && pad.pointer.down)
             if (pdown && !prev.pdown) pointerPx(pad.pointer.x * W, pad.pointer.y * H)
             else if (pdown && chipDrag) chipDragMove(pad.pointer.x * W, pad.pointer.y * H)   // #2474 item 3: the pad publishes the thumb's moves too
@@ -1360,6 +1361,7 @@ const HomebodyGame = () => {
             }
             watchingRef.current = false; setWatching(false) // #1637 a new street starts in your hands
             gs = newRun(seed)
+            setBandYield(false)   // #13503: a new street never starts inside the buy shelf
             particles = []; shake = 0; toast = 0; refuses.length = 0
             sayB.life = 0   // #2135: no stale bubble across streets
             neighSulks = 0   // #2599: nor a stale pair-puff
@@ -1796,6 +1798,7 @@ const HomebodyGame = () => {
 
         return () => {
             unexposeFeedbackState()
+            setBandYield(false)   // #13503: the footer band comes home when the street does
             if (import.meta.env.DEV) { if (window.__homebodyTest) delete window.__homebodyTest; unexposeGame(); unmountDbg() }
             window.removeEventListener('keydown', onDown)
             window.removeEventListener('keyup', onUp)
