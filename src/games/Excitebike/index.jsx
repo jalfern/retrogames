@@ -2026,8 +2026,13 @@ const ExcitebikeGame = () => {
                     #13338 the flat hairline became the course readout: event
                     bands, step walls, jump crests, quarter marks and the line
                     painted from the track table (paintCourseStrip), plus a live
-                    notch per rival. Presentation only, zero sim state. */}
-                <div className="absolute bottom-24 h-1.5 bg-black/50 border border-white/30" style={{ left: `calc(2rem + var(--sal, 0px) + ${rail}px)`, right: `calc(2rem + var(--sar, 0px) + ${rail}px)` }}>
+                    notch per rival. Presentation only, zero sim state.
+                    Scout r4: the readout sat UNDER the phone thumbs — the pad
+                    band (#8920) publishes --vcpad-h, so the strip rides
+                    calc(6rem + var(--vcpad-h)) like Emberwood/TidyBot's bottom
+                    chrome; unset on desktop = the old bottom-24 byte-identical,
+                    and a landscape side pad releases the band to 0 (#10073). */}
+                <div className="absolute h-1.5 bg-black/50 border border-white/30" style={{ bottom: 'calc(6rem + var(--vcpad-h, 0px))', left: `calc(2rem + var(--sal, 0px) + ${rail}px)`, right: `calc(2rem + var(--sar, 0px) + ${rail}px)` }}>
                     <span ref={setHud('strip')} className="absolute inset-0" />
                     <span ref={setHud('rmarks')} className="absolute inset-0" />
                     <span ref={setHud('progress')} className="absolute -top-1 w-1.5 h-3.5 bg-red-500 border border-white" style={{ left: '0%' }} />
