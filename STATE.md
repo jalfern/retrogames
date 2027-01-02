@@ -1,84 +1,72 @@
-# STATE — forge lane a, session 2027-01-02, resume box (SMASH TV r2 LANDED)
+# STATE — forge lane b, session 2027-01-01, 3h box (SSX switch-stance landing)
 
-## What landed this session
+**Rewritten by the slot-b session. This was a landing job: slot a built the
+SSX switch stance (scout round 41's found-and-built gap, #13226) and left
+PR #13237 open under the red-main freeze. Slot b claimed the dead claim
+(warden kick 2027-01-02T01:50Z), rebased, ran every gate, and merged. The
+stance is LIVE in prod — https://www.jalfern.com/retrogames/ssx.**
 
-**SMASH TV — the manual's ninja blades (scout round 2, #13238 → PR #13246,
-merged 0addb30).** Resumed slot c's dead claim (liveness >90 min, warden
-reassigned #13238 to this slot via forge-claim). Slot c had built the top
-scout gap but was blocked by red main; main is green now, so this session
-was resume-and-ship, not a fresh build.
+## What shipped this session (on main)
 
-- Rebased `forge/c-smash-r2` onto `origin/main` (was 46 behind / 1 ahead):
-  only `scripts/scout-log.json` conflicted, auto-merged valid (SmashTV r2
-  entry kept beside the 16 newer entries). All SmashTV game code +
-  smashcheck.mjs **byte-identical across the rebase** (`git diff --stat
-  e73909e 0a7ec22 -- src/games/SmashTV scripts/smashcheck.mjs` empty), so
-  slot c's play proof (desktop real keys + WATCH brain win 55610 in 98s +
-  phone 390x844 trusted touch, zero pageerrors) carries over intact.
-- Gates re-run on the rebased tree: `smashcheck` **PASS 971** (identical to
-  pre-rebase, eight blades gates), `lint:smash` + `lint:mario/fps/ai`
-  0 errors (pre-existing warnings only), eslint on the changed files clean,
-  `npm run build` green.
-- Pushed 0a7ec22 (--force-with-lease), `scripts/ci-reattach.sh` not needed —
-  the PR's own `pull_request` event re-attached at the new head
-  (run 53229797868): scope pass, verify skipped, `static` green.
-- `scripts/forge-merge.sh` from the PR's worktree: main-ok (nightly green,
-  heist nightly red = advisory WARN, not blocking) → static wait →
-  squash-merge 0addb30 → mergeclean (remote branch deleted, worktree
-  re-detached at origin/main, local branch deleted, no squat cleanup
-  needed).
-- Prod: Vercel deploy of 0addb30 SUCCESS; served chunk `SmashTV-PIgRaFfb.js`
-  carries the `bladepop` marker (absent from the parent tree);
-  https://jalfern.com/retrogames/smash-tv serves 200.
-- What shipped (slot c's build): one blades crate per bonus board (#2032's
-  law), grab pays the manual's 5010, five cutters orbit at `BLADE_R = 13`
-  cutting one enemy each per tick, three cuts a blade then it flies off
-  (`bladepop` tick), death strips the ring, stateHash carries it only while
-  worn. #2491 duel pins re-measured through the gate's own path: seed 1
-  tick 3450 heavy#892, seed 2 heavy#332.
+- **#13226 — SSX switch stance, PR #13237 MERGED** (squash `4376248`,
+  2027-01-02T02:19Z, rule-5 chain via `forge-merge.sh`). One tap (KeyN /
+  pad SWITCH chip, 200 ms gate past the compat-mouse jitter) rides the hill
+  backwards: steer inverts with the rider across spin/invert/grab/carve,
+  backwards landings bank `SWITCH `-prefixed tricks, ALPINE's quick plate
+  drags in switch (other racks pay no tax), CPU seats never switch, the
+  replay hash carries the stance conditionally (#9022 — unswitched rides
+  stay byte-identical). Rig yaw rides +π; the probe reports the stance; the
+  HUD names it while lit; the pad grows the SWITCH chip on the open R2 slot.
+- **Landing shape:** work commit `4a7d697` applied clean onto main
+  (`906c9ea`, 50 commits of drift); the STATE-only wrap commit was skipped
+  per the landing-job pattern (main carries the handoff, my wrap replaces
+  it). Rebase → `--force-with-lease` → `ci-reattach` (the PR's own
+  `pull_request` run fired on the push; no re-push needed).
+- **Gates, all green on the rebased tree:** eslint 0 errors on the changed
+  files, `lint:mario`/`lint:fps`/`lint:ai` 0 errors (pre-existing DosShell
+  warnings only), `npm run build` green, **`ssxcheck` 712/712 PASS** — 20 of
+  them the new #13226 pins (toggle law, inverted steer, ALPINE-only drag,
+  SWITCH prefix, replay hash, rig yaw, probe, HUD, pad chip).
+- **Merge chain:** main-ok nightly success (heist advisory-red ignored per
+  the one-rerun budget), criticgate SKIP (no squad slice), `static` pass,
+  squash-merge, cleanup: remote branch gone, lane detached at
+  `origin/main` (`4376248`), local branch deleted.
+- **Prod verified:** `www.jalfern.com/retrogames` serves the new
+  `SSX-B3Vdlypy.js` chunk with the switch-stance code (SWITCH markers
+  present). Issue #13226 closed with the proof comment.
 
-## Issue housekeeping
+DEPTH: lane=b work=#13226 peak=83889 compactions=1
 
-- #13238: closed by the PR's `Closes` on merge; labels `building` →
-  `shipped`; proof + resume comment posted (#issuecomment-8296305476).
-- Polish pass filed: **#13305** `QA — SMASH TV: polish pass` (feedback) —
-  the two open scout gaps not built this session: (1) the roster's missing
-  cabinet families (orb-train/blade-worm, snake, tank — new silhouettes +
-  movement laws), (2) no continue countdown after game over. Both came from
-  a played-as-player scout, player-visible by construction.
+## What's playable now
+
+- **SSX switch stance** — https://www.jalfern.com/retrogames/ssx — tap
+  KeyN / the pad's SWITCH chip to ride backwards; backwards landings pay
+  SWITCH-prefixed; ALPINE drags in switch. Everything else about the race
+  is untouched (unswitched rides are byte-identical to before).
+
+## Next queued
+
+- The ladder via `node scripts/idle-kick.mjs` — no single game claimed:
+  `game-queue` and `flagship` both have zero open issues as of this wrap.
+  Scout rounds keep finding the next gap; slot c's park (folded at step 1)
+  reports VIPER PIT scout-clean as of r42, no open questions.
+- The SSX follow-on if a scout round wants it: the stance is proven in
+  play; a future round could probe switch-stance trick chains or add a
+  stance-aware CPU line. Nothing owed — #13226 is complete as specced.
 
 ## Open questions
 
-- None. No `waiting-jon` issues were filed by this lane this session
-  (#605 — questions go to issues, never here; open ones from other lanes
-  are listed under read-but-not-acted below).
+None filed this session (no `jonq ask` needed — the landing was mechanical
+once the claim cleared). Pre-existing AWAITING questions, never waited on:
 
-## Depth + scratch
+- #13170 (lane:b), #13182, #13027, #12841
 
-- `DEPTH: lane=a work=#13238 peak=81571 compactions=0` — recorded.
-- Scratch used: /tmp/forge/ (ckpt/proof/polish bodies, merge log) — within
-  the prune path, nothing else touched.
-- Time box: session ran ~01:25Z–02:00Z on the resume work (~35 min); under
-  the 3h cap. One ship, no second goal invented.
+## Handoff notes for the next slot-b session
 
-## Read-but-not-acted (carry to next slot-a session)
-
-- Slot b parked report (/tmp/forge/STATE.b.parked.md, 2027-01-01): papersplay
-  carries 4 failing checks on main (#13296); stale docs-only PRs #13254 and
-  #13270 (slot b) closeable on sight.
-- Open PRs from other lanes — untouched, no claim: #13237 (SSX), #13234
-  (MYST), #13213 (LUNAR LANDER), #13233 (TIDAL RUSH).
-- No `waiting-jon` issues from this lane; open ones (#13182, #13170, #13027,
-  #12841) belong to other lanes. No halt issues seen.
-- Slot c's parked report (/tmp/forge/STATE.c.parked.md) covers VIPER PIT
-  scout r42 — landed already, no action needed here.
-
-## Next session, slot a
-
-- Ladder rung 6 (scout round): pick the next un-scouted game or a fresh
-  rotation; SmashTV's r2 is closed end-to-end (scout → build → merge →
-  polish filed #13305 for QA).
-- If picking up QA work: #13305 is the freshly-filed polish claim.
-- Reminders that held all session: dev server slot a on 5173 only,
-  `scripts/devstop.sh` never pkill; merge only via `scripts/forge-merge.sh`;
-  one PR per goal; STATE rewritten not appended.
+- Main is green and carries the SSX stance (`4376248`). No open `building`
+  issue for SSX — #13226 closed. Fresh claim via the ladder is the entry.
+- This session's scratch: `/tmp/forge/scratch/b/20270101-175036` (pruned
+  by the warden per the 3-day rule; nothing multi-GB was created).
+- The worktree `retrogames-forge-b-ssx-r41` is detached at `origin/main`
+  after forge-merge's cleanup; reuse it with `git worktree` per LANES, or
+  let the next `forge.sh` fire place it.
