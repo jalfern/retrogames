@@ -23,6 +23,7 @@ import { readFileSync } from 'node:fs'
 import { buildStage, stageById, SCENES, SEG_LEN, ROAD_W, CAM_DEPTH, CAM_H, LANES, laneX, projectPoint, TOTAL_STAGES, GOALS, asphaltGrain, TRAFFIC, trafficBand } from '../src/games/OutRun/road.js'
 import { makeGame, step, stateHash, CFG, HIGH_TOP, LOW_TOP, KMH } from '../src/games/OutRun/sim.js'
 import { engineVoice, GEAR_LAWS, ENGINE_RULES, ENGINE_MAX_GAIN } from '../src/games/OutRun/engineVoice.js'
+import { squealVoice, SQUEAL_RULES, SQUEAL_MAX_GAIN } from '../src/games/OutRun/squealVoice.js'
 import { crashVoice, CRASH_RULES, CRASH_VARIANTS, CRASH_MAX_GAIN } from '../src/games/OutRun/crashSfx.js'
 import { plan } from '../src/games/OutRun/planner.js'
 
@@ -601,6 +602,94 @@ section('THE CRASH VOICE + REV LIMITER (#13289) — no crash repeats, the howl s
         (jsx.match(/sfxQ\.length = 0/g) || []).length >= 3)
 }
 
+// --------------------------------------------- the tyre-squeal (#13319) ----
+// The never-dry POLISH on gap OutRun#0: the cabinet's corner screech — rubber
+// at the edge of grip, the audio half of the centrifugal fight. The law is
+// pure (squealVoice.js: load × grip, silent offroad and mid-spin), so these
+// pins run in Node; the wiring pins read index.jsx the same way the engine
+// pins above do.
+section('THE TYRE-SQUEAL (#13319) — the tyres screech under hard cornering, and only under it')
+{
+    // 1. finiteness is the load-bearing law again: setLoopSqueal writes
+    //    straight into AudioParams, and a NaN setter throws and kills the
+    //    frame loop (#3300). Sweep every corner — wild wheels, NaN/negative
+    //    speeds, both offroad flags, spin values, a nasty clock.
+    let nonfinite = ''
+    for (const steer of [-1.5, -1, 0, 1, 2.5, NaN, Infinity, undefined])
+        for (const speed of [0, 1, LOW_TOP, SQUEAL_RULES.enterSpeed, SQUEAL_RULES.fullSpeed, HIGH_TOP * 1.4, -5, NaN, Infinity])
+            for (const offroad of [true, false])
+                for (const spin of [0, 0.5, NaN, -1])
+                    for (const t of [0, 1 / 60, 3.7, -1, NaN]) {
+                        const v = squealVoice(steer, speed, offroad, spin, t)
+                        if (![v.freq, v.gain, v.q].every(Number.isFinite))
+                            nonfinite = `steer=${steer} speed=${speed} off=${offroad} spin=${spin} t=${t} → ${JSON.stringify(v)}`
+                        else if (v.freq <= 0 || v.q <= 0 || v.gain < 0 || v.gain > SQUEAL_MAX_GAIN + 1e-9)
+                            nonfinite = `out of bounds @ steer=${steer} speed=${speed} → ${JSON.stringify(v)}`
+                    }
+    ok('no voice set is ever non-finite or past the ceiling (a NaN would throw at an AudioParam)', nonfinite === '', nonfinite)
+
+    // 2. the silence law: a corner only screeches when it LOADS the tyres —
+    //    nothing at rest, nothing under the load speed, nothing straight,
+    //    nothing off the tarmac (grass bogs, it does not screech), nothing
+    //    mid-spin (the crash voice owns that moment).
+    ok('silent at rest and under the load speed',
+        squealVoice(1, 0, false, 0, 0).gain === 0 &&
+        squealVoice(1, SQUEAL_RULES.enterSpeed * 0.5, false, 0, 0).gain === 0)
+    ok('silent straight — the wheel must be turned to load the tyres',
+        squealVoice(0, HIGH_TOP, false, 0, 0).gain === 0)
+    ok('silent offroad — grass bogs, it does not screech',
+        squealVoice(1, HIGH_TOP, true, 0, 0).gain === 0)
+    ok('silent mid-spin — the crash voice owns that moment',
+        squealVoice(1, HIGH_TOP, false, 0.5, 0).gain === 0)
+
+    // 3. THE LAW: past the load speed the screech rises with the corner —
+    //    louder with the wheel (severity), higher and louder with the road
+    //    (load), strictly monotone in both on the road.
+    let rise = ''
+    for (const dir of [1, -1]) {
+        let prev = -1
+        for (const r of [0, 0.25, 0.5, 0.75, 1]) {
+            const v = squealVoice(dir, SQUEAL_RULES.enterSpeed + (SQUEAL_RULES.fullSpeed - SQUEAL_RULES.enterSpeed) * r, false, 0, 0)
+            if (v.gain <= prev) rise = `dir=${dir} r=${r}: ${v.gain} <= ${prev}`
+            prev = v.gain
+        }
+    }
+    ok('the screech rises strictly with road load, both directions of the wheel', rise === '', rise)
+    const mild = squealVoice(0.25, HIGH_TOP * 0.9, false, 0, 0)
+    const hard = squealVoice(1, HIGH_TOP * 0.9, false, 0, 0)
+    ok('a hammering wheel bites harder than a lazy one', hard.gain > mild.gain && mild.gain > 0,
+        `${mild.gain.toFixed(4)} vs ${hard.gain.toFixed(4)}`)
+
+    // 4. the stick-slip: the centre saws around the load note — never a pure
+    //    tone — and stays inside its own rule's wobble band.
+    const freqs = new Set()
+    let band = ''
+    for (let t = 0; t < 1; t += 0.017) {
+        const v = squealVoice(1, HIGH_TOP, false, 0, t)
+        freqs.add(v.freq)
+        const base = SQUEAL_RULES.f0 + SQUEAL_RULES.fSpan // r clamps to 1 at HIGH_TOP
+        if (Math.abs(v.freq - base) > SQUEAL_RULES.churnAmp + 1e-6) band = `t=${t}: ${v.freq} vs base ${base}`
+    }
+    ok('the centre saws — the screech is never a pure tone', freqs.size > 5, `${freqs.size} distinct centres over one second`)
+    ok('the stick-slip stays inside its rule', band === '', band)
+
+    // 5. the wiring: driven off the wheel + sim state, gated on play, stopped
+    //    on pause / off-play / unmount, and probe-able for a real drive.
+    const jsx = readFileSync(new URL('../src/games/OutRun/index.jsx', import.meta.url), 'utf8')
+    ok('the squeal is driven off the wheel and the sim state',
+        /import \{ squealVoice, SQUEAL_MAX_GAIN \} from '\.\/squealVoice\.js'/.test(jsx) &&
+        /lastInp = inp/.test(jsx) &&
+        /squealVoice\(lastInp\.steer, gs\.speed, gs\.offroad, gs\.spin, gs\.tick \/ 60\)/.test(jsx))
+    ok('it rides its own bandpass bed — start once, set every frame',
+        /audioController\.startLoopSqueal\(SQUEAL_MAX_GAIN\)/.test(jsx) &&
+        /audioController\.setLoopSqueal\(sq\.gain, sq\.freq, sq\.q\)/.test(jsx))
+    ok('the screech dies off play — pause, over, attract, unmount',
+        (jsx.match(/audioController\.stopLoopSqueal\(\)/g) || []).length >= 3 &&
+        /squealOnRef\.current = false/.test(jsx) &&
+        /stopLoopSqueal\(\)[\s\S]{0,220}?unmountDbg/.test(jsx))
+    ok('liveness is probe-able for a real drive', /squealLive: \(\) => !!audioController\._squeal/.test(jsx))
+}
+
 // --------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     section('MUTANTS (each must be CAUGHT — the check must go red)')
@@ -691,6 +780,21 @@ if (process.argv.includes('--mutate')) {
         const differs = crashVoice('tree', true, 0)[1].from !== crashVoice('tree', true, 1)[1].from
         CRASH_VARIANTS.forEach((v, i) => Object.assign(v, keep[i]))
         return differs                          // normally the variants differ; flattened, they level → mutant dies
+    })
+    expectRed('load gate dragged under the floor (a rest squeal breaks the silence pin — #13319)', () => {
+        const keep = SQUEAL_RULES.enterSpeed
+        SQUEAL_RULES.enterSpeed = -1e9                // the load gate never closes
+        const silent = squealVoice(1, 0, false, 0, 0).gain === 0
+        SQUEAL_RULES.enterSpeed = keep
+        return silent                              // normally silent at rest; dragged down, the rest screeches → mutant dies
+    })
+    expectRed('stick-slip flattened (the screech becomes a pure tone — #13319)', () => {
+        const keep = SQUEAL_RULES.churnAmp
+        SQUEAL_RULES.churnAmp = 0
+        const a = squealVoice(1, HIGH_TOP, false, 0, 0.3).freq
+        const b = squealVoice(1, HIGH_TOP, false, 0, 1.1).freq
+        SQUEAL_RULES.churnAmp = keep
+        return a !== b                             // normally the centre saws; flattened, it's a pure tone → mutant dies
     })
 }
 
