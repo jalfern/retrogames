@@ -13,6 +13,7 @@
 //
 // Legend (single chars):
 //   '#' solid brick        '=' one-way ledge     '~' loose floor (falls, stays rubble)
+//   't' stair step (solid; the prince WALKS up and down it, as in the original)
 //   '^' spikes (solid but lethal — jump the run)  'G' gate/portcullis (closed until its room opens)
 //   'B' raise button (open the room's gate while stood on; it then closes slowly)
 //   'p' exit floor-plate (opens the level's exit door, stays open)
@@ -39,15 +40,15 @@ export const FH = 3 * T                        // one floor = 3 rows of px
 
 export const EMPTY = 0, SOLID = 1, PLATFORM = 2, LOOSE = 3, SPIKE = 4,
     GATE = 5, RAISE = 6, DROP = 7, EXITPLATE = 8, TORCH = 9, EXIT = 10,
-    SWORD = 11, CHOMP = 12, POTION = 13, MIRROR = 14, BRIDGE = 15
+    SWORD = 11, CHOMP = 12, POTION = 13, MIRROR = 14, BRIDGE = 15, STAIR = 16
 
-export const SOLIDISH = new Set([SOLID, PLATFORM, LOOSE, SPIKE, GATE, RAISE, DROP, EXITPLATE, EXIT, SWORD, POTION, BRIDGE])
+export const SOLIDISH = new Set([SOLID, PLATFORM, LOOSE, SPIKE, GATE, RAISE, DROP, EXITPLATE, EXIT, SWORD, POTION, BRIDGE, STAIR])
 
 export const CODE = {
     '.': EMPTY, '#': SOLID, '=': PLATFORM, '~': LOOSE, '^': SPIKE, 'G': GATE,
     'B': RAISE, 'D': DROP, 'p': EXITPLATE, 'o': TORCH, '<': EXIT, 'w': SWORD, 'x': SOLID, 'c': SOLID,
     'g': SOLID, 'R': SOLID, 'F': SOLID, 's': SOLID, 'J': SOLID, 'r': SOLID, '+': SOLID, 'b': SOLID, 'f': SOLID, 'u': SOLID,
-    'm': EMPTY, 'M': EMPTY, 'h': EMPTY, 'i': BRIDGE, '_': EMPTY,
+    'm': EMPTY, 'M': EMPTY, 'h': EMPTY, 'i': BRIDGE, '_': EMPTY, 't': STAIR,
 }
 
 const EXIT_ROOM = [
@@ -56,9 +57,9 @@ const EXIT_ROOM = [
         , '..........'
         , '..........'
         , '..........'
-        , '........#<'
-        , '.......###'
-        , '......####'
+        , '........t<'
+        , '.......ttt'
+        , '......tttt'
         , '##p#######',
 ]
 

@@ -10,7 +10,7 @@
 // Guards rank at a glance: turban colour by skill, the fat guard's wide frame,
 // the skeleton all bone, Jaffar in robes and a tall hat. No assets, no random.
 
-import { RW, H, T, GROUND, SOLID, PLATFORM, LOOSE, SPIKE, GATE, RAISE, DROP, EXITPLATE, TORCH, EXIT, SWORD, POTION, MIRROR, BRIDGE } from './levels.js'
+import { RW, H, T, GROUND, SOLID, PLATFORM, LOOSE, SPIKE, GATE, RAISE, DROP, EXITPLATE, TORCH, EXIT, SWORD, POTION, MIRROR, BRIDGE, STAIR } from './levels.js'
 import { CFG, chompDown, clockText, GUARD_STYLE, platePressed } from './sim.js'
 
 export const VW = RW * T
@@ -738,6 +738,15 @@ function stone(ctx, c, r, code, g) {
         const off = (r & 1) ? Math.floor(T / 2) : 0
         brickFace(ctx, x + 1, y + 1, off ? off - 2 : T - 2, T - 3, seed + 1, '#3e3e58')
         if (off) brickFace(ctx, x + off + 1, y + 1, T - off - 2, T - 3, seed + 2, '#3e3e58')
+    } else if (code === STAIR) {
+        // a tread you walk up (as in the original): the same masonry as a wall,
+        // plus a lit nosing on the tread and a shadowed riser under it, so a
+        // stack of them reads as stairs rather than a brick ledge.
+        stone(ctx, c, r, SOLID, g)
+        ctx.fillStyle = '#9c9cc2'
+        ctx.fillRect(x, y, T, 2)
+        ctx.fillStyle = 'rgba(8,8,20,0.5)'
+        ctx.fillRect(x, y + 2, T, 2)
     } else if (code === PLATFORM) {
         floorLedge(ctx, x, y, '#73738f', '#484862', false, seed)
     } else if (code === LOOSE) {

@@ -19,7 +19,7 @@
 
 import {
     RW, T, FH, GROUND, LEVEL_COUNT, makeLevel, EMPTY, SOLID, PLATFORM, LOOSE, SPIKE, GATE,
-    RAISE, DROP, EXITPLATE, EXIT, SWORD, POTION, MIRROR, BRIDGE, roomOf,
+    RAISE, DROP, EXITPLATE, EXIT, SWORD, POTION, MIRROR, BRIDGE, STAIR, roomOf,
 } from './levels.js'
 
 export const CFG = {
@@ -28,6 +28,8 @@ export const CFG = {
     walk: 1.45, run: 2.6, accel: 0.11, runAfter: 26, skid: 0.45, friction: 0.2,
     g: 0.45, jumpV: 8.4, holdG: 0.22, holdMax: 12, levG: 0.14, maxFall: 12,
     climbT: 56, shimmy: 0.9,
+    // #13500: a stair tread is one tile up; the climb takes stairClimbT ticks.
+    stairClimbT: 10,
     // QA #2330-2: while the prince hangs, the stone grinds under him — one low
     // strain cue per strainPeriod ticks, starting after the first strainLead.
     strainLead: 36, strainPeriod: 48,
@@ -90,6 +92,7 @@ function princeAt(g, pos) {
         x: (pos.c + 0.5) * T, y: pos.r * T,
         vx: 0, vy: 0, facing: 1, dirTicks: 0,
         onGround: false, crouch: false, hang: null, climb: 0, hangT: 0,
+    stairClimb: 0, stairDir: 1, stairTop: 0, stairCol: 0,
         anim: 'idle', animT: 0,
         hp: CFG.startHP, maxHP: CFG.startHP + g.bonusMax,
         invuln: 0, hurtT: 0, block: false,
@@ -134,11 +137,11 @@ function loadLevel(g, i, fromCheckpoint = false) {
     g.merged = false
     g.mirrorUsed = false
     g.bridgeSeen = {}
-    // the shadow gathers 15 tiles behind the prince — off the left edge of the
+    // the shadow gathers 10 tiles behind the prince — off the left edge of the
     // world (a shadow seeps through the starting wall) and re-enacts from there.
     // Its touch only turns lethal once it has fully woken (one replay delay).
     g.shadow = g.level.shadow ? {
-        x: (g.level.start.c + 0.5) * T - 18 * T, y: g.level.start.r * T,
+        x: (g.level.start.c + 0.5) * T - 10 * T, y: g.level.start.r * T,
         vx: 0, vy: 0, facing: 1, onGround: true, anim: 'idle', animT: 0,
         hp: 1, maxHp: 2, dead: false, dieT: 0, dieWhy: '', fallFrom: null, lev: 0,
         bornAt: g.tick,
@@ -167,6 +170,7 @@ const blocks = (g, code, c) => {
     if (code === SOLID || code === PLATFORM || code === LOOSE || code === SPIKE) return true
     if (code === RAISE || code === DROP || code === EXITPLATE || code === SWORD || code === POTION) return true
     if (code === BRIDGE) return true     // invisible, but solid underfoot
+    if (code === STAIR) return true      // a tread is floor and wall alike
     return false
 }
 
@@ -522,10 +526,33 @@ export function step(g, inp = {}) {
     if (p.crouch) p.anim = 'crouch'
 
     // ---- integrate ------------------------------------------------------------
-    moveX(g, p, p.x + p.vx)
-    bodyBlock(g, p)
-    p.onGround = false
-    moveY(g, p)
+    // stairs first: as in the original, a held direction walks the prince up (and
+    // off the edge, down) a 't' tread one step at a time — no jump, no blocked walk.
+    if (p.stairClimb > 0 && p.vy === 0 && p.atk === 0 && !p.hang) {
+        p.stairClimb--
+        p.y -= T / CFG.stairClimbT
+        p.x += p.stairDir * Math.max(Math.abs(p.vx), CFG.walk)
+        if (p.stairClimb === 0) { p.y = p.stairTop; p.x = (p.stairCol + 0.5) * T }
+        p.onGround = true
+        p.anim = 'walk'
+    } else {
+        if (p.stairClimb > 0) p.stairClimb = 0
+        const blocked = moveX(g, p, p.x + p.vx)
+        bodyBlock(g, p)
+        p.onGround = false
+        moveY(g, p)
+        // the trigger: grounded, walking into a stair cell whose tread sits
+        // exactly one tile above the feet, with headroom once he is on top
+        if (blocked && p.onGround && dirIn !== 0 && p.atk === 0 && !p.hang && !p.crouch) {
+            const col = Math.floor((p.x + (CFG.HW + 0.5) * dirIn) / T)
+            const r = Math.floor((p.y - 4) / T)
+            if (cell(g, col, r) === STAIR && r * T === p.y - T
+                && !blocks(g, cell(g, col, r - 1), col) && !blocks(g, cell(g, col, r - 2), col)) {
+                p.stairClimb = CFG.stairClimbT; p.stairDir = dirIn; p.stairTop = r * T; p.stairCol = col
+                p.anim = 'walk'
+            }
+        }
+    }
 
     // ---- held grab: catch a ledge only while Shift is held, falling ----------
     if (!p.onGround && p.vy > 0 && shift && g.tick > (p.noGrabUntil || 0)) {

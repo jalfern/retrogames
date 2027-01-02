@@ -483,6 +483,18 @@ red, parity ternaries removed → 2 red; restored → 350/350.
 
 ## Honest gaps (the deep pass continues — see #316)
 
+- ~~**The stairs were brick steps you had to hop.** The original's prince walks
+  his stairs: a held direction carries him tread by tread, up and down, no jump
+  — the exit flight is part of the dash-to-the-door tension, not a platforming
+  puzzle. Here every flight was a stack of solid bricks, so the climb to the
+  exit door was three hops, and the legend's own promise ("walk up the stairs
+  into it") was a lie the sim kept.~~ **CLOSED by #13505**: `t` treads that a
+  held direction walks — one tread per 10 ticks, headroom-checked,
+  jump-cancellable, and walking left off a landing is the safe descent;
+  EXIT_ROOM's flights (shared by all twelve levels) are treads now, plain brick
+  still walls you off, and popcheck §26 pins the climb, the descent and the
+  no-auto-step-on-walls negative. The shadow's spawn moved 18 → 10 tiles so
+  L5's designed poison death no longer races level length.
 - ~~**On the phone the game teaches keys that do not exist.** The opening strip
   reads "← → MOVE · SPACE JUMP · X STRIKE · SHIFT GRAB", and the hang and duel
   strips name ↑ ↓ ← → X and SHIFT — but on glass those verbs live on the stick
