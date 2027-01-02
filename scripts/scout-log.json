@@ -240,9 +240,9 @@
     ]
   },
   "Myst": {
-    "last": "2027-01-01T03:45:00Z",
+    "last": "2027-01-01T22:05:00Z",
     "found": 1,
-    "note": "Round 42 (#12986, slot e): played as a player on desktop 1280x720 mouse-first and phone 390x844 real touch - cold attract with the four live lenses, the Book of Myst act on real mouse clicks, a cursor-only island walk (sweep for the pointer cursor, click, follow: dock -> cliffPath on clicks alone), the mechRoom shaft-plate leg on a real click, fresh eyes on dock and beach; phone tap-to-start, book taps, press-cue language (held thumb labels, release commits) and the pad in view. Zero pageerrors on every leg. Found 1: the mechRoom cage shaft window was a black void - the brass cage and the dark back-wall slab shared a centre, so the 0.1-thick cage rose inside the 0.12-thick slab and never drew; BUILT same session: the cage rides 0.3 radially in front of the slab, down it hides under the floor, up it reads brass on dark when the plate calls it; proof = real-click crop pair + mystcheck's new [cage shaft] ordering-law section, proved red by re-colliding the cage. Not walked this round (recorded as owed): the Spectator panel leg and in-game panel operation on both form factors. Ruled out by play: the phone letterbox top band (#1211 law), the goto hook's stale caption (dev door), the pad row (in view). Second slot-e Myst round.",
+    "note": "Round 43 (#13229, slot c): walked the two legs round 42 owed — the Spectator panel leg and in-game panel operation, desktop (real mouse cursor-only sweep to the sphere, keyboard focus-cycle to the safe and the red book, trusted Space turned the focused dial 0->1, book no-controls law) and phone (real touch through the #1211 letterbox reached the sphere, dpad emits arrows, direct dial tap works, focus ring visible on synthetic focus). Found 1: the pad could walk the panel controls but never press them — the #11798 card law delegates the press to native activation, which no browser runs on the pad's synthetic KeyboardEvents, so pad A on a focused dial did nothing and could not even close the panel (a focus trap; every dial panel auto-opens on match, so no pad-only solve existed). BUILT same session: pure cardKeyPress law — synthetic Space/Enter on a focused control presses it by hand, trusted keeps native, unfocused closes; mystcheck [card key law] pins the table, fail-proved by flipping the synthetic-press cell.",
     "issues": [
       "#10011",
       "#10012",
@@ -269,7 +269,8 @@
       "#12619",
       "#12734",
       "#12855",
-      "#12986"
+      "#12986",
+      "#13229"
     ]
   },
   "BigLoop": {

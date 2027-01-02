@@ -698,6 +698,21 @@ function act(s, spot, ev) {
 }
 
 export function isWin(st) { return st.ending === 'atrus' }
+// #13229 — the card's key law, pure (mystcheck pins it). An open card (panel
+// or book) takes Space/Enter as: press the focused control, or close when
+// nothing is focused. The press half is the law that failed on the phone:
+// #11798 delegated it to the browser ("the focused button activates itself"),
+// but the pad rides synthetic KeyboardEvents (#3108 code identity) and no
+// browser runs activation behavior on an untrusted event — so a synthetic
+// Space/Enter on a focused control must press it by hand, while a trusted key
+// keeps the browser's own activation (never both — a double press). Arrows
+// and every other key are not the press branch (null): they walk the card's
+// focus or do nothing, and Escape is the handler's own close before this law.
+export function cardKeyPress({ code, key, isTrusted, focusedIndex }) {
+  if (code !== 'Space' && key !== 'Enter') return null
+  if (focusedIndex >= 0) return isTrusted ? 'native' : 'press'
+  return 'close'
+}
 export function pagesTotal(st) { return Object.keys(st.pages).length }
 // #1024 — which ages the SPECTATOR is showing as live visions: a lens thaws
 // when its age's link is discovered (`link_<age>`), sealed before that.

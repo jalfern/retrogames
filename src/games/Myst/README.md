@@ -392,6 +392,58 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #43, #13229, slot c, 2027-01-01): found: 1
+
+Played as a player on desktop (1280×720, real mouse + keys) and phone
+(390×844, real touch), walking the two legs round 42 recorded as owed
+rather than fine: the **Spectator panel leg** and **in-game panel
+operation** on both form factors. Desktop: the book act finished by real
+keys (cover → page → the dock), then a cursor-only walk to the control
+room — sweep until the 1993 cursor turns to a pointer, click: the sphere
+answered at (640,270) and THE SPECTATOR opened, all four lenses sealed
+grey churn at first, and after `nearSpectator('all')` each lens thawed to
+its own Age's colour (selenitic green [71,84,70], stoneship grey
+[99,107,109], mechanical rust [93,65,42], channelwood teal [124,144,145]
+— read off the live lens canvases, 57% lit). The safe and the red book
+were reached by the game's own keyboard affordance — ArrowDown walks the
+focus marker (`data-mysthover` names the spot), ArrowUp activates — and
+the #11798 card law held: arrows walk the safe's three dials, a trusted
+Space turned the focused dial 0→1, Escape closed. The book keeps the
+no-controls law (arrows turn in place, Space closes). Phone: tap-to-start,
+the book act under a finger, the dpad cross emits arrows (two right-arm
+taps turned the pose 0→2), and a real touch reached the sphere through
+the #1211 letterbox (contain-law inverse, tap at (176,389) → the panel
+opened — the "clicked past the sphere" debt is walked, and the lens canvases
+draw the same sealed grey on the phone). The safe's dial buttons answer a
+direct tap (["0","0","0"] → ["1","0","0"]), the dpad walks the focus
+(ring visible — `:focus-visible` matches the synthetic focus), and pad A
+closes a control-less card (the Spectator). Zero pageerrors on every leg.
+
+1. **The pad could walk the panel's controls but never press them — on the
+   phone the dpad's A was a dead key on every dial panel.** The registry's
+   contract promises "arrows walk their controls, SPACE presses the focused
+   one", and #11798 gave the cards that law for the keyboard — but the
+   handler delegates the press to the browser ("the focused button activates
+   itself"), and a browser runs no activation behavior on an untrusted
+   event. The phone's pad rides synthetic KeyboardEvents (#3108 code
+   identity), so the delegation had nothing to delegate to. Measured on the
+   real 390×844 touch: dpad RIGHT focused the safe's first dial, A left the
+   dial exactly where it was (["1","0","0"] → ["1","0","0"]), and a second
+   A could not even close the panel — the card's own caption, "A / Enter
+   closes", was false the moment a control held focus, because the press
+   branch returned early and the close branch only runs with nothing
+   focused. The desktop law held (trusted Space turned the dial; Escape
+   closed). Every dial panel — safe, sphere, star, wheel — auto-opens on
+   match, so a pad that cannot press cannot finish any of them: the phone
+   player's only working route was the undocumented direct DOM tap, and the
+   documented one was a focus trap. **BUILT same session (#13229):** the
+   card's key law is now a pure exported `cardKeyPress` — a synthetic
+   Space/Enter on a focused control presses it by hand (`controls[at].click()`,
+   proven in-page before it was written: the explicit click turned the dial
+   0→1), a trusted key keeps the browser's own activation (no double press),
+   and nothing focused still closes. `mystcheck`'s [card key law] section
+   pins the whole table — the synthetic-press cell is the one that was dead.
+
 Scout notes (SCOUT MYST rotation #42, #12986, slot e, 2027-01-01): found: 1
 
 Played as a player on desktop (1280×720, real mouse first) and phone

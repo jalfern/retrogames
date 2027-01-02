@@ -3,7 +3,7 @@
 // trap you, and the white page brings Atrus home. Node-only, no browser.
 
 import { NODES, AGE_LIST, viewSpots, CONE_DEG } from '../src/games/Myst/nodes.js'
-import { freshState, dispatch, solveScript, runSolver, drainFlight, watchResume, isWin, STONE_SIZES, SUN_MOON, RIDE, STAR_SHAPES, WHEEL_SPOKES, WHEEL_BITE, WHEEL_RINGS, WHEEL_NOTCH, WHEEL_POINTS, spectatorViews, portraitViews, carriedItems } from '../src/games/Myst/state.js'
+import { freshState, dispatch, solveScript, runSolver, drainFlight, watchResume, isWin, STONE_SIZES, SUN_MOON, RIDE, STAR_SHAPES, WHEEL_SPOKES, WHEEL_BITE, WHEEL_RINGS, WHEEL_NOTCH, WHEEL_POINTS, spectatorViews, portraitViews, carriedItems, cardKeyPress } from '../src/games/Myst/state.js'
 import { drawVision, drawPortrait, PORTRAIT_TEAR0 } from '../src/games/Myst/visions.js'
 import { LINK_TICKS, linkingBook, linkEnvelope, linkTint, linkStars, linkDust, drawLink, linkAccel, linkSeam, LINK_PALETTE, TRAP_LINK } from '../src/games/Myst/link.js'
 import { deriveCodes, safeWords, seedFromSearch, notebookSeed, storeSeed, loadSeed, NUMBER_WORDS } from '../src/games/Myst/codes.js'
@@ -3694,6 +3694,27 @@ console.log('MYST — the Book of Myst opening act (#11978, scout round 38)')
   const jsxBook = readFileSync('src/games/Myst/index.jsx', 'utf8')
   ok(/book\.pose\(gs\.bookStage \|\| 'open'\)\s*\n\s*book\.update\(dt \/ 1000\)/.test(jsxBook),
     'the frame loop drives the hinge with real time — the creak describes motion, not a cut')
+}
+
+// #13229 — the card key law: the pad's synthetic Space/Enter must press the
+// focused control BY HAND (no browser runs activation behavior on an untrusted
+// event — the delegation #11798 made was a dead key on the phone), a trusted
+// key keeps native activation (never both), nothing focused closes. The
+// synthetic-press cell is the one that was dead.
+console.log('MYST — card key law (#13229)')
+{
+  const law = (code, key, isTrusted, focusedIndex) => cardKeyPress({ code, key, isTrusted, focusedIndex })
+  ok(law('Space', ' ', true, 0) === 'native', 'a trusted Space on a focused control keeps the browser activation — the desktop law, no double press')
+  ok(law('Space', ' ', false, 0) === 'press', 'a synthetic Space on a focused control presses it by hand — the pad law (#13229)')
+  ok(law('Enter', 'Enter', false, 2) === 'press', 'a synthetic Enter on a focused control presses it by hand')
+  ok(law('Space', ' ', false, -1) === 'close', 'a synthetic Space with nothing focused closes the card')
+  ok(law('Space', ' ', true, -1) === 'close', 'a trusted Space with nothing focused closes the card')
+  ok(law('ArrowRight', 'ArrowRight', false, 0) === null, 'arrows are not the press branch — they walk the focus')
+  ok(law('KeyX', 'x', false, 1) === null, 'any other key is not the press branch')
+  const jsxLaw = readFileSync('src/games/Myst/index.jsx', 'utf8')
+  ok(/cardKeyPress\(\{ code: e\.code, key: e\.key, isTrusted: e\.isTrusted, focusedIndex: at \}\)/.test(jsxLaw)
+    && /press === 'press'[\s\S]{0,120}controls\[at\]\.click\(\)/.test(jsxLaw),
+    'the handler presses the focused control by hand on the synthetic branch — the law is wired, not just exported')
 }
 
 console.log(`\n${pass} pass, ${fail} fail`)
