@@ -97,7 +97,17 @@ export function makeBackdrop() {
         const bh = loft ? 4 : 8
         // #10046: widened spread — the old trio sat within ~8/255, so the
         // dominant field read as one smudge; grain now reads as a material.
-        const tones = loft ? ['#332516', '#463422'] : ['#3a2a19', '#473521', '#57402a']
+        // Rung-7 round 2 (#13284 gap 2): the ground trio is zoned by depth —
+        // the loft shadow band (rows 5-6) sits a step darker, the open field
+        // (rows 7-12) keeps the #10046 spread, and the worn contact band
+        // (rows 13-15) a step lighter — so the unlit mid-band reads as depth
+        // zones instead of one level of mud. The seam palette stays #241809
+        // in every zone (#6646).
+        const zone = ty <= LOFT_Y1 + 2 ? 0 : ty >= 13 ? 2 : 1
+        const tones = loft ? ['#332516', '#463422']
+            : zone === 0 ? ['#2f2113', '#362717', '#3e2d1b']
+            : zone === 2 ? ['#4e3a25', '#5e462e', '#66492f']
+            : ['#3a2a19', '#473521', '#57402a']
         const seam = loft ? '#1e140a' : '#241809'
         for (let ry = 0; ry < T / bh; ry++) {
             const y = ty * T + ry * bh
@@ -124,6 +134,24 @@ export function makeBackdrop() {
                     g.fillRect(bx + 2 + ((hash(ty, run, 33) * (bw - 6)) | 0), y + 1 + ((hash(ty, run, 35) * (bh - 3)) | 0), 3, 1)
                 }
             }
+        }
+    }
+    // Rung-7 art pass round 2 (#13284 gap 2): structural bay seams. The plank
+    // field is crossed by dark vertical joints at the pillar spacing
+    // (x = 4, 11, 18, 25 — the same stations as the rim-joist brackets
+    // below), each with a single lit edge beside it: the highlight/shadow
+    // language the wall studs use (#12800), toned down to floor weight. The
+    // field reads as constructed bays receding under the loft instead of
+    // repeat noise, lit or not. Deterministic fillRects only, and only over
+    // EMPTY runs, so crates and walls keep their own art.
+    for (let sx = 4; sx < W - 1; sx += 7) {
+        const px = sx * T
+        for (let ty = LOFT_Y1 + 1; ty < 16; ty++) {
+            if (BACK[ty * W + sx] !== EMPTY) continue
+            g.fillStyle = '#241809'
+            g.fillRect(px, ty * T, 1, T)
+            g.fillStyle = '#554028'
+            g.fillRect(px + 1, ty * T, 1, T)
         }
     }
     // roof edge + door frame
