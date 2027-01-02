@@ -756,7 +756,20 @@ export function makeRaccoon(opts = {}) {
     // distance so the fur grain, the rump/chest panels and the grizzle blotches
     // read on a rounded body instead of on a polyhedron. Same mesh count: the
     // draw-call budget is untouched.
-    put(hips, sph(0.3, 18), rumpM, 0, 0.3, -0.1, [1, 0.94, 1.1])
+    // #13361 art pass round 2, gap 1: the fur streaks run along the texture's v
+    // axis, so on a UV sphere they converge at the poles — and the rump's top
+    // pole sat mid-back, right under the chase camera: radial spokes on the one
+    // panel the player lives behind. Rotate the geometry a quarter turn so the
+    // pole axis lies along ±Z instead: the front pole lands inside the chest
+    // ellipsoid (0.067 of its radius-squared from centre) and the back pole
+    // inside the tail's second ring (0.04 m off its axis), so neither
+    // convergence is ever on a visible face — and the streaks now run
+    // head-to-tail over the back, the way raccoon fur actually lies. Same mesh,
+    // same 18 segments, same materials: the facet language and the draw-call
+    // budget are untouched.
+    const rumpGeo = sph(0.3, 18)
+    rumpGeo.rotateX(Math.PI / 2)
+    put(hips, rumpGeo, rumpM, 0, 0.3, -0.1, [1, 0.94, 1.1])
     const chest = new THREE.Group(); chest.position.set(0, 0.33, 0.18); hips.add(chest)
     put(chest, sph(0.23, 18), furM, 0, 0, 0, [1.05, 0.92, 1])
     put(chest, sph(0.2), creamM, 0, -0.09, 0.09, [0.8, 0.6, 0.7])     // pale belly
