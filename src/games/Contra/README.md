@@ -617,7 +617,33 @@ page errors.
 
 ## Honest gaps
 
-- **CLOSED by #13156**: scout round 4 (slot d, squad contra) held the loop-2
+- **CLOSED by #13436**: scout round 5 (slot c, squad contra) played the run and
+  held it against clip `jungle-run-8way-fire` — the stage-1 jungle had no wall:
+  the backdrop was tonal bands over a sky gradient (the #9839 note's own
+  confession) and the fight line hung as bars in void, while the cabinet fields
+  a dense bamboo culm wall over a rock face the shelves seat in. Now the jungle
+  carries the wall: a cached culm course (hashed verticals on a 5px pitch, deep
+  bamboo joints, the lit left face every third culm, leaf clusters at the tops)
+  at 0.35 parallax behind the crown bands, and a masonry rock-face course (the
+  gorge rock family leaned into the viridian: plated tones, seams, cracks,
+  moss at the top course) at 1.0 from y 150 to the sand behind the fight line,
+  with a shadow band under each `JL_SHELVES` so every ledge reads protruding
+  from the mass it sits on. Art-only: two cached tiles, zero `gs.r`,
+  `stateHash` untouched, and the 12-seed sweep cannot feel a pixel. Pinned by
+  contracheck's four source legs, proved red on the old bytes.
+
+- **OPEN — slice #13437 (squad shelf)**: the gorge has no bridges — the
+  cabinet's gorge (clip `waterfall-gorge-climb`) spans its gaps with rope and
+  plank suspension bridges in nearly every frame, some carrying flame jets;
+  our falls climb is slab-to-slab with nothing across the gaps.
+
+- **OPEN — slice #13438 (squad shelf)**: the boss wall reads as three dots —
+  the cabinet's base computer (clip `boss-gate-core`) is a two-row grid of
+  boxed core modules, each wearing a colour state eye at rest; our bastion wall
+  is three staggered mounts (#13156's eyes included) in a field of brick, so
+  the battery's pattern never reads as a grid.
+
+- **CLOSED by #13192**: the jungle run line was fire-quiet — scout round 4 held
   boss answer against the reference set and the bastion wall read inert at
   rest — three dark slabs on grey block, state only in a 24-tick fire-window
   glow — while clip `boss-gate-core` keeps a LIT state eye on every module at
