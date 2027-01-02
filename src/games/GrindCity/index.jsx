@@ -6830,7 +6830,15 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             GATE: it lives in the play fragment alone. */}
                         <div ref={hud.lineReadout} data-q="line-readout" className="pointer-events-none absolute left-1/2 top-[11%] whitespace-nowrap text-3xl font-black italic tracking-wide text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.85)] transition-opacity duration-150 [@media(pointer:coarse)_and_(max-width:480px)]:top-[calc(6.5rem+var(--sat,0px))]" style={{ opacity: 0, transform: 'translate(-50%,0)' }} />
                         <div ref={hud.score} className="absolute bottom-3 left-3 text-4xl font-black italic text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.85)]" />
-                        <div ref={hud.mult} className="absolute bottom-16 left-3 text-xl font-black italic text-white drop-shadow-[0_2px_0_rgba(0,0,0,.85)]" />
+                        {/* #13477 scout r30 — the chain multiplier printed ON the
+                            PTS line: both anchored left-3, mult at bottom-16
+                            (64 px, 24 px box) over combo at bottom-[3.75rem]
+                            (60 px, 17 px box) — a 13 px overlap for as long as
+                            any chain lives (a6 crop, every form factor). Lifted
+                            to bottom-[5.5rem]: score 12–52, PTS 60–80, mult
+                            88–116 from the floor — an 8 px breath, phone coach
+                            chip (128 px) still clear. */}
+                        <div ref={hud.mult} data-q="mult" className="absolute bottom-[5.5rem] left-3 text-xl font-black italic text-white drop-shadow-[0_2px_0_rgba(0,0,0,.85)]" />
                         <div ref={hud.combo} data-q="pts" className="absolute bottom-[3.75rem] left-3 text-sm font-bold tracking-widest text-white/90" />
                         <div ref={hud.flash} data-q="flash" className="absolute bottom-24 left-1/2 -translate-x-1/2 text-5xl font-black italic text-[#7dffb0] drop-shadow-[0_3px_0_rgba(0,0,0,.85)] transition-opacity duration-150" style={{ opacity: 0 }} />
                         <div ref={hud.manual} className="absolute bottom-36 left-1/2 whitespace-nowrap text-2xl font-black italic tracking-wider text-white drop-shadow-[0_2px_0_rgba(0,0,0,.85)]" style={{ opacity: 0, transform: 'translate(-50%,0)' }} />
