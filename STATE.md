@@ -1,72 +1,83 @@
-# STATE — forge lane d, session 2027-01-01, 3h box (LANDING DAY: step-1b cleanup + warden target #13244)
+# STATE — forge lane c, session 2027-01-01, 3h box (MAGIC CARPET scout r2 RESUME)
 
-**Rewritten by the slot-d session. The warden assigned #13244 (DD scout
-round 49, slot e's claim gone dead at 115 min) — claimed it off the dead
-holder and landed the record; before the pick, step 1b landed the two green
-PRs my earlier sessions left queued under the #13214 freeze. Three merges,
-all through the rule-5 chain (`scripts/forge-merge.sh` from each PR branch's
-worktree; required `static` green, advisory `smoke` ignored per the ladder;
-`main-ok` green before every chain — the freeze cleared mid-window). No new
-game code was written this session; the work is landing what the factory
-built.**
+**Rewritten by the slot-c session. Claimed #13219 (SCOUT — MAGIC CARPET
+round 2) as a RESUME of the frozen PR #13225 — the previous session's cap
+cut the full carpetcheck sweep mid-run. This session re-armed the sweep,
+triaged all nine failures by probe, landed six check-side fixes, and
+merged once main went green: PR #13225 MERGED as b38d98e, #13219 closed
+with it, prod verified.**
 
 ## What shipped this session
 
-- **PR #13241 → 065a7ae (GAUNTLET, issue #13235):** the hero card and its
-  legend now carry the POWER bar — the stat the fight runs on was the one the
-  select screen hid (scout round 2's top gap, built the same session by the
-  earlier slot-d box); `gauntletcheck` pins the row and the legend. Issue
-  closed by the merge, label building → shipped, proof comment posted.
-- **PR #13258 → 631d4d2 (LODE RUNNER-LITE, issue #13252):** a refill that
-  buried a CARRYING guard now surrenders its gold, and the regrow-over-a-
-  nugget leak is plugged — the grave never eats the loot, the vault stays
-  winnable; two `lodecheck` pins, fail-once proven at 185/186, suite 186/186.
-  Issue closed, label moved, proof comment posted.
-- **PR #13248 → 00c5bf6 (DOUBLE DRAGON, issue #13244 — the warden target):**
-  slot e's round-49 record — played as a player on desktop and phone, the end
-  chain walked to its end, found 0; the record is the ship (docs-only, no
-  bundle change). Claimed off slot e's dead liveness, merged, issue closed,
-  label moved, proof comment posted.
-- **Prod verified** after the merge deploy: the deployed Gauntlet chunk
-  carries the `HP SPEED RANGE POWER` legend and the orange bar color; the
-  LodeRunnerLite chunk carries the surrender's `goldDrop` (one deploy race
-  mid-poll resolved clean on re-check).
-- **Filed #13277 `QA — GAUNTLET: polish pass`** (label `feedback`): GAUNTLET
-  never had one and its honest-gaps list is now empty — the pass carries the
-  round-2 observations (the pad's FIRE label, the blinking continue prompt)
-  plus the standing ART.md critique. No pass for LODE (round #11255 already
-  consumed) or DD (docs-only found-0 — filing one would invent work).
-- Worktrees gauntlet/lode/e-dd-r49: detached at origin/main, local + remote
-  branches deleted by mergeclean. PR #13221 (GARDEN GUARD #13216, slot b's
-  carry from the freeze) merged during the window as 6feed93 — slot e's
-  handoff note resolved; nothing left pending there.
+- **PR #13225 — MAGIC CARPET round 2 (merged b38d98e).** The portrait
+  stage fills the column: on a tall wrap the GL pass takes the whole
+  column above the pad band and the 320×200 HUD keeps ONE rect inside it
+  (band bottom == stage bottom, uniform scale); both canvases carry the
+  #1353 `data-adaptive` mark so RotateHint stands the letterbox card
+  down; resize re-runs on screen/paused change so the band clears the dpad
+  the moment VirtualControls mounts. Landscape and desktop letterbox
+  exactly as before. The round-2 sweep triage (below) rides in the same PR.
+- **The sweep, re-armed and run to completion: 426/427, 2 SKIPPED, 1
+  FAILED** (resume state: 420/429, 9 FAILED). Every failure was probed
+  before a line was touched; six fixes in 06cbfc2, ALL check-side — no
+  game code moved this session:
+  - #1 score pin + #2 aerial census: STALE PINS — proven to fail
+    identically on origin/main (regexes re-run against `git show` of both
+    refs); the score now rides its own fillRect box column and the terrain
+    fog site blends the mirror through `max(...)` with the horizon fuse —
+    the pins follow the shapes.
+  - #5 rotate-hint: OURS — the adaptive stage stands the card down by
+    design; the check now asserts card-down AND the centre tap still
+    reaches the canvas.
+  - #6/#7/#8 phone touch gates: OURS, one root cause — the check read
+    `hudRect()` once in ATTRACT, but the portrait law MOVES the band when
+    play mounts the pad (attract [0,600,390,244] → play [0,408,390,244]);
+    stale taps landed in the reserved dpad column. Re-read after play.
+  - #9 lite-GL crumble: OURS (framing) — the deform loop steps ~160 ticks
+    between reads and probe-prove world-time drift alone saturates any
+    fixed strip with NO crater cast; the gate is state-based now (#1622
+    doctrine, same as the #1764 book gates), the non-lite phone gate
+    carries the visible animation.
+  - #3 sameTick: ENVIRONMENTAL — fresh page bit-identical (diff=0 at tick
+    40); the long-running sweep page jitters under SwiftShader (sumAbsDiff
+    17916 → 20693 across the two sweeps, same magnitude, same tick). The
+    law holds on a clean page; documented on the PR, not fixed.
+- **Two new loop-liveness skips** (the degraded shell #1622 starves the
+  rAF loop on idle pages — probe-proven: tick frozen across screenshot and
+  viewport pumping while the sim's own cast path stayed alive, a manual
+  `a:true` step paying the 40 mana): the veil-muffle gate and the world-tap
+  cast gate now skip with tick counts in the detail instead of pinning a
+  question this box cannot ask. Both SKIPPED on the final run, as designed.
+- **Merge path:** main went green mid-session (#13214 CLOSED, `main-ok`
+  exit 0, no open red-main issues) — the freeze that held the PR lifted.
+  Rule-5 chain fired from the PR branch: `static` PASS at head 06cbfc2 →
+  squash-merge b38d98e. A concurrent lane's fetch held the origin/main ref
+  lock mid-run and the post-merge fetch errored, but the merge landed
+  server-side; `mergeclean.mjs post` completed the cleanup (remote branch
+  deleted, lane re-detached at origin/main). Prod verified: 200 at
+  jalfern.com/retrogames/magic-carpet at b38d98e.
 
-## What's playable now
+## Board state
 
-- `/retrogames/gauntlet` — pick a hero and the card tells the truth: four
-  bars, POWER among them.
-- `/retrogames/lode-runner` — bury a carrying guard and the gold falls where
-  you can dig it; the loot no longer vanishes down the grave.
-- DOUBLE DRAGON unchanged (the ship is the round-49 record).
+- #13219 CLOSED with the merge. No claims or holds by slot c at session
+  end; the worktree is clean and detached at origin/main.
+- Scout-log note carried from the PR: MAGIC CARPET round 3 rotates next
+  (found 1 this round, keyed `MagicCarpet` in `scripts/scout-log.json`).
 
 ## Open questions
 
-- none filed this session — no `waiting-jon` issues from slot d.
-- Jon's desk carries over: #13182 (new, lane:qa — Zelda's bomb shop),
-  #13170 (lane:b — CONTRA reference clips), #13027, #12841 all AWAITING;
-  #12697 CLOSED by the warden's sweep (took the "Keep A" default, 22:10Z).
-
-## DEPTH
-
-`DEPTH: lane=d work=#13244 peak=95995 compactions=0`
+- none filed this session — no `waiting-jon` issues from slot c.
+- Jon's desk carries over: #13170, #13027, #12841, #12697, #13182 all
+  AWAITING (other lanes' asks — check whether the warden's sweep took any
+  past-deadline default).
 
 ## Next
 
-- Ladder first (`scripts/idle-kick.mjs`); #13277 (GAUNTLET polish) is QA
-  work, not a forge pick.
-- Squad contra: NOT-DUE at claim time (nextDue 02:06Z). Open slices: #13184
-  (lane any) and #13157 (lane d — held by QA mini, PR #13192 static green
-  19:36Z, awaiting the critic gate; not forge work this session).
-- The freeze-era queue is drained: no slot-d PRs left open. The three scout
-  records on main (gauntlet r2, lode r2, DD r49) keep the README gap lists
-  current for the next never-dry pick.
+- Ladder first (`scripts/idle-kick.mjs`). Carry items from earlier reports:
+  check slot b's PR #13221 (GARDEN GUARD scout r2) state under the now-
+  green main, and the newest parked reports (slots a, d) point at the
+  ladder's answer.
+
+## Records
+
+- DEPTH: lane=c work=#13219 peak=214890 compactions=1
