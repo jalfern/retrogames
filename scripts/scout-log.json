@@ -853,12 +853,13 @@
     ]
   },
   "Contra": {
-    "last": "2027-01-01T16:01:35Z",
+    "last": "2027-01-02T10:41:00Z",
     "found": 3,
-    "note": "scout (SCOUT CONTRA round 4, #12979 squad contra, slot d): played as a player - desktop 1280x720 real keys (attract alive, organic run score 2100 with the full roster live, 8-way/prone/jump legs, gate + bastion boss warps with fire legs, hull glance, 0 pageerrors) + phone 390x844 trusted CDP touch (tap-to-start, held d-pad x40->308, FIRE and JUMP faces, landscape) + a 12 s invulnerable fire-volume probe; held against the reference sheets (boss-gate-core and jungle-run-8way-fire unprobed since round 3). found 3: (1) the bastion wall reads inert at rest - dark slabs, state only in the 24-tick glow - while clip boss-gate-core keeps a lit state eye on every module at rest -> BUILT same session (#13156): battEyeState ladder (dim cool idle / warming amber / hot inside the pinned window / charred stub when dead), six contracheck pins; (2) OPEN #13157 - the jungle run line is fire-quiet (eb mean 0.2 over 12 s with 11 soldiers alive vs the clip sustained tracer streams); (3) OPEN unowned - the boss shaft is staged over the open river vs the clip sealed interior shaft. Ruled out by play, not filed: the phone pad (both faces and the d-pad land), the 8-way aim (harness pins it; the diagonal frame caught between shots), the gate cannons and core shutter (probe laws hold), dead-mount rubble (the #2880 idiom paints).",
+    "note": "scout (SCOUT CONTRA round 5, #12979 squad contra, slot c): played as a player - desktop 1280x720 real keys (attract dwell, organic jungle run to tick 572 with the full roster live, 8-way/fire/jump legs, warp legs to falls/boss/hull) + phone 390x844 trusted CDP touch and 844x390 (tap-to-start, d-pad hold, FIRE/JUMP faces; portrait rotate card = documented shelf behavior, ruled out per the Missile-Command precedent); held against the reference sheets (jungle-run-8way-fire, waterfall-gorge-climb, boss-gate-core, capsule-sensor-pods) and the #12979 goal. found 3, filed to the shelf: (1) #13436 look/jungle-backdrop - the stage-1 jungle has no wall: tonal bands over a sky gradient with the fight line hung as bars in void vs the clip's dense bamboo culm wall over a rock face; BUILT same session - culm course at 0.35 parallax + masonry rock-face course at 1.0 behind the fight line with a shadow band under each JL_SHELVES, art-only, zero gs.r, four contracheck pins proved red on the old bytes; (2) #13437 breadth/gorge-bridges - the cabinet's gorge spans its gaps with rope/plank suspension bridges, the falls section has none; (3) #13438 feedback-effects/boss-module-wall - the cabinet's base computer is a two-row module grid with colour state eyes, our bastion wall is three mounts in a field of brick. Ruled out by play, not filed: the phone pad and HUD at both orientations, the rotate card (shelf behavior), the seat-out notice and tumble (laws hold), the capsule letter economy (M/S pods land and pay), the wall sockets and state eyes (#13122/#13156 land).",
     "issues": [
-      "#13156",
-      "#13157"
+      "#13436",
+      "#13437",
+      "#13438"
     ]
   },
   "GravelYard": {
