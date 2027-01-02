@@ -282,6 +282,12 @@ function mixHex(a, b, t) {
     })
     return '#' + out.map(v => v.toString(16).padStart(2, '0')).join('')
 }
+// Cloud underside shade (#13337 art pass): the sky got its per-scanline grade
+// in #9378, but the clouds stayed one flat white fill — against a graded sky a
+// pure-white cutout reads as paper, the one flat fill left at play scale. One
+// pale step in the same blue family (white -> skyLight), the era's cloud
+// shadow row, nothing else: the body keeps its single fill and silhouette.
+const CLOUD_SHADE = mixHex(C.cloud, C.skyLight, 0.55)
 let skyGradCache = null
 function skyGradientCanvas() {
     if (!skyGradCache) {
@@ -3048,6 +3054,16 @@ const SuperMarioGame = () => {
                 ctx.rect(x + 2, y + 6, 32, 2)   // base top row, corners rounded in
                 ctx.rect(x, y + 8, 36, 6)       // base slab, flat full-width bottom
             }
+            ctx.fill()
+            // Underside shade: the bottom two rows of each variant's flat base
+            // get the pale step (CLOUD_SHADE) — the era's cloud shadow row.
+            // Same x/width as the base rect, so no new silhouette edge; the
+            // step lands inside the white body as a hard 2px tone change.
+            ctx.fillStyle = CLOUD_SHADE
+            ctx.beginPath()
+            if (v === 0) ctx.rect(x + 4, y + 12, 16, 2)
+            else if (v === 2) ctx.rect(x, y + 10, 48, 2)
+            else ctx.rect(x, y + 12, 36, 2)
             ctx.fill()
         }
         // Three-hump shrub (#6092 gap 1, #8407 gap 1): each hump is a rounded
