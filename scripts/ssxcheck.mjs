@@ -2432,6 +2432,21 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok('warmup: the beat ends into the warm end', g2.end === 'warm' && g2.heatT === 150)
 }
 
+// ---- #13546 scout round 43: the coach's air line quotes the sim's ledger,
+// not the reversed pair. The ledger is the spec (sim.js flipName: r.flip < 0
+// is FRONT, > 0 is BACK) and the input map agrees (KeyZ -> flip=1 -> positive
+// -> BACK, KeyC -> flip=2 -> negative -> FRONT, index.jsx + sim.js flipRate).
+// The desktop coach (g.touch false reads `text`) once taught "Z FRONT · C
+// BACK" — the reverse — while the registry shoulders (L1 B-FLIP / R1 F-FLIP)
+// and the ledger said the opposite, so a player following the banner pressed
+// the wrong key for the flip they wanted. #8928 fixed the shoulders and the
+// book but left this line; this pin keeps it from slipping back.
+{
+    const sim = readFileSync(join(SRC_DIR, 'games', 'SSX', 'sim.js'), 'utf8')
+    ok('#13546 the coach air line names the flips in ledger order (Z BACK · C FRONT)',
+        sim.includes('Z BACK FLIP · C FRONT FLIP') && !sim.includes('Z FRONT FLIP') && !sim.includes('C BACK FLIP'))
+}
+
 // ---- #8002 item 4: the rider roster — the pick rides, the stats are real ----
 {
     // the table: eight original riders (#9024 — the cabinet wore eight),

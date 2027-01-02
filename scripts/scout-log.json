@@ -226,11 +226,12 @@
     ]
   },
   "SSX": {
-    "last": "2027-01-02T07:52:00Z",
-    "found": 2,
-    "note": "scout (SCOUT SSX round 42, #13346, slot e): played as a player — desktop 1280x720 showoff session to the clock (61217 pts through two OVER!! windows, venue row, COUCH 2P split, pause card paged/resumed) AND phone 390x844 + 844x390 trusted CDP touch (attract dwell, FREERIDE chip + tap-anywhere into select, rider-card tap into the ride, stick-well steering, SWITCH/BST/GRAB chips, pause pill + resume, rotation mid-ride); zero pageerrors on every leg. Found 2, built 1: (1) the landscape WATCH/TAKE pill parked in the rider's lane — the corridor's top-docked +4.5rem home put the pill at x438..550, 7px inside the rider's right edge at 844x390, every landscape ride slid the hero under it -> BUILT same session: home 4.5 -> 10.5rem into the rider-GRAB gap (pill x534..646 y262..306, rect probe six samples worst overlap 0, TILT +9 subband and sub-321px base anchor untouched, portrait home byte-identical; watchpillcheck pin rewritten to the three-branch const); (2) OPEN residual: the portrait trick-chip row (F-FLIP/SWITCH x162..283 y557..590) paints over the rider's torso on every portrait ride — the row home is VirtualControls' shared chip-row law, needs its own round. Ruled out by play: tap-to-start (the old driver's taps landed on the mode-chip row's stopPropagation gap — harness error, not a game bug), the showoff ceremony sheet (the driver's own ride keys dismissed it between samples; the end law sets it), stick steering and pause on phone (both work at the live rects).",
+    "last": "2027-01-02T17:59:42Z",
+    "found": 1,
+    "note": "scout (SCOUT SSX round 43, #13546, slot a): played as a player — desktop 1280x720 SHOWOFF on real keys (the run cleared the house's 8k with ~67k banked, the per-air grab+flip ledger landing INDY AIR / INDY 180 clean through the OVER!! windows, crashes held at 0 across the banked runs) AND phone 390x844 + 844x390 trusted CDP touch (tap-anywhere off the attract into the select, the JEFF card tapped into the ride, the FULL pad's PUNCH/B-FLIP/F-FLIP/SWITCH chip row and the INVERT/GRAB/BST/JUMP diamond in view while playing, the instructor card speaking the touch ptext); zero pageerrors on every leg. Found 1, built 1: the warmup coach's air line taught the reversed flip pair — the desktop `text` said 'Z FRONT FLIP · C BACK FLIP' while the sim ledger (flipName: r.flip<0 FRONT, >0 BACK), the input map (KeyZ->flip=1->BACK, KeyC->flip=2->FRONT) and the registry shoulders (L1 B-FLIP / R1 F-FLIP) all run the other way, so a player trusting the banner pressed the wrong key -> BUILT same session: the air line now reads 'Z BACK FLIP · C FRONT FLIP' plus an ssxcheck source pin holding it to ledger order and refusing the reversed pair. Ruled out by play: the flip law itself (kickers exist on every mountain and ssxcheck #791/#871 prove held flips bank doubles — the bot's short hops were skill, not a gap), and the phone score=0 (the driver didn't steer; the pad, rider and touch ptext all render clean, errors 0). Round-42's portrait trick-chip residual is NOT re-filed (already documented).",
     "issues": [
-      "#13346"
+      "#13346",
+      "#13546"
     ]
   },
   "Myst": {

@@ -820,6 +820,36 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout round 43 (#13546, forge slot a, 2027-01-02) — played as a player:
+### desktop 1280×720 (a whole SHOWOFF session on real keys — the run cleared
+### the house's 8k with ~67k banked, the per-air grab+flip ledger landing INDY
+### AIR / INDY 180 clean through the OVER!! windows, the crash counter holding
+### at 0 across the banked runs) AND phone 390×844 + 844×390 on trusted CDP
+### touch (tap-anywhere off the attract into the select, the JEFF card tapped
+### into the ride, the FULL pad's PUNCH / B-FLIP / F-FLIP / SWITCH chip row and
+### the INVERT / GRAB / BST / JUMP diamond all in view while playing, the
+### instructor card speaking the touch `ptext`) — zero page errors on every
+### leg. The warden's tick had answered SCOUT SSX; the ladder ran first and
+### this round is SSX's. Found: 1, built: 1.
+
+- ~~**Bullet 1 (top gap, found AND built this session) — the slope's only
+  tutorial taught the wrong flip key.** The warmup coach's air line — the one
+  card a desktop player reads mid-air (`g.touch` false → `text`, sim.js
+  `coachWarmup`) — said "Z FRONT FLIP · C BACK FLIP", but the sim ledger is the
+  spec and it runs the other way: `flipName` calls `r.flip < 0` FRONT and `> 0`
+  BACK (sim.js), and the input map commits KeyZ → `flip=1` → positive → BACK
+  while KeyC → `flip=2` → negative → FRONT (index.jsx + the flipRate sign). The
+  registry shoulders already told the truth (L1 B-FLIP / R1 F-FLIP) and #8928's
+  trick book quotes the ledger — but the coach line was the one surface still
+  printing the reversed pair, so a player who trusted the banner pressed Z for
+  a front flip and got a back flip. Built as the ledger's own wording: the air
+  line now reads "Z BACK FLIP · C FRONT FLIP", and a source pin in ssxcheck
+  holds the line to ledger order (and refuses the reversed pair) so it cannot
+  slip back the way the shoulders were fixed without it. Proof: ssxcheck
+  715/715 (the new pin green), eslint 0 errors, build green; 0 page errors on
+  both form factors.~~
+  #13546: BUILT this session.
+
 ### Scout round 42 (#13346, forge slot e, 2027-01-02) — played as a player:
 ### desktop 1280×720 (a whole SHOWOFF session on real keys to the clock —
 ### 61217 pts banked through two OVER!! windows, the venue row and the COUCH

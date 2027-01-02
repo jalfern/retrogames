@@ -1012,7 +1012,7 @@ function classifyField(g) {
 // (land, line) carry no variant.
 const WARMUP_COACH = [
     { key: 'carve', when: (g) => g.runT >= 90, text: '← → CARVE — THE EDGE IS YOUR STEERING WHEEL · ↑ TUCK FOR SPEED', ptext: 'STICK ← → CARVE — THE EDGE IS YOUR STEERING WHEEL · STICK ↑ TUCKS FOR SPEED' },
-    { key: 'air', when: (g, r) => r.air && r.airT > 0.3, text: 'IN THE AIR: ← → SPINS · Z FRONT FLIP · C BACK FLIP · X GRAB — LAND THEM FLAT', ptext: 'IN THE AIR: STICK ← → SPINS · FLIP + STICK TILT FLIPS · GRAB HOLDS — LAND THEM FLAT' },
+    { key: 'air', when: (g, r) => r.air && r.airT > 0.3, text: 'IN THE AIR: ← → SPINS · Z BACK FLIP · C FRONT FLIP · X GRAB — LAND THEM FLAT', ptext: 'IN THE AIR: STICK ← → SPINS · FLIP + STICK TILT FLIPS · GRAB HOLDS — LAND THEM FLAT' },
     { key: 'land', when: (g, r) => r.tricksLanded >= 1, text: 'TRICKS PAY WHEN YOU LAND THEM CLEAN — CHAINS CLIMB TO x4' },
     { key: 'boost', when: (g, r) => r.meter >= 100, text: 'METER FULL — SHIFT BOOSTS IT INTO THE HILL · TAKEOFF FULL = OVER, DOUBLE POINTS', ptext: 'METER FULL — BST BOOSTS IT INTO THE HILL · TAKEOFF FULL = OVER, DOUBLE POINTS' },
     { key: 'manual', when: (g, r) => r.manual, text: 'MANUAL — LAND A TRICK HOLDING ↓ AND RELEASE CLEAN TO PAY IT', ptext: 'MANUAL — LAND A TRICK HOLDING STICK ↓ AND RELEASE CLEAN TO PAY IT' },
