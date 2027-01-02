@@ -651,24 +651,35 @@ export function paintWorld(ctx, gs, tick, fx = {}) {
 }
 
 // ---------------------------------------------------------------- the HUD
+// No band: the look page promises the diorama fills the frame ("with no HUD
+// band"). The HUD rides the table like printed markings under the room's own
+// light law — a lit upper-left edge, a soft shadow cast lower-right, and an
+// ink body dark enough to read on both the warm oak and the pale porcelain.
+const HUD_INK = '#201409'
+const HUD_HALO = 'rgba(24,14,4,0.62)'
+function hudText(ctx, str, x, y, col, scale = 2) {
+    text3(ctx, str, x + 1, y, HUD_HALO, scale)
+    text3(ctx, str, x - 1, y, HUD_HALO, scale)
+    text3(ctx, str, x, y + 1, HUD_HALO, scale)
+    text3(ctx, str, x, y - 1, HUD_HALO, scale)
+    text3(ctx, str, x, y, col, scale)
+}
 export function paintHud(ctx, gs) {
-    ctx.fillStyle = 'rgba(8,6,3,0.55)'
-    ctx.fillRect(0, 0, 320, 15)
-    ctx.fillStyle = 'rgba(0,0,0,0.35)'
-    ctx.fillRect(0, 15, 320, 1)
     // lap + place
-    text3(ctx, `LAP ${Math.min(gs.player.laps + 1, LAPS)}/${LAPS}`, 4, 2, '#f0e8d0', 2)
-    text3(ctx, gs.place === 1 ? '1ST' : '2ND', 66, 2, gs.place === 1 ? '#58d8f8' : '#f08050', 2)
-    // the lap clock — the law, drawn as a draining bar
+    hudText(ctx, `LAP ${Math.min(gs.player.laps + 1, LAPS)}/${LAPS}`, 4, 2, '#f0e8d0')
+    hudText(ctx, gs.place === 1 ? '1ST' : '2ND', 66, 2, gs.place === 1 ? '#58d8f8' : '#f08050')
+    // the lap clock — the law, drawn as a draining bar on a small ink plate
     const frac = Math.max(0, gs.clock / LAP_TIME)
     const blink = gs.clock < 180 && Math.floor(gs.tick / 8) % 2 === 0
-    ctx.strokeStyle = '#f0e8d0'; ctx.lineWidth = 1
+    ctx.fillStyle = 'rgba(32,20,9,0.4)'
+    ctx.fillRect(95, 3, 89, 9)
+    ctx.strokeStyle = HUD_INK; ctx.lineWidth = 1
     ctx.strokeRect(95.5, 3.5, 88, 8)
     if (!blink || gs.clock >= 180) {
         ctx.fillStyle = frac > 0.5 ? '#48c868' : frac > 0.25 ? '#e8c020' : '#e03828'
         ctx.fillRect(97, 5, Math.round(85 * frac), 5)
     }
-    text3(ctx, String(Math.max(0, Math.ceil(gs.clock / 60))), 188, 2, '#f0e8d0', 2)
+    hudText(ctx, String(Math.max(0, Math.ceil(gs.clock / 60))), 188, 2, '#f0e8d0')
     // the turbo window, when it is burning
     if (gs.player.turboTicks > 0) {
         ctx.save()
@@ -678,14 +689,16 @@ export function paintHud(ctx, gs) {
         ctx.moveTo(BOLT[0][0], BOLT[0][1])
         for (const [bx, by] of BOLT.slice(1)) ctx.lineTo(bx, by)
         ctx.closePath()
+        ctx.strokeStyle = HUD_INK; ctx.lineWidth = 1.5
+        ctx.stroke()
         ctx.fillStyle = '#f8d800'; ctx.fill()
         ctx.restore()
-        ctx.fillStyle = 'rgba(248,216,0,0.3)'
+        ctx.fillStyle = 'rgba(32,20,9,0.5)'
         ctx.fillRect(222, 5, 26, 5)
         ctx.fillStyle = '#f8d800'
         ctx.fillRect(222, 5, Math.round(26 * gs.player.turboTicks / 90), 5)
     }
     // score, right-aligned
     const sc = String(gs.score).padStart(6, '0')
-    text3(ctx, sc, 316 - textWidth3(sc, 2), 2, '#f0e8d0', 2)
+    hudText(ctx, sc, 316 - textWidth3(sc, 2), 2, '#f0e8d0')
 }
