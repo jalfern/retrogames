@@ -10,13 +10,19 @@
   clips crossfaded — every stride is drawn, not copied.
 - **Palette and light:** night, with a job. The moon is the cold source and
   sets the ground: moon-grey rampart stone under an indigo sky band (navy is
-  sky, never ground). The warm source is the torch — the only weapon — so its
+  sky, never ground) — and it sets the knight too: a moon-bright rim rides
+  the helm's crown and the breastplate's top curve, one pixel inside the ink,
+  so pale steel never collapses into one value family with the stone behind
+  him (#13224). The warm source is the torch — the only weapon — so its
   gold flame reads as "the thing that hurts", and the armour economy (pale
-  steel vs bare skin) stays legible against the cold ground.
+  steel vs bare skin) stays legible against the cold ground. The knight's own
+  torch pools the walkway warm around him on the rampart as it does in the
+  crypt: the hero is the most-lit actor on the wall.
 - **The one thing with real care:** the sash. A verlet ribbon, forked at the
-  tip, trailing through run and leap, settling into a 2.5 px sway band at
+  tip, trailing through run and leap, settling into a sub-3px sway band at
   rest, and swapping blue (plates on) to red (plates gone): the health bar as
-  cloth.
+  cloth. It reads at cabinet scale: a wider root than the waist, a lit core
+  along the band, and a fork heavy enough to split at a glance (#13224).
 - **The bound (slice 11):** cold steel — bluer and darker than the needle's
   grey, an arrowhead in the air with the spring legs trailing, a wedge sunk
   into its authored band on the coil. The coil shivers and the eye slit
