@@ -23,6 +23,7 @@
 import { genTerrain, terrainY, padAt, WORLD_W, NPTS, STEP, GROUND_MIN, GROUND_MAX } from '../src/games/LunarLander/terrain.js'
 import { makeGame, step, stateHash, CFG, ORBIT_Y, TARGET_CYCLES, snapshotGame, restoreGame } from '../src/games/LunarLander/sim.js'
 import { plan, decide } from '../src/games/LunarLander/planner.js'
+import { readFileSync } from 'node:fs'
 
 let pass = 0, fail = 0
 const ok = (name, cond, detail = '') => { if (cond) { pass++; console.log(`  ok   ${name}`) } else { fail++; console.log(`  FAIL ${name}${detail ? '  — ' + detail : ''}`) } }
@@ -303,6 +304,38 @@ if (process.argv.includes('--mutate')) {
         void saved
         return g.mult > before               // normally the dock steps it; frozen it cannot
     })
+}
+
+// ------------------- the phone pad says the game's verbs; the game owns its band; the demo loops (#13208) ----
+// Scout round 2, three player-visible reads. (1) On a phone the pad IS the
+// control surface: the A face dispatches Space — the main engine — but the
+// registry pad declared no aLabel, so faceLayout defaulted the label to FIRE
+// (the #11970/#11974/#12060 family): the one button a phone player sees
+// advertised fire in a game with no gun. (2) The site's JALFERN.COM mark rides
+// the TOP band on padBand phones (#885/#11499); a landscape canvas fills the
+// viewport, so the band sat on the SCORE / x1 LEM rows — the game's only
+// instruments (measured 844x390). topHud is the house law for "the game owns
+// its band" (#4715): the mark yields, the chrome recedes. (3) finish() used to
+// flip the mode to 'over' even inside the attract demo, making tickDemo's
+// reset unreachable: the demo won its campaign around the 2-minute mark and
+// then died on a SCORE 000000 card until a key touched it.
+console.log('the pad says the game\'s verb, the game owns its band, and the demo loops')
+{
+    const reg = readFileSync('src/config/games.js', 'utf8')
+    const i = reg.indexOf("path: '/lunar-lander'")
+    const entry = reg.slice(i, reg.indexOf('path:', i + 10))
+    ok('FACE-VERB: the /lunar-lander registry pad declares aLabel THRUST — the A face says the main engine, not faceLayout\'s FIRE default (#13208)',
+        entry.includes("aLabel: 'THRUST'"))
+    ok('FACE-VERB: no FIRE face rides the /lunar-lander pad — fire lives nowhere in this game (#13208)',
+        !/label:\s*'FIRE'/.test(entry))
+    ok('TOP-HUD: the entry declares the canvas banner its own, so the site mark yields to the instrument row on padBand phones (#13208, #4715 law)',
+        /topHud:\s*true/.test(entry))
+    const shell = readFileSync('src/games/LunarLander/index.jsx', 'utf8')
+    ok('STICK-WELL: the shell floors the invisible stick zone on the black sky (#11501, #11129/#11301 family)',
+        /<VirtualControls[^>]*stickWell/.test(shell))
+    const fin = shell.slice(shell.indexOf('const finish = ()'), shell.indexOf('const doSim ='))
+    ok('DEMO-LOOP: finish() resets the ended game in attract instead of flipping to an over card — the demo loops unattended (#13208)',
+        /screenRef\.current === 'attract'[\s\S]*makeGame\(0\)[\s\S]*return/.test(fin))
 }
 
 console.log(`\n${fail === 0 ? '\u001b[32mPASS\u001b[0m' : '\u001b[31mFAIL\u001b[0m'}  ${pass} passed, ${fail} failed`)

@@ -274,6 +274,18 @@ const LunarLanderGame = () => {
             // lab flights aren't the player's score either. Zero-point runs
             // (instant crash) are noise, not a score.
             const machine = screenRef.current === 'attract' || labOn || (replayOn && !replayFailed)
+            // #13208 scout r2 — the demo actually loops now. finish() used to
+            // flip the mode to 'over' even for the attract demo, which made
+            // tickDemo's reset unreachable (the rAF loop stops calling it the
+            // moment the mode leaves 'attract'): leave the cabinet alone and
+            // the planner's campaign won around the 2-minute mark, then the
+            // demo died on a SCORE 000000 end card until a key touched it.
+            // In attract the ended game is reset here and the demo keeps
+            // flying — the win fanfare already rang through handleEvents.
+            if (screenRef.current === 'attract') {
+                gs = makeGame(0); demoAt = 0; stars = makeStars(0)
+                return
+            }
             if (!machine && sc > 0) localStorage.setItem('lander.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
             overAtRef.current = performance.now()
             setMode('over')

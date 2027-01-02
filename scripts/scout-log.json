@@ -682,9 +682,13 @@
     ]
   },
   "LunarLander": {
-    "last": "2026-12-26T15:10:00Z",
+    "last": "2027-01-01T20:01:06Z",
     "found": 4,
-    "note": "Round 1 as a player: desktop 1280x720 real keys (attract dwell, two manual energy-law pad landings, free-fall crash into the legs, WATCH five-dock win at 5990 deathless, zoom, pause) + phone 390x844 and 844x390 trusted CDP touch (tap-start, A-face burn, stick zone census) — zero pageerrors on every leg. Found: landscape canvas overflows the viewport 121px top+bottom so the whole instrument row is cropped off-screen; pad value tags hidden at the default view (zoom-only, ~6px on phone); float stick paints nothing at rest and a stationary press is neutral (stickWell opt-in never taken); lander.board records wins only so crash-run scores vanish."
+    "note": "Round 2 as a player (#13208, slot c): desktop 1280x720 real keys — attract dwell, a manual energy-law descent that ran the tank dry and crashed (fuelout -> crash:impact, landers 3), zoom, pause overlay, crash->respawn leg — plus 150 s of unattended attract watched tick-for-tick (land@20 t=14 s, launch, dock t=29 s x2 mult, new terrain) and phone 390x844 + 844x390 on trusted CDP touch (tap-start, stick drag rot 0->1.99, A-hold burn 240->234, pad census, typecycle chip) — zero pageerrors on every leg. Found 4: (1) the attract demo never loops — finish() flipped the mode to 'over' inside the demo and tickDemo's reset was unreachable, so an unattended cabinet died on a SCORE 000000 card after the planner won at ~2 min -> BUILT same session: finish() resets-and-flies in attract, browser-proven (two campaigns landed, zero over events, screen still attract at 150 s) + DEMO-LOOP pin; (2) landscape 844x390: the JALFERN.COM top band sat on the SCORE / x1 LEM instrument rows -> BUILT: registry topHud: true (#4715 law, the game owns its band), footer yields + chrome recedes, post-fix shot clean + TOP-HUD pin; (3) the phone A face read FIRE, a verb the game does not have (aLabel family #11970/#11974/#12060) -> BUILT: aLabel 'THRUST' (bee #12060 precedent), FACE-VERB pin, fail-once proved (mutated label -> 54/1 red); (4) OPEN, not built: the stick's well disc draws over the left terrain and the left 100 pad in landscape (house floating-stick left-half law #11129/#11301, shell-level placement, logged for the shell rung). Round-1's landscape-fit bullet re-measured FIXED (#11500: canvas 520x390 at (162,0) inside 844x390) and marked in the README. Second LunarLander round.",
+    "issues": [
+      "#11496",
+      "#13208"
+    ]
   },
   "BardsTale": {
     "last": "2026-12-26T15:10:00Z",

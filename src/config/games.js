@@ -1432,7 +1432,13 @@ export const GAMES = [
     },
     {
         path: '/lunar-lander',
-        pad: { layout: 'stick', buttons: [{ label: 'ZOOM', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        pad: { layout: 'stick', aLabel: 'THRUST', buttons: [{ label: 'ZOOM', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes. #13208: the A face dispatches Space — the main engine — but the pad declared no aLabel and faceLayout defaulted its label to FIRE; fire lives nowhere in this game (the #11970/#11974/#12060 family, bee THRUST precedent)'},
+        // #13208 scout r2 — the canvas banner IS the game's top HUD (#3566 moved
+        // the gauges there): the site mark must yield to it on padBand phones,
+        // where a landscape canvas fills the viewport and the JALFERN.COM band
+        // sat on the SCORE / x1 LEM rows (measured 844x390). Same spirit as the
+        // footer opt-out: the game owns its band (#4715).
+        topHud: true,
         builtBy: 'forge',
         genre: 'action',
         added: '2026-10-15',
