@@ -335,5 +335,25 @@ r.check('mouse: no spot is tagged on a geometry-less mesh', geoless.length === 0
   r.check('cabin: the shelf voice names the same Age', /1 of four glow faintly — STONESHIP\./.test(one.message || ''),
     (one.message || '').slice(0, 90))
 }
+// #13549 scout r45 — the star panel's clue law: the dome IS the clue, so with
+// the panel open the card must never sit on the four true stars, and the scrim
+// must stay legible enough to read them through. The card used to park centred
+// on the dome on both form factors: the clue the panel's own text points at
+// ("the dome over the panel holds this save's four true stars") hid behind the
+// card the player needs it from. starClue() projects the dome's stars to page
+// px and reports the card rect + the scrim's live alpha. This leg starts the
+// game for real (the panel only renders in play) and runs LAST so nothing
+// after it observes a started world.
+await page.keyboard.press('Enter'); await page.waitForTimeout(300)
+await page.keyboard.press('Space'); await page.waitForTimeout(300)
+await page.keyboard.press('Space'); await page.waitForTimeout(700)
+await page.evaluate(() => window.__mystTest.goto('cave'))
+await page.waitForTimeout(400)
+await page.evaluate(() => window.__mystTest.click('starPanel'))
+await page.waitForTimeout(400)
+const sc = await page.evaluate(() => window.__mystTest.starClue())
+const onCard = (sc.stars || []).filter((s) => sc.card && s.x >= sc.card.x && s.x <= sc.card.x + sc.card.w && s.y >= sc.card.y && s.y <= sc.card.y + sc.card.h)
+r.check('star panel: the card never covers the dome’s true stars (#13549)', !!sc.card && (sc.stars || []).length === 4 && onCard.length === 0, `card y ${sc.card ? `${sc.card.y}..${sc.card.y + sc.card.h}` : '-'} vs stars ${(sc.stars || []).map((s) => s.y).join(',')}`)
+r.check('star panel: the scrim stays legible through the open panel (#13549)', !!sc.card && sc.dim != null && sc.dim <= 0.5, `dim ${sc.dim}`)
 r.info('worst single-surface share', `${Math.round(worst * 100)}% — gate is 80%`)
 r.exit(browser)
