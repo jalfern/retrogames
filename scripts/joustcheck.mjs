@@ -525,9 +525,11 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
 }
 {
     // lava claims a hatchling too — and pays NOTHING (the chain is for touched
-    // kills only). Wave 1's pit is x in (104, 152), lava top y=212.
+    // kills only). The original pit is x in (104, 152), lava top y=212 — the
+    // hazard-progression wave 1 bridges it, so reopen it here.
     const gs = makeGame({ players: 1 })
     toPlay(gs)
+    gs.segs = gs.segs.filter((s) => !(s.x0 === 104 && s.x1 === 152))
     gs.players[0].score = 0
     gs.hatchlings.push({ kind: 'bounder', x: 128, y: 200, vy: 1, onGround: false, fidgetT: 9999, mountT: 9999, got: false })
     Object.assign(gs.players[0].rider, { x: 220, y: 100, invuln: 100000 })
@@ -595,8 +597,10 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     play(gs)
     r.check('one egg banks 250 before the death', gs.players[0].score === 250, `score=${gs.players[0].score}`)
     // #13198: the hand catches, it does not kill — the reset test needs a real
-    // death, so the grip is closed over the lava WELL (wave 1's columns stand
-    // on solid ground): a rider who never fights is dragged in and burns.
+    // death, so the grip is closed over the lava WELL: a rider who never
+    // fights is dragged in and burns. The hazard-progression wave 1 bridges
+    // the well, so reopen the original pit (x in 104..152) under the hand.
+    gs.segs = gs.segs.filter((s) => !(s.x0 === 104 && s.x1 === 152))
     gs.hands = [{ x: 128, period: 360, phase: 0, outY: 150, y: LAVA_TOP + 6, out: false }]
     gs.tick = 30
     play(gs)
@@ -620,6 +624,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
 {
     const gs = makeGame({ players: 1 })
     toPlay(gs)
+    gs.hands = [{ x: 72, period: 360, phase: 0, outY: 150, y: LAVA_TOP + 6, out: false }] // wave 1's hand0 — hazard progression moved the hands to wave 4
     gs.tick = 30 // hand phase pinned: hand0 (period 360, phase 0) is mid-rise
     const h = gs.hands[0]
     play(gs) // advance hands one tick at tick 31
@@ -638,6 +643,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     // "escape the troll's grip by repeatedly pressing the Flap button").
     const gs = makeGame({ players: 1 })
     toPlay(gs)
+    gs.hands = [{ x: 72, period: 360, phase: 0, outY: 150, y: LAVA_TOP + 6, out: false }] // wave 1's hand0 — hazard progression moved the hands to wave 4
     gs.tick = 30
     const h = gs.hands[0]
     play(gs)
@@ -656,6 +662,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     // exploit lives on a foe stuck in the grip.
     const gs = makeGame({ players: 1 })
     toPlay(gs)
+    gs.hands = [{ x: 72, period: 360, phase: 0, outY: 150, y: LAVA_TOP + 6, out: false }] // wave 1's hand0 — hazard progression moved the hands to wave 4
     gs.tick = 30
     const h = gs.hands[0]
     play(gs)
@@ -672,6 +679,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     // no egg — the grip is not a joust).
     const gs = makeGame({ players: 1 })
     toPlay(gs)
+    gs.segs = gs.segs.filter((s) => !(s.x0 === 104 && s.x1 === 152)) // reopen the original well under the hand
     gs.hands = [{ x: 128, period: 360, phase: 0, outY: 150, y: LAVA_TOP + 6, out: false }]
     gs.tick = 110 // hold phase: the sink begins at p=120
     play(gs)
@@ -689,6 +697,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     // hover legs-in-hand. Rising crossings stay legal.
     const gs = makeGame({ players: 1 })
     toPlay(gs)
+    gs.hands = [{ x: 72, period: 360, phase: 0, outY: 150, y: LAVA_TOP + 6, out: false }] // wave 1's hand0 — hazard progression moved the hands to wave 4
     gs.tick = 30
     const h = gs.hands[0]
     play(gs)
@@ -701,6 +710,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
 {
     const gs = makeGame({ players: 1 })
     toPlay(gs)
+    gs.hands = [{ x: 72, period: 360, phase: 0, outY: 150, y: LAVA_TOP + 6, out: false }] // wave 1's hand0 — hazard progression moved the hands to wave 4
     gs.tick = 30
     const h = gs.hands[0]
     play(gs)
@@ -713,6 +723,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
 {
     const gs = makeGame({ players: 1 })
     toPlay(gs)
+    gs.hands = [{ x: 72, period: 360, phase: 0, outY: 150, y: LAVA_TOP + 6, out: false }] // wave 1's hand0 — hazard progression moved the hands to wave 4
     gs.tick = 30
     const h = gs.hands[0]
     play(gs)
@@ -768,8 +779,9 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     // (popup included) and the ledger audit counted it.
     const gs = makeGame({ players: 1 })
     toPlay(gs)
+    gs.segs = gs.segs.filter((s) => !(s.x0 === 104 && s.x1 === 152)) // hazard progression bridges the wave-1 pit; reopen it
     const rd = gs.players[0].rider
-    Object.assign(rd, { x: 128, y: 205, vx: 0, vy: 1, a: 0, invuln: 0 }) // over the wave-1 pit (96..160)
+    Object.assign(rd, { x: 128, y: 205, vx: 0, vy: 1, a: 0, invuln: 0 }) // over the pit (96..160)
     play(gs) // rider dies in lava first: nobody aboard from here on
     const scoreAfterDeath = gs.players[0].score // the death itself paid its mercy 50 (#10913)
     const b = gs.riders.find((e) => e.kind === 'bounder')
@@ -782,6 +794,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
 {
     const gs = makeGame({ players: 1 })
     toPlay(gs)
+    gs.segs = gs.segs.filter((s) => !(s.x0 === 104 && s.x1 === 152)) // hazard progression bridges the wave-1 pit; reopen it
     Object.assign(gs.players[0].rider, { x: 30, y: 60, vx: 0, vy: 0, a: 0, invuln: 999 })
     const b = gs.riders.find((e) => e.kind === 'bounder')
     Object.assign(b, { state: 'hunt', x: 128, y: 203, vx: 0, vy: 1 })
@@ -793,6 +806,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
 {
     const gs = makeGame({ players: 1 })
     toPlay(gs)
+    gs.segs = gs.segs.filter((s) => !(s.x0 === 104 && s.x1 === 152)) // hazard progression bridges the wave-1 pit; reopen it
     const rd = gs.players[0].rider
     Object.assign(rd, { x: 128, y: 205, vx: 0, vy: 1, a: 0, invuln: 0 }) // over the wave-1 pit
     play(gs)
@@ -832,6 +846,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
 { // terrain claims enemy riders too
     const gs = makeGame({ players: 1 })
     toPlay(gs)
+    gs.segs = gs.segs.filter((s) => !(s.x0 === 104 && s.x1 === 152)) // hazard progression bridges the wave-1 pit; reopen it
     gs.players[0].rider.invuln = 120
     Object.assign(gs.players[0].rider, { x: 20, y: 40, vx: 0, vy: 0, a: 0 })
     const foe = gs.riders[0]
@@ -882,7 +897,7 @@ r.check('every wave has ground and spawns; every wave fields 3+ riders or eggs',
     while (guard++ < CFG.mate + 5 && foe0.state === 'mate') play(gs)
     r.check('the materialize beat ends in flight', foe0.state === 'hunt' && foe0.mateT <= 0, `state=${foe0.state} mateT=${foe0.mateT}`)
 }
-r.check('later waves bring the crumble, the third hand and the Shadow Lord (wave 5 fields it through hunter eggs)', WAVES[2].segs.some((s) => s.crumble) && WAVES[2].hands.length === 3 && WAVES[4].eggs.some((e) => e.kind === 'hunter'))
+r.check('later waves bring the crumble, the third hand and the Shadow Lord (wave 5 fields it through hunter eggs)', WAVES[2].segs.some((s) => s.crumble) && WAVES[3].hands.length === 3 && WAVES[4].eggs.some((e) => e.kind === 'hunter'))
 r.check('the P wave is the one wave that fields its own pterodactyl (#10911)', WAVES.filter((w) => w.ptero).length === 1 && WAVES[7].letter === 'P' && WAVES[7].ptero === 1)
 { // pit audit: every wave's pits sit inside the screen and lava is below all ground
     let ok = true

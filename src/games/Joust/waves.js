@@ -31,16 +31,19 @@
 export const WAVES = [
     {
         letter: 'S',
+        // #13317 item 4 — the cabinet's gentle introduction: waves 1-2 sit
+        // on a FLOOR covering the lava pit ("After the second wave of
+        // attacking Buzzard Riders, the Troll's fire burns away the
+        // bridges" — 7800 manual). The bridge burns away on wave 3; the
+        // troll's hands ride from wave 4 on, never before.
         segs: [
             { x0: 0, x1: 104, y: 204, kind: 'ground' },
+            { x0: 104, x1: 152, y: 204, kind: 'ground' }, // the bridge over the pit
             { x0: 152, x1: 256, y: 204, kind: 'ground' },
             { x0: 48, x1: 96, y: 152, kind: 'plat' },
             { x0: 160, x1: 208, y: 152, kind: 'plat' },
         ],
-        hands: [
-            { x: 72, period: 360, phase: 0, outY: 150 },
-            { x: 184, period: 360, phase: 180, outY: 150 },
-        ],
+        hands: [],
         roster: [
             { kind: 'bounder', x: 64, delay: 60 },
             { kind: 'bounder', x: 128, delay: 260 },
@@ -52,14 +55,13 @@ export const WAVES = [
         letter: 'S',
         segs: [
             { x0: 0, x1: 40, y: 204, kind: 'ground' },
+            { x0: 40, x1: 88, y: 204, kind: 'ground' }, // the bridge over the pit
             { x0: 88, x1: 168, y: 204, kind: 'ground' },
+            { x0: 168, x1: 216, y: 204, kind: 'ground' }, // the bridge over the pit
             { x0: 216, x1: 256, y: 204, kind: 'ground' },
             { x0: 104, x1: 152, y: 136, kind: 'plat' },
         ],
-        hands: [
-            { x: 64, period: 320, phase: 40, outY: 150 },
-            { x: 192, period: 320, phase: 200, outY: 150 },
-        ],
+        hands: [], // #13317 item 4 — the troll rides from wave 4 on
         roster: [
             { kind: 'bounder', x: 56, delay: 60 },
             { kind: 'bounder', x: 128, delay: 240 },
@@ -76,11 +78,10 @@ export const WAVES = [
             { x0: 24, x1: 80, y: 146, kind: 'plat', crumble: true },
             { x0: 176, x1: 232, y: 146, kind: 'plat', crumble: true },
         ],
-        hands: [
-            { x: 52, period: 280, phase: 0, outY: 150 },
-            { x: 128, period: 280, phase: 93, outY: 150 },
-            { x: 204, period: 280, phase: 186, outY: 150 },
-        ],
+        // #13317 item 4 — wave 3: the troll's fire has burned the bridges
+        // away (the pit at x 96-160 stands open), but the troll itself only
+        // inhabits the pit from wave 4 on — no hand rides before then.
+        hands: [],
         roster: [
             { kind: 'bounder', x: 64, delay: 60 },
             { kind: 'bounder', x: 192, delay: 240 },
