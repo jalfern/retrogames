@@ -91,15 +91,16 @@ if (fixtureGaps(FIXEDREMARKED).length !== 0) fixtureFail.push('the re-marked FIX
 // the gate skipped the step (#13400). The class stays unwidowed by design
 // (#10037: "the durable fix is the rewrite, not a looser law" — a loose
 // filler law would also decline genuine gaps that quote a closure), so the
-// drain is the re-mark to the section's sibling `CLOSED by #N (…)` form, and
-// both edges pin here, the #12212 pair shape: the raw head SURVIVES
-// parseGaps (the phantom class the sweep must still see — and claimsClosure
-// sees its claim), the re-marked head DECLINES (the drain).
+// drain is the re-mark — shipped in #13398 (dc71589), which moved the head
+// to the `CLOSED (#N …)` form the Outpost note's prescription names. Both
+// edges pin here, the #12212 pair shape: the raw head SURVIVES parseGaps
+// (the phantom class the sweep must still see — and claimsClosure sees its
+// claim), the re-marked head DECLINES (the drain, as shipped).
 const SCOUTHEAD = '**CLOSED by the scout r4 PR (#13338 item 2, 2027-01-02):** SCOUT ROUND 4\'s phone gap — the course readout sat under the thumbs.'
-const SCOUTREMARKED = '**CLOSED by #13338 (item 2, 2027-01-02):** SCOUT ROUND 4\'s phone gap — the course readout sat under the thumbs.'
+const SCOUTREMARKED = '**CLOSED (#13338 item 2, scout r4 PR, 2027-01-02):** SCOUT ROUND 4\'s phone gap — the course readout sat under the thumbs.'
 if (fixtureGaps(SCOUTHEAD).length !== 1) fixtureFail.push('the raw scout-receipt head must survive parseGaps — the #9705 class has no blanket decline law by design (#10037)')
 if (!claimsClosure(SCOUTHEAD)) fixtureFail.push('claimsClosure must see the scout-receipt claim — a sweep blind to it cannot drain the phantom (#13399)')
-if (fixtureGaps(SCOUTREMARKED).length !== 0) fixtureFail.push('the re-marked CLOSED by #N head must be declined by parseGaps — the drain (#13399)')
+if (fixtureGaps(SCOUTREMARKED).length !== 0) fixtureFail.push('the re-marked CLOSED (#N …) head must be declined by parseGaps — the drain as shipped in #13398 (#13399)')
 if (fixtureFail.length) {
     for (const f of fixtureFail) console.error('gapclosurecheck fixture:', f)
     process.exit(1)
