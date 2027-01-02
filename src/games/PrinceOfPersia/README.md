@@ -15,8 +15,9 @@ original's full height: twelve levels, the real duel, the look.
   (the sword lies in level 1; outside a fight it stays sheathed). The duel is
   timing, not heights: advance/retreat on the arrows, **Strike (X)** and
   **Block (Up)** — a guard's telegraphed lunge is parried by blocking in time,
-  and a parry stuns him long enough to counter. Falls are measured in floors:
-  one lands safe, two costs blood, three kills. A ledge is caught only by
+  and a parry stuns him long enough to counter. Falls are measured in floors
+  (any fall — stepping off a ledge counts, measured from where you left the
+  ground): one lands safe, two costs blood, three kills. A ledge is caught only by
   **holding Shift** while falling — no auto-grab; Up climbs, Down releases.
   Machinery: raise buttons lift gates that then close slowly (race them), drop
   buttons slam them, chomper jaws snap on a schedule, loose floors fall and
