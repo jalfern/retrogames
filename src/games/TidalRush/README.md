@@ -6245,3 +6245,47 @@ Ruled out this round so round 33 does not re-hunt them:
   Two consecutive found-0 rounds on this shelf (r36 too): the round's ship
   is the record itself — a docs-only PR after the lane's game-code ship
   (#13201, JOUST r4); rule 4's streak stands at one, reported not hidden.
+
+## Honest gaps — scout round 38, slot b (#13372, 2027-01-01)
+
+- **Played as a player first.** A 25-leg hunt green on desktop 1280×720 and
+  phone 390×844 / 844×390 — attract aliveness, real-key seat + GO,
+  throttle/steer (#6168's sign law)/hop pins, HUD ≡ state, pause
+  round-trip, an autopilot race to the FIELD RESULT book, the mode-chip
+  walk, the storm bay, a BAY SERIES season, couch 2P (C seats P2), TT
+  persistence and the RECORD BOOK across reloads — zero pageerrors on every
+  leg. The six-leg F probe that followed found the round's gap.
+- **Filed and built the same session: the bay picker crashed on a solo
+  field — one R press, black screen (#13372).** A TIME TRIAL or STUNT run
+  strikes both rivals through THE CUT's out law, so the bay behind it
+  carries ONE hull (KAI) — and the picker's seat verbs indexed the missing
+  swap seat inside the hull repaint effect: `rideInk`/`rideName` read
+  `crafts[r]` unguarded, the TypeError threw inside the React effect, and
+  the whole app unmounted. For a real player, one R press (or one
+  MAKO/TUNDRA chip tap) after a solo run was a black screen. The fix guards
+  both verbs: a pick on a solo field is a no-op on the water — the line
+  rebuilds the field and the seat wears there (#10141's law) — and the
+  picker stays field-blind, WR64's menu seats the full roster. Render-layer
+  only: the sim, the hash and the wire never read colour, so every law is
+  untouched (tidalcheck 765/765 green under the fix). The regression leg
+  rides the exact repro as tidalbaycheck leg 1: solo run → bay → RACE → R →
+  app alive, seat moves, a race still seats.
+- **The ghost trace is proven end-to-end this round.** A chunked-autoDrive TT
+  banks a real 94-sample trace, and on run #2 the translucent hull rides
+  visibly beside the live hull, moves with the trace, and retires when the
+  trace ends. The earlier "n=1" reading was a driver artifact, not a game
+  bug: `autoDrive` blocks the main thread and starves the frame loop's trace
+  push, so one big chunk saves a near-empty trace — real players trace every
+  tick. Recorded so a future probe rides chunks, never one block.
+- **STUNT points bank across reloads**: a points run settles on the clock
+  into the card and the POINTS BOOK carries it after a page reload.
+- **Considered, not filed: tidalbaycheck's TT leg is flaky in this lane's
+  environment** — the steering brain cannot navigate the fixed TT course
+  reliably here, and it failed on clean main too. Advisory (rule 3): rerun
+  once and move on; the new leg 1 is deterministic (autoDrive, no brain),
+  and a rerun of the full check came back 17/17.
+- **Re-confirmed the round-32/35/36/37 rulings** under fresh play: the
+  FIELD RESULT read (#7342), the attract verbs, tap-to-start, the phone pad
+  band (r33), couch 2P's C-seat. The r37 "ghost out of camera" ruling is
+  upgraded to a positive proof above. Round 38's ship is game code — the
+  found-0 streak of r36/r37 ends here, reported not hidden (rule 4).

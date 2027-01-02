@@ -51,15 +51,26 @@ const RIDE_INK = ['#2ee6c8', '#ff5a3c', '#ffc233']
 // own craft table — the sim never reads colour or name for its laws, the
 // referee hash carries neither, and the wire never does, so the swap is
 // cosmetic and online rooms keep the net.js seat canon untouched.
+// #13372 scout r38: a solo field — TT and STUNT strike both rivals through
+// THE CUT's out law, so gs.crafts carries ONE hull — the swap seat is not
+// there. The unguarded crafts[r] threw inside the repaint effect and
+// unmounted the app: one R press (or one MAKO/TUNDRA tap) on the picker
+// after a solo run was a black screen. A pick on a solo field is a no-op on
+// the water — the line rebuilds the field and the seat wears there (#10141's
+// law). The picker stays field-blind: WR64's menu seats the full roster.
 function rideInk(crafts, c, r) {
     if (!r) return c.color
-    if (c.id === 0) return crafts[r].color
+    const seat = crafts[r]
+    if (!seat) return c.color
+    if (c.id === 0) return seat.color
     if (c.id === r) return crafts[0].color
     return c.color
 }
 function rideName(crafts, c, r) {
     if (!r) return c.name
-    if (c.id === 0) return crafts[r].name
+    const seat = crafts[r]
+    if (!seat) return c.name
+    if (c.id === 0) return seat.name
     if (c.id === r) return crafts[0].name
     return c.name
 }
