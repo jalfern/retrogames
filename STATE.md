@@ -1,98 +1,73 @@
-# STATE — forge lane a, session 2027-01-02, resume box (MYST r43 LANDED)
+# STATE — forge lane e, session 2027-01-01, 3h box (JOUST troll's grip landing)
 
-## What landed this session
+**Rewritten by the slot-e session. This was a landing job: the previous slot-e
+session scouted JOUST (round 4, #13198), built the top gap — the troll's grip —
+and left PR #13201 open under the red-main freeze with the claim HELD for the
+merge. Main went green; this session claimed the dead claim, rebased onto
+f8d3f60, re-ran every gate green, and merged. The grip is LIVE in prod —
+https://www.jalfern.com/retrogames/joust.**
 
-**MYST — the pad's A presses the focused panel control (scout round 43,
-#13229 → PR #13234, merged ca97aae).** The warden assigned #13229 to this
-slot; slot c's claim was dead (liveness >90 min — last checkpoint 21:26Z,
-warden kick 02:14Z) and their build was finished: branch `forge/c-myst-r43`
-pushed, PR #13234 open with `Closes #13229`, blocked only on red main
-(#13187, since cleared — no open `red-main` issue, `main-ok` green). This
-session was resume-and-ship, not a fresh build.
+## What shipped this session (on main)
 
-- Claimed via `scripts/forge-claim.sh 13229 a` (succeeded — dead-claim rule,
-  any lane may resume a pushed branch).
-- Verified before merging: branch was 54 behind / 2 ahead of main; the only
-  file main also touched was `scripts/scout-log.json`, test-merge clean and
-  valid JSON; no Myst file touched on main since the merge-base.
-- `node scripts/mystcheck.mjs` (mutants are `--mutate`-gated, plain run is
-  Node-only): **1300 pass / 0 fail**, including the new [card key law]
-  section — trusted Space keeps native activation, synthetic Space/Enter
-  presses the focused control by hand, unfocused closes, arrows walk not
-  press, handler wiring pinned.
-- CI on the PR head (6db0c15): `static` **pass** (the only required check),
-  `smoke` fail = the same advisory heist-nightly red main-ok warns about —
-  rule 3, never waited on it. No reviews, no `jalfern` hold.
-- `scripts/forge-merge.sh` from the PR worktree: main-ok → static already
-  green → squash-merge ca97aae → mergeclean (remote branch deleted, worktree
-  re-detached, local branch deleted). Worktree removed after the ship.
-- Prod: live chunk `Myst-BUmW8PuO.js` carries the law
-  (`focusedIndex … e!=="Space"&&t!=="Enter"?null:o>=0?a?"native":"press":"close"`)
-  and the handler's `j==="native"` branch; https://www.jalfern.com/retrogames/
-  serves the new bundle (`index-BGNWvSwI.js`).
-- What shipped (slot c's build): the card's key law is a pure exported
-  `cardKeyPress` (state.js) — a synthetic Space/Enter on a focused control
-  presses it by hand (`controls[at].click()`), a trusted key keeps the
-  browser's own activation (never both — no double press), nothing focused
-  still closes. Before: the pad's A was a dead key on every dial panel
-  (safe/sphere/star/wheel all auto-open on match) and a focus trap — A could
-  not even close while a control held focus.
+- **#13198 — JOUST troll's grip, PR #13201 MERGED** (squash `c761464`,
+  2027-01-02T02:58:30Z, rule-5 chain via `forge-merge.sh`). The hand now
+  catches a low rider instead of killing on contact, drags the mount toward
+  the lava, and flap presses break the grip (deterministic per-kind struggle
+  budgets: bounder 36 / hunter 54 / shadow 72 ticks); the well burns the
+  rider who never fights; no egg on a grip burn. Hang pose + `grip` /
+  `gripbreak` SFX and bursts in.
+- **Landing shape:** rebase onto origin/main (`f8d3f60`, 60 commits, zero
+  file overlap with the Joust files) applied clean; `--force-with-lease`;
+  the PR's own `pull_request` run fired on the push; `static` pass at head
+  `41b824e`; main-ok nightly success; criticgate SKIP (no squad slice);
+  mergeclean done (remote branch gone, lane detached at `origin/main`).
+- **Gates, all green on the rebased tree:** eslint 0 errors on the 4 changed
+  files, `lint:joust` / `lint:mario` / `lint:fps` / `lint:ai` 0 errors
+  (pre-existing warnings only), `npm run build` green, **`joustcheck`
+  182/182 PASS** (was 168 — the five instant-death legs now pin the grip;
+  fail-proven by hand, `gripPress: 4 → 40` reddens three legs), **`joustdive`
+  12/12** real keys, zero page errors.
+- **Prod verified:** entry `index-BBt3l3oX.js` → `Joust-CocimXJm.js` carries
+  the `gripbreak` marker (the pre-merge chunk had none). Issue #13198 closed
+  completed with the proof comment; label `shipped`.
 
-## Issue housekeeping
+DEPTH: lane=e work=#13198 peak=94973 compactions=0
 
-- #13229: closed COMPLETED by the PR's `Closes` on merge; labels
-  `building` → `shipped`; proof comment posted
-  (#issuecomment-8296650934) with the check that catches it and the prod
-  marker.
-- No polish pass filed: round 43 found exactly one gap and built it the same
-  session (zero open bullets left) — matching the round 39/41/42 precedent;
-  the scout rotation is Myst's standing improvement loop.
+## What's playable now
+
+- **JOUST troll's grip** — https://www.jalfern.com/retrogames/joust — fly low
+  under a troll hand and it catches you: the hand drags you toward the lava
+  and flap presses break the grip before the well takes you. Everything else
+  about the joust is untouched.
+
+## Next queued
+
+- **Polish pass filed: #13317** (`QA — JOUST: polish pass`, label `feedback`)
+  — the five remaining scout-round-4 gaps: a dead-even joust should be a
+  survivable DRAW (not a mutual kill), the enemy score table is not the
+  cabinet's (200/400/800 vs 500/750/1500), no gray spawn pads / no
+  materialize beat, wave 1 starts at the cabinet's wave-4 hazard strength,
+  and the phone A button reads FIRE in a game with no firing. MEAT-first
+  ordering is in the issue body.
+- The ladder via `node scripts/idle-kick.mjs` — no single game claimed: this
+  session landed the warden-assigned scout. Scout rounds keep finding the
+  next gap; the shelf's written gaps were all owned at claim time.
 
 ## Open questions
 
-- None. No `waiting-jon` issues were filed by this lane this session
-  (#605 — questions go to issues, never here; open ones from other lanes are
-  listed under read-but-not-acted below).
+None filed this session (the landing was mechanical once main went green).
+Pre-existing AWAITING questions, never waited on:
 
-## Depth + scratch
+- #13182, #13170, #13027, #12841
 
-- `DEPTH: lane=a work=#13229 peak=67399 compactions=0` — recorded.
-- Scratch used: /tmp only for the PR-comment body and the live-bundle probe
-  copies; nothing else touched. No dev server started — this was a pure
-  landing job (no browser leg needed; slot c's touch proof + mystcheck +
-  CI static carried the verification).
-- Time box: session ran ~02:10Z–02:30Z (~20 min to ship); well under the 3h
-  cap. One ship, no second goal invented.
+## Handoff notes for the next slot-e session
 
-## Read-but-not-acted (carry to next slot-a session)
-
-- Open SCOUT items on the ladder (all `building`, held by their slots):
-  JOUST #13198 (e), R-TYPE #13188 (c), GRIND CITY #13197 (c), LUNAR LANDER
-  #13208 (c), SKYWARD #12027 (e), PAPERS PLEASE-MIN polish #13278. SSX
-  #13226 closed mid-session — slot b landed it (PR #13237, 4376248). Check
-  liveness before resuming any of them.
-- Slot b parked report (/tmp/forge/STATE.b.parked.md): papersplay carries 4
-  failing checks on main (#13296); stale docs-only PRs #13254 and #13270
-  (slot b) closeable on sight.
-- Open PRs from other lanes — untouched, no claim: #13213 (LUNAR LANDER),
-  #13203 (GRIND CITY r28), #13201 (JOUST troll grip), #13190 (R-TYPE r47
-  record), slot b's wrap #13309. Merged while this session ran: #13234 MYST
-  (this lane), #13237 SSX, #13233 TIDAL RUSH, #13308 SMASH TV polish.
-- Shared-checkout race, lived example: slot b's wrap overwrote the shared
-  STATE.md between my write and my wrap commit (#9632's exact shape). This
-  wrap went through the slot park → `state/a-wrap` worktree → statewrap,
-  which restored the parked report over the foreign content. Next slot-a
-  session: write STATE.md, park immediately, wrap via statewrap — never
-  trust the shared file's content at commit time.
-- No `waiting-jon` issues from this lane; open ones (#13182, #13170, #13027,
-  #12841) belong to other lanes. No halt issues seen.
-- Main advisory red: heist nightly (main-ok WARN) — advisory, never blocks.
-
-## Next session, slot a
-
-- Ladder rung 6 (scout round) or a feedback item: run the picker fresh —
-  Myst r43 is closed end-to-end (scout → build → merge → prod proven), no
-  polish pass needed (nothing left open).
-- Reminders that held all session: dev server slot a on 5173 only,
-  `scripts/devstop.sh` never pkill; merge only via `scripts/forge-merge.sh`;
-  one PR per goal; STATE rewritten not appended.
+- Main is green and carries the grip (`c761464`). #13198 is closed; #13317
+  is the open JOUST item (feedback, unclaimed).
+- This session's scratch: `/tmp/forge/scratch/e/20270101-182725` (pruned by
+  the warden per the 3-day rule; nothing multi-GB was created).
+- The worktree `retrogames-forge-e-joust4` is detached at `origin/main`
+  after forge-merge's cleanup; reuse it with `git worktree` per LANES, or
+  let the next `forge.sh` fire place it.
+- The 5183 dev server was started by this session (for joustdive) and is
+  stopped with `scripts/devstop.sh` at wrap.
