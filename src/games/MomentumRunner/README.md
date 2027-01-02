@@ -173,6 +173,20 @@ Painters only; `sim.js` untouched (`runnercheck` 321/321 green).
   mass; on the 16-game contact sheet the frame was the shelf's darkest,
   emptiest cell). Gaps 2–3 (hero presence, zone identity) stay filed there.
 
+## Art & fidelity pass round 2 — per-plate deck grades (#13378 gap 2)
+Painters only; `sim.js` untouched (`runnercheck` 323/323 green).
+- **Plates stop averaging to one grey** (`deckTex`): the per-plate shade was a
+  coin flip between two flat alphas (white 0.15 / black 0.22), so at play scale
+  the band read as flat light-grey blocks of one value with thin seams. Each
+  plate now carries a CONTINUOUS seeded grade — value offset ramped across
+  darker..lighter within the same alpha extremes — plus a carved vertical seam
+  (dark joint line with a lit lip inside it), so neighbouring plates sit at
+  visibly different values and each plate reads as its own unit. Same `rnd`
+  sequence (two draws per plate, as before), so the plate layout is unchanged;
+  still one baked strip per zone, no draw-time RNG.
+- Gap 2 of the #13378 critique (gap 1, sky sameness, shipped via #13382; gap 3,
+  zone identity above the deck, stays filed).
+
 ## Art & fidelity pass — the sash (#10473)
 Painters only; `sim.js` untouched (`runnercheck` 321/321 green).
 - **Always-on trailing element (ART.md Rule 2)**: the afterimage trail only
