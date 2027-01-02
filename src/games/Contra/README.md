@@ -379,7 +379,20 @@ Three laws survive it untouched, all pinned in `contracheck`:
   makes "reaches the falls" and "shows the pods" the same promise: a whole
   crossing stays inside the view. A contracheck leg pins it — a cadence
   change that lets the climb outrun the sortie reddens the check instead of
-  silently making the mechanic invisible until a human climbs.
+  silently making the mechanic invisible until a human climbs. The
+  rifle-vs-pod window is `drHW` wide (±8 px, the sprite's own half-width) and
+  it is honest: a straight-up round fired from inside the window always
+  connects, from outside never (#13146 item 1 follow-up, pinned and measured
+  2027-01-02 — ±8/0 → 3/3 hits, ±9/±12 → 0/3, every round fired). One trap
+  the pin documents: a seat that STANDS STILL in the gorge drowns — the
+  ratchet camera (`rise` 0.22/tick) carries the torrent to a standing seat in
+  ~60 ticks, the death freeze eats the following shots, and the respawn fires
+  from off the pod's line; a browser leg that parks and fires reads "1 hit in
+  10" against an honest window. Legs that measure the air war stall the
+  torrent (pin `camY`, the #13123 scripted-leg idiom) and let the seat stand.
+  The +300 purse pops ON the pod — the kill pop carries the pod's own
+  coordinates at the kill tick (`dr.y - 10`, exact: dx 0.00, dy 0.00
+  measured) — "the purse lands where the eye was", pinned next to the window.
 - **#3035 the somersault (ART bar 2 — falls animate)**: the arcade jump is a
   forward roll, and it now rolls here. `seatStep` carries a presentation clock
   `rollT` on each seat (precedent: `walk`): the jump line arms it at 1, the head

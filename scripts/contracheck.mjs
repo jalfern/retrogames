@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, CFG, W, H, BRIDGE, PLATFORMS, FALLS_LEDGES, FALLS_SPANS, SOCKET_AT, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, DR_BANDS, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, hangarBayRead, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS, battEyeState, BATT_WARM } from '../src/games/Contra/sim.js'
+import { makeGame, step, autopilot, stateHash, CFG, W, H, BRIDGE, PLATFORMS, FALLS_LEDGES, FALLS_SPANS, SOCKET_AT, warpFalls, warpBoss, warpHull, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, DR_BANDS, droneBandPick, bossForLoop, BOSS_ROSTER, BASTION_CAST, HULL_GUNS, HULL_RUNNERS, HULL_SITES, loopK, sortieK, hangarBayRead, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS, battEyeState, BATT_WARM } from '../src/games/Contra/sim.js'
 import { parseCall, intentKey } from '../src/games/Contra/voicecalls.js'
 import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle, outNotice, drawVine, drawSocket } from '../src/games/Contra/art.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -1819,6 +1819,85 @@ const mkBoss = (seed = 7) => {
             }
         }
         r.check('#13123 two rounds from the wheel put the pod up with the purse the cabinet pays', killed && dScore === CFG.drScore, `killed=${killed} dScore=${dScore}`)
+    }
+    {
+        // #13146 item 1 follow-up — the rifle-vs-pod window, measured where the
+        // pod lives. The browser leg of 2027-01-02 read "1 hit in 10 straight-up
+        // shots" at a posed pod 3 px off the aim line; the trace said why, and it
+        // was never the window: a seat that stands still in the gorge DROWNS —
+        // the ratchet camera (rise 0.22/tick) carries the torrent to a standing
+        // seat in ~60 ticks — the death freeze eats the following shots, and the
+        // respawn fires from off the pod's line. This leg pins the window itself:
+        // the torrent stalls (the camera pinned, the #13123 scripted-leg idiom),
+        // the seat stands under the posed pod on the honest band, ONE straight-up
+        // round per offset through the real fire path (up + B, cool 0), three
+        // rounds per offset. The window is drHW wide: inside, every round
+        // connects; outside, none does. Measured 2027-01-02: ±8 and 0 -> 3/3,
+        // ±9 and ±12 -> 0/3, every round fired (the stall keeps the seat alive —
+        // the drown artifact is gone by construction).
+        const seatX = 190, seatY = 662   // the #13123 legs' standing spot
+        const rows = []
+        for (const off of [-12, -9, -8, 0, 8, 9, 12]) {
+            const gs = makeGame(7)
+            gs.p2.out = true
+            warpFalls(gs)
+            gs.soldiers.length = 0
+            if (gs.snipers) gs.snipers.length = 0
+            gs.p.inv = 100000
+            gs.camY = CFG.worldH - HVIEW   // the torrent stalls at the entry view
+            const m = droneBandPick(gs)
+            gs.drones.length = 0
+            gs.drones.push({ x: seatX + off, y: m, m, vx: 0, hp: 1e6, t: 1e9, tele: 0, n: 999, ph: 0, dead: false, flash: 0 })
+            let fired = 0, hits = 0
+            for (let s = 0; s < 3; s++) {
+                gs.p.x = seatX; gs.p.y = seatY; gs.p.vy = 0; gs.p.onGround = true
+                gs.p.dead = 0; gs.p.cool = 0; gs.p.posture = 0; gs.p.vine = -1
+                const hp0 = gs.drones[0].hp
+                for (let t = 0; t < 40; t++) {
+                    step(gs, { left: false, right: false, up: true, down: false, a: false, b: t === 0 })
+                    gs.camY = CFG.worldH - HVIEW
+                    if (t === 0 && gs.ev.some((e) => e.type === 'shot')) fired++
+                    gs.ev.length = 0
+                }
+                if (gs.drones[0] && gs.drones[0].hp < hp0) hits++
+            }
+            rows.push({ off, fired, hits })
+        }
+        const inW = rows.filter((w) => Math.abs(w.off) <= CFG.drHW)
+        const outW = rows.filter((w) => Math.abs(w.off) > CFG.drHW)
+        r.check('#13146 a straight-up round inside drHW always connects (the window is honest)', inW.every((w) => w.fired === 3 && w.hits === 3), JSON.stringify(rows))
+        r.check('#13146 a straight-up round outside drHW never connects', outW.every((w) => w.hits === 0), JSON.stringify(rows))
+    }
+    {
+        // #13146 item 1 follow-up — the purse lands where the eye was. The kill
+        // leg above proves the +300 is paid; this one reads WHERE: two rounds
+        // through the real fire path put the pod up, and the kill pop's landing
+        // spot is compared to the pod's own coordinates at the kill tick (the
+        // pod bobs, so the comparison is against the same tick's dr.y — the
+        // pop law passes dr.y - 10 verbatim). Exact equality: dx 0.00, dy 0.00
+        // measured 2027-01-02 — the +300 reads on the pod, never on a guess.
+        const gs = makeGame(7)
+        gs.p2.out = true
+        warpFalls(gs)
+        gs.soldiers.length = 0
+        if (gs.snipers) gs.snipers.length = 0
+        gs.p.inv = 100000
+        gs.camY = CFG.worldH - HVIEW
+        const m = droneBandPick(gs)
+        gs.drones.length = 0
+        gs.drones.push({ x: 190, y: m, m, vx: 0, hp: CFG.drHp, t: 1e9, tele: 0, n: 999, ph: 0, dead: false, flash: 0 })
+        gs.p.x = 190; gs.p.y = 662; gs.p.vy = 0; gs.p.onGround = true
+        let pop = null, podAtKill = null, killed = false
+        const sc = gs.score
+        for (let t = 0; t < 160 && !killed; t++) {
+            step(gs, { left: false, right: false, up: true, down: false, a: false, b: gs.p.cool === 0 })
+            gs.camY = CFG.worldH - HVIEW
+            const dr = gs.drones[0]
+            for (const e of gs.ev) if (e.type === 'pop' && e.v === CFG.drScore && dr) { pop = e; podAtKill = { x: dr.x, y: dr.y } }
+            if (!gs.drones.length || (gs.drones[0] && gs.drones[0].dead)) killed = true
+            gs.ev.length = 0
+        }
+        r.check('#13146 the +300 purse pops on the pod — where the eye was', killed && gs.score - sc === CFG.drScore && pop && pop.x === podAtKill.x && pop.y === podAtKill.y - 10, `killed=${killed} dScore=${gs.score - sc} pop=${pop ? `${pop.x},${pop.y}` : '-'} pod=${podAtKill ? `${podAtKill.x},${podAtKill.y}` : '-'}`)
     }
     {
         // Hash law: the air war is sim truth — twin runs agree with a pod in
