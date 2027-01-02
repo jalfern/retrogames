@@ -370,6 +370,57 @@ const fillVoid = (ctx, zone, P, dx0, dy0, x, y, w, h) => {
     ctx.fillRect(x, y, w, h)
 }
 
+// #13378: point stars — round, size-varied, subtle tick-twinkle, with a faint
+// halo on the brightest. The old axis-aligned grey squares read as render
+// noise, not sky. Deterministic (seeded set + tick twinkle), never HERO cyan.
+const pointStars = (ctx, c, tick, zone, count, topFrac) => {
+    const sw = view.w + 40
+    for (const b of bgSet(zone, 'star', count, 71)) {
+        const sx = ((b.x - c.x * 0.06) % sw + sw) % sw - 20
+        const sy = b.v * view.h * topFrac - c.y * 0.04
+        const tw = 0.55 + 0.45 * Math.abs(Math.sin(tick * 0.03 + b.x))
+        const r = 0.6 + b.w * 1.1
+        const a = (0.3 + 0.6 * b.v) * tw
+        ctx.fillStyle = `rgba(225,238,255,${a})`
+        circle(ctx, sx, sy, r); ctx.fill()
+        if (b.v > 0.72) {
+            ctx.fillStyle = `rgba(200,220,255,${a * 0.16})`
+            circle(ctx, sx, sy, r * 3.2); ctx.fill()
+        }
+    }
+}
+
+// #13378: sky depth — a low haze band pooled in the zone accent along the
+// horizon, plus three soft smog ellipses drifting at different parallax
+// speeds, so the gradient stops reading as one flat sheet. Painters only:
+// none of this is seen by the sim's spatial contract.
+const skyHaze = (ctx, c, P, tick, zone, hz, strength = 1) => {
+    const glow = ctx.createLinearGradient(0, hz - 96, 0, hz)
+    glow.addColorStop(0, P.glow + '0)')
+    glow.addColorStop(1, P.glow + (0.13 * strength) + ')')
+    ctx.fillStyle = glow
+    ctx.fillRect(0, hz - 96, view.w, 96)
+    bgSet(zone, 'smog', 3, 91).forEach((b, i) => {
+        const par = 0.02 + i * 0.035
+        const span = view.w + 360
+        const cx = ((b.x - c.x * par) % span + span) % span - 180
+        // bands ride ABOVE the tower tops (hz-70..hz-260): down at the skyline
+        // they hide behind the mid layer and the open sky stays flat
+        const cy = hz - 70 - b.v * 190 + Math.sin(tick * 0.004 + i * 2.1) * 3 - c.y * 0.02
+        const w = 260 + b.w * 320, h = 20 + b.h * 22
+        const a = (0.06 + 0.05 * b.h) * strength
+        ctx.save()
+        ctx.translate(cx, cy)
+        ctx.scale(w / 2, h / 2)
+        const sg = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+        sg.addColorStop(0, P.glow + a + ')')
+        sg.addColorStop(1, P.glow + '0)')
+        ctx.fillStyle = sg
+        circle(ctx, 0, 0, 1); ctx.fill()
+        ctx.restore()
+    })
+}
+
 // zone-specific deep parallax: far -> mid -> near, each anchored to a horizon
 // that drifts with the camera; animated bits (traffic, sparks, pulses) run off
 // the sim tick so the attract demo stays deterministic
@@ -401,28 +452,11 @@ const paintBack = (ctx, c, P, tick, zone) => {
         // one thin rim, cold white, against the dark sky
         ctx.strokeStyle = 'rgba(225,240,255,0.45)'; ctx.lineWidth = 1
         circle(ctx, mx, my, 17); ctx.stroke()
-        // faint land-glow along the skyline's base — atmospheric tone
-        const skylineGlow = ctx.createLinearGradient(0, horizon(0.14, view.h * 0.8) - 70, 0, horizon(0.14, view.h * 0.8))
-        skylineGlow.addColorStop(0, 'rgba(120,160,205,0)')
-        skylineGlow.addColorStop(1, 'rgba(120,160,205,0.20)')
-        ctx.fillStyle = skylineGlow
-        ctx.fillRect(0, horizon(0.14, view.h * 0.8) - 70, view.w, 70)
-        // a deterministic night sky: tick-twinkling stars that wrap across the
-        // full width as the camera slides, no flicker, no draw-time RNG
-        // (attract-safe). Never the HERO cyan.
-        for (const b of bgSet(zone, 'star', 110, 71)) {
-            const sw = view.w + 40
-            const sx = ((b.x - c.x * 0.06) % sw + sw) % sw - 20
-            const sy = b.v * view.h * 0.66 - c.y * 0.04
-            const tw = 0.4 + 0.6 * Math.abs(Math.sin(tick * 0.03 + b.x))
-            const a = (0.35 + 0.55 * b.v) * tw
-            if (b.v > 0.55) {
-                ctx.fillStyle = `rgba(210,225,255,${a * 0.35})`
-                ctx.fillRect(sx - 1.5, sy - 1.5, 4.6, 4.6)
-            }
-            ctx.fillStyle = `rgba(225,238,255,${a})`
-            ctx.fillRect(sx, sy, 1.6, 1.6)
-        }
+        // #13378: city light-pool haze + parallax smog bands behind the
+        // skyline, then the night sky as point stars (was: flat blue glow +
+        // grey square stars)
+        skyHaze(ctx, c, P, tick, zone, horizon(0.14, view.h * 0.8))
+        pointStars(ctx, c, tick, zone, 110, 0.66)
         for (const [layer, count, seed, par, cw, ch, bw0, bh0] of [
             ['far', 26, 11, 0.14, 22, 90, 14, 30],
             ['mid', 14, 23, 0.30, 44, 150, 26, 60],
@@ -475,6 +509,8 @@ const paintBack = (ctx, c, P, tick, zone) => {
         const hg = ctx.createLinearGradient(0, horizon(0.14, view.h * 0.7), 0, view.h)
         hg.addColorStop(0, 'rgba(255,110,40,0.0)'); hg.addColorStop(1, 'rgba(255,90,30,0.35)')
         ctx.fillStyle = hg; ctx.fillRect(0, horizon(0.14, view.h * 0.7), view.w, view.h)
+        // #13378: furnace light pooling UP into the smoke, plus drifting smog
+        skyHaze(ctx, c, P, tick, zone, horizon(0.14, view.h * 0.78), 0.8)
         ctx.fillStyle = 'rgba(40,14,10,0.9)'
         for (const b of bgSet(zone, 'far', 10, 11)) {
             const sx = b.x - c.x * 0.14; if (sx < -60 || sx > view.w + 60) continue
@@ -520,14 +556,11 @@ const paintBack = (ctx, c, P, tick, zone) => {
         ctx.globalAlpha = 1
     } else {
         // orbit: stars, a planet on the horizon, station struts, debris
-        for (const b of bgSet(zone, 'star', 60, 71)) {
-            const sx = b.x - c.x * 0.06; if (sx < -10 || sx > view.w + 10) continue
-            const sy = b.v * view.h * 0.7 - c.y * 0.04
-            const tw = 0.4 + 0.6 * Math.abs(Math.sin(tick * 0.03 + b.x))
-            ctx.fillStyle = `rgba(210,225,255,${(0.45 + 0.6 * b.v) * tw})`
-            ctx.fillRect(sx, sy, 1.4, 1.4)
-        }
+        // #13378: point stars (was grey squares), faint station-light haze
+        // pooled on the horizon behind the planet
+        pointStars(ctx, c, tick, zone, 60, 0.7)
         const py = horizon(0.14, view.h * 1.02)
+        skyHaze(ctx, c, P, tick, zone, py, 0.45)
         const pg = ctx.createRadialGradient(view.w * 0.3 - c.x * 0.05, py - 120, 10, view.w * 0.3 - c.x * 0.05, py - 120, 130)
         pg.addColorStop(0, '#28407c'); pg.addColorStop(0.7, '#18254e'); pg.addColorStop(1, '#0a1028')
         ctx.fillStyle = pg
