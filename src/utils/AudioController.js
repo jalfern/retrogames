@@ -840,6 +840,105 @@ export const MUSIC = {
             1, 0, 2, 1, 0, 2, 1, 0, 1, 0, 2, 1, 0, 2, 1, 2,
         ],
     },
+    // IRON RING (#13262 scout) — six ORIGINAL stage beds, one per home stage,
+    // composed for this build (header law: our own melodies, never a cabinet's).
+    // The fighting-game law holds (ViperPit #1106): a busy bed fights the hits,
+    // so every lead line rests more than it plays — a motif, not a march — over
+    // a bass that carries the stage's character. Docklands = neon drive in D
+    // minor; Dojo = half-time taiko calls in G minor; Skybridge = a lyrical C
+    // major line over a slow root-fifth walk; Foundry = an E minor grind with a
+    // tritone bass (E against Bb) under machine perc; Bazaar = a hirajoshi-flavoured
+    // lantern tune (D E G A Bb); Depot = a subway funk in E minor.
+    ironringDocklands: {
+        step: 0.15,
+        lead: [
+            62, 0, 65, 0, 69, 0, 65, 0, 62, 0, 65, 0, 70, 0, 69, 0,
+            62, 0, 65, 0, 69, 0, 72, 0, 70, 0, 69, 0, 65, 0, 62, 0,
+        ],
+        bass: [
+            38, 0, 38, 45, 38, 0, 38, 45, 36, 0, 36, 43, 36, 0, 36, 43,
+            38, 0, 38, 45, 38, 0, 38, 45, 34, 0, 34, 41, 36, 0, 36, 43,
+        ],
+        perc: [
+            1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 2, 0, 2, 0,
+            1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 2, 0, 2, 2,
+        ],
+    },
+    ironringDojo: {
+        step: 0.24,
+        lead: [
+            67, 0, 0, 0, 0, 0, 0, 0, 65, 0, 0, 0, 0, 0, 0, 0,
+            62, 0, 0, 0, 0, 0, 0, 0, 65, 0, 0, 0, 0, 0, 60, 0,
+        ],
+        bass: [
+            31, 0, 0, 0, 0, 0, 0, 0, 31, 0, 0, 0, 0, 0, 0, 0,
+            29, 0, 0, 0, 0, 0, 0, 0, 26, 0, 0, 0, 0, 0, 0, 0,
+        ],
+        perc: [
+            1, 0, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+            1, 0, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 2, 0, 0, 2,
+        ],
+    },
+    ironringSkybridge: {
+        step: 0.17,
+        lead: [
+            72, 0, 0, 74, 0, 0, 76, 0, 79, 0, 0, 76, 0, 0, 74, 0,
+            72, 0, 0, 74, 0, 0, 76, 0, 81, 0, 79, 76, 74, 0, 72, 0,
+        ],
+        bass: [
+            48, 0, 0, 0, 43, 0, 0, 0, 45, 0, 0, 0, 48, 0, 0, 0,
+            48, 0, 0, 0, 43, 0, 0, 0, 41, 0, 0, 0, 43, 0, 0, 0,
+        ],
+        perc: [
+            0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0,
+            0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0,
+        ],
+    },
+    ironringFoundry: {
+        step: 0.16,
+        lead: [
+            76, 0, 0, 75, 0, 0, 76, 0, 71, 0, 0, 0, 76, 0, 75, 0,
+            76, 0, 0, 75, 0, 0, 76, 0, 70, 0, 0, 0, 68, 0, 64, 0,
+        ],
+        bass: [
+            40, 0, 46, 0, 40, 0, 46, 0, 38, 0, 44, 0, 38, 0, 44, 0,
+            40, 0, 46, 0, 40, 0, 46, 0, 36, 0, 42, 0, 38, 0, 40, 0,
+        ],
+        perc: [
+            1, 0, 2, 0, 1, 0, 2, 2, 1, 0, 2, 0, 1, 0, 2, 2,
+            1, 0, 2, 0, 1, 0, 2, 2, 1, 0, 2, 0, 1, 2, 2, 2,
+        ],
+    },
+    ironringBazaar: {
+        step: 0.15,
+        lead: [
+            62, 0, 64, 0, 67, 0, 69, 0, 70, 0, 69, 0, 67, 0, 64, 0,
+            62, 0, 64, 0, 67, 0, 69, 0, 70, 0, 69, 0, 67, 0, 62, 0,
+        ],
+        bass: [
+            38, 0, 0, 0, 45, 0, 0, 0, 38, 0, 0, 0, 45, 0, 0, 0,
+            36, 0, 0, 0, 43, 0, 0, 0, 38, 0, 0, 0, 45, 0, 0, 0,
+        ],
+        perc: [
+            0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 2, 0, 0,
+            0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 2, 0,
+        ],
+    },
+    ironringDepot: {
+        step: 0.13,
+        lead: [
+            64, 0, 67, 0, 64, 0, 62, 0, 64, 0, 67, 0, 71, 0, 69, 0,
+            64, 0, 67, 0, 64, 0, 62, 0, 59, 0, 62, 0, 64, 0, 0, 0,
+        ],
+        bass: [
+            40, 0, 40, 47, 40, 0, 40, 0, 38, 0, 38, 45, 38, 0, 38, 0,
+            40, 0, 40, 47, 40, 0, 40, 0, 43, 0, 43, 50, 45, 0, 47, 0,
+        ],
+        perc: [
+            1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 2, 1, 2,
+            1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 2, 1, 2,
+        ],
+    },
     // GARDEN GUARD (#2336) — an ORIGINAL autumn-folk bed, composed for this
     // build (our own melody, none from any cabinet). The orchard at dusk in
     // G major: a bouncy chord-tone skip over an alternating bass (the folk

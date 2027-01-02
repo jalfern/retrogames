@@ -780,11 +780,12 @@
     ]
   },
   "IronRing": {
-    "last": "2026-12-27T04:05:00Z",
-    "found": 7,
-    "note": "scout (SCOUT IRON RING round 27, #11721, slot e): played as a player - desktop 1280x720 real keys (attract dwell + cycling tips, select grid, organic round to K.O. with combo/STUNNED banners, ladder step, champion card, full-HP round probe, pause door) + phone 390x844 trusted CDP touch (tap flow, pad walk/punch/kick, landscape) + motion probe (qcf lands at ~200ms/direction inside the 16-tick window); found 7 player-visible gaps; top gap (landscape HUD occlusion: timer under the pad pill, names under the chip band) built and gated in-session",
+    "last": "2027-01-01T15:40:00Z",
+    "found": 3,
+    "note": "scout (SCOUT IRON RING round 28, #13250, slot b): played as a player — desktop 1280x720 real keys (attract, coin, select, a real-key round 1 LOST to the CPU — tiers organic — forced ladder wins, champion screen + three ending beats, attract) + the continue leg (CONTINUE? ticking 580->521, expiry -> attract, credits 0 skips straight to attract) + phone 390x844 trusted touch (tap coin -> select -> tap confirm -> fight on the VirtualControls pad, 11/14 taps changed state); screenshot audit of attract/select/fight/champion; zero pageerrors on every leg. Found 3 new player-visible: (1) the phone could not BROWSE the roster — the select grid is canvas-drawn, the only tap path confirmed the default cursor, the pad renders only during play, so a phone player was locked to KADE — BUILT same session: tap inside another portrait walks the cursor there, a second tap on the lit cell confirms with THAT fighter, off-grid taps keep the old confirm-anywhere behaviour, and the hint switches to the tap grammar on a coarse primary pointer; ironringcheck source pins + a 390x844 touch leg (cell 4 -> cursor 4, no launch; second tap -> fight as HYDE) + --mutate-selecttap proves the pre-fix lock-in bites; (2) mirror matches give P2 the identical palette (SF2 inverted the challenger) — OPEN; (3) the desktop WATCH pill overlaps the P2 health-bar corner — OPEN, minor. Also closed round-27 gap 5 the same session: stage music — six ORIGINAL beds (one per home stage) in the shared MUSIC table + the per-frame loop contract (bed rides the fight, pause/desync/every other screen silent), determinism untouched (presentation-only); gates: six-stage/unique-bed/table pins + a leg (attract silent -> rung-0 bed -> pause silent -> resume), ironringcheck 261/0. Ruled out by play, not filed: CPU tiers, the continue countdown + expiry + credits-0 skip (faithful, mutate-continue-pinned), the phone fight pad, champion + ending flow, attract; empty watchSfx is watch-mode-only evidence. Contra squad director pass skipped — the warden SCOUT kick governs this fire and contra ran 7 passes already.",
     "issues": [
-      "#11721"
+      "#11721",
+      "#13250"
     ]
   },
   "Homebody": {

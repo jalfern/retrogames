@@ -6,6 +6,7 @@
 export const STAGES = [
     {
         id: 'docklands', name: 'NEON DOCKLANDS',
+        bed: 'ironringDocklands',
         ground: '#6b5a3e', groundLine: '#57482f', wall: '#33273f', style: 'concrete',
         crowdColors: ['#c84a4a', '#4a7ac8', '#c8a44a', '#5aa664', '#9a5ab0', '#d0d0d8'],
         banner: '#b83a2e', accent: 0xffb03c,
@@ -26,6 +27,7 @@ export const STAGES = [
     },
     {
         id: 'dojo', name: 'IRON DOJO',
+        bed: 'ironringDojo',
         ground: '#7a5a36', groundLine: '#66482a', wall: '#3a2531', style: 'wood',
         crowdColors: ['#d8d8e0', '#b0b0c0', '#c8c0a8', '#a0a8b8', '#c0b090', '#909098'],
         banner: '#8a2430', accent: 0xd83a2f,
@@ -51,6 +53,7 @@ export const STAGES = [
     },
     {
         id: 'skybridge', name: 'SKYBRIDGE AT DUSK',
+        bed: 'ironringSkybridge',
         ground: '#3e4a5c', groundLine: '#313c4c', wall: '#1e2c45', style: 'steel',
         crowdColors: ['#5a7ac8', '#7a5ab0', '#4a9ab0', '#8a6ac0', '#3a6a9a', '#a090d0'],
         banner: '#3c5aff', accent: 0x7aa0ff,
@@ -73,6 +76,7 @@ export const STAGES = [
         // lesson) and the ingot by the mold is the one emissive box on the
         // floor: the stage's whole palette in one prop.
         id: 'foundry', name: 'SLAG FOUNDRY',
+        bed: 'ironringFoundry',
         ground: '#453830', groundLine: '#352a24', wall: '#241a18', style: 'steel',
         crowdColors: ['#c87a4a', '#8a6a5a', '#c8a44a', '#6a5a52', '#d08a3c', '#9a8a80'],
         banner: '#c85a1e', accent: 0xff7a2e,
@@ -97,6 +101,7 @@ export const STAGES = [
         // lanterns strung at staggered heights over stall counters. The
         // lanterns pulse (buildMidground anim), so the crowd line reads warm.
         id: 'bazaar', name: 'LANTERN BAZAAR',
+        bed: 'ironringBazaar',
         ground: '#5c4632', groundLine: '#4a3828', wall: '#16303a', style: 'wood',
         crowdColors: ['#d0a04a', '#c85a4a', '#4aa0c8', '#6ab06a', '#d0d0c0', '#b06ac0'],
         banner: '#c83a4a', accent: 0xffc23e,
@@ -121,6 +126,7 @@ export const STAGES = [
         // a lit window band under catenary girders, one cool platform lamp.
         // Signal red on the right keeps the neon column honest.
         id: 'depot', name: 'TRANSIT DEPOT',
+        bed: 'ironringDepot',
         ground: '#3c444e', groundLine: '#2e3640', wall: '#14202e', style: 'concrete',
         crowdColors: ['#5a8ac8', '#8a9ab0', '#4ab08a', '#c8c8d0', '#6a6ab0', '#a0b8c8'],
         banner: '#2e6ad0', accent: 0x4ad6ff,

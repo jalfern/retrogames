@@ -430,7 +430,7 @@ const IronRingGame = () => {
             const k2 = KEY_P2[e.code]
             if (k2) keys2[k2] = false
         }
-        const onPointer = () => {
+        const onPointer = (e) => {
             const scr = screenRef.current
             // #1637 WATCH: a touch on the cabinet hands seat 1 back mid-bout.
             if (scr === 'play' && watchingRef.current) {
@@ -438,7 +438,28 @@ const IronRingGame = () => {
                 if (gs) gs.fighters[0].def.cpu = false
             }
             if (scr === 'attract') atAttract(true) // tap inserts a coin → select
-            else if (scr === 'select') atSelect()
+            else if (scr === 'select') {
+                // #13250 scout round 28: the phone could only CONFIRM the
+                // default cursor — the grid is canvas-drawn, so a tap had no
+                // target anywhere but the hint, and a phone player was locked
+                // to KADE. A tap inside another portrait walks the cursor
+                // there (the browse the arrow keys always had); a tap on the
+                // lit cell — or anywhere off-grid, the old behaviour —
+                // confirms. Same cell geometry as drawHud, in canvas pixels.
+                const rect = hud.getBoundingClientRect()
+                const px = (e.clientX - rect.left) * (hud.width / (rect.width || 1))
+                const py = (e.clientY - rect.top) * (hud.height / (rect.height || 1))
+                const cw = Math.min(hud.width * 0.26, hud.height * 0.42), ch = cw * 0.74
+                let hit = -1
+                for (let i = 0; i < ROSTER.length; i++) {
+                    const col = i % 3, row = Math.floor(i / 3)
+                    const x = hud.width / 2 - cw * 1.55 + col * (cw * 1.05)
+                    const y = hud.height * 0.235 + row * (ch * 1.08)
+                    if (px >= x && px <= x + cw && py >= y && py <= y + ch) { hit = i; break }
+                }
+                if (hit >= 0 && hit !== cursor && !window.__IRONRING_NOSELECTTAP__) { cursor = hit; audioController.playTone(660, 0.04, 'square', 0.06) }
+                else atSelect()
+            }
             else if (scr === 'champion') {
                 // #11731 gap 6: a tap skips to the final beat, the next one exits.
                 if (endingBeat >= 0 && endingBeat < endingTotal - 1) { endingBeat = endingTotal - 1; endingT = 0 }
@@ -602,6 +623,10 @@ const IronRingGame = () => {
 
         // ---- HUD ------------------------------------------------------------------------
         const hex = (n) => `#${n.toString(16).padStart(6, '0')}`
+        // #13250 scout round 28: the select hint names the controls the player
+        // actually has — a coarse primary pointer (phone/tablet) gets the tap
+        // grammar, everything else the keys.
+        const coarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
         const drawHud = (W, H) => {
             hctx.clearRect(0, 0, W, H)
             const scr = screenRef.current
@@ -807,7 +832,7 @@ const IronRingGame = () => {
                     ? (net.role === 'host'
                         ? (hostSelect.waiting ? `ROOM ${net.code} — AWAITING CHALLENGER'S PICK…` : `ROOM ${net.code} — SPACE: FIGHT`)
                         : 'WAITING FOR HOST…')
-                    : `MODE: ${mode === 'local' ? (p2Picked ? 'P2 PICK' : 'P1 PICK') : 'ARCADE LADDER'} — 1/2 SWITCH · ARROWS · SPACE`, W / 2, H * 0.185)
+                    : `MODE: ${mode === 'local' ? (p2Picked ? 'P2 PICK' : 'P1 PICK') : 'ARCADE LADDER'} — 1/2 SWITCH · ${coarsePointer ? 'TAP A PORTRAIT · TAP IT AGAIN TO FIGHT' : 'ARROWS · SPACE'}`, W / 2, H * 0.185)
                 const cw = Math.min(W * 0.26, H * 0.42), ch = cw * 0.74
                 ROSTER.forEach((rd, i) => {
                     const col = i % 3, row = Math.floor(i / 3)
@@ -964,6 +989,14 @@ const IronRingGame = () => {
             acc += dt
             let steps = 0
             const scr = screenRef.current
+            // Stage bed (#13262 scout, gap 5): the fight carries its home
+            // stage's theme; every other screen — and pause, and desync —
+            // silences it. startMusic is idempotent per track and stopMusic is
+            // a no-op with nothing playing, so one per-frame contract beats a
+            // wire at every setSc (and it cannot miss the pause overlay).
+            const bed = scr === 'play' && !pausedRef.current && !desyncRef.current && gs ? stage.bed : null
+            if (bed) audioController.startMusic(bed)
+            else audioController.stopMusic()
             attractT += dt
             if (attractT > 2800) { attractT = 0; attractMsg++ }
             while (acc >= SIM_MS && steps < 5) {
@@ -1027,7 +1060,7 @@ const IronRingGame = () => {
         // ---- dev hooks -----------------------------------------------------------------------
         if (import.meta.env.DEV) {
             window.__ironRingTest = {
-                get state() { return gs ? { phase: gs.phase, tick: gs.tick, screen: screenRef.current, mode, x: gs.fighters.map((f) => +f.x.toFixed(2)), hp: gs.fighters.map((f) => f.hp), wins: gs.fighters.map((f) => f.wins), st: gs.fighters.map((f) => f.move || f.st), stt: gs.fighters.map((f) => f.st), combo: gs.fighters.map((f) => f.combo), guard: gs.fighters.map((f) => Math.round(f.guard)), stun: gs.fighters.map((f) => Math.round(f.stunMeter)), y: gs.fighters.map((f) => +f.y.toFixed(2)), banner: bannerText, credits, continueFrames, opponent: p2Char, ladderIdx, p1: p1Char, p2: p2Char, champion: championChar, quote: screenRef.current === 'champion' ? matchupLine(championChar, p2Char, 'win') : screenRef.current === 'continue' ? matchupLine(p2Char, p1Char, 'win') : null, endingBeat, endingTotal } : null },
+                get state() { return gs ? { phase: gs.phase, tick: gs.tick, screen: screenRef.current, mode, x: gs.fighters.map((f) => +f.x.toFixed(2)), hp: gs.fighters.map((f) => f.hp), wins: gs.fighters.map((f) => f.wins), st: gs.fighters.map((f) => f.move || f.st), stt: gs.fighters.map((f) => f.st), combo: gs.fighters.map((f) => f.combo), guard: gs.fighters.map((f) => Math.round(f.guard)), stun: gs.fighters.map((f) => Math.round(f.stunMeter)), y: gs.fighters.map((f) => +f.y.toFixed(2)), banner: bannerText, credits, continueFrames, opponent: p2Char, ladderIdx, p1: p1Char, p2: p2Char, champion: championChar, quote: screenRef.current === 'champion' ? matchupLine(championChar, p2Char, 'win') : screenRef.current === 'continue' ? matchupLine(p2Char, p1Char, 'win') : null, endingBeat, endingTotal, bed: audioController.music ? audioController.music.track : null, cursor } : null },
                 setChars(a, b) { p1Char = a; p2Char = b; startFight(7, mode === 'cpu' ? 'cpu' : mode) },
                 start() { p1Char = 'kade'; p2Char = LADDER[0]; ladderIdx = 0; mode = 'cpu'; startFight(7, 'cpu') },
                 koP2() { if (gs) forceKO(gs, 0) },
