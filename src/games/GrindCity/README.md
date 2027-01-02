@@ -17846,6 +17846,44 @@ scout (the honest source of the next meat gap) is the next round.
 
 ## Honest gaps
 
+Scout round 30 (2027-01-02, slot b — FORGE: GRIND CITY played as a player on
+both form factors with trusted inputs. Desktop 1280x720 real keys: attract
+dwell over the live plaza, lobby picker (▼▼▼ seats 1/20 → 13/20, the #13376
+law holds), a FULL 2:00 RUN on THE TERMINAL LINE to 14358 pts (tricks banked,
+bails, ×2–×3 lines, SPECIAL READY at t33 s, TIME! → tape → over card, 0
+pageerrors); phone 390x844 and 844x390 trusted CDP touch (tap-to-start, pad
+faces read from the DOM, stick drags, pump holds; portrait run to 30790,
+landscape to 31184, 0 pageerrors):
+
+- **FOUND 1 — SHIPPED (#13477, built this session): the chain multiplier
+  printed ON the PTS line.** The bottom-left stack is three anchors, all
+  `left-3`: score (`bottom-3`, 36 px type), the chain readout
+  (`bottom-[3.75rem]`, 14 px) and the multiplier (`bottom-16`, 20 px). The
+  multiplier's 24 px box (64–88 px off the floor) and the readout's 17 px box
+  (60–77 px) overlapped 13 px for as long as any chain lived — every trick
+  line, both form factors (measured: the 1280x720 corner crop shows "×3"
+  sitting on "200 PTS"; `data-q` rects prove the boxes). Fixed: the
+  multiplier lifts to `bottom-[5.5rem]` — score 12–52, PTS 60–80, multiplier
+  88–116 off the floor, an 8 px breath, phone coach chip (128 px) still clear.
+  Verified: rects 604–632 vs 640–660 (gap 8, no overlap) under a live ×2
+  chain, and the corner crop reads as a stack.
+
+**Looked at, not filed — the rim wall-stare.** Four frames from the phone
+legs show the play lens dead on a blurred building facade with the rider out
+of frame while tricks pay and "THE EDGE — STEER OFF" lit (portrait run-end,
+landscape 0:26 and 0:01). Three probes this round did NOT reproduce it:
+sustained stick holds pinned the rider along the rim with the chase lens 6 m
+behind (telemetry x −34.1 z 48.0, cam −34.5 z 42.2, clear 2.32) and the rider
+framed dead centre at the tell lit, +2.7 s and +5.2 s; a clean hold probe
+never lit the tell at all. The stare is seed/state-dependent. Candidate
+mechanisms: the park-box clamp (#10936) stranding the lens inside rim props
+whose meshes are not in the corridor-fade set (#10454 fades bus stops, palms,
+signs, lamps — not cars, trees, billboards), and the action-cam angle (fov
+103.5) at the rim. Not filed: an unreproducible camera issue spends a lane on
+flail, and the camera is the most law-dense code here (#4316 L1–L6, #9078,
+#10936, #12129, #10454); the owner path is a seed replay of a stare, which
+the frames above do not pin.
+
 Scout round 29 (2027-01-02, slot c — FORGE: GRIND CITY played as a player on
 both form factors. Desktop 1280x720 real keys through the whole chain: attract
 dwell over the live plaza (demo rides itself), lobby seat, a FULL 2:00 RUN to
