@@ -410,13 +410,15 @@ real focus-walk, and the meeting taken by its ArrowUp. Every anomaly the
 runs recorded was triaged by hand before this note was written; none
 survived as a player-visible gap:
 
-- The run's own driver walked three spots from the wrong node (the sound
+- **CHASED AND RULED OUT (#13380, slot d 2027-01-02 — scout round 44):**
+  the run's own driver walked three spots from the wrong node (the sound
   book is bound into a stump on the Selenitic landing, the note shelf lives
   in the library, the ship's deck is aboard the Stoneship) and pulled the
   rocket seam twice when the seam takes three touches — reveal, open,
   enter. The game answered each of those exactly as designed; the driver
   learned.
-- One run left the iron safe open and its focus-walk dead for the rest of
+- **CHASED AND RULED OUT (#13380, slot d 2027-01-02 — scout round 44):**
+  one run left the iron safe open and its focus-walk dead for the rest of
   the route: an open panel owns the keyboard (the #13229 card law), so the
   world focus-cycle has nothing to walk while a panel is up. A player sees
   the panel and closes it with A / Enter as it says; the driver now closes
@@ -432,7 +434,8 @@ survived as a player-visible gap:
   ever met a dead dial. The route's last leg (safe → Stoneship → the
   pedestal) was therefore walked on desktop by the targeted probe above
   and on phone by the touch walk, not by one unbroken driver route.
-- The phone's early pad taps landed while the book act still owned the
+- **CHASED AND RULED OUT (#13380, slot d 2027-01-02 — scout round 44):**
+  the phone's early pad taps landed while the book act still owned the
   world (#11978 — the book is the whole world until its page is touched);
   pads inert there is the law, and the walk resumed once the page fell.
 
