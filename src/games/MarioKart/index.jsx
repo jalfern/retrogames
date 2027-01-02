@@ -386,6 +386,9 @@ export default function MarioKart() {
                 if (ev.e === 'boost') audioController.playSweep(300, 1100, 0.4, 'square', 0.12)
                 if (ev.e === 'rocket') audioController.playSweep(200, 1200, 0.5, 'sawtooth', 0.14)
                 if (ev.e === 'dash') audioController.playSweep(500, 1400, 0.22, 'triangle', 0.1)
+                // the purse (#13249): a short high blip at pickup — the coin's
+                // own voice, PLAYER-only like the rest of the mix.
+                if (ev.e === 'coin' && ev.who === 'PLAYER') audioController.playTone(1568, 0.05, 'square', 0.06)
                 // the castle's stage 2 (#11411): the zipper's hotter chirp
                 // above the dash's, and the Thwomp's landing thud — the
                 // castle's own voice (an ambient event: the block slams on
@@ -575,6 +578,10 @@ export default function MarioKart() {
             for (const b of g.bananas) items.push({ x: b.x, y: b.y, a: 0, img: S.banana, w: 26, h: 20 })
             for (const s of g.shells) items.push({ x: s.x, y: s.y, a: s.a, img: s.red ? S.redshell : S.shell, w: 30, h: 26 })
             for (const b of g.boxes) if (!b.taken) items.push({ x: b.x, y: b.y, a: 0, img: S.box, w: 40, h: 40, bob: true })
+            // the gold (#13249): the cart's course resource rides the road —
+            // a bob like the boxes' idle weight-shift, one sprite per coin.
+            // Render-only: the sim's coins() owns the law, the stream untouched.
+            for (const c of g.coins) if (!c.taken) items.push({ x: c.x, y: c.y, a: 0, img: S.coin, w: 22, h: 22, bob: true })
             // gophers (#11411): a waiting burrower stands on the asphalt —
             // the bob reads as idle weight-shifting; a rider is drawn on the
             // kart below. Render-only: the sim's gophersStep() owns the law.
@@ -1063,6 +1070,16 @@ export default function MarioKart() {
             const compact = W < 160
             ctx.fillStyle = '#f8f8f8'; ctx.font = compact ? 'bold 9px monospace' : 'bold 11px monospace'
             ctx.fillText(`${Math.round(P.v * 19.5)} KM/H`, compact ? 46 : 52, PLAY_H + 18)
+            // the purse (#13249): the cart's coin readout between the speed and
+            // the bar — a gold disc and the count. The field fields no coins in
+            // TIME TRIAL (the bare-frame law's own spirit) nor in the arena,
+            // and the COMPACT half-view band keeps speed + lap only.
+            if (!compact && (st.mode === 'gp' || st.mode === 'match')) {
+                ctx.fillStyle = '#f8b800'; ctx.beginPath(); ctx.arc(117, PLAY_H + 14, 5, 0, Math.PI * 2); ctx.fill()
+                ctx.strokeStyle = SNES.outline; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(117, PLAY_H + 14, 5, 0, Math.PI * 2); ctx.stroke()
+                ctx.fillStyle = '#f8f8f8'
+                ctx.fillText(`×${P.coins}`, 125, PLAY_H + 18)
+            }
             // position — the bottom strip's right side, beside the speed (SNES
             // SMK's corner readout, docked below the fixed chrome band)
             // #8152 — the readout is measured BEFORE the bar paints: at portrait

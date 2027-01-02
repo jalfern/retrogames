@@ -89,6 +89,17 @@ export const CFG = {
     lightSlow: 0.62,
     lightShrink: 0.55,
     respawnBox: 170, kartR: 27,
+    // Coins (scout round 2, #13249): the 1992 cart's course resource. Each
+    // coin raises the ROAD cap (coinTop per coin, capped at coinCap — the
+    // manual's "not very noticeable" effect, calibrated: 0.01/coin is +2 km/h
+    // at the cap of ten, and every certified stream survives the law); an
+    // ITEM hit spends four (coinItemCost — slicks and Thwomps are course
+    // furniture, not items, and spend nothing); a racer bump spends one apiece
+    // (coinBumpCost, once per coinBumpCd — a long rub is one contact, not a
+    // drain; the zero-coin bump spin is measured and waits — README honest
+    // gap). stateHash never mixes the purse (the balloons' own additive law).
+    coinTop: 0.01, coinCap: 10, coinR: 26, coinItemCost: 4,
+    coinBumpCost: 1, coinBumpCd: 45,
     // the gophers (#11411): the circuit's living hazard — a burrower that
     // leaps onto a ROLLING kart and rides it until the driver shakes it
     // loose by ALTERNATING L/R. The ride is cargo: the road cap takes
@@ -186,6 +197,7 @@ function mkKart(def, row, trk, battle = false) {
         y: p.y + Math.sin(p.a + Math.PI / 2) * lat,
         a: p.a, v: 0, idx: i, hint: i,
         item: null, boxes: 0, boostT: 0, spinT: 0, slickCd: 0, driftT: 0, hopT: 0, starT: 0, smallT: 0, featherT: 0, airT: 0, rampCd: 0, triCharges: 0, steerVis: 0,
+        coins: 0, bumpPairAt: null,
         cp: 0, lap: 0, crossed: false, lapStart: 0, lapTimes: [], place: row + 1,
         finished: false, finishT: 0, bananas: 0,
         offroad: false, bumpCd: 0, anim: 0,
@@ -254,6 +266,20 @@ export function makeGame(cc = 1, course = MARIO, driver = 0, solo = false, twoP 
         DRIVERS.filter((_, i) => i !== driver)
             .forEach((d, i) => karts.push(mkKart(d, i, course, battle)))
     }
+    // The starting purses (#13249): NONE — the manual's own law is "collect as
+    // many as you can"; the grid starts empty and the course fills the purse.
+    // (The rank-based purse idea was sourced nowhere in the manual — dropped
+    // before it shipped.)
+    // The bump's coin spend is PER ENEMY (#13249): the manual's table reads
+    // "collision with enemy kart — 1 coin", and the original's contacts were
+    // discrete bounces. A per-kart cooldown chain-drained the purse in a dense
+    // pack (the wallet sat at zero for the whole race — the cap law dormant),
+    // so the cooldown rides the PAIR: one spend per enemy per window, and a
+    // kart squeezed between rivals pays each rival once, not the pack every
+    // 45 ticks. The matrix is presentation-adjacent state (the purse's own
+    // additive law — stateHash never reads it).
+    karts.forEach((k) => { k.bumpPairAt = karts.map(() => -1e9) })
+    // MATCH's humans ride the same empty grid.
     return {
         tick: 0, phase: 'count', count: CFG.count, cc,
         trk: course,
@@ -262,6 +288,10 @@ export function makeGame(cc = 1, course = MARIO, driver = 0, solo = false, twoP 
         battle: !!battle,
         shells: [], bananas: [],
         boxes: solo ? [] : course.BOXES.map((b, i) => ({ ...b, id: i, taken: 0 })),
+        // the gold (#13249): the cart's course resource rides the GP and the
+        // MATCH field; TIME TRIAL fields none (the wiki's own law — no items,
+        // no coins) and so does the arena (balloons are the battle's health).
+        coins: (solo || battle) ? [] : course.COINS.map((c, i) => ({ ...c, id: i, taken: 0 })),
         // the burrows ride in the game state like the boxes (#11411): the
         // course says where they wait, the state says what they are doing.
         gophers: (course.GOPHERS || []).map((p) => ({
@@ -388,6 +418,13 @@ function spin(k, g, why, by) {
                  // finished (#7045)
     k.hopT = 0 // a hit cancels the hop mid-air too — same law (#7087)
     g.events.push({ e: 'spin', who: k.name, why, by })
+    // the coin law (#13249): an ITEM hit spends four of the purse — the
+    // manual's own figure. Course hazards (slick, thwomp) are furniture, not
+    // items, and spend nothing; the star's club is a weapon and spends. The
+    // bump's spend-and-spin half rides kartBump (contact, not spin()).
+    if (why === 'shell' || why === 'redshell' || why === 'banana' || why === 'star') {
+        k.coins = Math.max(0, k.coins - CFG.coinItemCost)
+    }
     // BALLOON BATTLE (#11411): every hit pops one balloon. spin() is the
     // single hit choke point — the shell, the peel and the star's club all
     // ride it — so the pop rides here, and the guards above make a
@@ -441,7 +478,7 @@ function drive(g, k, inp) {
         // and the engine — grass/kerb caps stay absolute (the road's fault,
         // not the engine's, the CCS law). A heavy's cap is real; a
         // lightweight's acceleration is real.
-        const baseTop = surf.surf === 'grass' ? CFG.grassTop : surf.surf === 'kerb' ? CFG.kerbTop : C.top * k.topMul
+        const baseTop = surf.surf === 'grass' ? CFG.grassTop : surf.surf === 'kerb' ? CFG.kerbTop : C.top * k.topMul + Math.min(k.coins, CFG.coinCap) * CFG.coinTop
         const top0 = k.smallT > 0 ? baseTop * CFG.lightSlow : baseTop
         // the rider's drag (#11411): a gopher on the kart is cargo — the road
         // cap takes gopherSlow until the driver shakes it loose. The grass/kerb
@@ -598,6 +635,24 @@ function boxes(g, k) {
             // charges ride the item, one green shell per press (spendItem).
             if (k.item === 'tripleshell') k.triCharges = 3
             g.events.push({ e: 'pickup', who: k.name, item: k.item })
+        }
+    }
+}
+
+// Coins (#13249): the cart's course gold. A ROLLING kart that rolls over one
+// pockets it — the purse the HUD reads and the cap the road rides. One-time
+// per race: the original's coins do not respawn. The gold is a gift, not a
+// hazard: the star aura and the leap do not skip it, and a parked kart is
+// untouched (the v gate, the slicks' own law).
+function coins(g, k) {
+    if (k.finished || k.out) return
+    if (k.v <= 0.5) return
+    for (const c of g.coins) {
+        if (c.taken) continue
+        if (Math.hypot(k.x - c.x, k.y - c.y) < CFG.coinR) {
+            c.taken = 1
+            k.coins++
+            g.events.push({ e: 'coin', who: k.name, n: k.coins })
         }
     }
 }
@@ -900,6 +955,24 @@ function kartBump(g) {
                 const nx = dx / d; const ny = dy / d
                 a.x -= nx * push; a.y -= ny * push
                 b.x += nx * push; b.y += ny * push
+                // the coin law (#13249): a bump spends one coin apiece — the
+                // manual's own figure — once per ENEMY per coinBumpCd window
+                // (a long rub is one contact; a squeeze between rivals pays
+                // each rival once, not the pack on a chain). The manual's
+                // shield half — "if you don't have any coins and an enemy hits
+                // you, you will spin out" — is MEASURED and WAITS (README
+                // honest gap): with our eight-kart pack the empty-purse spins
+                // cascade (every course's certified win flips), so the spend
+                // ships and the spin is filed, not faked. The star pays
+                // nothing (invincible, the club law's own spirit); the arena
+                // fields no coins, so the purse law never rides the balloons.
+                if (!g.battle
+                    && g.tick - a.bumpPairAt[j] >= CFG.coinBumpCd
+                    && g.tick - b.bumpPairAt[i] >= CFG.coinBumpCd) {
+                    a.bumpPairAt[j] = g.tick; b.bumpPairAt[i] = g.tick
+                    if (a.starT <= 0 && a.coins > 0) a.coins -= CFG.coinBumpCost
+                    if (b.starT <= 0 && b.coins > 0) b.coins -= CFG.coinBumpCost
+                }
                 // a side swipe shaves a slice of the SPEED DELTA, not a
                 // clamp to the average: the old rule dropped the faster
                 // kart to the slower one's pace every tick of contact, so
@@ -1003,6 +1076,7 @@ export function step(g, inp, inp2) {
         k.lastS = g.trk.pts[k.idx].s
         dashPanels(g, k)
         boxes(g, k)
+        coins(g, k)
         slicks(g, k)
         zippers(g, k)
         rampZones(g, k)

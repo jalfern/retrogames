@@ -259,6 +259,25 @@ function makeCourse(id, name, CONTROL, feats) {
         }
     })
 
+    // Coins (scout round 2, #13249): the 1992 cart's course resource — the
+    // gold the roads carry. Placed by arc length + lateral offset like every
+    // other feature; the sim's coins() owns the law (pickup, the speed cap,
+    // the costs), this only says WHERE the gold rides. The original scatters
+    // them in rows and singles across the course and the count varies per
+    // course; every placement rides the asphalt clear of the grid footprint
+    // (the rows behind the line never see a coin) and clear of the slicks,
+    // box rows, zippers, Thwomps and the ramp band (the kartcheck audit
+    // measures all of them, the hazards' own recipe).
+    const COINS = (feats.coinDefs || []).map((d, id) => {
+        const s = pct(d.f)
+        const p = T.pts.find((q) => q.s >= s)
+        return {
+            x: p.x + Math.cos(p.a + Math.PI / 2) * d.lat,
+            y: p.y + Math.sin(p.a + Math.PI / 2) * d.lat,
+            lat: d.lat, s, i: p.i, a: p.a, id,
+        }
+    })
+
     // Scenery: trees and grandstands outside the barrier, placed by index so
     // the list is the same in Node, in the browser, and in the harness — no
     // dice.
@@ -280,7 +299,7 @@ function makeCourse(id, name, CONTROL, feats) {
     return {
         id, name, ...T, ROAD_R, KERB_R, WALL_R,
         nearest, aheadK, surfaceAt,
-        BOOSTS, BOXES, SLICKS, GOPHERS, ZIPPS, THWOMPS, RAMPS, SCENERY,
+        BOOSTS, BOXES, SLICKS, GOPHERS, ZIPPS, THWOMPS, RAMPS, COINS, SCENERY,
         START: { i: 0, s: 0 },
         // Checkpoint gates: four of them, and the lap only closes if all four
         // were armed in order — cutting a corner to fake a lap is
@@ -350,6 +369,17 @@ export const MARIO = makeCourse('mario', 'MARIO CIRCUIT', MARIO_CONTROL, {
         { f: 0.68, lat: 95 },   // the chicane approach, off the line's +18 cross
         { f: 0.86, lat: -110 }, // out of the chicane, before the grid band
     ],
+    // the gold (#13249): the cart's scatter, ten on this course — and every
+    // coin rides the certified line's own lateral (measured off the autopilot
+    // run): the purse is the racing line's reward, not the centerline's, and
+    // the CPU's center-hug leaves them for the driver who carries a line.
+    // Clear of the slicks, the box rows, the burrows and the grid band.
+    coinDefs: [
+        { f: 0.08, lat: 12 }, { f: 0.15, lat: 16 }, { f: 0.25, lat: -4 },
+        { f: 0.35, lat: 18 }, { f: 0.45, lat: 15 }, { f: 0.55, lat: 14 },
+        { f: 0.65, lat: 33 }, { f: 0.75, lat: -23 }, { f: 0.85, lat: 16 },
+        { f: 0.92, lat: 35 },
+    ],
 })
 
 export const DONUT = makeCourse('donut', 'DONUT PLAINS 1', DONUT_CONTROL, {
@@ -365,6 +395,15 @@ export const DONUT = makeCourse('donut', 'DONUT PLAINS 1', DONUT_CONTROL, {
         { f: 0.55, lat: -70 },  // the top straight's wave crest
         { f: 0.68, lat: 0 },    // the north-west corner exit — on the line
         { f: 0.90, lat: 50 },   // the sweeper's bridge exit, onto the straight
+    ],
+    // the gold (#13249): the plains' own scatter — nine, fewer than the
+    // circuit's (the count varies per course), each riding the line's lateral
+    // (measured off the autopilot run) and clear of the slicks, the box rows
+    // and the river bridges
+    coinDefs: [
+        { f: 0.08, lat: 16 }, { f: 0.15, lat: 6 }, { f: 0.28, lat: -25 },
+        { f: 0.35, lat: 12 }, { f: 0.45, lat: 27 }, { f: 0.55, lat: 38 },
+        { f: 0.65, lat: 33 }, { f: 0.75, lat: -15 }, { f: 0.85, lat: 46 },
     ],
     // the river crossing: a render-only water band the west side bridges
     // (y in world px; the road strokes paint over it, so every crossing
@@ -440,6 +479,14 @@ export const GHOST = makeCourse('ghost', 'GHOST VALLEY 1', GHOST_CONTROL, {
         { f: 0.50, lat: -40 },   // top straight: off both lines — the inside cutter eats it
         { f: 0.772, lat: 0 },    // north-west drop exit: the CPU band [-22,19], the line [52,63]
         { f: 0.833, lat: -60 },  // sweeper entry: off both lines — the wide entry eats it
+    ],
+    // the gold (#13249): the valley's own scatter — nine, every one on the
+    // line's lateral (the valley's line hugs the inside at +30..50) and clear
+    // of the four slicks
+    coinDefs: [
+        { f: 0.08, lat: 38 }, { f: 0.15, lat: 32 }, { f: 0.25, lat: 37 },
+        { f: 0.35, lat: 30 }, { f: 0.45, lat: 42 }, { f: 0.55, lat: 37 },
+        { f: 0.65, lat: 25 }, { f: 0.75, lat: -24 }, { f: 0.85, lat: 17 },
     ],
     // the swamp crossing: a render-only water band the east climb and the west
     // run bridge (same trick as DONUT's river — the road strokes paint over
@@ -528,6 +575,14 @@ export const BOWSER = makeCourse('bowser', 'BOWSER CASTLE 1', BOWSER_CONTROL, {
                                 // wide edge ([+34,+53]) eats it, the player's [-22,+7]
                                 // threads past by 78px+ (the GHOST recipe)
         { f: 0.74, lat: -70 },  // south of bridge two, inside — 65px off the player band
+    ],
+    // the gold (#13249): the keep's scatter — nine, each riding the line's
+    // lateral and clear of the slicks, the zipper strips, the Thwomps and the
+    // ramp band (the coin at 0.72 sits just before the launch wedge)
+    coinDefs: [
+        { f: 0.08, lat: 38 }, { f: 0.15, lat: 34 }, { f: 0.25, lat: 35 },
+        { f: 0.35, lat: 48 }, { f: 0.45, lat: 45 }, { f: 0.55, lat: -14 },
+        { f: 0.65, lat: -7 }, { f: 0.72, lat: 15 }, { f: 0.85, lat: 34 },
     ],
     // The stage 2 mechanics (#11411): the rim's zippers and the keep's
     // Thwomps, placed OFF the certified line's envelope — the burrows' own

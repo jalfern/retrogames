@@ -411,6 +411,60 @@ Ghost Valley's moonlit haze and Bowser Castle's ember clouds keep their
 own tone. Render-only: the sim never sees the sky and the pinned stream
 stays byte-identical.
 
+## The course gold (#13249, scout round 2)
+
+The 1992 cart's courses carry COINS — the manual's own economy: "Each coin
+you pick up (up to 10) makes your cart go faster… if you don't have any
+coins and an enemy hits you, you will spin out", with the cost table
+(item attack 4, Lakitu tow 2, collision 1). Ours had none: the roads were
+inert of gold. The economy ships in four laws:
+
+- **The pickup** (`sim.js coins()`): a ROLLING kart (the v gate, the
+  slicks' own law) that rolls within `coinR` pockets it — purse, the taken
+  flag, the `coin` event. ONE-time per race (the cart's coins do not
+  respawn). The gold is a gift, not a hazard: no star/leap exclusion.
+- **The cap** (`drive`'s baseTop): each coin rides the ROAD cap only
+  (`coinTop` per coin, `coinCap` ceiling) — the grass/kerb caps stay
+  absolute (the CCS law untouched). The purse is NOT in `stateHash` (the
+  balloons' additive law), but it moves `v` through the cap, so the
+  streams move with it — which is why the calibration below exists.
+- **The costs** (the manual's table): an ITEM hit spends four
+  (`coinItemCost` — slicks and Thwomps are furniture, not items, and the
+  star's club is a weapon); a racer bump spends one apiece, once per
+  `coinBumpCd` (a long rub is one contact, not a drain). The star pays
+  nothing (invincible). The arena fields no coins — balloons are the
+  battle's health — and TIME TRIAL fields none (the wiki's own law).
+- **The grid starts EMPTY**: the manual's law is "collect as many as you
+  can". The rank-based starting purse this build first drafted sourced
+  nowhere in the manual and was dropped before it shipped.
+
+**The calibration is the engine note.** The first draft rode the cart's
+legend (+1 km/h per coin) at +5.4% at the cap — and flipped the certified
+field: every course's win went knife-edge (the purse alone moved MARIO to
+P4; the pickups alone to P2). The grid search over `coinTop` × bump-cooldown
+found the manual's own adjective: "the effect on your speed is not very
+noticeable". At `coinTop 0.01` (+2 km/h at the cap of ten) ALL EIGHT
+certified streams — four courses × GP and zero-box slack — win unchanged,
+no pin re-cut. The gold is a real law at the original's own magnitude, and
+the proven paces still thread every course.
+
+**The placement is the second note.** The coins ride the certified line's
+MEASURED lateral envelope (per course, off the autopilot run — the
+hazard-audit recipe turned around: the purse is the racing line's reward,
+not the centerline's, and the CPU's center-hug leaves them for the driver
+who carries a line). `kartcheck` audits every coin: on asphalt, clear of
+the slick columns, the box rows, the grid footprint, the Thwomps, the zip
+strips (the zip's own grab law mirrored) and the ramp band — ten on MARIO,
+nine each on the other three, the count varying per course.
+
+**The surface**: a gold disc sprite in the outline family (the box's item-
+sprite idiom), bobbing on the road like the boxes' idle weight-shift; the
+HUD carries the purse between the speed and the bar — a disc and the count,
+GP/MATCH only (never the compact half-view band, never TT's bare frame);
+the pickup blips a short high square (PLAYER-only, the mix's own law).
+Render-only chrome over the sim's state — the pinned determinism laws
+stand.
+
 ## Gates
 
 - `npm run kartcheck` (~4 s, Node): circuit audit, the proven autopilot win
@@ -456,7 +510,13 @@ stays byte-identical.
   back of the grid fires at the pack; one per press, the slot counts down)
   **shipped by #11165 item 1** — see "The red shell", "The starman", "The
   lightning", "The feather" and "The triple shells" above. What the 1992
-  cart still hands out that ours does not: fake item boxes.
+  cart still hands out that ours does not: ~~fake item boxes~~ **RETIRED
+  by scout round 2 research (#13249)** — the fake item box debuted in MK64;
+  the 1992 cart has none, so the claim was never a gap. What the manual's
+  twelve-item table still hands out that ours does not: the COIN item
+  itself ("adds 2 coins to your total", GP/MATCH only — the gold economy's
+  own dispenser), the character weapons (Bowser's bouncing Fireball,
+  Yoshi's egg, Peach/Toad's Poison Mushroom) and Boo's item theft.
 - ~~**No engine classes**~~ **CLOSED by #11165 item 2** (scout round 1):
   50cc / 100cc / 150cc ship — the attract screen picks the class (←/→ or
   1/2/3; the phone keeps the default 100cc, no touch selector), the class
@@ -566,3 +626,16 @@ stays byte-identical.
   glides around each
   bed's own resting step, so the tempo families stay distinct while grass and
   mushroom still drag and scream them alike.
+- **The purse's shield half** (scout round 2, #13249): the manual's "if you
+  don't have any coins and an enemy hits you, you will spin out" — the
+  zero-coin bump spin — is **MEASURED AND WAITS**. Built and run: with our
+  eight-kart pack the empty-purse spins cascade (the rubs never stop, and
+  every course's certified win flips to a loss — the field drowns in spin
+  chaos). The spend half ships (item 4, bump 1, the cooldown); the spin
+  half is filed, not faked. What would revive it: a harder-contact gate —
+  the original's contacts were bounces, our rubs are continuous — and that
+  law would need its own certification before it rode the sim.
+- **The overhead course map** (scout round 2, #13249): the 1992 cart's race
+  HUD carries the course's own overhead map — the layout and the field's
+  positions at a glance. Ours has none (the play-scout's race shot records
+  the empty corner). HUD chrome, player-visible, waits on its own pass.

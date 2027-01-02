@@ -660,6 +660,15 @@ export function buildSprites() {
             x.fillStyle = '#d87800'; x.fillRect(2, 2, 36, 4); x.fillRect(2, 34, 36, 4); x.fillRect(2, 2, 4, 36); x.fillRect(34, 2, 4, 36)
             x.fillStyle = '#f8f8f8'; x.font = 'bold 26px monospace'; x.fillText('?', 12, 30)
         }),
+        // The coin (#13249): the cart's course gold — a disc in the outline
+        // family (rim like every sibling), the lit crown up-left, the shaded
+        // stamp and belly down-right. Item-family literals, the box's own idiom.
+        coin: sprite('coin', 20, 20, (x) => {
+            x.fillStyle = '#f8b800'; x.beginPath(); x.arc(10, 10, 8, 0, Math.PI * 2); x.fill()
+            x.fillStyle = '#f8d878'; x.beginPath(); x.arc(7.5, 7.5, 3.5, 0, Math.PI * 2); x.fill()
+            x.fillStyle = '#a85800'; x.fillRect(9, 6, 2, 8); x.fillRect(6, 13, 8, 2)
+            x.strokeStyle = SNES.outline; x.lineWidth = 2; x.beginPath(); x.arc(10, 10, 8, 0, Math.PI * 2); x.stroke()
+        }),
         mushroom: sprite('mushroom', 30, 26, (x) => {
             x.fillStyle = '#e02020'; x.beginPath(); x.ellipse(15, 12, 13, 10, 0, Math.PI, 0); x.fill()
             x.fillStyle = '#f8e8c8'; x.fillRect(8, 12, 14, 12)

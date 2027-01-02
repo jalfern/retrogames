@@ -2214,6 +2214,178 @@ console.log('— the driver\'s seat (#11384) —')
             crossed.length ? crossed.join(' ') : 'clear')
     }
 
+    // the course gold (#13249, scout round 2): the cart's coin economy ships —
+    // the placement audit first (contract 1's own spirit: the circuit is DATA
+    // before anyone drives on it), then the laws in the machine.
+    {
+        // the placement audit, per course: every coin rides the asphalt, clear
+        // of the slicks' kill column (40 = the 36 spin radius + launch drift),
+        // clear of the box rows (30 — a coin inside a box column reads as one
+        // pickup family), clear of the grid footprint (48 — the grid's own
+        // margin), and on BOWSER clear of the Thwomps, the zip strips and the
+        // ramp band (the keep's furniture). The lats ride the certified line's
+        // own envelope — the purse is the racing line's reward — measured off
+        // the autopilot run, never guessed.
+        for (const [cname, c] of [['MARIO', TRACK], ['DONUT', DONUT], ['GHOST', GHOST], ['BOWSER', BOWSER]]) {
+            const gc = makeGame(1, c, 0)
+            const offRoad = c.COINS.filter((co) => c.surfaceAt(co.x, co.y, co.i).surf !== 'road').length
+            let worstSlick = 1e9; let worstBox = 1e9; let worstGrid = 1e9; let worstFurn = 1e9
+            let zipOn = 0
+            for (const co of c.COINS) {
+                for (const sl of c.SLICKS) worstSlick = Math.min(worstSlick, Math.hypot(co.x - sl.x, co.y - sl.y))
+                for (const b of c.BOXES) worstBox = Math.min(worstBox, Math.hypot(co.x - b.x, co.y - b.y))
+                for (const k of gc.karts) worstGrid = Math.min(worstGrid, Math.hypot(co.x - k.x, co.y - k.y))
+                for (const tw of c.THWOMPS || []) worstFurn = Math.min(worstFurn, Math.hypot(co.x - tw.x, co.y - tw.y))
+                // the zip's own grab law, mirrored: inside the s-band AND
+                // within zipHalf of the strip's lat is ON the launch — a coin
+                // there is flagged, not measured; every other coin's distance
+                // to the strip's lat is the margin it keeps.
+                for (const z of c.ZIPPS || []) {
+                    if (co.s > z.s0 && co.s < z.s1 && Math.abs(co.lat - z.lat) < CFG.zipHalf + 26) zipOn++
+                    else worstFurn = Math.min(worstFurn, Math.abs(co.lat - z.lat))
+                }
+                for (const r of c.RAMPS || []) worstFurn = Math.min(worstFurn, co.s < r.s0 ? r.s0 - co.s : co.s > r.s1 ? co.s - r.s1 : -1)
+            }
+            check(`${cname}: the gold rides the line's asphalt, clear of every hazard (slick ${worstSlick.toFixed(0)} box ${worstBox.toFixed(0)} grid ${worstGrid.toFixed(0)} furniture ${worstFurn === 1e9 ? '—' : worstFurn.toFixed(0)})`,
+                offRoad === 0 && c.COINS.length >= 8 && zipOn === 0 && worstSlick >= 40 && worstBox >= 30 && worstGrid >= 48 && worstFurn >= 40,
+                offRoad ? `${offRoad} off-road` : zipOn ? `${zipOn} coins on a zip strip` : `${c.COINS.length} coins`)
+        }
+    }
+    console.log('— the course gold (#13249) —')
+    {
+        // the pickup law: a ROLLING kart that rolls over a coin pockets it —
+        // purse, the taken flag, the event. One-time per race (the cart's
+        // coins do not respawn), and a parked kart is untouched (the v gate,
+        // the slicks' own law).
+        const g = makeGame(1, TRACK, 0)
+        g.phase = 'race'
+        const P = g.karts[0]
+        const co = g.coins[0]
+        const i0 = g.trk.pts.findIndex((p) => p.s >= co.s)
+        P.x = co.x; P.y = co.y; P.idx = i0; P.hint = i0; P.v = 3
+        const n0 = P.coins
+        step(g, { u: true })
+        const picked = P.coins === n0 + 1 && co.taken === 1 && g.events.some((e) => e.e === 'coin' && e.who === 'PLAYER')
+        // the one-time law: a second kart rolls the SAME coin — nothing
+        const Q = g.karts[1]
+        Q.x = co.x; Q.y = co.y; Q.idx = i0; Q.hint = i0; Q.v = 3
+        const n1 = Q.coins
+        step(g, {})
+        const once = Q.coins === n1 && co.taken === 1
+        // the parked law: a stationary kart on a fresh coin pockets nothing
+        const g2 = makeGame(1, TRACK, 0)
+        g2.phase = 'race'
+        const P2 = g2.karts[0]
+        const c2 = g2.coins[1]
+        P2.x = c2.x; P2.y = c2.y; P2.v = 0
+        step(g2, {})
+        const parked = P2.coins === 0 && c2.taken === 0
+        check('a rolling kart pockets the gold; once per race, and never parked',
+            picked && once && parked,
+            `picked ${picked} once ${once} parked ${parked}`)
+    }
+    {
+        // the cap law: the purse rides the ROAD cap only (the CCS law — grass
+        // and kerb stay absolute), capped at coinCap. Measured with the kart
+        // PINNED to one point (position and angle staged every tick, v free):
+        // the cap law is v -> baseTop under throttle at a fixed surface, and
+        // pinning isolates exactly that — an unpinned kart with no steering
+        // leaves any curve, and a measurement riding the grass cap proves
+        // nothing. Coins and boxes cleared off the course so the purse cannot
+        // top itself up mid-run: ten coins lift the road ceiling, ten coins on
+        // grass lift nothing.
+        const anchor = TRACK.pts[200]
+        const topWith = (coins, off) => {
+            const gg = makeGame(1, TRACK, 0)
+            gg.phase = 'race'
+            gg.coins = []; gg.boxes = []
+            gg.karts = [gg.karts[0]] // no rivals to bump the pinned kart
+            const k = gg.karts[0]
+            k.coins = coins
+            const lat = off ? TRACK.ROAD_R + 25 : 0 // the grass band, inside the wall
+            const p = off
+                ? { x: anchor.x + Math.cos(anchor.a + Math.PI / 2) * lat, y: anchor.y + Math.sin(anchor.a + Math.PI / 2) * lat, a: anchor.a }
+                : anchor
+            for (let t = 0; t < 200; t++) { // 200 ticks at 0.075 accel clears the 9.2 ceiling
+                k.x = p.x; k.y = p.y; k.a = p.a; k.idx = 200; k.hint = 200
+                step(gg, { u: true })
+            }
+            // the overspeed bleed (-0.2 vs 0.075 accel) leaves a limit cycle
+            // around the cap — a single-tick sample is phase luck, so the
+            // measurement is the cycle's visible ceiling: the last 40 ticks'
+            // max rides the cap itself (9.2 for an empty purse, 9.3 for ten).
+            let max = 0
+            for (let t = 160; t < 200; t++) {
+                k.x = p.x; k.y = p.y; k.a = p.a; k.idx = 200; k.hint = 200
+                step(gg, { u: true })
+                max = Math.max(max, k.v)
+            }
+            return { v: max, surf: TRACK.surfaceAt(k.x, k.y, k.hint).surf }
+        }
+        const road0 = topWith(0, false); const road10 = topWith(10, false)
+        const grass0 = topWith(0, true); const grass10 = topWith(10, true)
+        check('the purse lifts the road cap to the cart\'s ceiling, and the grass stays absolute',
+            road0.surf === 'road' && road10.surf === 'road'
+            && road10.v > road0.v + 0.05 && Math.abs(grass10.v - grass0.v) < 0.001,
+            `road ${road0.v.toFixed(2)} -> ${road10.v.toFixed(2)} (${road0.surf}/${road10.surf}) · grass ${grass0.v.toFixed(2)} = ${grass10.v.toFixed(2)}`)
+    }
+    {
+        // the costs, the manual's own table: an ITEM hit spends four; a bump
+        // spends one apiece, once per cooldown (a long rub is one contact).
+        const g = makeGame(1, TRACK, 0)
+        g.phase = 'race'
+        const k = g.karts[0]
+        k.coins = 5
+        for (let i = 0; i < 40; i++) step(g, {})
+        g.shells.push({ x: k.x - Math.cos(k.a) * 70, y: k.y - Math.sin(k.a) * 70, a: k.a, v: 13.5, life: 40, from: 'X' })
+        for (let i = 0; i < 12; i++) step(g, {})
+        const itemCost = k.coins === 1 && k.spinT > 0
+        // the bump: two karts in contact spend one apiece, once per enemy
+        const g2 = makeGame(1, TRACK, 0)
+        g2.phase = 'race'
+        const [a2, b2] = g2.karts
+        a2.coins = 3; b2.coins = 2
+        b2.x = a2.x + 20; b2.y = a2.y
+        step(g2, {})
+        const bumped = a2.coins === 2 && b2.coins === 1 && a2.bumpPairAt[1] === g2.tick && b2.bumpPairAt[0] === g2.tick
+        // the second rub against the SAME enemy inside the window spends nothing
+        b2.x = a2.x + 20; b2.y = a2.y
+        step(g2, {})
+        const cooled = a2.coins === 2 && b2.coins === 1
+        check('the manual\'s table: an item hit spends four, a bump spends one per enemy and cools off',
+            itemCost && bumped && cooled,
+            `item ${itemCost} bump ${bumped} cool ${cooled}`)
+    }
+    {
+        // the field law: the gold rides the GP and the MATCH field; TIME TRIAL
+        // fields none (the wiki's own law — no items, no coins) and so does the
+        // arena (balloons are the battle's health). The grid starts EMPTY —
+        // the manual's "collect as many as you can"; no rank purse (sourced
+        // nowhere, dropped before it shipped).
+        const gp = makeGame(1, TRACK, 0)
+        const mt = makeGame(1, TRACK, 0, false, true)
+        const tt = makeGame(1, TRACK, 0, true)
+        const bt = makeGame(1, TRACK, 0, false, false, true)
+        check('GP and MATCH field the gold; TT and the arena field none; the grid starts empty',
+            gp.coins.length === TRACK.COINS.length && mt.coins.length === TRACK.COINS.length
+            && tt.coins.length === 0 && bt.coins.length === 0
+            && gp.karts.every((k) => k.coins === 0),
+            `gp ${gp.coins.length} match ${mt.coins.length} tt ${tt.coins.length} battle ${bt.coins.length}`)
+    }
+    {
+        // the surface law: the coin is render-only chrome over the sim's state
+        // — the HUD gate (GP/MATCH only, never the compact half-view band),
+        // the course-side sprite push, and the pickup blip all live in
+        // index.jsx; the sim never draws.
+        const src = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
+        const hudGate = src.includes("st.mode === 'gp' || st.mode === 'match'") && src.includes('×${P.coins}')
+        const spritePush = src.includes('for (const c of g.coins) if (!c.taken)')
+        const blip = src.includes("ev.e === 'coin'")
+        check('the gold reads on the HUD (GP/MATCH only), rides the road, and blips at pickup',
+            hudGate && spritePush && blip,
+            `hud ${hudGate} sprite ${spritePush} blip ${blip}`)
+    }
+
     // the laws in the machine: the road cap and the engine ride the class,
     // the grass/kerb caps stay ABSOLUTE (the road's fault, not the engine's —
     // the CCS law), and the CPU brake scales with the class so a heavy CPU
