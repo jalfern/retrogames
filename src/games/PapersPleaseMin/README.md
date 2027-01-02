@@ -878,12 +878,14 @@ paints the month-name comparison on the strip verbatim, serial-free (134/134).
   the door, authored in `layout.js`, shell-only so the ledger and every pinned
   hash stay byte-stable, proven structurally (paperscheck + m72) and live
   (papersplay 2b/2c).
-- **OPEN (scout round 3, 2027-01-01, #13260):** the wrapper footer paints over
-  the booth's own testimony — the evidence strip ("NO PASSPORT PRESENTED"),
-  the week-end plate's closing lines and "TAP / PRESS ANY KEY", and the
-  landscape top band all sit under "JALFERN.COM / PAPERS, PLEASE-MIN". The
-  OUTPOST entry opts the footer out (#4413, Frogger #3436 precedent): one
-  registry line, and the promise text reads clean on every form factor.
+- **CLOSED (#13316, 2027-01-02):** the wrapper footer painted over the booth's
+  own testimony — the evidence strip ("NO PASSPORT PRESENTED"), the week-end
+  plate's closing lines, "TAP / PRESS ANY KEY" and the landscape top band all
+  sat under "JALFERN.COM / PAPERS, PLEASE-MIN". The registry entry now opts
+  the footer out (`footer: 'none'` — SUPER MARIO #5492 / LODE RUNNER #4413
+  precedent, the same shell-only opt-out): the canvas owns the band, the
+  promise text reads clean on every form factor, and the two-path contract
+  never moved — paperscheck green, every pinned hash byte-stable.
 - **OPEN (scout round 3, 2027-01-01, #13260):** feel detail — the bribe chip
   rests in the FORMS column, away from the head's hands (the original's notes
   slide across the counter); the pad's FIRE face keeps the default label on a
