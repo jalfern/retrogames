@@ -787,6 +787,46 @@ export const FALLS_SPANS = [
 export const FALLS_SPAN_LEDGES = FALLS_SPANS.map((s) => ({ x: s.x0, y: s.y, w: s.x1 - s.x0 }))
 const FALLS_LEDGES_WITH_SPANS = [...FALLS_LEDGES, ...FALLS_SPAN_LEDGES]
 
+// #13529 the gorge's watched shelves — the clip's own furniture ("stalked
+// sensors and turrets on the shelves", reference `waterfall-gorge-climb`):
+// the socket family's wheel emplacements seat on three falls shelves and one
+// turret post on the high lip, so the climb's ledges fire on a telegraphed
+// window and the shelf-to-shelf pacing is pressure, not geometry. The
+// sockets seat on the ledge table's OWN indices with the jungle idiom
+// verbatim (5px past the lip, wheel outboard, the deck window the shelf
+// ± 40, dy the shelf's top — the fire law reads the same table unchanged),
+// zero gs.r: fixed sites, the schedule rides the hash like every other
+// roster's. The brains keep reading FALLS_LEDGES — a socket is never a
+// ledge, the furniture is a route the player reads, not a ladder they
+// climb — and the 12-seed sweep re-proves the climb under the new windows.
+export const FALLS_SOCKETS = [
+    { ledge: 2, end: -1 },   // the first fought shelf — the watch opens low, wheel facing the climb's right half
+    { ledge: 5, end: 1 },    // mid-climb — the right-end wheel over the 442 shelf, facing back down the climb
+    { ledge: 9, end: -1 },   // the high climb — the left-end wheel over the 266 shelf
+].map((s) => {
+    const l = FALLS_LEDGES[s.ledge]
+    return {
+        ledge: s.ledge,
+        x: s.end === -1 ? l.x - 5 : l.x + l.w + 5,
+        y: l.y + 6,
+        dir: s.end === -1 ? 1 : -1,
+        dx0: l.x - 40,
+        dx1: l.x + l.w + 40,
+        dy: l.y,
+    }
+})
+
+// #13529 the turret post on the high lip — the clip's "turrets": one ledge
+// emplacement on the last lip before the arena floor (idx 11), the jungle
+// turret's own law (aimed round, the 85-tick cycle, |dx| < 260) from rock.
+// It rides gs.turrets with a falls marker: the fire loop and the renderer
+// gate it to the falls phase, so the arena never inherits it. Seated at the
+// lip's left end — the climb lands its seats on the lip's right half, and
+// the post answers from across the rock, never point-blank into a landing.
+export const FALLS_TURRETS = [
+    { ledge: 11, x: 100 },
+]
+
 const SOLDIERS = [
     { x: 300, y: 196, hold: false },
     { x: 600, y: 140, hold: true },   // platform gunner on the walkways
@@ -2176,7 +2216,11 @@ function enterFalls (gs) {
     gs.snipers = []   // the tree line stays in the jungle
     gs.vc.length = 0  // the depot's payout flies in the jungle too
     gs.carriers.length = 0; gs.pods.length = 0   // #2847: the canyon owns the vertical — no sky couriers below the falls
-    gs.sockets = []   // #13122: the wheel emplacements belong to the jungle's walls, not the gorge
+    gs.sockets = FALLS_SOCKETS.map((s, i) => ({ ...s, hp: CFG.sockHp, t: 60 + i * 23, die: 0, dead: false, armed: 0 }))   // #13529 the gorge's watched shelves: the wheel family seats on the climb's own ledges (the jungle idiom's laws ride unchanged)
+    // #13529 the turret post on the high lip — idempotent: the falls furniture
+    // is rebuilt on every entry (warpFalls/warpBoss re-enter), the jungle's
+    // own turrets stay put (off-view at x > 384, the inCam law never sees them)
+    gs.turrets = gs.turrets.filter((t) => !t.falls).concat(FALLS_TURRETS.map((tp) => ({ x: tp.x, y: FALLS_LEDGES[tp.ledge].y, hp: 2, aim: Math.PI, t: 70, dead: false, falls: true })))
     gs.gunships.length = 0; gs.sortieT = 0       // #2917: the hangar belongs to the arena, not the gorge
     if (gs.boss) { gs.boss.hangar.open = 0; gs.boss.hangar.launchAt = 0 }   // the door's grind dies at the falls too
     gs.pb.length = 0; gs.eb.length = 0; gs.capsule = null
@@ -2918,6 +2962,9 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
     // --- turrets: scan, fire aimed bursts while in range (at the nearer hero) ---
     for (const t of gs.turrets) {
         if (t.dead) continue
+        // #13529 the gorge's turret post belongs to the climb — the arena
+        // never inherits it (the gate's fight keeps its own pinned cast)
+        if (t.falls && gs.phase !== 'falls') continue
         const tgt = aimTarget(gs, t.x)
         const dx = tgt ? tgt.x - t.x : 9999
         const inCam = t.x > gs.cam && t.x < gs.cam + W
@@ -2930,14 +2977,17 @@ export function step (gs, pad = PAD0, pad2 = PAD0) {
         }
     }
 
-    // --- #13122 the wall sockets: the jungle's wheel emplacements spin on the
+    // --- #13122 the wall sockets: the wheel emplacements spin on the
     // strut heads, glow their fire window red, then leave ONE aimed round at
     // the nearer GROUNDED seat inside the range — the turret's law from a deck
     // mount, at a slower cadence and a shorter arm (the hop stays the answer,
     // and the round's vy rides the brain's dodge prediction like any turret's).
     // The kill runs the cabinet's telegraph: red ticks, green ticks, then the
-    // burst and the pay — a socket never bursts inside its own telegraph. ---
-    if (gs.phase === 'jungle') for (const s of gs.sockets) {
+    // burst and the pay — a socket never bursts inside its own telegraph.
+    // #13529 the gorge runs the same wheel family on the climb's own shelves:
+    // the fire law reads the same table (dy is the shelf's top, the deck
+    // window the shelf ± 40), every law unchanged. ---
+    if (gs.phase === 'jungle' || gs.phase === 'falls') for (const s of gs.sockets) {
         if (s.dead) continue
         if (s.die > 0) {
             s.die -= 1
