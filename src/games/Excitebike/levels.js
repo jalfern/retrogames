@@ -400,6 +400,20 @@ export function featureAt(track, x) {
     return null
 }
 
+// Jump crests (the arcade "lips"/"knuckles"): a flat top of ≤8px whose height
+// beats both neighbours — the climb ends, the drop begins. Pure data for the
+// course strip's jump ticks (#13338); the sim never reads it.
+export function lipsOf(cps) {
+    const out = []
+    for (let i = 1; i < cps.length - 2; i++) {
+        const [x0, h0] = cps[i]
+        const [x1, h1] = cps[i + 1]
+        if (x1 - x0 > 8 || h1 !== h0) continue
+        if (h0 > cps[i - 1][1] && h0 > cps[i + 2][1]) out.push({ x: (x0 + x1) / 2, h: h0 })
+    }
+    return out
+}
+
 // Steep climb crests (the arcade "steps"). A sustained upslope whose local
 // grade exceeds this is a feature the auditor must prove a rider can top out.
 export function stepsOf(cps) {

@@ -19,7 +19,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { W, H, makeGame, step, stateHash, CFG } from './sim.js'
-import { track, groundY, LAP, MUD, WATER, BOOST, FIRE, SLICK, nextSel, TRACK_COUNT, trackName, trackBite, buildTrack, registerCustom, customCount, TRANSIENT, setTestTrack, clearTestTrack, ownTerrain, SOLO_TARGETS } from './levels.js'
+import { track, groundY, LAP, MUD, WATER, BOOST, FIRE, SLICK, nextSel, TRACK_COUNT, trackName, trackBite, buildTrack, registerCustom, customCount, TRANSIENT, setTestTrack, clearTestTrack, ownTerrain, SOLO_TARGETS, lipsOf } from './levels.js'
 import { TOOLS, SPAN, CUR_STEP, CUSTOM_KEY, CUSTOM_MAX, LAPS_DEFAULT, LAPS_MIN, LAPS_MAX, lapsOf, compileCustom, auditCustomData, fitsAt, stampAt, stampShape, encodeCustom, decodeCustom, NAME_MAX, NAME_WHEEL, pushName, popName, designName, lapCycle, overBookLabel, lapTipFor, LAP_TIP, LAP_TIP_KEY, badgeCompact, bikeBob, KIND_COLOR, toolLabelColor, WALL_BODY } from './custom.js'
 import { plan, decide } from './planner.js'
 import { PRESS, MESSAGES, COPY_BELOW, demoSeats, demoSeatTrack, demoSeatName } from './attract.js'
@@ -1391,10 +1391,62 @@ const ExcitebikeGame = () => {
                 h.heatwarn.style.opacity = gs.hot ? '1' : '0'
             }
             if (h.progress) h.progress.style.left = `${(gs.x / LAP) * 100}%`
+            // #13338 the strip's rival marks ride the live pack — the notch
+            // order is the rivals order paintCourseStrip built them in.
+            if (h.rmarks) {
+                const kids = h.rmarks.children
+                for (let i = 0; i < kids.length && i < gs.rivals.length; i++) {
+                    const d = gs.rivals[i].d
+                    kids[i].style.left = `${((((d % LAP) + LAP) % LAP) / LAP) * 100}%`
+                }
+            }
             // speedometer needle via an inline svg rotation
             if (h.needle) { const frac = Math.max(0, Math.min(1, gs.v / CFG.boostV)); h.needle.setAttribute('transform', `rotate(${-120 + frac * 240} 30 30)`) }
             if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
             if (toast > 0 && !pausedRef.current) { toast--; if (toast === 0) toastPrio = 0 }
+        }
+
+        // #13338 COURSE STRIP — the progress hairline was the flattest chrome
+        // in the game: one line, one red tick, nothing to read. The strip now
+        // carries the course's own table: event bands in the bay's KIND_COLOR
+        // language (mud, water, boost, fire, slick), whoop wash as hatch, step
+        // walls and jump crests as posts, the line and the quarter marks — plus
+        // a notch per rival in the colour they ride in. Painted from track data
+        // at seat time; the rival notches ride live in syncHud. Presentation
+        // only: zero sim state touched.
+        const paintCourseStrip = (trk) => {
+            const h = hudRef.current
+            if (!h.strip || !h.rmarks) return
+            if (!trk) { h.strip.innerHTML = ''; h.rmarks.innerHTML = ''; return }
+            const pct = (x) => (Math.max(0, Math.min(LAP, x)) / LAP) * 100
+            let s = ''
+            // landmarks — the line at both ends of the lap, quarters between
+            s += '<span style="position:absolute;left:0;top:-7px;width:2px;height:7px;background:#f8f8f8"></span>'
+            s += '<span style="position:absolute;left:100%;top:-7px;width:2px;height:7px;margin-left:-2px;background:#f8f8f8"></span>'
+            for (const q of [25, 50, 75]) s += `<span style="position:absolute;left:${q}%;top:-4px;width:1px;height:4px;background:rgba(248,248,248,0.55)"></span>`
+            // event bands — the bay's own colour language; whoops read as
+            // washboard hatch (the terrain the sine stamp actually wrote)
+            const BAND = { mud: sh(KIND_COLOR.MUD, 1.6), water: KIND_COLOR.WATER, boost: KIND_COLOR.BOOST, fire: KIND_COLOR.FIRE, slick: sh(KIND_COLOR.SLICK, 1.4) }
+            for (const b of trk.bands || []) {
+                if (b.whoops) {
+                    const [a, z] = b.whoops
+                    s += `<span style="position:absolute;left:${pct(a)}%;width:${pct(z) - pct(a)}%;top:-5px;height:5px;background:repeating-linear-gradient(90deg,${KIND_COLOR.WHOOPS} 0 2px,rgba(0,0,0,0) 2px 6px)"></span>`
+                    continue
+                }
+                s += `<span style="position:absolute;left:${pct(b[1])}%;width:${pct(b[2]) - pct(b[1])}%;top:-3px;height:3px;background:${BAND[b[0]] || '#f8f8f8'}"></span>`
+            }
+            // the two vertical events: step walls (tall white posts) and jump
+            // crests (the bay's ramp yellow) — where the lap asks for a decision
+            for (const st of trk.steps || []) s += `<span style="position:absolute;left:${pct(st.x)}%;top:-10px;width:2px;height:10px;background:${KIND_COLOR.WALL}"></span>`
+            for (const lp of lipsOf(trk.cps || [])) s += `<span style="position:absolute;left:${pct(lp.x)}%;top:-7px;width:2px;height:7px;background:${KIND_COLOR.RAMP}"></span>`
+            h.strip.innerHTML = s
+            // rival marks — one notch per rider, in the colour they ride in
+            let m = ''
+            gs.rivals.forEach((r, i) => {
+                const col = r.human ? RIDE.p2.body : RIDE.rivals[i % 5].trim
+                m += `<span style="position:absolute;top:-7px;width:2px;height:7px;background:${col}"></span>`
+            })
+            h.rmarks.innerHTML = m
         }
 
         const frame = (ts) => {
@@ -1424,6 +1476,7 @@ const ExcitebikeGame = () => {
             // #13139 THE 2P SEAT — SELECTION 2P seats the duel: one human
             // rival on the player's own machines, no league pack.
             gs = makeGame(trackIdx, { gear: gearRef.current, solo: selModeRef.current === 'A', two: selModeRef.current === '2P', ...(ownTerrain(trackIdx) && t0 && t0.laps ? { laps: lapsOf(t0.laps) } : {}) })
+            paintCourseStrip(t0) // #13338 the strip reads THIS course from the first tick
             watchingRef.current = false; setWatching(false) // #1637 a new race starts in your hands
             bikeMem = { pump: 0 }
             noteAt = gs.tick
@@ -1542,6 +1595,7 @@ const ExcitebikeGame = () => {
             testRide.active = true
             setTesting(true) // #2573: the pad grows ABANDON while a draft is seated
             gs = makeGame(TRANSIENT, { gear: gearRef.current, laps: 1 })
+            paintCourseStrip(track(TRANSIENT)) // #13338 the draft's own strip rides the TEST seat
             watchingRef.current = false; setWatching(false)
             bikeMem = { pump: 0 }
             noteAt = gs.tick
@@ -1837,7 +1891,7 @@ const ExcitebikeGame = () => {
                 hash: () => stateHash(gs),
                 setup: (opts = {}) => {
                     if (screenRef.current !== 'play') return false
-                    if (opts.track !== undefined) { gs = makeGame(opts.track, { gear: gs.gear, count: 0 }) }
+                    if (opts.track !== undefined) { gs = makeGame(opts.track, { gear: gs.gear, count: 0 }); paintCourseStrip(track(opts.track)) } // #13338 a swapped course re-paints its strip
                     lastContact.length = 0
                     fxRBump = 0
                     Object.assign(gs, {
@@ -1968,8 +2022,14 @@ const ExcitebikeGame = () => {
                     </div>
                     <span ref={setHud('heatwarn')} className="text-red-400 text-[8px] font-bold transition-opacity" style={{ opacity: 0 }}><span className="animate-pulse">ENGINE HOT</span></span>
                 </div>
-                {/* course progress bar — #4822 its ends sat under the rails too */}
+                {/* course strip — #4822 its ends sat under the rails too;
+                    #13338 the flat hairline became the course readout: event
+                    bands, step walls, jump crests, quarter marks and the line
+                    painted from the track table (paintCourseStrip), plus a live
+                    notch per rival. Presentation only, zero sim state. */}
                 <div className="absolute bottom-24 h-1.5 bg-black/50 border border-white/30" style={{ left: `calc(2rem + var(--sal, 0px) + ${rail}px)`, right: `calc(2rem + var(--sar, 0px) + ${rail}px)` }}>
+                    <span ref={setHud('strip')} className="absolute inset-0" />
+                    <span ref={setHud('rmarks')} className="absolute inset-0" />
                     <span ref={setHud('progress')} className="absolute -top-1 w-1.5 h-3.5 bg-red-500 border border-white" style={{ left: '0%' }} />
                 </div>
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center text-yellow-100 font-mono font-bold text-xl transition-opacity duration-300" style={{ opacity: 0, textShadow: '0 0 10px #a40' }} />
