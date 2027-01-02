@@ -1,77 +1,72 @@
-# STATE — forge lane d, session 2027-01-01, 3h box (PAPERS PLEASE-MIN round 3)
+# STATE — forge lane d, session 2027-01-01, 3h box (LANDING DAY: step-1b cleanup + warden target #13244)
 
-**Rewritten by the slot-d session. Ladder answered `SCOUT PAPERS, PLEASE-MIN`
-(#13260): played the booth as a player on both form factors — desktop 1280×720
-with real keys (attract dwell, a full week to the win close at 228 credits,
-every verb on head one, the rent nights, the day-5/6/7 wakes, the day-6 crowd,
-the week-end apartment) and phone 390×844 + 844×390 with trusted CDP touch
-(one-tap-one-ruling at both sizes, the pad, the pause chrome), 0 pageerrors on
-every leg — then built the top gap: the desk's third paper, the ENTRY PERMIT.
-PR #13268 MERGED as 26e7d4a once main went green (the #13214 freeze cleared
-mid-session; `scripts/main-ok.sh` exit 0 before the rule-5 merge chain ran).**
+**Rewritten by the slot-d session. The warden assigned #13244 (DD scout
+round 49, slot e's claim gone dead at 115 min) — claimed it off the dead
+holder and landed the record; before the pick, step 1b landed the two green
+PRs my earlier sessions left queued under the #13214 freeze. Three merges,
+all through the rule-5 chain (`scripts/forge-merge.sh` from each PR branch's
+worktree; required `static` green, advisory `smoke` ignored per the ladder;
+`main-ok` green before every chain — the freeze cleared mid-window). No new
+game code was written this session; the work is landing what the factory
+built.**
 
 ## What shipped this session
 
-- **#13260 — PAPERS, PLEASE-MIN: the ENTRY PERMIT.** From day 5 a VESKOLE
-  entrant must carry an entry permit: its printed country must match the
-  passport's, and it must not be void. The finale morning (day 7) wakes the
-  paperwork and the CURFEW together and the growth law carries that one
-  exception. `decide` and `judge` key on the SAME stated passport country, so
-  a forged-country head cannot split the booths; the evidence strip quotes the
-  void in the permit's own printed shape and the card's `EXPIRES` line joined
-  the #2130 printed-surface whitelist. Honest carriers are staged with zero
-  `rnd()` draws (#11285 purity); the three void shapes (no paper / another
-  country's paper / expired yesterday) are staged by `violator('PERMIT')`, one
-  per permit day, each setting `breakRule` — the violators are the guilty and
-  slide money like every trap. No species stages a permit twin, so the TRAPS
-  table and the registry's "six traps" list stand.
-- **The wall got room for a tenth law** the #1943 way (`ruleLine 12→11`,
-  `ruleGap 3→2`) plus a two-line clause; worst buildable and worst arc days
-  land above the SCALE box with slack the fit law pins.
-- **The desk**: a green slip in its own pocket under the guard plate, joined
-  to the #2120 papers-in-hand (grab, carry tilted, set down). First paint hid
-  the `EXPIRES` line under the pinned night slip; the pocket now ends exactly
-  where the slip begins (y 302) and the proof is a pixel scan plus a legible
-  shot of `COUNTRY ANTEGRIA` against a VESKOLE passport.
-- **Proof**: `paperscheck` 38084/38084 on all 12 seeds (fairness sweep,
-  staging purity, quote shapes, token law, growth law, fit law, trap contract,
-  naive-economy slack) and the fail-once: mutating the decide line's country
-  turns 118 UNFAIR PAPER checks red. The 8 stamped end-state hashes were
-  re-pinned with the world change they encode. `lint:papers/mario/fps/ai` 0
-  errors (3 pre-existing DosShell warnings), `npm run build` clean.
-- **Docs**: README gains three Honest-gaps bullets (interrogation room, footer
-  over the booth's testimony, feel-detail trio) plus a permit section;
-  `scripts/scout-log.json` records round 3; the registry description and
-  controls line name the new rule.
+- **PR #13241 → 065a7ae (GAUNTLET, issue #13235):** the hero card and its
+  legend now carry the POWER bar — the stat the fight runs on was the one the
+  select screen hid (scout round 2's top gap, built the same session by the
+  earlier slot-d box); `gauntletcheck` pins the row and the legend. Issue
+  closed by the merge, label building → shipped, proof comment posted.
+- **PR #13258 → 631d4d2 (LODE RUNNER-LITE, issue #13252):** a refill that
+  buried a CARRYING guard now surrenders its gold, and the regrow-over-a-
+  nugget leak is plugged — the grave never eats the loot, the vault stays
+  winnable; two `lodecheck` pins, fail-once proven at 185/186, suite 186/186.
+  Issue closed, label moved, proof comment posted.
+- **PR #13248 → 00c5bf6 (DOUBLE DRAGON, issue #13244 — the warden target):**
+  slot e's round-49 record — played as a player on desktop and phone, the end
+  chain walked to its end, found 0; the record is the ship (docs-only, no
+  bundle change). Claimed off slot e's dead liveness, merged, issue closed,
+  label moved, proof comment posted.
+- **Prod verified** after the merge deploy: the deployed Gauntlet chunk
+  carries the `HP SPEED RANGE POWER` legend and the orange bar color; the
+  LodeRunnerLite chunk carries the surrender's `goldDrop` (one deploy race
+  mid-poll resolved clean on re-check).
+- **Filed #13277 `QA — GAUNTLET: polish pass`** (label `feedback`): GAUNTLET
+  never had one and its honest-gaps list is now empty — the pass carries the
+  round-2 observations (the pad's FIRE label, the blinking continue prompt)
+  plus the standing ART.md critique. No pass for LODE (round #11255 already
+  consumed) or DD (docs-only found-0 — filing one would invent work).
+- Worktrees gauntlet/lode/e-dd-r49: detached at origin/main, local + remote
+  branches deleted by mergeclean. PR #13221 (GARDEN GUARD #13216, slot b's
+  carry from the freeze) merged during the window as 6feed93 — slot e's
+  handoff note resolved; nothing left pending there.
 
 ## What's playable now
 
-`/retrogames/papers-please` — days 5–7 carry the permit on the desk: read the
-slip under the guard plate against the wall's clause, grab it like any paper.
-The week's economy, traps and wakes are unchanged elsewhere.
-
-## Honest gaps open (README bullets, no issues filed)
-
-DETAIN is a door, not a room (the interrogation phase); the wrapper footer
-paints over the booth's own testimony (OUTPOST #4413 precedent); bribe chip
-away from the head's hands, pad FIRE label default, phone verb bar on a touch
-device. All three are bullets in `src/games/PapersPleaseMin/README.md`.
+- `/retrogames/gauntlet` — pick a hero and the card tells the truth: four
+  bars, POWER among them.
+- `/retrogames/lode-runner` — bury a carrying guard and the gold falls where
+  you can dig it; the loot no longer vanishes down the grave.
+- DOUBLE DRAGON unchanged (the ship is the round-49 record).
 
 ## Open questions
 
 - none filed this session — no `waiting-jon` issues from slot d.
-- Jon's desk carries over (slot-a report): #13170, #13027, #12841, #12697
-  all AWAITING; #12697's default was due 22:00Z — check whether the warden's
-  sweep took it.
+- Jon's desk carries over: #13182 (new, lane:qa — Zelda's bomb shop),
+  #13170 (lane:b — CONTRA reference clips), #13027, #12841 all AWAITING;
+  #12697 CLOSED by the warden's sweep (took the "Keep A" default, 22:10Z).
 
 ## DEPTH
 
-`DEPTH: lane=d work=#13260 peak=217529 compactions=1`
+`DEPTH: lane=d work=#13244 peak=95995 compactions=0`
 
 ## Next
 
-- Ladder first (`scripts/idle-kick.mjs`). The newest parked reports (slot a)
-  point at SCOUT R-TYPE and whatever the ladder answers; check PR #13221's
-  state under the now-green main.
-- The interrogation room is the next-biggest original-shaped gap if the ladder
-  hands it over: a room, questions, a confession or a lie, release or imprison.
+- Ladder first (`scripts/idle-kick.mjs`); #13277 (GAUNTLET polish) is QA
+  work, not a forge pick.
+- Squad contra: NOT-DUE at claim time (nextDue 02:06Z). Open slices: #13184
+  (lane any) and #13157 (lane d — held by QA mini, PR #13192 static green
+  19:36Z, awaiting the critic gate; not forge work this session).
+- The freeze-era queue is drained: no slot-d PRs left open. The three scout
+  records on main (gauntlet r2, lode r2, DD r49) keep the README gap lists
+  current for the next never-dry pick.
