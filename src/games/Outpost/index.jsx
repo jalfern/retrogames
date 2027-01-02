@@ -891,8 +891,12 @@ const OutpostGame = () => {
 
             {screen === 'attract' && (
                 <>
-                    {/* a top-anchored gradient: title-legible, not a flat mask — the colony must read through the lower half */}
-                    <div className="absolute inset-0 pointer-events-none" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.55) 22%, rgba(0,0,0,0.18) 46%, transparent 66%)' }} />
+                    {/* a top-anchored gradient: title-legible, not a flat mask — the colony must read through the lower half.
+                        #13495 round 3: the old curve (0.82 → 0.55@22%) still left the surface rows' lit # tiles and the
+                        brown floor at ~40% brightness UNDER the text stack — text over the brightest surface in the frame.
+                        The plate now holds ~0.85 through the whole stack (title → PRESS → hint → message, ~0-20% of the
+                        frame) and falls off faster below, so the colony reads through from the middle down. */}
+                    <div className="absolute inset-0 pointer-events-none" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.84) 14%, rgba(0,0,0,0.55) 30%, rgba(0,0,0,0.2) 48%, transparent 68%)' }} />
                     <div className="absolute inset-x-0 top-4 text-center pointer-events-none">
                         <h1 className="text-4xl font-black" style={{ color: '#ffe9a3', textShadow: '3px 0 0 #4ad7ff, -3px 0 0 #ff7d5d, 0 10px 24px #000' }}>OUTPOST</h1>
                         <p className="text-white font-mono font-bold mt-2 animate-pulse">{PRESS}</p>
