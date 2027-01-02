@@ -2584,3 +2584,56 @@ onto the vale warp stairs into a death spiral — seat the farm away from the wa
 or pick foes by hp first; (5) the death card dims the frame — a "hidden sprig"
 shot taken after a death is a death card, so check hp before believing a
 screenshot.
+
+## Scout notes (SCOUT EMBERWOOD rotation #51, #13193, slot d, 2027-01-01): found: 0
+
+Played as a player. Desktop 1280x720 real keys: the attract dwell over the live
+demo (tick 0 -> 104, the teaching line cycling), a fresh journey in town and the
+town walk with the pause pager, combat samples on real keys across all eight
+species (cinderling, sprig, wisp, pod, spitter, tuskroot and husk felled; the
+bat's flyer sine is driver aim), the bow draw ring locking at the twelfth tick
+and the release spending an arrow 10 -> 9, the bomb at a crack seat, the potion
+refusal at an empty purse, death and the rise at the dungeon entrance with
+progress kept, the pause card and its resume, and both boss cycles sampled with
+the sim proven stepping — the Maw's thorn window open 6/20 samples at 150 ms,
+the Wyrm's 300-tick cycle closed across a 3 s window. Phone 390x844 + 844x390
+trusted CDP touch: canvas tap-to-start under the attract-hidden pad, 7/7 chips
+in view, the fixed-stick drag walk (99 px east portrait, 23 px north landscape),
+the held ACT chip locking the draw ring to fill 1.00 and the release spending an
+arrow 10 -> 9; and at player-realistic 150 ms taps the ACT release-edge slash
+(arc up f7 at +80 ms), the BOMB chip (3 -> 2) and the POTION chip (consumed and
+drunk) all answer. Zero pageerrors on every leg (desktop x2, phone x2).
+
+**found: 0** — every thread this round pulled ended in a shipped law, a tested
+design, or a driver flaw:
+
+Ruled out for round 52 (new, not on rounds 45-50's lists):
+
+1. The pause card as a one-way door — the toggle is symmetric and the sim
+   proves it: live d=13 ticks/700 ms, frozen d=0 while the card is up, resumed
+   d=80 on the second Escape (the catch-up burst after a freeze). The desktop
+   leg's all-zero Maw/Wyrm reads were this driver's own unverified pause
+   round-trip leaving the sim frozen behind the card, not the game.
+2. The Maw's thorn window as dead — it opens on its 220-tick cycle (6/20
+   samples at 150 ms); the fight leg's eight slashes at open landed zero bites
+   because the loop never re-seated: the Maw drifts 0.35-1.25 px/tick and walks
+   off a seat taken seconds earlier. Round 46's goto-seat law and round 48's
+   8 -> 6 -> 4 open-window bites stand.
+3. The Wyrm's arrow stagger as unreachable — the cycle is 300 ticks with the
+   maw open 100 of them, so a 3 s sample can fall wholly inside the closed zone
+   (P ~ 2/3) and 24 short tries missed it. Round 48's player-side stagger chain
+   ("THE WYRM STAGGERS — ITS CORE IS BARE!") stands.
+4. The phone chip verbs as dead at tap speed — the first leg's 70 ms taps sit
+   under the repo's own 90-250 ms press floor (rounds 45-47 law); at 150 ms the
+   slash, the bomb and the drink all answer on touch.
+5. The keeper's shop seat as broken — the greedy walker stalls on the pond
+   shore (the water is solid, the detour is cols 5/9) and never reaches the
+   hug band, so the A press reads empty air. Round 50's shop buy-through (the
+   funded rows, the NOT ENOUGH EMBERS refusal, B-close) stands.
+
+Driver lessons for round 52: (1) verify the sim is stepping (a tick delta)
+after any pause round-trip before believing a frozen read; (2) sample an enemy
+cycle for at least one full period at >=150 ms — a 300-tick Wyrm cycle needs
+~6 s, a 3 s window proves nothing; (3) re-seat every slash — a drifting boss
+walks off a stale seat; (4) chip taps are 90-250 ms holds, never 70 ms; (5)
+walk the pond detour before seating a town interaction.
