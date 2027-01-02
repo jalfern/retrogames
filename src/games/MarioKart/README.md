@@ -594,11 +594,20 @@ stand.
   The renderer runs ONE pipeline twice (`renderView` swaps W, the raster
   buffer pair, the chase camera and the seat kart per half), so each view
   gets its own chase, lap panel and compact bottom band; the seam is a hard
-  divider. Slice-1 gaps, on purpose: the screen-space fx layer (sparks,
-  launch flash, confetti) belongs to the PLAYER's events and paints in the
-  LEFT view only — P2 keeps the sprite-attached feedback (charge flames,
-  boost jets, star aura); the end card reads P1's place, so a P2-first
-  finish scores P1 "lose"; BATTLE mode (balloons) still waits.
+   divider. ~~Slice-1 gaps, on purpose: the screen-space fx layer (sparks,
+   launch flash, confetti) belongs to the PLAYER's events and paints in the
+   LEFT view only — P2 keeps the sprite-attached feedback (charge flames,
+   boost jets, star aura)~~ **CLOSED by #13429**: the fx layer is per-seat —
+   each view paints its OWN pool (drift sparks, dust, skids, launch flash,
+   lightning crack, finish confetti), born in that seat's view-local x and
+   driven by that seat's kart and its own events (the sim names the second
+   human 'PLAYER 2' exactly so the gates split by seat). ~~The end card reads
+   P1's place, so a P2-first finish scores P1 "lose"~~ **CLOSED by #13429**:
+   the card reads the human who actually crossed — "PLAYER 2 WINS!" when P2
+   takes the flag, the chip's own ordinal law for the suffix ("2ND", never
+   "2TH"), and the finish sting (fanfare + confetti + kick) rides the winning
+   seat. P2's item-slot spring stays P1-keyed (the slot is seat 1's HUD
+   chrome — a later slice); BATTLE mode (balloons) still waits.
 - **The circuit is inert asphalt** (scout round 1): the original's courses
   carry hazards — ~~oil slicks that spin you out~~ **CLOSED by #11165 item
   6** (four stains ride MARIO CIRCUIT — see "The oil slicks" above), ~~gophers
