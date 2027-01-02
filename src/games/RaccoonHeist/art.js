@@ -746,20 +746,29 @@ export function makeRaccoon(opts = {}) {
         return m
     }
 
-    // body: rump + chest, slightly hunched (a raccoon is front-heavy)
-    put(hips, sph(0.3), rumpM, 0, 0.3, -0.1, [1, 0.94, 1.1])
+    // body: rump + chest, slightly hunched (a raccoon is front-heavy).
+    // #13354 art pass: the body panels carry 18 segments, not 10. The house
+    // flatShading stays — props, limbs and tail keep the chunky language — but
+    // at the chase camera's 7 m a 10-segment sphere's triangle fan shows as
+    // polygonal wedges on the rump and the body reads as a faceted grey lump,
+    // the least detailed thing in the frame (Rule 2 asks the character to carry
+    // MORE fidelity than the scenery). 18 puts a facet under a pixel at play
+    // distance so the fur grain, the rump/chest panels and the grizzle blotches
+    // read on a rounded body instead of on a polyhedron. Same mesh count: the
+    // draw-call budget is untouched.
+    put(hips, sph(0.3, 18), rumpM, 0, 0.3, -0.1, [1, 0.94, 1.1])
     const chest = new THREE.Group(); chest.position.set(0, 0.33, 0.18); hips.add(chest)
-    put(chest, sph(0.23), furM, 0, 0, 0, [1.05, 0.92, 1])
+    put(chest, sph(0.23, 18), furM, 0, 0, 0, [1.05, 0.92, 1])
     put(chest, sph(0.2), creamM, 0, -0.09, 0.09, [0.8, 0.6, 0.7])     // pale belly
 
     // head on a short neck, so it can bob and tilt independently
     const head = new THREE.Group(); head.position.set(0, 0.5, 0.3); hips.add(head)
-    put(head, sph(0.2, 11), furM, 0, 0, 0, [1.06, 0.96, 1])
+    put(head, sph(0.2, 18), furM, 0, 0, 0, [1.06, 0.96, 1])
     // dark crown cap, ear to ear over the top of the skull: the mask lives on the
     // face and the chase camera watches the crown, so without this the head reads
     // plain from behind and above (#7316 art pass). Sits just proud of the skull
     // so only the top and nape show; eyes, mask and brows stay clear of it.
-    put(head, sph(0.2, 10), capM, 0, 0.075, -0.02, [1, 0.8, 1])
+    put(head, sph(0.2, 18), capM, 0, 0.075, -0.02, [1, 0.8, 1])
     const snout = put(head, new THREE.ConeGeometry(0.1, 0.2, 8), liteM, 0, -0.045, 0.19, [1, 1, 1])
     snout.rotation.x = Math.PI / 2
     put(head, sph(0.045, 6), noseM, 0, -0.03, 0.3)
