@@ -248,19 +248,27 @@ const deckTex = (zone, P) => {
     tint.addColorStop(0, P.glow + '0.20)')
     tint.addColorStop(1, P.glow + '0)')
     g.fillStyle = tint; g.fillRect(0, 0, W, 14)
-    // plate rows: horizontal seams with a light line under each dark one, and
-    // per-row seeded shade patches so the plates are not a uniform field
+    // plate rows: horizontal seams with a light line under each dark one.
+    // #13378 gap 2: the old binary light/dark patches averaged to one flat
+    // value at play scale — every plate read as the same grey block with thin
+    // seams. Each plate now carries its own CONTINUOUS grade (a seeded value
+    // offset across darker..lighter, same alpha extremes the binary patches
+    // used) plus a carved vertical seam — a dark joint line with a lit lip
+    // inside it — so neighbouring plates sit at visibly different values and
+    // each plate reads as its own unit. Seeded: identical every frame; the
+    // layout re-seeds with the grade, still one baked strip per zone.
     for (let row = 0; row < 3; row++) {
         const y0 = 4 + row * 17
         for (let px = 0; px < W;) {
-            const pw = 32 + Math.floor(rnd() * 3) * 16
-            // #7277 fix 2: mid-tone contrast lifted so the plate rows read at
-            // play distance (they evaporated past ~2x zoom at 0.03/0.07); the
-            // seeded layout is untouched — same rnd sequence, alphas only.
-            // #9379: lifted again over the new opaque face — on transparent
-            // pixels these alphas had nothing to shade, so the rows never read.
-            g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.22)'
-            g.fillRect(px, y0, Math.min(pw, W - px), 16)
+            const pw = Math.min(32 + Math.floor(rnd() * 3) * 16, W - px)
+            const grade = rnd() * 2 - 1
+            g.fillStyle = grade >= 0
+                ? `rgba(255,255,255,${(grade * 0.15).toFixed(3)})`
+                : `rgba(0,0,0,${(-grade * 0.22).toFixed(3)})`
+            g.fillRect(px, y0, pw, 16)
+            // carved vertical seam: dark joint at the plate edge, lit lip inside
+            g.fillStyle = 'rgba(0,0,0,0.34)'; g.fillRect(px + pw - 1, y0, 1, 16)
+            g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(px, y0, 1, 16)
             px += pw
         }
         g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(0, y0 + 16, W, 1)
