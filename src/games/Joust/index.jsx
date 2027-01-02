@@ -95,7 +95,7 @@ const JoustGame = () => {
         const handleEvents = (s, audible) => {
             while (s.events.length) {
                 const e = s.events.shift()
-                if (e.t === 'kill' || e.t === 'joustwin' || e.t === 'unseat' || e.t === 'hatch' || e.t === 'eggdrop' || e.t === 'eggget' || e.t === 'crumble' || e.t === 'death' || e.t === 'hatchkill' || e.t === 'mount') {
+                if (e.t === 'kill' || e.t === 'joustwin' || e.t === 'unseat' || e.t === 'hatch' || e.t === 'eggdrop' || e.t === 'eggget' || e.t === 'crumble' || e.t === 'death' || e.t === 'hatchkill' || e.t === 'mount' || e.t === 'grip' || e.t === 'gripbreak') {
                     if (e.t === 'death') { burst(e.x, e.y, '#f8f8f8', 16); shake = 14; flash = 8; rumble(400, 1) }
                     if (e.t === 'kill' || e.t === 'joustwin') burst(e.x, e.y, e.kind === 'shadow' ? '#7058b8' : e.kind === 'ptero' ? '#a0cc78' : '#f8a800')
                     if (e.t === 'unseat') burst(e.x, e.y, e.by === 1 ? '#58f878' : '#38b8f8', 14) // the winner's colours mark the clash (#10914)
@@ -104,6 +104,8 @@ const JoustGame = () => {
                     if (e.t === 'mount') burst(e.x, e.y, '#f8d800', 8) // the buzzard settles onto its prize
                     if (e.t === 'eggget') burst(e.x, e.y, '#58d8f8', 8)
                     if (e.t === 'crumble') burst(e.x, e.y, '#8898a8', 10)
+                    if (e.t === 'grip') burst(e.x, e.y, '#c8c8d8', 10) // the grip closes on the mount (#13198)
+                    if (e.t === 'gripbreak') burst(e.x, e.y, '#f8f8f8', 12) // the rider fights free (#13198)
                     if (e.t === 'eggget') {
                         // the cabinet split the payout: the regular score, and
                         // a green +500 above it when the egg was caught
@@ -115,6 +117,8 @@ const JoustGame = () => {
                 if (!audible) continue
                 const sfx = e.t === 'joustwin' ? 'joust'
                     : e.t === 'unseat' ? 'joust'
+                    : e.t === 'grip' ? 'grip'
+                    : e.t === 'gripbreak' ? 'gripbreak'
                     : e.t === 'kill' && e.cause === 'terrain' ? 'smite'
                     : e.t === 'death' ? 'death'
                     : e.t === 'ptero' ? 'ptero'
@@ -163,6 +167,18 @@ const JoustGame = () => {
         // ------------------------------------------------------------ paint ----
         const drawRider = (rd, kind, isP2, t = 0) => {
             if (!rd || rd.state === 'dead') return
+            // #13198: hanging from the troll's grip — upside down under the
+            // tip, wings beating hard, swinging on the pendulum of the hand
+            if (rd.state === 'grip') {
+                const gsp = riderSprite(kind, Math.floor(t / 3) % 2 === 0 ? 0 : 2)
+                ctx.save()
+                ctx.translate(Math.round(rd.x), Math.round(rd.y))
+                ctx.rotate(Math.sin(t / 7) * 0.25)
+                ctx.scale(1, -1)
+                ctx.drawImage(gsp, -gsp.width / 2, -(gsp.height / 2 + 8), gsp.width, gsp.height)
+                ctx.restore()
+                return
+            }
             if (rd.invuln > 0 && Math.floor(rd.invuln / 4) % 2 === 0 && screenRef.current === 'play') return
             // the pterodactyl (#10982) has no flapT of its own — its wings beat
             // on the world clock, two beats, no glide: it is always flapping

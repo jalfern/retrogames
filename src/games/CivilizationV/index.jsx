@@ -21,7 +21,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import * as THREE from 'three'
-import { CFG, T, newGame, step, stateHash, canFound, CIVS, findPath, hexDist, UNIT, BARB, atWar, neighbors, reachTiles, TECH, TECH_IDS, ERAS, hasTech, availableTechs, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, connectedResources, resRevealed, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, gpReady, gpThreshold, gpCost, canRecruit, canUseGP, canDeclareWar, canMakePeace, canTrade, canGift, csInfo, applyKneelChoice, declareWar, doAttack, spawnUnit, CS_IDS, coastalCityOf, canEmbark, canLand, hullSupplied, suppliedSea, workedTileYield, workedYieldMap, canQueue, queueDeny, bldKind, bldDeny, BUILDINGS, BUILDING_IDS, BLD_PREFIX, arkKind, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo } from './sim.js'
+import { CFG, T, newGame, step, stateHash, canFound, CIVS, findPath, hexDist, UNIT, BARB, atWar, neighbors, reachTiles, TECH, TECH_IDS, ERAS, hasTech, availableTechs, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, connectedResources, resRevealed, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, gpReady, gpThreshold, gpCost, canRecruit, canUseGP, canDeclareWar, canMakePeace, canTrade, canGift, csInfo, applyKneelChoice, declareWar, doAttack, spawnUnit, CS_IDS, coastalCityOf, canEmbark, canLand, hullSupplied, suppliedSea, workedTileYield, workedYieldMap, canQueue, queueDeny, bldKind, bldDeny, BUILDINGS, BUILDING_IDS, BLD_PREFIX, arkKind, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, vetLevel, grantXp, VET_MAX_LEVEL, VET_XP_PER_LEVEL } from './sim.js'
 import { decide, RESEARCH_ORDER } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -148,6 +148,7 @@ const CivilizationVGame = () => {
 
         const handleEvents = (evts) => {
             let grazed = null   // #11740: the bleed of a player unit that lived — the words wait for the end of the batch (see below)
+            let promoted = null   // #13312: the player's own promotion — same end-of-batch law as the graze
             for (const e of evts) {
                 if (e.type === 'found') { say(`${e.capital ? 'CAPITAL' : 'CITY'} ${gs.cities[e.city].name.toUpperCase()} FOUNDED`); audioController.playSweep(300, 720, 0.35, 'triangle', 0.09); if (e.civ === 0) { const w = view.hexToWorld(e.c, e.r); cam.tx = w.x; cam.tz = w.z; clampTgt(); setHelpOpen(false) } }
                 else if (e.type === 'grow') { say(`${gs.cities[e.city].name.toUpperCase()} GROWS TO ${e.size}`); audioController.playTone(520 + e.size * 40, 0.06, 'square', 0.05) }
@@ -178,6 +179,10 @@ const CivilizationVGame = () => {
                     audioController.playNoise(0.12, 0.08)
                     if (e.civ === 0 && e.victim === BARB) say('ENEMY SLAIN')
                     else if (e.victim === 0) say(`${e.victimKind} LOST IN BATTLE`)
+                }
+                else if (e.type === 'promote' && e.civ === 0) {   // #13312: the chime sounds at the blow; the words wait for the batch end (#11740 law)
+                    audioController.playSweep(392, 784, 0.22, 'triangle', 0.07)
+                    promoted = e
                 }
                 else if (e.type === 'cityStrike' && known(e.at[0], e.at[1])) { spawnImpact(view, gs, e.at[0], e.at[1], true); audioController.playTone(140, 0.07, 'square', 0.06) }
                 else if (e.type === 'zocStop' && e.civ === 0) { say('MOVEMENT ENDS AT ENEMY LINES'); audioController.playTone(150, 0.05, 'square', 0.04) }   // #11707: the frontier's hold, spoken
@@ -373,6 +378,13 @@ const CivilizationVGame = () => {
             if (grazed && !evts.some((e) => e.type === 'kill' && ((e.civ === 0 && e.victim === BARB) || e.victim === 0))) {
                 say(grazed.retal ? `${grazed.victimKind} TAKES −${grazed.dmg} HP FROM RETURN FIRE` : `OUR ${grazed.victimKind} TAKES −${grazed.dmg} HP`)
             }
+            // #13312: the promotion the player earned speaks too — but a kill that
+            // SPOKES owns the frame (the death is the louder news), exactly as the
+            // graze waits. The chime already played at the blow. AI promotions stay
+            // silent: the original shows the player's own cards, never the rivals'.
+            if (promoted && !evts.some((e) => e.type === 'kill' && ((e.civ === 0 && e.victim === BARB) || e.victim === 0))) {
+                say(`OUR ${promoted.kind} IS A VETERAN ${['I', 'II', 'III'][promoted.level - 1]} — +${promoted.level} STR`)
+            }
         }
 
         let reachRing = null, reachKey = ''
@@ -509,7 +521,7 @@ const CivilizationVGame = () => {
             if (h.turn) h.turn.textContent = `TURN ${gs.turn}/${CFG.turnLimit}`
             if (h.cap) h.cap.textContent = cap ? `CAPITAL ${cap.name} · size ${cap.size}/${GOAL}` : 'NO CITY — press E to settle'
             if (h.cities) h.cities.textContent = `cities ${gs.cities.filter((c) => c.civ === 0 && c.alive).length}`
-            if (h.sel) h.sel.textContent = (() => { const s = gs.units.find((u) => u.id === gs.selected && u.alive && !u.loaded && u.civ === 0); return s ? `${s.kind} · ${s.moves}/${s.maxMoves} moves · hp ${s.hp}${s.cargo ? ` · hold ${s.cargo.length}/${UNIT[s.kind].cargo || 0}` : ''}${s.naval && !hullSupplied(gs, s) ? ` · ⚠ OUT OF SUPPLY −${CFG.navalAttrition}/TURN` : ''}` : 'tap a unit' })()
+            if (h.sel) h.sel.textContent = (() => { const s = gs.units.find((u) => u.id === gs.selected && u.alive && !u.loaded && u.civ === 0); return s ? `${s.kind} · ${s.moves}/${s.maxMoves} moves · hp ${s.hp}${vetLevel(s) > 0 ? ` · VET ${['I', 'II', 'III'][vetLevel(s) - 1]} (+${vetLevel(s)} STR)` : ''}${s.cargo ? ` · hold ${s.cargo.length}/${UNIT[s.kind].cargo || 0}` : ''}${s.naval && !hullSupplied(gs, s) ? ` · ⚠ OUT OF SUPPLY −${CFG.navalAttrition}/TURN` : ''}` : 'tap a unit' })()
             if (h.build) {
                 const city = gs.cities.find((c) => c.civ === 0 && c.alive)
                 const q = city && city.queue && city.queue[0]
@@ -1268,7 +1280,7 @@ const CivilizationVGame = () => {
                 getState: () => [
                     `TURN ${gs.turn}/${CFG.turnLimit}  phase ${gs.phase}  end ${gs.end || '-'} ${gs.endWhy || ''}`,
                     `ROME gold ${gs.civs[0].gold}  sci ${gs.civs[0].science}  culture ${gs.civs[0].culture || 0}  goal capital size ${capSize()}/${GOAL}`,
-                    `player cities ${gs.cities.filter((c) => c.civ === 0 && c.alive).length}  total ${gs.cities.filter((c) => c.alive).length}  units0 ${gs.units.filter((u) => u.civ === 0 && u.alive).length}  explored ${countArr(gs.explored[0])}`,
+                    `player cities ${gs.cities.filter((c) => c.civ === 0 && c.alive).length}  total ${gs.cities.filter((c) => c.alive).length}  units0 ${gs.units.filter((u) => u.civ === 0 && u.alive).length}  vets ${gs.units.filter((u) => u.alive && u.civ === 0 && vetLevel(u) > 0).length}  explored ${countArr(gs.explored[0])}`,
                     `camps alive ${gs.camps.filter((c) => c.alive).length}/${gs.camps.length}  wars ${Object.keys(gs.wars).length}  barbs alive ${gs.units.filter((u) => u.alive && u.civ === BARB).length}  queue ${JSON.stringify((gs.cities.find((c) => c.civ === 0 && c.alive) || { queue: [] }).queue)}`,
                     `research ${gs.tech[0].research ? TECH[gs.tech[0].research].name + ' ' + Math.floor(gs.tech[0].prog) + '/' + TECH[gs.tech[0].research].cost : 'idle'}  known ${TECH_IDS.filter((id) => hasTech(gs, 0, id)).length}/${TECH_IDS.length}  ai ${CIVS.filter((c) => !c.barb && c.id !== 0).map((c) => c.name + ':' + Object.keys(gs.tech[c.id].known).length).join(' ')}`,
                     `victory: caps ${[1, 2, 3].filter((i) => { const oc = gs.origCapOf[i] != null ? gs.cities[gs.origCapOf[i]] : null; return oc ? oc.civ !== i : !gs.civs[i].alive }).length}/3  ark ${arkPartsDone(gs, 0)}/4 plates ${Math.floor(gs.ark[0])}/${CFG.arkShields}⚒${hasTech(gs, 0, 'SPACEFLIGHT') ? '' : ' (needs Spaceflight)'}  tourism ${Math.floor(gs.civs[0].tourism || 0)}/${CFG.tourismWin}${[1, 2, 3].every((i) => !gs.civs[i].alive || cultureBeats(gs, 0, i)) ? ' LEAD' : ''}  record ❦ ${Math.floor(gs.civs[0].cultureEarned || 0)}/${CFG.cultureWin}`,
@@ -1304,6 +1316,7 @@ const CivilizationVGame = () => {
                     { label: 'EMBARK HERE', run: () => { const s = gs.units.find((u) => u.id === gs.selected && u.alive && u.civ === 0); if (!s) return 'select a land unit first'; const why = canEmbark(gs, s); if (why !== true) return String(why); pending = { ...pending, embark: true }; return `${s.kind} will board the galleon alongside` } },
                     { label: 'LAND AT BEACH', run: () => { const s = gs.units.find((u) => u.id === gs.selected && u.alive && u.civ === 0); if (!s || !s.naval) return 'select a galleon first'; if (!s.cargo || !s.cargo.length) return 'the hold is empty — embark a land unit beside the ship'; doLand(); return 'will drop the hold at the nearest reachable beach (defended sand means an amphibious assault)' } },
                     { label: 'HEAL ALL', run: () => { gs.units.filter((u) => u.alive && u.civ === 0).forEach((u) => { u.hp = 100 }); return 'legions made whole' } },
+                    { label: 'TRAIN VET', run: () => { const s = gs.units.find((u) => u.id === gs.selected && u.alive && u.civ === 0 && u.str > 0); if (!s) return 'select one of your fighting units first'; if (vetLevel(s) >= VET_MAX_LEVEL) return `${s.kind} is already a field marshal (vet III — the cap)`; const need = VET_XP_PER_LEVEL - ((s.xp || 0) % VET_XP_PER_LEVEL); grantXp(gs, s, need); return `trained to vet ${['I', 'II', 'III'][vetLevel(s) - 1]} — ${s.xp} XP banked, str ${s.str} (the ladder is earned in combat; this is the kit's shortcut)` } },
                 ],
             })
         }

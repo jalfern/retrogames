@@ -15,7 +15,7 @@ src/games/CivilizationV/art.js      tilted 3D hex world (three.js): relief, fog,
                                     musketeers, CS beacons, HP bars, arrows, FX
 src/games/CivilizationV/index.jsx   the shell: renderer, camera, input, HUD, research/worker/policy/
                                     wonders/legends/diplomacy/victory panels
-scripts/civcheck.mjs                Node harness (npm run civcheck) — 721 checks
+scripts/civcheck.mjs                Node harness (npm run civcheck) — 848 checks
 scripts/civplay.mjs                 Chrome drive with real keys (npm run civplay) — 121 checks
 scripts/civclock.mjs                frame budget of the late game (npm run civclock)
 ```
@@ -252,7 +252,7 @@ the hold. The Y panel is reachable by touch (on-screen button).
 ## Verify
 
 ```bash
-npm run civcheck          # 721 Node checks: boot, determinism, founding, economy, combat, barbarians,
+npm run civcheck          # 848 Node checks: boot, determinism, founding, economy, combat, barbarians,
                           # cities, production, tech (§16-18, now 21 techs / 6 eras), improvements (§19-20),
                           # resources (§21-22), borders (§23), happiness (§24), policies (§25), wonders
                           # (§26), great people (§27), stage-6 integration + slack (§28), city-states §29,
@@ -290,6 +290,11 @@ npm run civcheck          # 721 Node checks: boot, determinism, founding, econom
                            # read what stands (Walls flat, before the Great Wall's multiplier), capture
                            # keeps the lot, AI raises its own lots within 60 turns, seed determinism,
                            # paint pins incl. the fixed WELD deny-check and the pad-hide while BUILD is open)
+                           # VETERAN LADDER §48 (#13312): the kill banks +2 and the tier crossing speaks
+                           # (VET I, +1 str on u.str itself), the attack-alone bank, the three-level cap
+                           # holds past 99 XP, bands and the unarmed bank nothing, seed determinism, a
+                           # promotion folds nothing new into the replay hash, source pins: the deferred
+                           # toast yields to a spoken kill and the beach assault banks the same XP
 npm run civplay           # Chrome, real keys: I opens VICTORY (three tracks + rivals), K/L answer with
                           # Musket and Galleon on a seed-4 COASTAL capital (real keel, no escape clause),
                           # J/E refuse the transport paths by name, the four plates mobilise at the yards
@@ -346,6 +351,10 @@ npm run lint:civ          # eslint gate for the game + its scripts
      (`Math.max(0, …)` → bare difference) → the three behind/unmarked identity
      checks go red (×0.5, ×0.125, ×0.5 — inflating a cradle age is a lie in
      that direction); restore.
+  10. In `sim.js` `vetLevel`, drop the cap (`Math.min(VET_MAX_LEVEL, …)` →
+     bare `Math.floor(…)`) → five §48(c) checks go red (the level, the +3
+     strength, the reaching toast, the strength held past the cap, the silent
+     cap); restore.
 
 ## Honest gaps (what the full original has that this arcade run does not)
 
@@ -491,17 +500,30 @@ npm run lint:civ          # eslint gate for the game + its scripts
   a band's siege never changes ownership, the walls hold at ≥1, the plunder
   event carries the stolen gold, the treasury is debited, the run continues,
   and the garrison repairs.
-- **Unit promotions — the veteran ladder is missing.** In the original, units
-  earn promotions from combat experience (Combat, Strength, Accuracy, Quick
-  Reaction and class-gated branches) and a veteran fights measurably better
-  than a rookie; the promotion card is one of the game's core reward loops.
-  Here unit stats are flat forever — a warrior who has survived a hundred
-  battles is statistically identical to one fresh from the barracks (grep:
-  zero promotion code in sim.js; `u.str` is set at spawn and never changes).
-  The cheapest faithful slice is a veteran threshold granting +1 strength per
-  level with a spoken toast; the full ladder — choice cards, class branches —
-  is a much larger build. The sea-combat bullet above already owes promotions
-  for hulls; this is the land half of the same debt.
+- **CLOSED by #13312 (2027-01-02):** *Unit promotions — the veteran ladder is
+  missing* — a warrior who had survived a hundred battles was statistically
+  identical to one fresh from the barracks (zero promotion code in sim.js;
+  `u.str` was set at spawn and never changed). The ladder now exists, in its
+  cheapest faithful slice: **every attack earns combat experience** — +1 XP per
+  attack, +1 more when the attack is the kill (the beach assault banks the
+  same); three XP buys a **veteran level** (the original's first promotion
+  tier), each level **+1 strength carried on `u.str` itself** (the
+  BRONZE_WORKING pattern — every combat reader, the AI's own evaluation and
+  the unit panel see the veteran with no duplicated math), capped at **three
+  levels** (a field marshal, not a god). Barbarian bands never promote (the
+  original's bands have no promotion cards), the unarmed cannot fight, and the
+  dead bank nothing. The promotion is **spoken**: a `promote` event rides the
+  toast band for the player's own units — `OUR WARRIOR IS A VETERAN I — +1
+  STR` with a rising chime — deferring to a kill that speaks (#11740 law),
+  while AI promotions stay silent (the original shows the player's own cards,
+  never the rivals'). The unit panel carries the VET readout and DebugKit
+  grows a TRAIN VET button. `civcheck` §48 pins the whole ladder (the kill
+  bank, the tier crossing, the cap past 99 XP, the band + unarmed exclusion,
+  seed determinism, and hash stability — a promotion folds nothing new into
+  the replay hash, `u.str` never was) and is proven red-able by the cap
+  mutant (proof 10). Still owed honestly: the full card ladder — choice
+  cards, class branches — siege and pillage XP, and the sea-combat bullet's
+  hull promotions; the ladder is earned on the offensive, as in the original.
 - **No combat-odds forecast before attacking.** In the original, pointing a
   unit at an enemy opens a forecast — win odds, expected damage to both sides
   — before you commit. Here you attack blind: hand-compute the strength ratio

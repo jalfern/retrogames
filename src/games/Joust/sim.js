@@ -65,6 +65,16 @@ export const CFG = {
     handRise: 70,
     handHold: 50,
     handDown: 70,
+    // #13198 scout round 4 — the troll's grip: hang below the tip, struggle
+    // free, or burn. gripPress flap presses break a player's grip (the arcade
+    // walkthrough: "escape the troll's grip by repeatedly pressing the Flap
+    // button"); the foes' budgets are deterministic per kind (the sim's law:
+    // zero Math.random anywhere).
+    gripHang: 16,
+    gripPress: 4,
+    gripStruggle: { bounder: 36, hunter: 54, shadow: 72 },
+    gripRelease: -1.5,
+    gripDrop: 1.2,
     crumbleT: 100,
     eggVal: 250,
     eggValMax: 1000,
@@ -166,6 +176,7 @@ function makeRider(gs, x, y, isPlayer) {
         state: isPlayer ? 'alive' : 'enter',
         deadT: 0, invuln: isPlayer ? CFG.invuln : 0,
         flapT: 0, flapCd: 0, kind: null, sitT: 0, delay: 0, entryVY: 0,
+        gripT: 0, gripPress: 0, gripHand: -1, prevF: false,
     }
 }
 
@@ -236,6 +247,55 @@ function advanceHand(gs, h) {
         h.out = false
         h.y = LAVA_TOP + 6
     }
+}
+
+// ---------------------------------------------------- the troll's grip ----
+// #13198 scout round 4: the cabinet's hand does not kill on contact — it
+// catches the mount and draws it toward the lava, and the grip breaks by
+// flapping ("If the Troll captures you, you may be able to escape by flying
+// away fast and breaking his grip" — Joust manual, Atari 7800 CO24857; the
+// arcade walkthrough: "Players can escape the troll's grip by repeatedly
+// pressing the 'Flap' button"). A gripped rider hangs under the tip while the
+// hand keeps its cycle; over a pit the drag ends in the lava. Players break
+// by flap presses (CFG.gripPress); foes by a deterministic struggle budget
+// per kind. The hand that retracts empty-handed throws the rider down.
+function gripRider(gs, rd, h) {
+    rd.state = 'grip'
+    rd.gripT = 0
+    rd.gripPress = 0
+    rd.gripHand = gs.hands.indexOf(h)
+    rd.vx = 0
+    rd.vy = 0
+    rd.onGround = false
+    gs.events.push({ t: 'grip', x: rd.x, y: rd.y })
+}
+
+function gripStep(gs, rd, pl) {
+    rd.gripT++
+    const h = rd.gripHand >= 0 ? gs.hands[rd.gripHand] : null
+    if (h) { rd.x = h.x; rd.y = h.y + CFG.gripHang; rd.a = 0; rd.vx = 0; rd.vy = 0 }
+    if (rd.y + CFG.foot >= LAVA_TOP && inPit(gs, rd.x)) {
+        // dragged into the well — the cabinet's grip ends in the lava
+        if (rd.kind) killRider(gs, rd, 'terrain')
+        else hurtPlayer(gs, pl, 'hand')
+        return
+    }
+    if (!h || !h.out) { gripFree(gs, rd, CFG.gripDrop); return } // retracted: thrown down
+    const got = rd.kind ? rd.gripT : rd.gripPress
+    const budget = rd.kind ? CFG.gripStruggle[rd.kind] : CFG.gripPress
+    if (got >= budget) gripFree(gs, rd, CFG.gripRelease)
+}
+
+function gripFree(gs, rd, vy) {
+    rd.state = 'alive'
+    rd.vy = vy
+    rd.onGround = false
+    rd.invuln = Math.max(rd.invuln, 90) // the same hand may not re-grip at once
+    rd.gripHand = -1
+    rd.gripT = 0
+    rd.gripPress = 0
+    rd.prevF = false
+    gs.events.push({ t: 'gripbreak', x: rd.x, y: rd.y })
 }
 
 // ------------------------------------------------------ the behavior rules ----
@@ -372,6 +432,20 @@ export function step(gs, input = {}) {
             if (e.y >= 40) e.state = 'hunt'
             e.x = wrapX(e.x)
             continue
+        }
+        // #13198: the cabinet's hand catches enemy knights too — "if any player
+        // or enemy knight flies too close to the lava, the troll's hand will
+        // emerge" (the arcade walkthrough; the Pterodactyl Hunters exploit
+        // lives on a foe caught in the grip). A gripped foe struggles for its
+        // kind's budget, then flies free. The pterodactyl never lands, and is
+        // never caught.
+        if (e.state === 'grip') { gripStep(gs, e, null); continue }
+        if (e.kind !== 'ptero') {
+            for (const h of gs.hands) {
+                if (!h.out || Math.abs(wrapDelta(e.x - h.x)) >= 9) continue
+                if (e.y > h.y || (e.vy > 0 && e.y + CFG.foot > h.y)) { gripRider(gs, e, h); break }
+            }
+            if (e.state === 'grip') continue
         }
         const d = decide(gs, e)
         if (d.mode === 'sit') {
@@ -683,14 +757,31 @@ export function step(gs, input = {}) {
     // ---- hands and lava claim the players ----
     for (const p of gs.players) {
         const rd = p.rider
-        if (!rd || rd.state !== 'alive' || rd.invuln > 0) continue
+        if (!rd) continue
+        if (rd.state === 'grip') {
+            // #13198: the struggle — every flap PRESS edge counts toward
+            // breaking the grip, and the beating wings are heard (the flap
+            // whoosh on each press), while the hand keeps its cycle and drags
+            // them toward the lava.
+            const f = !!input.f
+            if (f && !rd.prevF) {
+                rd.gripPress++
+                gs.events.push({ t: 'flap', x: rd.x, y: rd.y })
+            }
+            rd.prevF = f
+            gripStep(gs, rd, p)
+            continue
+        }
+        if (rd.state !== 'alive' || rd.invuln > 0) continue
         for (const h of gs.hands) {
             if (!h.out || Math.abs(wrapDelta(rd.x - h.x)) >= 9) continue
             // #4206: the cabinet's hand catches the feet — a rider sinking with
             // feet past the tip is grabbed even while their centre floats above
             // it (the old tip-only centre rule let you hover legs-in-hand).
             // Riders crossing the column while rising stay untouched.
-            if (rd.y > h.y || (rd.vy > 0 && rd.y + CFG.foot > h.y)) { hurtPlayer(gs, p, 'hand'); break }
+            // #13198: the catch is the GRIP, not the kill — the cabinet draws
+            // the mount toward the lava and lets the rider fight free.
+            if (rd.y > h.y || (rd.vy > 0 && rd.y + CFG.foot > h.y)) { gripRider(gs, rd, h); break }
         }
         if (rd.state === 'alive' && rd.y + CFG.foot >= LAVA_TOP && inPit(gs, rd.x)) hurtPlayer(gs, p, 'lava')
     }
@@ -835,7 +926,9 @@ function killRider(gs, e, cause, owner) {
 
 function hurtPlayer(gs, p, cause) {
     const rd = p.rider
-    if (!rd || rd.state !== 'alive') return
+    // #13198: a GRIPPED rider can die too — the well takes the drag — so the
+    // guard accepts the grip as well as the alive state.
+    if (!rd || (rd.state !== 'alive' && rd.state !== 'grip')) return
     rd.state = 'dead'
     rd.deadT = CFG.deadT
     p.lives--
@@ -877,7 +970,7 @@ const wrapX = (x) => {
 
 const harvest = (gs) => { if (gs.events.length > 300) gs.events.splice(0, gs.events.length - 300); return gs }
 
-const RSTATE = { wait: 0, enter: 1, hunt: 2, dead: 3 }
+const RSTATE = { wait: 0, enter: 1, hunt: 2, dead: 3, grip: 4 }
 
 export function stateHash(gs) {
     const nums = [gs.tick, gs.wave, gs.total, gs.phase === 'play' ? 1 : 0, gs.end ? 1 : 0, gs.pending ? gs.pending.t : 0, gs.eggs.length, gs.hatchlings.length, gs.buzzards.length, gs.waveTick, gs.pteroN]

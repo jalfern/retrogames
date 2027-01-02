@@ -1020,7 +1020,7 @@ const LodeRunnerLiteGame = () => {
                 </div>
             )}
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'LODE RUNNER-LITE')} onResume={handleResume} />}
-            <VirtualControls visible={play && !paused} />
+            <VirtualControls visible={play && !paused} stickWell /> {/* #13321: the shared stick-well opt-in (#11144) — the phone float-stick zone floors at the thumb's rest anchor, so the run verb has a visible well on a game whose steering is a held direction */}
         </div>
     )
 }
