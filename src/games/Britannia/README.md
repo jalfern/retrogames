@@ -150,8 +150,15 @@ transcribed into source:
   tithe — at ~5.5. At 390x844 a player cannot read the purse they are being
   charged or the road the moon just named. The #13388 menu scale shows the
   pattern (live fit → one factor read by every site), but the HUD and toast
-  draw in the same view space with no such factor yet. Open for the next
-  lane.
+  draw in the same view space with no such factor yet. — **CLOSED by #13424**
+  (the bar and the toast read the same `uiK` the menu reads: on a coarse
+  pointer under half size the rows FLOW at measured widths — the desktop's
+  absolute x stations would collide at ~2x text — into booked rows of
+  9.3 CSS px row text and 11.0 of title, and the 18*K toast WRAPS at its
+  plate (9.9 CSS px) instead of running off it; the flow/wrap law lives in
+  `hud.js`, britanniacheck books the 390x844 arithmetic and three mutants
+  redden it, and desktop/landscape keep K=1 with the canvas hash
+  byte-identical before/after).
 
 ## Rain shadow (#1135 polish)
 
