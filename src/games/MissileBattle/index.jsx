@@ -699,10 +699,17 @@ const MissileBattleGame = () => {
             // waves, so these scars are the record of THIS barrage.
             for (const cr of cratersFor(gs)) {
                 const rx = cr.w * 0.5, ry = cr.depth * 0.5
+                // #13409: a scar, not a mound. The old read filled the FULL
+                // ellipse and rimmed its LOWER half with rust — at 1x the warm
+                // arc ringed the pit and fused with the ruin stump into a rust
+                // dome over the skyline. Now the bite is the upper half only:
+                // near-black carved into the ridge (the edge stroke stops at
+                // the cut), the scorch rim sits on the cut edge above the
+                // ground line, and the speckled field below stays clean.
                 ctx.fillStyle = '#04050b'
-                ctx.beginPath(); ctx.ellipse(cr.x, CFG.groundY, rx, ry, 0, 0, Math.PI * 2); ctx.fill()
-                ctx.strokeStyle = 'rgba(150,86,58,0.55)'
-                ctx.beginPath(); ctx.ellipse(cr.x, CFG.groundY, rx, ry, 0, 0, Math.PI); ctx.stroke()
+                ctx.beginPath(); ctx.ellipse(cr.x, CFG.groundY, rx, ry, 0, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill()
+                ctx.strokeStyle = 'rgba(150,86,58,0.5)'
+                ctx.beginPath(); ctx.ellipse(cr.x, CFG.groundY, rx, ry, 0, Math.PI, Math.PI * 2); ctx.stroke()
             }
             gs.cities.forEach((c, ci) => drawCity(c.x, c.alive, ci))
             gs.bases.forEach((b, i) => drawBattery(b, i))
