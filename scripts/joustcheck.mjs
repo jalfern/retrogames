@@ -138,13 +138,27 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     r.check('the lower rider dies', gs.players[0].rider.state === 'dead')
     r.check('the lower rider loses a life', gs.players[0].lives === 2)
     r.check('the foe survives that joust', gs.riders.some((e) => e.state === 'hunt'))
-    // dead even
+    // dead even — the cabinet's DRAW (#13317): "If the mounts are at the
+    // same level, the joust is a draw" (7800 manual); the arcade walkthrough
+    // has a same-level collision "knock you both backwards a little and turn
+    // you both around" — nobody dies, nobody scores. Literal numbers, per
+    // the house law.
     gs = mk()
     Object.assign(gs.players[0].rider, { x: 100, y: 120, vx: 0, vy: 0, a: 0, invuln: 0 })
     const even = gs.riders[0]
     Object.assign(even, { state: 'hunt', x: 100, y: 121, vx: 0, vy: 0 })
     play(gs)
-    r.check('dead-even height kills BOTH', gs.players[0].rider.state === 'dead' && even.state === 'dead')
+    r.check('dead-even height is a DRAW — both mounts survive', gs.players[0].rider.state === 'alive' && even.state === 'hunt')
+    r.check('the draw costs nobody a life', gs.players[0].lives === 3, `lives=${gs.players[0].lives}`)
+    r.check('the draw pays nobody — no score, no egg, no death', gs.players[0].score === 0 && gs.eggs.length === 0 && !gs.events.some((e) => e.t === 'death'), `score=${gs.players[0].score} eggs=${gs.eggs.length}`)
+    r.check('the draw bumps the mounts apart and turns them', gs.players[0].rider.vx === 1.2 && even.vx === -1.2, `pvx=${gs.players[0].rider.vx} evx=${even.vx}`)
+    r.check('the draw event names the clash', gs.events.some((e) => e.t === 'joustdraw'))
+    // one collision is one bump: the grace refuses the re-meeting (#13317)
+    Object.assign(gs.players[0].rider, { x: 100, y: 120, vx: 0, vy: 0 })
+    Object.assign(even, { x: 100, y: 121, vx: 0, vy: 0 })
+    gs.events.length = 0
+    play(gs)
+    r.check('the grace makes one collision one bump — the re-meeting is refused', !gs.events.some((e) => e.t === 'joustdraw') && gs.players[0].rider.state === 'alive' && even.state === 'hunt')
     // no contact
     gs = mk()
     Object.assign(gs.players[0].rider, { x: 100, y: 100, vx: 0, vy: 0, a: 0, invuln: 0 })
@@ -162,8 +176,9 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
 // --------------------------------------------- seat vs seat (#10914) ----
 {
     // the two seats joust each other on the SAME rule as foes: the lower
-    // lance loses, dead-even is a wipeout, the unseater banks the manual's
-    // 2000 (3000 in a Gladiator wave). Literal numbers, per the house law.
+    // lance loses, dead-even is a DRAW (#13317 — a bump-and-turn, nobody
+    // dies), the unseater banks the manual's 2000 (3000 in a Gladiator
+    // wave). Literal numbers, per the house law.
     const mk2 = (wave = 0, ay = 100, by = 112, ax = 100, bx = 100) => {
         const gs = makeGame({ players: 2 })
         toPlay(gs)
@@ -191,12 +206,14 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     r.check('seat 2 banks the 2000', gs.players[1].score === 2000 && gs.players[0].score === 50, `${gs.players[1].score}/${gs.players[0].score}`)
     const un2 = gs.events.find((e) => e.t === 'unseat')
     r.check('the event names seat 2 as the winner', !!un2 && un2.by === 1 && un2.pts === 2000)
-    // dead even inside the tolerance
+    // dead even inside the tolerance — the DRAW (#13317): both seats
+    // survive the bump-and-turn, nobody banks the 2000, nobody loses a life
     gs = mk2(0, 110, 111)
     play(gs)
-    r.check('seat-vs-seat dead-even kills BOTH seats', gs.players[0].rider.state === 'dead' && gs.players[1].rider.state === 'dead')
-    r.check('a wipeout pays nobody the 2000', gs.players[0].score === 50 && gs.players[1].score === 50, `${gs.players[0].score}/${gs.players[1].score}`)
-    r.check('a wipeout costs both seats a life', gs.players[0].lives === 2 && gs.players[1].lives === 2)
+    r.check('seat-vs-seat dead-even is a DRAW — both seats survive', gs.players[0].rider.state === 'alive' && gs.players[1].rider.state === 'alive')
+    r.check('a draw pays nobody the 2000', gs.players[0].score === 0 && gs.players[1].score === 0, `${gs.players[0].score}/${gs.players[1].score}`)
+    r.check('a draw costs both seats no life', gs.players[0].lives === 3 && gs.players[1].lives === 3)
+    r.check('the draw turns both seats apart', gs.players[0].rider.vx === 1.2 && gs.players[1].rider.vx === -1.2, `a=${gs.players[0].rider.vx} b=${gs.players[1].rider.vx}`)
     // the Gladiator wave prices the unseat at 3000 (WAVES[3] is the G wave)
     gs = mk2(3)
     play(gs)
@@ -1204,7 +1221,7 @@ function ambushWorld() {
 // (two events merged to one timbre, a growl deleted, the tinkle flattened) is
 // red, not a shrug.
 {
-    const need = ['joust', 'smite', 'death', 'egg-get', 'egg-drop', 'hatch', 'hatchling', 'mount', 'hatchkill', 'crumble', 'flap', 'clear', 'oneup', 'over', 'ptero']
+    const need = ['joust', 'joustdraw', 'smite', 'death', 'egg-get', 'egg-drop', 'hatch', 'hatchling', 'mount', 'hatchkill', 'crumble', 'flap', 'clear', 'oneup', 'over', 'ptero']
     const PRIMS = ['tone', 'sweep', 'noise', 'fanfare', 'death']
     r.check('the sound table covers every event class that makes a sound', need.every((id) => Array.isArray(SFX[id]) && SFX[id].length >= 1), SFX_IDS.join(','))
     r.check('every recipe voice names a known AudioController primitive', Object.values(SFX).every((rec) => rec.every((v) => PRIMS.includes(v.k))))
@@ -1223,6 +1240,11 @@ function ambushWorld() {
     r.check('the death is a wing-flap crash (carries a noise voice)', SFX.death.some((v) => v.k === 'noise'))
     // the lance growl: the joust carries a sawtooth voice
     r.check('the joust carries the growl (a sawtooth voice)', SFX.joust.some((v) => v.k === 'sweep' && v.w === 'sawtooth'))
+    // the draw thock (#13317): two low square notes and nothing else — the
+    // joust's wooden thock with the rising growl taken out (the clash
+    // resolved into nothing)
+    const draw = SFX.joustdraw
+    r.check('the draw is a dull double thock (two low square notes, no sweep)', Array.isArray(draw) && draw.length === 2 && draw.every((v) => v.k === 'tone' && v.w === 'square' && v.f < 200), JSON.stringify(draw || null))
 
     // the egg-tinkle vs the egg plop: two high notes, brighter than the drop
     const peak = (rec) => rec.reduce((m, v) => Math.max(m, v.f || 0, v.f0 || 0, v.f1 || 0), 0)

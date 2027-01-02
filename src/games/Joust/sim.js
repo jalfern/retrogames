@@ -5,8 +5,10 @@
 // attract demo be the autopilot's own proven run.
 //
 // The two load-bearing rules of the title:
-//   JOUST — on rider contact the LOWER rider loses; dead-even height kills
-//   both. There are no enemy projectiles: death is always a joust, a hand
+//   JOUST — on rider contact the LOWER rider loses; dead-even height is a
+//   DRAW (#13317): "If the mounts are at the same level, the joust is a
+//   draw" (7800 manual) — both mounts bump apart and turn, nobody dies.
+//   There are no enemy projectiles: death is always a joust, a hand
 //   or the lava.
 //   EGG CHAIN — a defeated rider drops an egg; touch collects it (the wave's
 //   chain pays 250→500→750→1000 and caps, +500 caught before it touches
@@ -45,6 +47,13 @@ export const CFG = {
     // event (and its whoosh in watch mode) would read as a 20 Hz buzz
     safeTilt: 0.52,
     joustTol: 3,
+    // #13317: the cabinet's DRAW — a dead-even clash is a survivable
+    // bump-and-turn ("knock you both backwards a little and turn you both
+    // around", the arcade walkthrough). joustBump is the knockback speed
+    // each mount gets away from the other; joustGrace is the ticks of joust
+    // immunity after it, so one collision is one bump, not a per-tick shove.
+    joustBump: 1.2,
+    joustGrace: 24,
     foot: 10,
     rx: 11,
     ry: 13,
@@ -176,7 +185,7 @@ function makeRider(gs, x, y, isPlayer) {
         state: isPlayer ? 'alive' : 'enter',
         deadT: 0, invuln: isPlayer ? CFG.invuln : 0,
         flapT: 0, flapCd: 0, kind: null, sitT: 0, delay: 0, entryVY: 0,
-        gripT: 0, gripPress: 0, gripHand: -1, prevF: false,
+        gripT: 0, gripPress: 0, gripHand: -1, prevF: false, joustGrace: 0,
     }
 }
 
@@ -426,6 +435,7 @@ export function step(gs, input = {}) {
     // ---- enemy riders ----
     for (const e of gs.riders) {
         if (e.state === 'dead') continue
+        if (e.joustGrace > 0) e.joustGrace--
         if (e.state === 'wait') { if (--e.delay <= 0) e.state = 'enter'; continue }
         if (e.state === 'enter') {
             e.y += e.entryVY
@@ -701,6 +711,7 @@ export function step(gs, input = {}) {
             if (Math.abs(rd.y - e.y) > CFG.ry + CFG.ry) continue
             const diff = rd.y - e.y
             if (rd.invuln > 0) continue
+            if (rd.joustGrace > 0 || e.joustGrace > 0) continue
             if (diff < -CFG.joustTol) {
                 killRider(gs, e, 'joust', p)
                 rd.vy = Math.min(rd.vy, -0.9)
@@ -709,16 +720,19 @@ export function step(gs, input = {}) {
             } else if (diff > CFG.joustTol) {
                 hurtPlayer(gs, p, e.kind)
             } else {
-                killRider(gs, e, 'mutual', p)
-                hurtPlayer(gs, p, 'mutual')
+                // dead-even inside the tolerance: the cabinet's DRAW
+                // (#13317) — a survivable bump-and-turn; nobody dies,
+                // nobody scores.
+                joustDraw(gs, rd, e)
             }
         }
     }
 
     // ---- seat vs seat: the two players joust each other (#10914) ----
     // The cabinet treats a player's mount exactly like a foe's: the lower
-    // lance loses, dead-even is a wipeout, and unseating another PLAYER is
-    // worth 2000 — 3000 in a Gladiator wave (AtariAge manual, label 253).
+    // lance loses, dead-even is a DRAW (#13317 — a bump-and-turn, nobody
+    // dies), and unseating another PLAYER is worth 2000 — 3000 in a
+    // Gladiator wave (AtariAge manual, label 253).
     // Player riders live in p.rider and never enter gs.riders, so the rule
     // above is blind to them; this pair pass is what makes seat 2 a rival.
     if (gs.players.length === 2) {
@@ -727,6 +741,7 @@ export function step(gs, input = {}) {
         const rb = pb.rider
         if (ra && rb && ra.state === 'alive' && rb.state === 'alive'
             && ra.invuln <= 0 && rb.invuln <= 0
+            && ra.joustGrace <= 0 && rb.joustGrace <= 0
             && Math.abs(wrapDelta(ra.x - rb.x)) <= CFG.rx + CFG.rx
             && Math.abs(ra.y - rb.y) <= CFG.ry + CFG.ry) {
             const diff = ra.y - rb.y
@@ -746,10 +761,9 @@ export function step(gs, input = {}) {
                 bumpLife(gs, pb)
                 gs.events.push({ t: 'unseat', x: ra.x, y: ra.y, by: pb.id, pts })
             } else {
-                // dead-even inside the tolerance: both lances break, nobody
-                // scores the unseat — the wipeout pays only the two mercies
-                hurtPlayer(gs, pa, 'mutual')
-                hurtPlayer(gs, pb, 'mutual')
+                // dead-even inside the tolerance: the DRAW (#13317) — both
+                // seats survive the bump-and-turn and nobody banks the 2000.
+                joustDraw(gs, ra, rb)
             }
         }
     }
@@ -814,6 +828,7 @@ export function step(gs, input = {}) {
 
 function flyPlayer(gs, p, rd, inp = {}) {
     if (rd.invuln > 0) rd.invuln--
+    if (rd.joustGrace > 0) rd.joustGrace--
     if (rd.flapCd > 0) rd.flapCd--
     const flap = !!inp.f
     const rate = flap ? CFG.rotFast : CFG.rotSlow
@@ -897,6 +912,27 @@ function flyPlayer(gs, p, rd, inp = {}) {
         }
     }
     if (rd.y + CFG.foot >= LAVA_TOP && inPit(gs, rd.x)) hurtPlayer(gs, p, 'lava')
+}
+
+// #13317: the cabinet's DRAW. "If the mounts are at the same level, the
+// joust is a draw" (Atari 7800 manual CO24857); the arcade walkthrough has
+// a same-level collision "knock you both backwards a little and turn you
+// both around" — nobody dies. Both mounts keep their lives and the clash
+// pays nobody: each vx is set away from the other (index.jsx mirrors the
+// sprite on travel, so both visibly turn), a small pop lifts them clear of
+// the contact, and the grace makes one collision one bump rather than a
+// per-tick shove.
+function joustDraw(gs, ra, rb) {
+    const dir = wrapDelta(ra.x - rb.x) >= 0 ? 1 : -1
+    ra.vx = dir * CFG.joustBump
+    rb.vx = -dir * CFG.joustBump
+    ra.vy = Math.min(ra.vy, -0.5)
+    rb.vy = Math.min(rb.vy, -0.5)
+    ra.onGround = false
+    rb.onGround = false
+    ra.joustGrace = CFG.joustGrace
+    rb.joustGrace = CFG.joustGrace
+    gs.events.push({ t: 'joustdraw', x: ra.x, y: ra.y })
 }
 
 function killRider(gs, e, cause, owner) {

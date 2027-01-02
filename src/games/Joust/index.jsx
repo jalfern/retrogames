@@ -95,7 +95,7 @@ const JoustGame = () => {
         const handleEvents = (s, audible) => {
             while (s.events.length) {
                 const e = s.events.shift()
-                if (e.t === 'kill' || e.t === 'joustwin' || e.t === 'unseat' || e.t === 'hatch' || e.t === 'eggdrop' || e.t === 'eggget' || e.t === 'crumble' || e.t === 'death' || e.t === 'hatchkill' || e.t === 'mount' || e.t === 'grip' || e.t === 'gripbreak') {
+                if (e.t === 'kill' || e.t === 'joustwin' || e.t === 'unseat' || e.t === 'joustdraw' || e.t === 'hatch' || e.t === 'eggdrop' || e.t === 'eggget' || e.t === 'crumble' || e.t === 'death' || e.t === 'hatchkill' || e.t === 'mount' || e.t === 'grip' || e.t === 'gripbreak') {
                     if (e.t === 'death') { burst(e.x, e.y, '#f8f8f8', 16); shake = 14; flash = 8; rumble(400, 1) }
                     if (e.t === 'kill' || e.t === 'joustwin') burst(e.x, e.y, e.kind === 'shadow' ? '#7058b8' : e.kind === 'ptero' ? '#a0cc78' : '#f8a800')
                     if (e.t === 'unseat') burst(e.x, e.y, e.by === 1 ? '#58f878' : '#38b8f8', 14) // the winner's colours mark the clash (#10914)
@@ -106,6 +106,7 @@ const JoustGame = () => {
                     if (e.t === 'crumble') burst(e.x, e.y, '#8898a8', 10)
                     if (e.t === 'grip') burst(e.x, e.y, '#c8c8d8', 10) // the grip closes on the mount (#13198)
                     if (e.t === 'gripbreak') burst(e.x, e.y, '#f8f8f8', 12) // the rider fights free (#13198)
+                    if (e.t === 'joustdraw') { burst(e.x, e.y, '#c8c8d8', 8); popups.push({ x: e.x, y: e.y, msg: 'DRAW', ttl: 40, col: '#c8c8d8' }) } // the dead-even clash bumps apart, nobody dies (#13317)
                     if (e.t === 'eggget') {
                         // the cabinet split the payout: the regular score, and
                         // a green +500 above it when the egg was caught
@@ -117,6 +118,7 @@ const JoustGame = () => {
                 if (!audible) continue
                 const sfx = e.t === 'joustwin' ? 'joust'
                     : e.t === 'unseat' ? 'joust'
+                    : e.t === 'joustdraw' ? 'joustdraw'
                     : e.t === 'grip' ? 'grip'
                     : e.t === 'gripbreak' ? 'gripbreak'
                     : e.t === 'kill' && e.cause === 'terrain' ? 'smite'
