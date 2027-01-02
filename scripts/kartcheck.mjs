@@ -628,13 +628,13 @@ console.log('— rules (proven by state, not prose) —')
     // #11179: the starman adds a fifth, the highest of all — invincibility
     // announces itself from above the pack.
     const jsx2 = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
-    const g2Found = /const seq = \{ mushroom: \[784, 988, 1318\], shell: \[660, 880, 1174\], redshell: \[988, 1244, 1480\], star: \[1046, 1318, 1568, 2093\], lightning: \[1568, 1046, 1864, 1244\], feather: \[1244, 1568, 1976\], banana: \[620, 830, 1040\] \}/.test(jsx2) &&
+    const g2Found = /const seq = \{ mushroom: \[784, 988, 1318\], shell: \[660, 880, 1174\], redshell: \[988, 1244, 1480\], star: \[1046, 1318, 1568, 2093\], lightning: \[1568, 1046, 1864, 1244\], feather: \[1244, 1568, 1976\], banana: \[620, 830, 1040\], coin: \[1046, 1318, 1760\] \}/.test(jsx2) &&
         /seq\.forEach\(\(f, i\) => audioController\.playTone\(f, 0\.11, type, 0\.12, i \* 0\.055\)\)/.test(jsx2) &&
         /if \(ev\.e === 'pickup' && ev\.who === 'PLAYER'\) \{ fx\.itemSpinT = 16 \}/.test(jsx2) &&
         /const prog = 1 - fx\.itemSpinT \/ 16/.test(jsx2)
     check('the item pickup is an arpeggio + slot spring, live-gated (#7046, #11170, #11179, #11165)',
         g2Found,
-        g2Found ? 'recipe: 5-note seq (banana triangle, redshell above shell, star highest, lightning zigzag below it, feather rising under the star), 0.11/0.055 spacing, slot spin 16 frames' : 'pickup arpeggio or slot spring not found in index.jsx')
+        g2Found ? 'recipe: 5-note seq (banana triangle, redshell above shell, star highest, lightning zigzag below it, feather rising under the star, coin under the star\'s top), 0.11/0.055 spacing, slot spin 16 frames' : 'pickup arpeggio or slot spring not found in index.jsx')
 }
 {
     // #7046 gap 5 — the finish sting. Win-only: the stock playFanfare stays
@@ -1652,6 +1652,84 @@ console.log('— the feather (#11165 item 1) —')
     const cap = CFG.top + CFG.boostOver
     check('a mushroom cannot ride v past the boost cap (top+boostOver)', vMax <= cap + 0.5,
         `vMax ${vMax.toFixed(2)} vs cap ${cap.toFixed(2)}`)
+}
+console.log('— the coin item (#13434): the gold economy\'s own dispenser —')
+{
+    // The manual's twelve-item table's COIN: "adds 2 coins to your total",
+    // GP/MATCH only. It joins EVERY cycle as its LAST entry (the append law —
+    // the pinned 7-roll cycles above never moved), the spend is a gift with
+    // no aim (instant for CPUs and the autopilot, the mushroom's own law),
+    // and the arena's table filter never hands it out — the battle fields no
+    // gold, the purse law's own spirit (#13249).
+    {
+        const g2 = makeGame(); g2.phase = 'race'
+        const k = g2.karts[0]
+        for (let i = 0; i < 40; i++) step(g2, {})
+        k.item = 'coin'
+        const before = k.coins
+        step(g2, { u: true, item: true })
+        check('spending the coin item adds 2 to the purse and clears the slot',
+            k.coins === before + 2 && k.item === null, `coins ${before} -> ${k.coins}, item ${k.item}`)
+        check('the dispenser announces itself', g2.events.some((e) => e.e === 'coinItem' && e.who === 'PLAYER'),
+            'coinItem event')
+    }
+    {
+        const gP = makeGame(); gP.phase = 'race'
+        gP.karts[0].item = 'coin'
+        check('the autopilot spends the coin the instant it lands', decide(gP).item === true)
+        const gC = makeGame(); gC.phase = 'race'
+        const c = gC.karts[1]
+        const cb = c.coins
+        c.item = 'coin'
+        step(gC, {})
+        check('a CPU spends it through the same gate',
+            c.item === null && c.coins === cb + 2, `item ${c.item} coins ${cb} -> ${c.coins}`)
+    }
+    {
+        // GP/MATCH only: stage the player last (the parked pack holds the
+        // rank STABLE while the roll comes out — the spin law never updates
+        // idx), arm ONE box at the coin index of the nine-entry table, and
+        // roll it on both fields: the road hands the dispenser out, the
+        // arena never does.
+        const rollAt = (battle) => {
+            const g2 = makeGame(1, TRACK, 0, false, false, battle)
+            g2.phase = 'race'
+            for (const b of g2.boxes) b.taken = 1e9
+            const aheadPark = [500, 530, 560, 590, 620, 650, 680]
+            g2.karts.slice(1).forEach((o, na) => {
+                const pi = aheadPark[na]
+                const p = T.pts[pi]
+                o.x = p.x; o.y = p.y; o.a = p.a; o.idx = pi; o.hint = pi; o.v = 0
+                o.spinT = 1e9
+            })
+            const k = g2.karts[0]
+            k.boxes = 8 // the coin slot of the nine-entry table (the player rides 8th)
+            const p0 = T.pts[4]
+            k.x = p0.x; k.y = p0.y; k.a = p0.a; k.idx = 4; k.hint = 4; k.v = 2.5
+            const b = g2.boxes[0]
+            b.taken = 0
+            b.x = k.x + Math.cos(k.a) * 60
+            b.y = k.y + Math.sin(k.a) * 60
+            for (let i = 0; i < 90 && !k.item; i++) step(g2, { u: true })
+            return k.item
+        }
+        const gpItem = rollAt(false)
+        const btItem = rollAt(true)
+        check('the road hands the dispenser out at the coin index', gpItem === 'coin', `item ${gpItem}`)
+        check('the arena never hands it out — GP/MATCH only', btItem !== 'coin', `item ${btItem}`)
+        check('the arena\'s filtered cycle keeps its shape (the filter, not a re-roll)',
+            btItem === 'mushroom', `item ${btItem}`)
+    }
+    {
+        // source pins: the slot's icon map must know the coin (an unknown
+        // item would drawImage(undefined)), and the dispenser's chime rides
+        // the course blip's own family.
+        const jsx3 = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
+        const coinFound = /tripleshell: S\.shell, coin: S\.coin \}\[P\.item\]/.test(jsx3)
+            && /ev\.e === 'coinItem' && ev\.who === 'PLAYER'/.test(jsx3)
+        check('the slot draws the coin and the dispenser chimes (source-pinned)', coinFound,
+            coinFound ? 'icon map + coinItem chime in index.jsx' : 'coin icon or chime missing in index.jsx')
+    }
 }
 console.log('— mini-turbo (#7045) —')
 {
