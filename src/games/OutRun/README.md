@@ -11,14 +11,16 @@ every sprite, backdrop and tune is synthesized at runtime.
   sideways, hills are a real per-segment world height so a crest hides the road
   beyond it). Also builds the **merge-back fork lattice** (depths 0–4, columns
   0..depth → ids 1–15, five depth-5 goals), the seeded roadside props, the
-  traffic, and the five per-depth `SCENES` palettes. Pure, seeded — the harness
-  imports it unchanged.
+  traffic — each stage's opening pace drawn from `trafficBand(diff)`, the
+  #13283 ramp — and the five per-depth `SCENES` palettes. Pure, seeded — the
+  harness imports it unchanged.
 - `sim.js` — the whole game as `step(state, input)`. No DOM, no `Math.random`
   (a seeded state LCG only), so a replay is exact. Gears (`LOW`/`HIGH` caps
   top speed), speed-scaled **centrifugal force**, the **checkpoint timer** (the
-  only killer), traffic bogs, the **roadside flip** crash (the couple tumbles),
-  the fork choice, and the win at the depth-5 gantry. `CFG` switches exist so
-  the harness can prove each rule load-bearing.
+  only killer), traffic bogs (recycled cars keep their stage's pace band,
+  #13283), the **roadside flip** crash (the couple tumbles), the fork choice,
+  and the win at the depth-5 gantry. `CFG` switches exist so the harness can
+  prove each rule load-bearing.
 - `planner.js` — the autopilot. Holds a committed lane (never drives under
   traffic), counter-steers the curves, rides LOW off the line / HIGH on the
   straights, and takes the LEFT (easier) branch at every fork. Produces the
@@ -45,10 +47,11 @@ every sprite, backdrop and tune is synthesized at runtime.
 ## Verify
 ```bash
 npm run lint:outrun                       # scoped ESLint gate
-npm run outruncheck                     # 30 checks: boot, projection+crests,
-                                        #   fork lattice, the rules, a deathless
-                                        #   5-stage autopilot win, the slack rule
-npm run outruncheck -- --mutate         # + 4 load-bearing mutants must all die
+npm run outruncheck                     # 67 checks: boot, projection+crests,
+                                        #   fork lattice, the rules, the #13283
+                                        #   traffic ramp, a deathless 5-stage
+                                        #   autopilot win, the slack rule
+npm run outruncheck -- --mutate         # + 8 load-bearing mutants must all die
 ```
 The whole game is proven in Node (no browser needed). The attract demo drives
 the exact script `outruncheck` grades, so what you watch winning is what is
@@ -57,9 +60,10 @@ proven winning.
 ## Fidelity vs the original
 
 Faithful: segment pseudo-3D (not Mode 7) with real hiding hills; checkpoint
-clock that only loses; LOW/HIGH gears; centrifugal push; slower traffic; a
-roadside object that flips the car; the fork at the end of every stage over a
-15-stage / 5-goal merge-back lattice; per-stage scenery; a three-station radio.
+clock that only loses; LOW/HIGH gears; centrifugal push; slower traffic whose
+pace RAMPS with the route's difficulty (#13283); a roadside object that flips
+the car; the fork at the end of every stage over a 15-stage / 5-goal
+merge-back lattice; per-stage scenery; a three-station radio.
 
 ## Honest gaps (scout round 2 — #13222, 2027-01-01)
 
@@ -74,7 +78,23 @@ roadside object that flips the car; the fork at the end of every stage over a
   contract in Node — no browser, and no non-finite value can reach an
   AudioParam. The voice is play-only and dies on pause, on the over, and on
   unmount.
-- Traffic is a fixed pace per stage, not drafting or rubber-banding.
+- ~~Traffic is a fixed pace per stage, not drafting or rubber-banding.~~
+  **CLOSED (#13283): the pace now RAMPS with the route.** The cabinet never
+  rubber-banded and has no drafting — fidelity beats provability — but the
+  arcade's difficulty ladder does run faster traffic the deeper and further
+  right you go, and this build ramped everything by `diff` EXCEPT traffic
+  pace (one global 0.30–0.56 band, and the recycle re-roll flattened even a
+  stage's own character mid-run). `road.js` now exports the law —
+  `TRAFFIC` + `trafficBand(diff)`: lo climbs 0.30 → 0.46 with `diff`, so the
+  opening seaside fields lazy 92–171 km/h traffic and the capital coast
+  fields 141–220 km/h the player must gear and lane-manage (LOW's 132 km/h
+  ceiling no longer passes anything on the deep routes — the gear decision
+  bites). `sim.js` re-rolls recycled cars inside the STAGE's band, so a
+  stage's traffic survives the whole stage. `outruncheck` pins it: the band
+  law, all 15 stages' opening cars inside their bands, the deep-vs-shallow
+  km/h gap, and a dozen forced recycles that go red on a flattened ramp
+  (manual break: `[0.317-0.545]` draws in `[0.462-0.722]` → FAIL); the
+  deathless win and the slack rules still hold under the new traffic.
 - Engine-brake / overrun feel now exists (the note drops on lift-off and on
   the brake); still no rev-limiter cut past the two gears, and no tyre-squeal
   or crash SFX variety (one flip + one bog sound).

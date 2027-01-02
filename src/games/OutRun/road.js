@@ -59,6 +59,22 @@ export const SCENES = [
 
 export const laneX = (lane) => (lane - (LANES - 1) / 2) * (2 / LANES)   // -0.66..0.66 (fraction of road half-width)
 
+// THE TRAFFIC RAMP (#13283). The arcade's difficulty ladder runs busier,
+// FASTER traffic the deeper and further right you go — this build already
+// ramps curves, hills, car count and the time purse by `diff`; traffic pace
+// was the one axis that stayed flat (every stage, and every recycled car,
+// crawled the same 0.30–0.56 band). One law, two readers: buildStage draws
+// each stage's opening pace inside the band, and sim.js re-rolls recycled
+// cars inside the SAME band, so a stage's traffic character survives the
+// whole stage instead of flattening on the first recycle. Fixed speeds per
+// car — the cabinet never rubber-banded, and fidelity beats provability.
+// Mutable rules object so outruncheck can flatten the ramp and watch red.
+export const TRAFFIC = { lo0: 0.30, ramp: 0.030, width: 0.26 }
+export const trafficBand = (diff) => {
+    const lo = TRAFFIC.lo0 + diff * TRAFFIC.ramp
+    return { lo, hi: lo + TRAFFIC.width }   // fractions of HIGH top speed
+}
+
 const addSegment = (segs, curve, y) => {
     const n = segs.length
     segs.push({ index: n, curve, y, sprites: [], deco: [] })
@@ -125,21 +141,25 @@ export function buildStage(depth, col) {
     // a goal gantry on the last straight of a final-stage depth
     if (depth === 4) segs[segCount - 8].sprites.push({ offset: 0, type: 'goal', big: true })
 
-    // traffic: slower cars scattered down the stage, each in a lane at a fixed pace
+    // traffic: slower cars scattered down the stage, each in a lane at a fixed
+    // pace drawn from the stage's band — the band climbs with `diff` (#13283),
+    // so the deep coast run fields 140–220 km/h traffic and the early seaside
+    // keeps its lazy 90–170 km/h.
+    const band = trafficBand(diff)
     const cars = []
     const nCars = 4 + Math.round(diff)
     for (let k = 0; k < nCars; k++) {
         cars.push({
             f: 0.14 + rand() * 0.80,                     // starting fraction along the stage
             lane: Math.floor(rand() * LANES),
-            spd: 0.34 + rand() * 0.22,                   // fraction of HIGH top speed
+            spd: band.lo + rand() * (band.hi - band.lo), // fraction of HIGH top speed
             hue: Math.floor(rand() * 6),
         })
     }
 
     const timeBonus = Math.max(16, Math.round(26 - diff * 1.6))   // harder = a tighter purse
 
-    return { id, depth, col, diff, theme, segs, segCount, length, cars, timeBonus, forkFrom: segCount - FORK_SEGS }
+    return { id, depth, col, diff, theme, segs, segCount, length, cars, band, timeBonus, forkFrom: segCount - FORK_SEGS }
 }
 
 export const stageById = (id) => {
