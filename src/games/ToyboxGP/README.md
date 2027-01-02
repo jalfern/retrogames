@@ -94,7 +94,10 @@ demo races with it; the proof runs with it).
 - **The circuit select** sits between the attract and the grid: arrows move
   the cards, ENTER / ✕ / tap confirms, ESC goes back to the attract. Each card
   draws its circuit's own centerline. `?track=bathroom` (or `?track=1`)
-  pre-highlights the tub.
+  pre-highlights the tub. Behind the cards the canvas is a live diorama of
+  the highlighted room (#13290 gap 1): a mid-race preview state, warmed by
+  the planner, keeps racing silently and dimmed under the menu — moving the
+  cards swaps the room. Its HUD is not drawn; the menu owns the type.
 - **?** pauses. Attract: any key or tap opens the select.
 - VirtualControls: d-pad + one ✕ (labelled DRIFT from the registry `pad` config);
   no second face button — the game reads none.
