@@ -9,6 +9,23 @@ const R2 = Math.SQRT1_2
 // before it opens again: a beat, so the wall of text never re-opens from line one.
 const TALK_BEAT = 60
 
+// #13525 — Nell the postwoman walks her pier: a pure clockwork of s.tick, so
+// nothing is stored, nothing is saved, and a loaded run finds her mid-stride.
+// A 23-second cycle: walk east along the pontoons at her built 0.8 u/s (2.8
+// units in 3.5 s), turn and shield the letter, walk back, shield again, wait
+// at the landing end for whoever is coming, then look out over the strait.
+// face is the render's rotation.y — nell.js faces +Z.
+const NELL_X0 = 72.6, NELL_X1 = 75.4, NELL_E = Math.PI / 2, NELL_W = -Math.PI / 2
+function nellAt(tick) {
+    const ph = (tick / 60) % 23
+    if (ph < 3.5) return { x: NELL_X0 + (ph / 3.5) * (NELL_X1 - NELL_X0), mode: 'walk', face: NELL_E }
+    if (ph < 7.5) return { x: NELL_X1, mode: 'idle', face: NELL_W }
+    if (ph < 11) return { x: NELL_X1 - ((ph - 7.5) / 3.5) * (NELL_X1 - NELL_X0), mode: 'walk', face: NELL_W }
+    if (ph < 15) return { x: NELL_X0, mode: 'idle', face: NELL_E }
+    if (ph < 19) return { x: NELL_X0, mode: 'idle', face: NELL_W }
+    return { x: NELL_X0 + 0.9, mode: 'idle', face: 0.6 }
+}
+
 // ---------------------------------------------------------------- making a world
 export function createSim(seed = 1) {
     const s = {
@@ -103,6 +120,12 @@ export function step(s, inp = {}) {
     const to = SEA[s.level], d = to - s.sea
     if (d) { const v = Math.abs(d) > 5 || s.level === GREAT ? 0.055 : 0.03; s.sea = Math.abs(d) <= v ? to : s.sea + Math.sign(d) * v }
     s.tideT++
+    // #13525 — Nell keeps her beat with the sea, not the hero: the clockwork
+    // runs through talks and hit-stop so she never jumps when they end. Her ent
+    // carries the live pose for render and reach; x is world minus the half-tile
+    // that reach()'s +0.5 adds back.
+    const ng = getMap(s.map), nell = ng._nell || (ng._nell = ng.ents.find((e) => e.id === 'nell'))
+    if (nell) { const p = nellAt(s.tick); nell.x = p.x - 0.5; nell.y = 56; nell.mode = p.mode; nell.face = p.face }
     if (s.freeze > 0) { s.freeze--; return s }
     if (s.dlg) { stepDlg(s, I); return s }
     if (s.menu) { stepMenu(s, I); return s }
@@ -317,7 +340,7 @@ function reach(s, g) {
         if (!['npc', 'chest', 'sign', 'rest', 'door'].includes(e.type)) continue
         if ((e.type === 'chest' || e.type === 'door') && s.opened[e.id]) continue
         const dx = e.x + 0.5 - h.x, dy = e.y + 0.5 - h.y, d = hyp(dx, dy)
-        if (d > 1.75 || Math.abs(g.top(e.x, e.y, s.sea) - h.z) > 1.3) continue
+        if (d > 1.75 || Math.abs(g.top(Math.floor(e.x), Math.floor(e.y), s.sea) - h.z) > 1.3) continue
         const v = d - ((dx * h.fx + dy * h.fy) / (d || 1)) * 0.6 + 0.6
         if (v < bs) { bs = v; best = e }
     }

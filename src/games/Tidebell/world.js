@@ -196,6 +196,14 @@ function overworld() {
     raft(33, 37, 1); raft(33, 38, 1)
     raft(28, 58, 1)
 
+    // #13525 — Nell the postwoman's pier, past the east landing: a floating plank
+    // walkway off the road, then four pontoons. Every top is max(base, sea) —
+    // the landing (h 3) meets the walkway (base 2) and the deck (base 1) with
+    // steps of at most 1 at ebb, flush at flood, and a step down at the hush —
+    // so the pier is walkable in both directions at every tide, and Nell's deck
+    // rides the sea under her at all of them.
+    raft(71, 56, 2); raft(72, 56, 1); raft(73, 56, 1); raft(74, 56, 1); raft(75, 56, 1)
+
     // --- who and what is here
     const E = (type, id, x, y, o = {}) => { g.ents.push({ type, id, x, y, ...o }); return g.ents[g.ents.length - 1] }
     // people
@@ -203,6 +211,9 @@ function overworld() {
     E('npc', 'tansy', 52, 60, { who: 'tansy' }); E('npc', 'odd', 60, 60, { who: 'odd' })
     E('npc', 'quill', 50, 56, { who: 'quill' }); E('npc', 'bricket', 58, 65, { who: 'bricket' })
     E('npc', 'hob', 63, 56, { who: 'hob' }); E('npc', 'fenn', 70, 57, { who: 'fenn' })
+    // #13525 — float x on purpose: the entAt index queries by floored tile, so a
+    // float coordinate keeps Nell out of it — she never blocks a path.
+    E('npc', 'nell', 72.1, 56, { who: 'nell' })
     E('npc', 'ione', 57, 25, { who: 'ione' })
     // doors into the deep places
     E('warp', 'w-keep', 20, 62, { to: 'keep', at: 'in', need: null, label: 'Barnacle Keep' }); g.H[g.i(20, 62)] = 4; g.H[g.i(21, 62)] = 4; g.solid[g.i(21, 62)] = 1

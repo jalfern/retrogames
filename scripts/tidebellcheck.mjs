@@ -21,7 +21,9 @@ for (const id of MAPS) {
     const door = g.ents.find((e) => e.type === 'warp' && e.id === 'out')
     if (door) ok(Math.abs(door.x - g.spawn[0]) + Math.abs(door.y - g.spawn[1]) >= 2, id + ': you spawn clear of your own exit door', 'spawn ' + g.spawn + ' door ' + door.x + ',' + door.y)
     for (const e of g.ents) {
-        ok(g.in(e.x, e.y) && g.at(e.x, e.y) < WALL, id + ': ' + e.id + ' stands in the world')
+        // floor: an npc may carry a float x on purpose (#13525 Nell) so the
+        // entAt tile index never learns her — she is checked where she stands
+        ok(g.in(Math.floor(e.x), Math.floor(e.y)) && g.at(Math.floor(e.x), Math.floor(e.y)) < WALL, id + ': ' + e.id + ' stands in the world')
         if (e.type === 'chime') ok(g.ents.some((d) => d.id === e.opens), id + ': ' + e.id + ' opens something real')
         if (e.type === 'post') ok(g.at(e.land[0], e.land[1]) < WALL, id + ': ' + e.id + ' lands you on ground')
         if (e.type === 'warp') ok(MAPS.includes(e.to), id + ': ' + e.id + ' leads somewhere')

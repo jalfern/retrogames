@@ -1,6 +1,6 @@
 // TIDEBELL — words, wares and numbers.
 
-export const NAMES = { marrow: 'Marrow', tansy: 'Tansy', odd: 'Odd', quill: 'Quill', bricket: 'Bricket', hob: 'Old Hob', fenn: 'Fenn', ione: 'Ione', wren: 'Wren' }
+export const NAMES = { marrow: 'Marrow', tansy: 'Tansy', odd: 'Odd', quill: 'Quill', bricket: 'Bricket', hob: 'Old Hob', fenn: 'Fenn', ione: 'Ione', wren: 'Wren', nell: 'Nell' }
 
 export const CHARMS = {
     feather: { name: 'Gull Feather', text: 'Rolls cost half the breath.' },
@@ -74,6 +74,8 @@ export function talk(who, s) {
             if (!it.cloak) return { lines: ['That is the strait. Too deep at any tide, and it pulls.', 'You would have to be a seal.'] }
             if (n(s) < 3) return { lines: ['You ARE a seal. Well, go on. Straight across, Stormglass Head.'] }
             return { lines: ['When you ring the long one, the road down starts right here at the landing.'] }
+        case 'nell':
+            return { lines: ['Nell, post. The pier goes out as far as the letters want.', 'The tide takes it twice a day. Nobody has ever lost one on it.', 'Quill writes the most. Bottles? … If a letter wants to swim, who am I to stop it.'] }
         case 'ione':
             if (!it.cloak) return { lines: ['You came over the gap. Nobody comes over the gap.', 'My other skin is in the Cathedral, past the tide gates. Wear it if you find it. I am done with swimming.'] }
             return { lines: ['It suits you. Mind the knees.'] }
