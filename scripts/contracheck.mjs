@@ -5519,9 +5519,10 @@ r.check('#2894 the heat holds — capped loops 4 and 9 still clear 12/12 — the
     }
 
     // the kill runs the cabinet telegraph in the falls — red then green to the
-    // end, then the burst and the +150. Proved red on a burst that skips the
-    // green: the mutation proof shortens sockDie's run and this leg goes red
-    // (boomsWhileAlive / teleOn catch it), then the constant is restored.
+    // end, then the burst and the +150. "To the end" is pinned as length, not
+    // just order: the burst must land a full sockDie run after the telegraph
+    // lights, so a burst that skips the green (or the whole run) goes red. The
+    // mutation proof below shortens the run and this leg is the one that fails.
     {
         const gs = makeGame(7)
         warpFalls(gs)
@@ -5533,16 +5534,20 @@ r.check('#2894 the heat holds — capped loops 4 and 9 still clear 12/12 — the
         step(gs, {})
         const teleOn = !s.dead && s.die > 0
         gs.ev.length = 0
-        let boomsWhileAlive = 0, deadBooms = 0
+        let boomsWhileAlive = 0, deadBooms = 0, runTicks = 0
         for (let t = 0; t < 40; t++) {
             step(gs, {})
+            runTicks++
             const b = gs.ev.filter((e) => e.type === 'boom' && e.x === s.x).length
             if (s.dead) { deadBooms = b; break }
             boomsWhileAlive += b
         }
+        // the two hit steps consumed two of the run; the burst still owes the
+        // rest of it — a full sockDie from the light to the burst, ±1
         const paid = s.dead && gs.score === score0 + CFG.sockPay && boomsWhileAlive === 0 && deadBooms === 1
+        const fullRun = teleOn && Math.abs(runTicks + 2 - CFG.sockDie) <= 1
         r.check('#13529 the gorge kill runs the cabinet telegraph — red then green to the end, then the burst and the +150',
-            teleOn && paid, `teleOn=${teleOn} paid=${paid} boomsAlive=${boomsWhileAlive} boomsDead=${deadBooms}`)
+            teleOn && paid && fullRun, `teleOn=${teleOn} paid=${paid} fullRun=${fullRun} runTicks=${runTicks} boomsAlive=${boomsWhileAlive} boomsDead=${deadBooms}`)
     }
 
     // the watch is live, not decoration: the turret post fires across the
