@@ -5,7 +5,7 @@
 // viridian darks, olive soldier uniforms, the hero's white tank + blue pants
 // + red bandana, hazard-orange capsules.
 
-import { CFG, LOOP_FX, LOOP_SKY_HOT, SOMERSAULT_TICKS, HALL_RANKS, HULL_RIBS, BRIDGE, hangarBayRead, battEyeState } from './sim.js'
+import { CFG, LOOP_FX, LOOP_SKY_HOT, SOMERSAULT_TICKS, HALL_RANKS, HULL_RIBS, BRIDGE, JL_SHELVES, hangarBayRead, battEyeState } from './sim.js'
 
 const C = {
     skyTop: '#04140b', skyMid: '#0b3018', skyLow: '#17512a',
@@ -294,6 +294,114 @@ const skyTexture = (skyT, skyM, skyL) => {
     return skyTex
 }
 
+// ---------------------------------------------------------------- #13436 ---
+// The stage-1 WALL. Scout round 5 (squad contra, slot c) played the run and
+// held it against clip jungle-run-8way-fire: the cabinet's jungle backdrop is
+// a wall — vertical bamboo culms in several tones stack from the top of the
+// frame down to the shelf line, and a rock face carries the fight line so the
+// shelves seat IN a mass instead of hanging as bars in void. Our middle frame
+// was tonal bands over a sky gradient (the #9839 note's own confession), so
+// the run read as floating bars and the backdrop as flat fills (docs/ART.md
+// Rule 3). Two cached tiles fix it, art-only and deterministic:
+// `culmTexture` is the culm course — hashed tops on a 5px pitch in three
+// tones of the viridian family, a deep bamboo joint every 9px, the lit left
+// face on every third culm (the moon law), leaf clusters at the tops — drawn
+// at 0.35 parallax between the mid crowns and the wall. `wallTexture` is the
+// rock face course (gorge rock family leaned into the jungle's viridian:
+// panel seams, cracked plates, speckle, moss at the top course) drawn at 1.0
+// from y=150 to the sand, with a shadow band under each of the sim's own
+// JL_SHELVES so every shelf reads seated on the face. Zero gs.r,
+// stateHash untouched — the sim never sees a pixel. Cached like skyTexture:
+// browser-only, built once.
+const CULM_W = 480
+const CULM_H = 126   // the far band's fill (from y 124) closes the course
+let culmTex = null
+const culmTexture = () => {
+    if (culmTex) return culmTex
+    if (typeof document === 'undefined') return null
+    const cv = document.createElement('canvas')
+    cv.width = CULM_W; cv.height = CULM_H
+    const c = cv.getContext('2d')
+    const deep = mixHex(C.canopy, C.canopyDeep, 0.55)
+    const mid = mixHex(C.canopy, C.canopyLit, 0.30)
+    const lit = C.dapLit
+    for (let i = 0; i < CULM_W / 5; i++) {
+        const h1v = (((i * 7919 + 13) >>> 0) % 997) / 997
+        const h2v = (((i * 104729 + 71) >>> 0) % 997) / 997
+        const h3v = (((i * 40503 + 29) >>> 0) % 997) / 997
+        if (h3v < 0.08) continue   // a gap in the wall now and then
+        const x = i * 5
+        const top = 56 + Math.floor(h1v * 44)
+        const tone = h2v < 0.36 ? deep : (h2v < 0.8 ? mid : mixHex(mid, lit, 0.5))
+        c.fillStyle = tone
+        c.fillRect(x, top, 2, CULM_H - top)
+        // the bamboo joint: a deep dash across the culm every 9px
+        c.fillStyle = deep
+        for (let ny = top + 5; ny < CULM_H - 2; ny += 9) c.fillRect(x, ny + (i % 4), 2, 1)
+        // light from the top-left: the lit left face on every third culm
+        if (i % 3 === 0) {
+            c.fillStyle = lit
+            c.fillRect(x, top, 1, CULM_H - top)
+        }
+        // leaf cluster at the top — two hashed dashes fanning off the culm
+        c.fillStyle = h2v < 0.5 ? mid : lit
+        c.fillRect(x - 2, top + 2, 2, 1)
+        c.fillRect(x + 2, top + 4, 2, 1)
+    }
+    culmTex = cv
+    return culmTex
+}
+const WALL_W = 480
+const WALL_TOP = 150
+let wallTex = null
+const wallTexture = () => {
+    if (wallTex) return wallTex
+    if (typeof document === 'undefined') return null
+    const cv = document.createElement('canvas')
+    cv.width = WALL_W; cv.height = 196 - WALL_TOP
+    const c = cv.getContext('2d')
+    // the face recedes: the gorge rock family leaned into the jungle's viridian
+    const face = mixHex(C.rock, C.canopyDeep, 0.55)
+    const faceHi = mixHex(face, C.rockHi, 0.25)
+    const faceLo = mixHex(face, C.rockDeep, 0.28)
+    const crack = mixHex(C.rockDeep, '#03100a', 0.3)
+    c.fillStyle = face
+    c.fillRect(0, 0, WALL_W, cv.height)
+    // masonry: every 26x14 plate takes one of three tones off the hash, so the
+    // face reads as laid rock, not a painted sheet (the flat-fill critique)
+    for (let py = 0; py < cv.height; py += 14) {
+        for (let px = 0; px < WALL_W; px += 26) {
+            const hp = (((px * 7919 + py * 104729) >>> 0) % 997) / 997
+            c.fillStyle = hp < 0.3 ? faceHi : (hp < 0.72 ? face : faceLo)
+            c.fillRect(px, py, 26, 14)
+        }
+    }
+    // panel seams: verticals every 26px, courses every 14px
+    c.fillStyle = faceLo
+    for (let x = 0; x < WALL_W; x += 26) c.fillRect(x, 0, 1, cv.height)
+    for (let y = 6; y < cv.height; y += 14) c.fillRect(0, y, WALL_W, 1)
+    // cracked plates and speckle, hashed
+    for (let k = 0; k < 140; k++) {
+        const h1v = (((k * 67867 + 5) >>> 0) % 997) / 997
+        const h2v = (((k * 130071 + 9) >>> 0) % 997) / 997
+        const x = Math.floor(h1v * WALL_W)
+        const y = 2 + Math.floor(h2v * (cv.height - 4))
+        if (k % 3 === 0) { c.fillStyle = crack; c.fillRect(x, y, 2, 1) }
+        else { c.fillStyle = faceHi; c.fillRect(x, y, 1, 1) }
+    }
+    // moss at the top course — the face grows what the shelves wear
+    c.fillStyle = C.moss
+    for (let x = 3; x < WALL_W; x += 7) {
+        if (h1(x * 3.7) > 0.55) c.fillRect(x, 0, 3, 2)
+    }
+    c.fillStyle = C.mossLit
+    for (let x = 5; x < WALL_W; x += 13) {
+        if (h1(x * 7.3) > 0.66) c.fillRect(x, 1, 2, 1)
+    }
+    wallTex = cv
+    return wallTex
+}
+
 export function drawBackground (ctx, cam, tick, loop = 1) {
     // sky + far parallax live in screen space (caller draws before the camera
     // translate); returns nothing, just paints the window.
@@ -346,6 +454,16 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
     ctx.fillStyle = mixHex(moonC, skyM, 0.30)
     ctx.fillRect(moonX - 2, moonY - 1, 2, 1)
     ctx.fillRect(moonX + 1, moonY + 2, 2, 1)
+    // #13436: the culm course stands BEHIND the crown bands, filling the empty
+    // upper-middle (y 56-124) the sky gradient owned — the cabinet's bamboo
+    // wall reads through the one-in-eight gaps and above the far crown line,
+    // at 0.35 parallax. The rock face course (#13436, below) owns 150-196.
+    const ct = culmTexture()
+    if (ct) {
+        const co = -((cam * 0.35) % CULM_W)
+        ctx.drawImage(ct, co, 0)
+        ctx.drawImage(ct, co + CULM_W, 0)
+    }
     // #5350 art pass: the midground was flat fills — a plain triangle pair and
     // one canopy rect. The original's stage-1 backdrop is a wall of jungle at
     // several depths, so: two parallax bands of crown silhouettes (a lit arc
@@ -574,6 +692,25 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
         const fy = 60 + ((i * 53) % 90) + Math.sin((tick + i * 40) / 22) * 6
         ctx.fillStyle = (Math.floor(tick / 20) + i) % 3 === 0 ? '#cdeea8' : '#6d8f4e'
         ctx.fillRect(fx, fy, 1, 1)
+    }
+    // #13436: the rock face course at 1.0 parallax — world-aligned (screen x =
+    // world x - cam), from y 150 to the sand, behind the fight line, so the
+    // shelves seat IN a mass instead of hanging as bars in void. A shadow band
+    // under each of the sim's own JL_SHELVES reads the ledge protruding from
+    // the face it sits on. Art-only: zero gs.r, the hash never sees a pixel.
+    const wt = wallTexture()
+    if (wt) {
+        const wo = -((cam % WALL_W) + WALL_W) % WALL_W
+        for (let x = wo; x < 384; x += WALL_W) ctx.drawImage(wt, x, WALL_TOP)
+        // the seated read: a shadow band under each ledge's underside (the
+        // cabinet's protruding shelves cast exactly that), the face continuing
+        // below it — no column, the ledge protrudes from the mass it sits on
+        ctx.fillStyle = mixHex(C.rockDeep, '#03100a', 0.3)
+        for (const sh of JL_SHELVES) {
+            const sx = sh.x - cam
+            if (sx + sh.w < -4 || sx > 388) continue
+            ctx.fillRect(sx + 1, sh.y + 6, sh.w - 2, 3)
+        }
     }
 }
 

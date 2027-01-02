@@ -7547,6 +7547,29 @@ const browser = await launch()
     }
 }
 
+// ---------------------------------------------------------------- #13436 ---
+// Scout round 5 (squad contra, slot c): the stage-1 jungle had no wall — the
+// backdrop was tonal bands over a sky gradient and the fight line hung as bars
+// in void, while clip jungle-run-8way-fire fields a dense bamboo culm wall
+// over a rock face the shelves seat in (docs/ART.md Rule 3: texture, not flat
+// fills). The uplift is art-only: a cached culm course at 0.35 parallax and a
+// cached rock-face course at 1.0 behind the fight line, with a shadow band
+// under each JL_SHELVES so the ledge reads protruding from the mass. Zero
+// gs.r, stateHash untouched — the pins name the source idiom so a refactor
+// cannot quietly drop the wall.
+{
+    const src = readFileSync(join(ROOT, 'src/games/Contra/art.js'), 'utf8')
+    const culm = src.slice(src.indexOf('const CULM_W'), src.indexOf('export function drawFringe'))
+    r.check('#13436 the culm course exists — culmTexture builds hashed verticals on a 5px pitch',
+        src.includes('const culmTexture = () =>') && src.includes('for (let i = 0; i < CULM_W / 5; i++)') && src.includes('ctx.drawImage(ct, co, 0)'))
+    r.check('#13436 the rock face course exists — wallTexture builds the masonry face at y 150',
+        src.includes('const wallTexture = () =>') && src.includes('ctx.drawImage(wt, x, WALL_TOP)') && src.includes('const WALL_TOP = 150'))
+    r.check('#13436 the shelves seat on the face — a shadow band under each JL_SHELVES',
+        src.includes('for (const sh of JL_SHELVES)') && src.includes('ctx.fillRect(sx + 1, sh.y + 6, sh.w - 2, 3)'))
+    r.check('#13436 the wall is art-only — the new code touches no gs.r and no hash surface',
+        !culm.includes('gs.r') && !culm.includes('stateHash'), 'gs.r/stateHash leaked into the backdrop code')
+}
+
 // ---------------------------------------------------------------- #13157 ---
 // The runner's stream: the cabinet's jungle window fields sustained tracer
 // streams (clip jungle-run-8way-fire — run-and-gun feel), so a rifle runner
