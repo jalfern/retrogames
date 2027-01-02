@@ -809,6 +809,55 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #13226 round 41 (forge slot a, 2027-01-01) — played as a player:
+### desktop 1280×720 freeride + race + showoff on real keys (12071 pts ·
+### 18 tricks · 3 bails; the race field live; showoff 17856 against the
+### house bank) AND phone 390×844 + 844×390 real touch (13/13 [data-vc]
+### controls in view while playing) — zero page errors on every leg. The
+### gap the round found is a MECHANIC the original shipped and this build
+### never had: riding the hill BACKWARDS. The original's board racks made
+### stance a board law — English Wikipedia's SSX board list calls the
+### ALPINE plate "not intended for reverse riding", which only reads if
+### reverse riding exists on the other racks, and the series kept the law
+### (SSX3's rider controller carries a switch-stance flag; its FAQ shows
+### tricks banking with a SWITCH prefix). Found: 1, built: 1.
+
+- ~~**Bullet 1 (top gap, found AND built this session) — no switch stance:
+  every ride was forwards-only, and the ALPINE plate's one-law identity
+  (the rack the original never meant for reverse riding) had nothing to
+  bite on.** Built as the series' own law: one tap (KeyN / the pad's
+  SWITCH chip) flips the rider's stance — the rig turns a half turn to
+  face uphill, the steer inverts WITH the rider (a right carve leans the
+  rider's way, not the screen's), spin/invert/grab-kind all read the
+  inverted steer, and the bank names the stance: a backwards landing
+  pays with a `SWITCH ` prefix (SSX3's FAQ law; the trick book lists base
+  names, so no book break). The ALPINE rack keeps its one law — backwards
+  on it the tail drags (`v *= 1 − 0.3·dt`, the quick plate sheds speed in
+  switch); every other rack pays no stance tax, the stance being pure
+  feel there. The sim law is one flag (`r.back`) toggled by a counted tap
+  (`backTap`), CPU seats and the autopilot never switch (`back = 0`), and
+  the replay hash carries the stance the #9022 way — CONDITIONALLY, so an
+  unswitched ride's hash stays byte-identical and every existing replay
+  check holds. Component: the key rides the grab latch's pulse law (the
+  phone chip double-dispatches — touch pair + compat-mouse pair — and a
+  stance toggled twice is a stance never taken; measured on the phone pad
+  the compat pair landed 58 ms after touchend, past a 40 ms window, so
+  the switch gate is 200 ms — still far under any human second-tap of a
+  deliberate stance change), the rig yaw rides `+π` in placeRider, the
+  probe reports `back`, a down/up-sweep sfx speaks the flip, the HUD
+  tags SWITCH while lit (score card + compact strip), and the pad grows
+  the chip on EVERY arm: the VC bar's thirdAction for stick/tilt, and the
+  declared R2 shoulder slot for the FULL pad (the #10689 law one verb
+  further out — full mode renders declared verbs only, the thirdAction
+  prop never reaches it). Proof: ssxcheck 712/712 (+27 pins: toggle law,
+  CPU seats untouched, inverted carve, ALPINE-only drag, SWITCH prefix,
+  hash-apart-when-switched + hash-identical-replay, the key/chip/rig/
+  probe/tag/registry pins); browser legs — desktop KeyN lights the tag
+  (opacity 0→1→0), inverts the carve (dx −0.131), banks `SWITCH INDY
+  AIR`; phone chip tap toggles back=1 and back=0 with the gate absorbing
+  the compat pair; 0 page errors; eslint 0 errors, build green.~~
+  #13226: BUILT this session.
+
 ### QA gpu3090 (#12989 residual 1, 2026-12-31) — BUILT: bar-only meter cluster
 ### below 700 px portrait. Round 40's residual 1: at 667 px tall (iPhone SE/8
 ### era) the FULL pad arm's 384 px band inverts the free window between the GO!

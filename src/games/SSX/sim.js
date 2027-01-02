@@ -245,6 +245,13 @@ function newRider(i, isP, gridBack, stats) {
         color: RIDER_COLORS[i],
         s: -gridBack * 7, x: ((i % 2) ? 1 : -1) * 0.3 + (i * 0.13), y: 0, vy: 0,
         v: 0, air: false, airT: 0, spin: 0, spinDir: 0, flip: 0, grab: 0, grabKind: 0, stance: i % 2,
+        // scout round 41 (#13226): switch stance — 1 rides the hill backwards.
+        // The original's racks made stance a board law (English Wikipedia's SSX
+        // board list: the ALPINE plate is "not intended for reverse riding",
+        // which only reads if reverse riding exists); the series kept the law
+        // (SSX3's rider controller carries a switch flag, and its tricks bank
+        // with a SWITCH prefix). Ours is one tap, one toggle, per rider.
+        back: 0,
         invert: 0, invertSign: 1,
         crouch: false, crouchT: 0, boost: false, boostEdge: false, boostHum: 0,
         tuck: false, scrub: false,
@@ -422,7 +429,7 @@ function evalTrick(g, r, impact = 0) {
     r.score += paid + revertBonus; r.tricksLanded++
     if (r.airT > 1.2) r.bigAir++
     r.meter = Math.min(100, r.meter + pts * CFG.boostGain * (CFG.slack ? 0.75 : 1))
-    r.lastTrick = `${r.over ? 'OVER!! ' : ''}${revert ? 'REVERT ' : ''}${flipName}${grabName}${invName}${spinName}${spinName ? '' : 'AIR'}`.trim()
+    r.lastTrick = `${r.back ? 'SWITCH ' : ''}${r.over ? 'OVER!! ' : ''}${revert ? 'REVERT ' : ''}${flipName}${grabName}${invName}${spinName}${spinName ? '' : 'AIR'}`.trim()
     r.lastTrickT = 150
     push(g, { type: 'land', who: r.id, pts: paid + revertBonus, name: r.lastTrick, mult, over: !!r.over, revert, bigAir: r.airT > 1.2, impact, invert: iv, ...(crys > 1 ? { crystal: crys } : {}) })
     return { crash: false, pts: paid + revertBonus }
@@ -560,6 +567,13 @@ function riderStep(g, r, inp) {
     const want = Math.max(-1, Math.min(1, inp.steer || 0))
     r.press += Math.max(-CFG.PRESS * dt, Math.min(CFG.PRESS * dt, want - r.press))
     const steer = r.press
+    // scout round 41 (#13226): the switch tap flips stance once per tap, counted
+    // not held (the same law the grab latch and the swing ride). Backwards, the
+    // world turns with the rider: every steer that moves the board or spins it
+    // inverts, so a carve left leans the way the RIDER feels left, not the way
+    // the camera's left reads. Drag and edge load keep the raw pressure.
+    if (inp.backTap) { r.back = r.back ? 0 : 1; push(g, { type: 'switch', who: r.id, back: r.back }) }
+    const steerW = r.back ? -steer : steer
 
     // ---- rails: grind zone snaps you on and pays trickle ----
     let rail = null
@@ -598,7 +612,7 @@ function riderStep(g, r, inp) {
         r.vy -= CFG.G * dt
         r.y += r.vy * dt
         r.s += r.v * dt
-        r.spin += steer * CFG.spinRate * (st ? st.spin : 1) * dt
+        r.spin += steerW * CFG.spinRate * (st ? st.spin : 1) * dt
         // #791 doubles: past a second of hang the rotation ledger opens to a
         // second flip — airtime is the limiter (520°/s needs ~1.4 s to bank a
         // DOUBLE), and flipCheck still eats any unfinished attempt.
@@ -617,15 +631,15 @@ function riderStep(g, r, inp) {
             // sub-frame double tap toggles twice (on then off), never merges
             for (let i = 0; i < inp.grabTap; i++) {
                 if (r.grab) r.grab = 0
-                else { r.grab = 1; r.grabKind = grabKindFor(steer, inp.flip, inp.scrub, r.stance === 0) }
+                else { r.grab = 1; r.grabKind = grabKindFor(steerW, inp.flip, inp.scrub, r.stance === 0) }
             }
-        } else if (inp.grab && !r.grab) { r.grab = 1; r.grabKind = grabKindFor(steer, inp.flip, inp.scrub, r.stance === 0) }
+        } else if (inp.grab && !r.grab) { r.grab = 1; r.grabKind = grabKindFor(steerW, inp.flip, inp.scrub, r.stance === 0) }
         // #791 slice 12: the invert — a grabbed board pushed over about its long
         // axis. Hands on the board (a held grab) are what turn it, and the roll
         // only advances while held, exactly like the flip ledger; steer sign at the
         // first frame picks the direction (NIKE vs SOLID). Half-done rolls crash.
         if (inp.invert && r.grab && Math.abs(r.invert) < 740) {
-            if (r.invert === 0) r.invertSign = steer < -0.05 ? -1 : 1
+            if (r.invert === 0) r.invertSign = steerW < -0.05 ? -1 : 1
             r.invert += CFG.invertRate * dt * r.invertSign
         }
         const groundY = terrainY(c, r.s, r.x)
@@ -717,6 +731,11 @@ function riderStep(g, r, inp) {
     const gain = seg.drop * CFG.G * 1.55
     r.v += gain * dt
     r.v -= (Math.abs(steer) * 0.028 + r.v * 0.0018) * r.v * dt
+    // scout round 41 (#13226): the ALPINE rack is the quick downhill plate and
+    // the original never meant it for reverse riding (English Wikipedia's SSX
+    // board list). Backwards on ALPINE the tail drags: a standing speed shed,
+    // the board's own law, not a crash — the hill still takes you down, slower.
+    if (r.back && g.board === 'ALPINE') r.v *= Math.max(0, 1 - 0.3 * dt)
     if (Math.abs(r.x) > 1) {
         if (r.v > 14) r.v -= (r.v - 14) * 0.9 * dt       // powder drag
     }
@@ -756,17 +775,17 @@ function riderStep(g, r, inp) {
         r.vy = boostV
         r.air = true; r.airT = 0; r.spin = 0; r.flip = 0; r.grab = 0; r.stomp = 0; r.invert = 0
         armOver(r, inp.fuel)
-        r.takeSpin = Math.abs(r.press) >= CFG.revertTake ? Math.sign(r.press) : 0
+        r.takeSpin = Math.abs(r.press) >= CFG.revertTake ? Math.sign(steerW) : 0
         r.miss = !r.isP && cpuMiss(g, r)
         push(g, { type: 'jump', who: r.id, small: true })
     }
     r.crouchT = r.crouch ? r.crouchT : 0
 
     // lateral: steer + the curve's centrifugal push
-    r.steerSm += (steer - r.steerSm) * Math.min(1, 6 * dt)
+    r.steerSm += (steerW - r.steerSm) * Math.min(1, 6 * dt)
     const sf = r.v / 30
     const pow = Math.abs(r.x) > 1 ? 0.5 : 1
-    r.x += steer * CFG.STEER * sf * pow * dt
+    r.x += steerW * CFG.STEER * sf * pow * dt
     r.x -= seg.curve * r.v * CFG.CENT * dt
     if (CFG.wallCrash && Math.abs(r.x) >= WALL_X) {
         r.x = Math.sign(r.x) * (WALL_X - 0.12)
@@ -803,7 +822,7 @@ function riderStep(g, r, inp) {
                 r.vy = 4.5 + r.v * 0.16 + r.crouchT * 2.5
                 r.air = true; r.airT = 0; r.spin = 0; r.flip = 0; r.grab = 0; r.stomp = 0; r.invert = 0
                 armOver(r, inp.fuel)
-                r.takeSpin = Math.abs(r.press) >= CFG.revertTake ? Math.sign(r.press) : 0
+                r.takeSpin = Math.abs(r.press) >= CFG.revertTake ? Math.sign(steerW) : 0
                 r.miss = !r.isP && cpuMiss(g, r)
                 push(g, { type: 'jump', who: r.id, power: r.vy, gap: true })
                 return
@@ -848,7 +867,7 @@ function riderStep(g, r, inp) {
         r.vy = Math.max(4.5, liftHere * 1.9) + r.v * 0.11 + r.crouchT * 2.5
         r.air = true; r.airT = 0; r.spin = 0; r.flip = 0; r.grab = 0; r.stomp = 0; r.invert = 0
         armOver(r, inp.fuel)
-        r.takeSpin = Math.abs(r.press) >= CFG.revertTake ? Math.sign(r.press) : 0
+        r.takeSpin = Math.abs(r.press) >= CFG.revertTake ? Math.sign(steerW) : 0
         r.miss = !r.isP && cpuMiss(g, r)
         r.pipeAir = c.pipes.some((p) => lip.i >= p.i0 - 1 && lip.i <= p.i1 + 1)
         push(g, { type: 'jump', who: r.id, power: r.vy, pipe: r.pipeAir })
@@ -1267,6 +1286,10 @@ export function stateHash(g) {
     if (g.venue) add(`|${g.venue}`)
     for (const r of g.riders) {
         add(`|${r.id}:${r.s.toFixed(2)},${r.x.toFixed(3)},${r.y.toFixed(2)},${r.v.toFixed(2)},${r.vy.toFixed(2)},${r.spin.toFixed(1)},${r.flip.toFixed(1)},${r.meter.toFixed(1)},${r.chain},${r.score},${r.tumble},${r.finished ? 1 : 0},${r.air ? 1 : 0},${r.tuck ? 1 : 0}${r.scrub ? 1 : 0},p${r.press.toFixed(3)},ts${r.takeSpin},st${r.stomp}:${r.stompPow.toFixed(2)},bb${r.bobble},iv${r.invert.toFixed(1)},mn${r.manual ? 1 : 0}:${r.manualT.toFixed(2)}`)
+        // scout round 41 (#13226): the stance rides the hash the #9022 way —
+        // conditional, so every ride that never switches keeps its hash
+        // byte-identical and a switched run is its own world.
+        if (r.back) add(`|bk${r.id}`)
     }
     return (h >>> 0).toString(16)
 }
