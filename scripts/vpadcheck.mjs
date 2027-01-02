@@ -685,6 +685,11 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
         // defaults its label to FIRE. Fire lives nowhere in this game, so the
         // A face must read HANDBRAKE.
         '/rally-co-driver': { aLabel: 'HANDBRAKE' },
+        // #13311: Papers, Please-Min's A face dispatches Space — ADMIT, the
+        // booth's own verb (the canvas strip reads "A: ADMIT") — while
+        // faceLayout defaults its label to FIRE. Fire lives nowhere in this
+        // game, so the A face must read ADMIT.
+        '/papers-please': { aLabel: 'ADMIT' },
     }
     for (const [path, want] of Object.entries(verbs)) {
         const g = GAMES.find((e) => e.path === path)

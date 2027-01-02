@@ -52,7 +52,8 @@ contradiction, so the map is keyed to the live word:
 
 The tap mark serves the action family (ACT, DO, USE, ITEM, AGAIN, and POST
 — #12766, the colony's commit tap: the face that posts the selected job); the
-check serves the promise (✓, CONFIRM); the loop arrow serves the turning
+check serves the promise (✓, CONFIRM, and ADMIT — #13311: the booth's yes is
+the same promise); the loop arrow serves the turning
 family (ROT, ROTATE, TURN R — and CCW, #13128: the loop is already drawn
 counter-clockwise and CCW is the name of that motion, so word and shape
 agree on direction); the projectile serves both spellings of throwing

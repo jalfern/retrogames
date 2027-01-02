@@ -23,6 +23,15 @@ import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, PERMIT, STAMP, PHO
 
 const SIM_MS = 1000 / 60
 
+// #13311 THE BOOTH'S OWN TOUCH SENSE — a coarse pointer (or any touch screen)
+// is a player without a keyboard: the controls strip speaks the verbs they
+// actually have (tap the counter, the DETAIN plate, the pad's free legs), not
+// the desktop key manual (SSX / DoubleDragon / Pacman precedent). papersplay's
+// touch page (hasTouch: true) flips this; the desktop pages and every pixel
+// gate keep seeing the strip unchanged.
+const TOUCH = typeof window !== 'undefined' &&
+    (window.matchMedia?.('(pointer: coarse)')?.matches === true || 'ontouchstart' in window)
+
 const COL = {
     wall: '#242c40', wallLine: '#323a52', paper: '#d8d2b8', paperLine: '#8f8a70',
     ink: '#20242e', red: '#d84343', green: '#49b25a', gold: '#e8c15a', text: '#cfd6e6',
@@ -2413,6 +2422,15 @@ const PapersPleaseMinGame = () => {
                 !(gs.tookBribe && gs.tookBribe.idx === gs.idx) && !(askBeat && askBeat.idx === gs.idx) &&
                 !(noteSlide && noteSlide.ticks > 0)) // #11393 the field speaks only once the note has rested
             if (bribeShown) {
+                // #13311 the note RESTS ON THE COUNTER where the slide set it
+                // down — same ink as the slide's final frame (green family,
+                // inner frame, flat), at the head's left hand. The field keeps
+                // the offer's VOICE (the bubble's own glyph + the sum): the
+                // money is seen arriving and staying, and TAKE reaches for a
+                // note on the counter, not a chip in the column.
+                box(SLIDE.x1 - SLIDE.w / 2, SLIDE.y1 - SLIDE.h / 2, SLIDE.w, SLIDE.h, COL.green, '#2c6e3a')
+                ctx.strokeStyle = '#2c6e3a'; ctx.lineWidth = 1
+                ctx.strokeRect(SLIDE.x1 - SLIDE.w / 2 + 4.5, SLIDE.y1 - SLIDE.h / 2 + 3.5, SLIDE.w - 9, SLIDE.h - 7)
                 box(BUBBLE.x + 4, BUBBLE.y + 7, 30, 18, COL.green, '#2c6e3a')
                 ctx.strokeStyle = '#2c6e3a'; ctx.lineWidth = 1
                 ctx.strokeRect(BUBBLE.x + 10.5, BUBBLE.y + 12.5, 17, 8) // the note's inner frame
@@ -2420,10 +2438,11 @@ const PapersPleaseMinGame = () => {
                 text(`${applicant.bribe} CR`, BUBBLE.x + 42, BUBBLE.y + 30, 11, COL.green)
             }
             // #11393 THE SLIDE — the note in motion: it leaves the entrant's
-            // hand at the counter lip and travels to the bubble's anchor while
-            // the field stays silent, so the offer is SEEN arriving before the
-            // sum is read. Green family only (the bubble's own ink), no paper,
-            // no tail — the paper-quiet law extends to the travel.
+            // hand at the counter lip and slides across the counter to its rest
+            // at the head's left hand (#13311) while the field stays silent, so
+            // the offer is SEEN arriving before the sum is read. Green family
+            // only (the bubble's own ink), no paper, no tail — the paper-quiet
+            // law extends to the travel.
             if (noteSlide && noteSlide.ticks > 0) {
                 const sp = 1 - noteSlide.ticks / SLIDE.ticks
                 const se = 1 - (1 - sp) * (1 - sp) // ease-out: the hand sets the note down
@@ -2564,9 +2583,15 @@ const PapersPleaseMinGame = () => {
                 text('DETAIN', DETAIN.x + DETAIN.w / 2, DETAIN.y + 24, 13, '#2a0503', 'center')
                 text(`${DETAIN.key} / TAP`, DETAIN.x + DETAIN.w / 2, DETAIN.y + 40, 8, '#2a0503', 'center')
             }
-            // controls strip + last call feedback
+            // controls strip + last call feedback. #13311: the strip is a verb
+            // bar, not a keyboard manual — on a touch device it lists the verbs
+            // the player HAS (tap the counter: ADMIT left / DENY right; the
+            // DETAIN plate on the wall; the pad's free legs: SEARCH / ASK /
+            // TAKE), and the desktop keys stay for a keyboard.
             box(0, CHS - STRIP_H, CW, STRIP_H, '#10141f', '#000')
-            text('A: ADMIT    D: DENY    S: DETAIN    F: SEARCH    Q: ASK    B: TAKE', 12, CHS - 16, 13, COL.gold)
+            text(TOUCH
+                ? 'TAP: ADMIT / DENY · PLATE: DETAIN · PAD: SEARCH / ASK / TAKE'
+                : 'A: ADMIT    D: DENY    S: DETAIN    F: SEARCH    Q: ASK    B: TAKE', 12, CHS - 16, 13, COL.gold)
             if (gs.last) text(gs.last.ok ? 'CORRECT' : 'MISTAKE', CW - 12, CHS - 16, 13, gs.last.ok ? COL.green : COL.red, 'right')
             // the stamp: its COLOR is your call (green admit, red deny),
             // never your correctness — a wrong call gets the red/green of

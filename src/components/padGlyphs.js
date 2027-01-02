@@ -201,6 +201,9 @@ export const VERB_GLYPH_PATHS = {
     // — the promise verbs —
     '✓': CHECK,
     CONFIRM: CHECK,
+    // #13311 (Papers, Please-Min): ADMIT is the booth's yes — the same
+    // promise CONFIRM wears; the check is the shape of letting a head pass.
+    ADMIT: CHECK,
 }
 
 // Synonyms wear their head verb's shape — one truth per silhouette (#11444).
