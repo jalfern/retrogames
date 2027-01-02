@@ -155,3 +155,29 @@ produce identical `stateHash`.
   (six across on wide/landscape, two rows of three in portrait; 81/114/207px
   cells), the status row reserves the chrome corners, and the legend/combat
   readouts follow each bar. The in-play leg above now gates it.
+- ~~**Scout round 2 (#13496) — the potion pickup lied.** Walking over a
+  potion cell fired the `pickupPotion` toast, but the sim incremented a
+  phantom `st.pots` field — the HUD flask count never moved. Found by play:
+  the event fired and the count stayed at 2 (the ale branch below it was
+  correct).~~ **SHIPPED (#13496, same session):** `st.potions++`; bardscheck's
+  ENGINE PINS now step onto real potion and ale cells and pin both counts
+  (proved red by reverting to `st.pots++`).
+- ~~**Scout round 2 (#13496) — four of the five songs had no combat route.**
+  The combat bar offered only ♪ CANTO while the sim's `resolveRound` applies
+  every song per round (STEEL +2 def, BLACK JACK +2 atk, LAMENT softens the
+  hits, LULLABY slows the advance) and the explore bar's own caption promised
+  "1 ALE A SONG — BUFFS IN BATTLE". The 1985 original's combat carries a
+  SONGS command listing all five songs.~~ **SHIPPED (#13496, same session):**
+  the combat bar's ♪ SONGS chip opens the five-song list (BACK closes it;
+  the list closes when the fight ends); bardscheck's COMBAT SONGS section
+  pins every song singing in combat (ale spent, song adopted, ledger
+  counted — CANTO and LULLABY are upkeep songs and spend one extra ale per
+  round while they stay up) and the bar offering all five (proved red by
+  breaking the list branch).
+- Ruled out by round-2 play, not filed: the featureless first-person dungeon
+  view (no items, monsters or stairs drawn until triggered) is faithful to
+  the 1985 original — navigation rides the fog minimap (cyan stairs) and the
+  pickup toasts. The full organic loop ran on real keys with zero page
+  errors: sewer descent → potion/ale/treasure pickups → the floor-0 strong
+  monster → stairs → floor 1 → ascend to town; the classic six beat the
+  floor-0 king at level 1, so the over-card flow stays a round-1 ruling.

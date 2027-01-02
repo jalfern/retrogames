@@ -364,7 +364,7 @@ function settleTile(st) {
             st.keySeen.add(t); st.hasFloorKey = true
             st.events.push({ type: 'gotFloorKey' })
         }
-        if (m.pots.some((p) => p.y === st.y && p.x === st.x) && !st.taken.has(t)) { st.taken.add(t); st.pots++; st.events.push({ type: 'pickupPotion', potions: st.potions }) }
+        if (m.pots.some((p) => p.y === st.y && p.x === st.x) && !st.taken.has(t)) { st.taken.add(t); st.potions++; st.events.push({ type: 'pickupPotion', potions: st.potions }) } // #13496: was `st.pots++` — a phantom field; the toast fired and the flask count never moved
         if (m.ales.some((p) => p.y === st.y && p.x === st.x) && !st.taken.has(t)) { st.taken.add(t); st.ales++; st.events.push({ type: 'pickupAle', ales: st.ales }) }
         if (m.treasure.some((p) => p.y === st.y && p.x === st.x) && !st.taken.has(t)) { st.taken.add(t);
             const g = 15 + ((st.x * 7 + st.y * 13 + st.fi * 31) % 26)

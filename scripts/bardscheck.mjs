@@ -12,7 +12,8 @@
 // grants key only when every tower floor is done, dead-dont-act, overkill
 // floors at dmgFloor) · MESSAGE LAYER (#11514: a swing at range answers with
 // `far`, and no sim event may ship without a toast case or a declared silence)
-// · CHARACTER CREATION (#11536: every class joinable, the default untouched,
+// · COMBAT SONGS (#13496: all five songs sing in combat, and the combat bar
+// offers all five — the original's SONGS command) · CHARACTER CREATION (#11536: every class joinable, the default untouched,
 // all ten spells reachable through the class graph) · THE PROVEN CAMPAIGN
 // · SLACK RULE · DETERMINISM ·
 // READABILITY OVERLAY (rule-6 5b: footer opt-out + minimap chrome).
@@ -22,7 +23,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import {
     CFG, makeRun, step, stateHash, enterFloor, towerReady,
-    SPELLS, GEAR, CLASSES, living, knownSpells, CREATE_CLASSES, DEFAULT_ROSTER,
+    SPELLS, GEAR, CLASSES, living, knownSpells, CREATE_CLASSES, DEFAULT_ROSTER, SONGS,
 } from '../src/games/BardsTale/sim.js'
 import { FLOORS, genFloor } from '../src/games/BardsTale/dungeons.js'
 import { drawDungeon, drawTown } from '../src/games/BardsTale/art.js'
@@ -118,6 +119,27 @@ section('ENGINE PINS')
     const hpA = hurt.hp
     run(st, 'potion')
     ok(hurt.hp === hpA && drain(st).some((e) => e.type === 'empty'), 'empty potion misbehaved')
+}
+{
+    // #13496: pickups land — stepping on a potion or ale cell raises its count
+    // by one and pushes the pickup event. (The potion branch once incremented
+    // a phantom `st.pots` field: the toast fired while the flask count never
+    // moved — the pickup lied.)
+    const st = makeRun()
+    enterFloor(st, 0)
+    const stepOnto = (cell) => {
+        const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+            .map(([dx, dy]) => ({ x: cell.x + dx, y: cell.y + dy }))
+            .find((c) => !st.map.wall(c.x, c.y))
+        st.x = nb.x; st.y = nb.y
+        st.dir = cell.x > nb.x ? 0 : cell.y > nb.y ? 1 : cell.x < nb.x ? 2 : 3
+        run(st, 'fwd')
+    }
+    const p0 = st.potions, a0 = st.ales
+    stepOnto(st.map.pots[0])
+    ok(st.potions === p0 + 1 && drain(st).some((e) => e.type === 'pickupPotion'), 'potion pickup did not raise the count')
+    stepOnto(st.map.ales[0])
+    ok(st.ales === a0 + 1 && drain(st).some((e) => e.type === 'pickupAle'), 'ale pickup did not raise the count')
 }
 {
     // ale purchase cost
@@ -260,6 +282,59 @@ section('MESSAGE LAYER (#11514)')
         ok(shellSrc.includes(`e.type === '${t}'`), `sim event '${t}' is a dead button — handleEvents has no case`)
     }
     ok((shellSrc.match(/doCmd\('cast:'/g) || []).length === 1, "the explore bar still offers dead spell chips")
+}
+
+section('COMBAT SONGS (#13496)')
+{
+    // The 1985 original's combat carries a SONGS command listing all five
+    // songs. This shell offered only ♪ CANTO on the combat bar — the sim
+    // heard every song (resolveRound applies them per round), the bar hid
+    // four, so the buff songs the explore bar's own caption promises
+    // ("BUFFS IN BATTLE") had no combat route. Pin both halves: every song
+    // sings in combat, and the combat branch offers all five.
+    const combatAt = (st) => {
+        enterFloor(st, 0)
+        const amb = st.map.ambushes[0]
+        const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+            .map(([dx, dy]) => ({ x: amb.x + dx, y: amb.y + dy }))
+            .find((c) => !st.map.wall(c.x, c.y))
+        st.x = nb.x; st.y = nb.y
+        st.dir = amb.x > nb.x ? 0 : amb.y > nb.y ? 1 : amb.x < nb.x ? 2 : 3
+        run(st, 'fwd'); drain(st)
+        return st.mode === 'combat'
+    }
+    for (const s of SONGS) {
+        const st = makeRun()
+        st.ales = 3
+        ok(combatAt(st), `${s.id}: combat setup failed`)
+        run(st, 'song:' + s.id)
+        const ev = drain(st)
+        // canto and lull are upkeep songs: the first ale sings them, and each
+        // round they stay up spends one more (resolveRound's per-round arms) —
+        // so the pin is "the ale went somewhere", not an exact count
+        ok(st.ales < 3, `${s.id}: singing in combat did not spend an ale`)
+        ok(ev.some((e) => e.type === 'song' && e.id === s.id), `${s.id}: combat song pushed no song event`)
+        ok(st.song === s.id, `${s.id}: combat did not adopt the song`)
+        ok(st.ledger.songs === 1, `${s.id}: the song ledger did not count the song`)
+    }
+    {
+        // the buff songs buff: steel lifts the party defense the round it lands
+        const st = makeRun()
+        st.ales = 3
+        combatAt(st)
+        run(st, 'song:steel')
+        drain(st)
+        ok(st.buffs.def >= 2, 'STEEL SKIN in combat gave no party defense')
+    }
+    {
+        // Source pin: the combat bar opens a five-song list (the original's
+        // SONGS command) — a lone CANTO chip is a regression.
+        const shellSrc = readFileSync(join(HERE, '../src/games/BardsTale/index.jsx'), 'utf8')
+        ok(/ui\.mode === 'combat' && songList && \([\s\S]{0,600}SONGS\.map/.test(shellSrc),
+            'the combat bar does not offer all five songs (#13496)')
+        ok(shellSrc.includes('setSongList(true)') && shellSrc.includes('setSongList(false)'),
+            'the combat song list cannot be opened and closed (#13496)')
+    }
 }
 
 section('CHARACTER CREATION (#11536)')
