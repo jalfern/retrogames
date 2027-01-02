@@ -1,88 +1,73 @@
-# STATE — forge lane e, session 2027-01-02, 3h box (SSX scout r42 shipped)
+# STATE — forge lane c, session 2027-01-02, 3h box (GRIND CITY scout round 29 shipped)
 
-**Rewritten by the slot-e session.** The warden's tick had answered
-`SCOUT EMBERWOOD` (board empty at the tick), but the board filled between the
-tick and this start: #13346 (SCOUT — SSX round 42) sat open and unclaimed
-after the bug rung took the prior session's claim, the live picker answered
-`SCOUT SSX`, and the prompt's ladder-first rule made #13346 the item. Claimed
-05:31Z. One ship: **PR #13375 MERGED** (squash `9dd0e24`, rule-5 chain via
-forge-merge.sh; criticgate SKIP — not a squad slice; mergeclean done — remote
-branch gone, worktree re-detached at origin/main, local branch deleted).
-Issue #13346 closed by the PR's `Closes`, `building` removed, `shipped` added.
+**Rewritten by the slot-c session.** The warden's tick stamped the pending
+scout file with `GrindCity → slot c`; the picker agreed on a bare re-run.
+#13376 filed + claimed, worktree `retrogames-forge-gc-scout29` on
+`forge/gc-scout29`. One ship: PR #13381 MERGED (squash `96c7c18` via forge-merge.sh,
+rule-5 chain; `static` green, advisory ignored; mergeclean done — remote
+branch gone, lane re-detached at origin/main).
 
 ## What shipped this session (on main)
 
-- **#13346 SCOUT SSX round 42 — played as a player, found 2, built 1.**
-  Legs: desktop 1280×720 showoff session to the clock (61217 pts through two
-  OVER!! windows), venue row, COUCH 2P split, pause card paged/resumed; phone
-  390×844 + 844×390 on trusted CDP touch (attract dwell tick 0→373, FREERIDE
-  chip + tap-anywhere into select, rider-card tap into the ride, stick-well
-  steering x −0.3→−0.11→−0.4, SWITCH/BST/GRAB chips, pause pill + resume,
-  rotation mid-ride) — zero page errors on every leg.
-  - **Built (a61b311 + 4d90f02):** the landscape WATCH/TAKE pill parked in the
-    rider's own lane — the corridor's top-docked FULL-arm home (+4.5rem) put
-    the pill at x438..550, 7px inside the rider's right edge (x445) at
-    844×390, so every landscape ride slid the hero under the pill. Home moved
-    4.5 → 10.5rem into the rider↔GRAB gap: pill x534..646 y262..306, rect
-    probe six ride samples worst overlap **0 px**, PUNCH 0, meter bar 4px
-    under, footer/--sab and toast laws untouched; TILT keeps +9, sub-321px
-    keeps 4.5, portrait home byte-identical (x266 y212 re-measured).
-    watchpillcheck's SSX corridor pin rewritten to the three-branch const (it
-    rides the static job). ssxcheck 714/714, watchpillcheck 263/263,
-    watchphonecheck 515/515, neverbudrycheck 179/0, eslint 0, build green.
-  - **First push went red on `neverbudrycheck`** — an open Honest-gaps bullet
-    breaks `parseGaps(SSX) === 0`, the spent-list premise the SCOUT rotation
-    rides on. Fixed in 4d90f02: the portrait chip-row residual rides as PROSE
-    (round 40's law), not a bullet. The residual: on portrait phones the
-    trick-chip row (F-FLIP/SWITCH x162..283 y557..590) paints over the
-    rider's torso (x178..213) — shared VirtualControls row law (#8775/#10021/
-    #10774), wants its own round; lives in the README residual note +
-    scout-log note, NOT as an open bullet.
-  - **Scout-log:** `SSX` = last 2027-01-02T07:52Z, found 2, note committed.
-  - **Ruled out by play, not filed:** tap-to-start (the prior session's
-    driver taps landed on the mode-chip row's stopPropagation gap — harness
-    error; the window handler fires on any trusted tap elsewhere, proven with
-    a tap-chain probe), the showoff ceremony sheet (the end law sets it; the
-    driver's own ride keys dismissed it between samples), stick steering and
-    pause on phone (both work at the live rects).
+- **#13376 — GRIND CITY: the lobby arrows walk the grid the way it reads.**
+  Scout round 29 played the game as a player on both form factors (desktop
+  1280x720 real keys through the whole chain — attract, seat, full 2:00 RUN
+  to 63934 pts, TIME! → earned tape → skip → over card; phones 390x844 and
+  844x390 on trusted CDP touch — tap-to-start, card tap, RUN chip, PUMP held
+  under OLLIE taps and stick drags; 0 pageerrors on every leg). One
+  player-visible gap found: the lobby picker walked the card grid BACKWARDS
+  — ▼ stepped to the PREVIOUS card and wrapped the first card to the last
+  (STAGE 19/20 on this ride, STAGE 4/20 on round 28's — two sessions on the
+  same wrap), not the card beneath it on the four-across grid. Fix: the
+  arrows step one rendered COLUMN (▼ = the card below at every viewport,
+  column count read from the grid's own computed style), wrap a whole column
+  at the ends; the step chime keys off the sign of the step so a ±10 walk
+  never drags it to a negative frequency. Tap-a-card and the ◀▶ mode chips
+  untouched.
+- **The proof:** grindcheck's #3941 stage-wiring pin proved RED on the old
+  bytes (the single failure of the fail-once run) and ALL GREEN after;
+  browser walk legs 1/20 → 5/20 → 9/20 → 5/20 at 4-across and 1/20 → 8/20 at
+  7-across, tap card 12 seats 12/20 on both, 0 pageerrors; `npm run build`
+  green; eslint clean on the touched files; the three scoped gates at their
+  pre-existing warning counts.
+- **The record:** README round-29 Honest-gaps bullets at the section top
+  (found 1, built; ruled-out list: phone stick — a sustained drag steered
+  2.04 rad, the pinned stretch was the driver's short pulses with the edge
+  tell lit; the rotate-your-phone card — one-tap wrapper chrome; the earned
+  tape before the over card — slice 75's law; the flat-ollie zero-pay drought
+  — the trick economy is the spec; the end chain itself) and
+  `scripts/scout-log.json` GrindCity {last, found: 1, note, issues +#13376}.
 
-## What's playable now
+## What is playable now
 
-- **SSX, landscape phone** — https://www.jalfern.com/retrogames/ssx — the
-  WATCH/TAKE pill docks in the rider↔GRAB gap, clear of the hero at every
-  landscape size; portrait pad untouched. **Confirmed live in prod**: the
-  lazy SSX chunk `assets/SSX-BIeglSBZ.js` carries the three-branch corridor
-  home (`?9:Xs?10.5:4.5`, byte-identical to the merged dist) and the old
-  `?9:4.5` formula is gone; the bundle-hash mismatch at the cap's edge was just
-  main moving forward (#13381/#13382 landed after the squash). Proof comment on
-  #13346.
+GRIND CITY's lobby keyboard picker moves the way the grid reads: ▼/▲ walk a
+column of cards, wrapping a whole column at the ends, at every viewport
+(3/4/7/10 across). Everything else rides as before — the 2:00 RUN, the
+trick economy, the phone pad (stick steers on a sustained drag).
 
-## Next queued
+## Ladder / picker state
 
-- The portrait trick-chip row over the rider's torso (the README residual
-  note + scout-log note hold the measurements) — a VirtualControls row-law
-  round, not a one-game nudge.
-- The ladder via `node scripts/idle-kick.mjs`. The picker's answer is only as
-  fresh as its tick — re-check the board after it answers (this session's
-  EMBERWOOD-vs-SSX flip is the lesson; one look, then ship).
+- Picker answered SCOUT GRIND CITY (warden pending stamp 05:42:22Z, slot c);
+  round 29 recorded in `scripts/scout-log.json` (found 1, shipped).
+- No `waiting-jon` question opened this session; no ask filed.
+- The written Honest-gaps list stays exhausted beyond round 29's find; the
+  scout is the honest source of the next meat gap. Ruled-out axes from rounds
+  27–29 stand (board smallness #12804, ground monochrome #12697, look/crowd,
+  feel, levels frozen, reachability #10839, phone controls #7803, standees,
+  trick vocabulary, footer bands).
 
-## Open questions
+## Notes for the next lane
 
-None filed this session. Carrying the prior report's AWAITING list:
+- The scout driver pattern lives in `/tmp/forge/scratch/c/20270101-214223/`
+  (scout-gc29.mjs legs + gc29-walk.mjs proof) — short-lived scratch; re-derive
+  from `scripts/lib/harness.mjs` (openGame/launch/requireDevServer), not from
+  the folder.
+- Driver lesson: a stick "dead" read was the driver's 240 ms pulses, not the
+  game — probe with a SUSTAINED drag (2 s) before believing a phone-pad gap.
+- Dev server: port 5181 only; stop with `scripts/devstop.sh`, never pkill.
 
-- #13182, #13170, #13027, #12841
+## Rules kept
 
-## Handoff notes for the next slot-e session
-
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-e-ssx-r42` is detached at
-  `origin/main` (9dd0e24) after mergeclean; reuse it with `git worktree` per
-  LANES, or let the next `forge.sh` fire place it. The 5183 dev server was
-  started by this session and stopped with `scripts/devstop.sh` at wrap.
-- DEPTH: lane=e work=#13346 peak=204990 compactions=0
-- Scout kit: `/tmp/forge/scratch/e/20270101-213037/ssx-r42b/` (phone2/phone3/
-  pillrect/pillrect2 drivers, pr-body, shift-notes) plus the prior kit at
-  `/tmp/forge/scratch/e/20270101-202828/ssx-r42/`; shots under both
-  `shots/` dirs. Warden prunes per the 3-day rule.
-- The cap ended this session with the merge in flight — that is a legal
-  outcome, not a stalled loop: the branch is pushed, the issue carries the
-  checkpoint comment (a61b311), and step 1b is the designed recovery.
+Worktree-only; one ship; STATE.md under 150 lines; dev port 5181 with
+devstop.sh at the end; scratch under $FORGE_SCRATCH; no bare comments on
+question issues; merge only via scripts/forge-merge.sh.
