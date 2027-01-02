@@ -18,7 +18,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { SEG_LEN, ROAD_W, CAM_H, CAM_DEPTH, DRAW, SCENES, asphaltGrain } from './road.js'
-import { makeGame, step, stateHash, KMH, HIGH_TOP, LOW_TOP, W, H } from './sim.js'
+import { makeGame, step, stateHash, KMH, HIGH_TOP, LOW_TOP, TACH, W, H } from './sim.js'
 import { engineVoice, ENGINE_MAX_GAIN } from './engineVoice.js'
 import { squealVoice, SQUEAL_MAX_GAIN } from './squealVoice.js'
 import { crashVoice } from './crashSfx.js'
@@ -151,6 +151,7 @@ const OutRunGame = () => {
                     audioController.playSweep(e.side === 'RIGHT' ? 300 : 700, e.side === 'RIGHT' ? 200 : 900, 0.25, 'sawtooth', 0.07)
                 } else if (e.type === 'crash') { queueCrash(e, false); shake = 8; say('CRASH!') }
                 else if (e.type === 'flip') { queueCrash(e, true); shake = 16; flash = 14; say('WRECKED! THE COUPLE TUMBLES') }
+                else if (e.type === 'launch') { say('REV LAUNCH!'); shake = 3; audioController.playSweep(220, 660, 0.22, 'square', 0.07) }
                 else if (e.type === 'win') { audioController.playFanfare(); flash = 12; shake = 6 }
                 else if (e.type === 'over') audioController.playDeath()
             }
@@ -549,6 +550,28 @@ const OutRunGame = () => {
             // same #7347 dark-outline treatment (#9431 art pass): glow-only white
             // fill washed out against the bright DESERT / COUNTRYSIDE skies.
             text(`SCORE ${String(Math.round(gs.score)).padStart(6, '0')}`, 12, 42, 11, '#e9f7ff', 2, 'left', 2)
+            // THE TACHOMETER (#13350 item 1): the cabinet's rev blocks — white,
+            // green, red — rising and falling with engine pressure (gs.rpm), on
+            // the left under SCORE (the right corner is the WATCH pill's perch —
+            // #1656 — and the blocks must stay legible). The green band is the
+            // cabinet's cue section (~160 km/h in HIGH), and at the start line it
+            // is the rev-launch meter: the blocks it banks in are what the clutch
+            // spends. While the engine is being wound inside the band at rest,
+            // the green blocks pulse — the charge is live.
+            const NB = 14, BW = 6, GAP = 2
+            const tx0 = 12
+            ctx.fillStyle = 'rgba(5,8,20,0.55)'
+            ctx.fillRect(tx0 - 3, 53, NB * (BW + GAP) + 2, 12)
+            const charging = gs.speed <= 0 && gs.rpm >= TACH.greenLo && gs.rpm <= TACH.greenHi && (gs.tick >> 3) % 2 === 0
+            for (let i = 0; i < NB; i++) {
+                const f = (i + 0.5) / NB
+                const bx = tx0 + i * (BW + GAP)
+                const green = f >= TACH.greenLo && f <= TACH.greenHi
+                ctx.fillStyle = gs.rpm >= f
+                    ? (green ? (charging ? '#b8ffd0' : '#43d96b') : (f > TACH.greenHi ? '#ff5d5d' : '#e9f7ff'))
+                    : 'rgba(14,20,38,0.9)'
+                ctx.fillRect(bx, 55, BW, 8)
+            }
         }
 
         const draw = () => {
@@ -716,6 +739,7 @@ const OutRunGame = () => {
                     pos: Math.round(gs.position), speed: KMH(gs.speed), gear: gs.gear,
                     timeLeft: +gs.timeLeft.toFixed(1), score: Math.round(gs.score), crashes: gs.crashes,
                     stagesDone: gs.stagesDone, offroad: gs.offroad, spin: gs.spin, braking: gs.braking, end: gs.end,
+                    rpm: +gs.rpm.toFixed(2), revHold: +gs.revHold.toFixed(2), launch: gs.launch,
                     hash: stateHash(gs),
                 }),
                 gameTime: () => gs.tick / 60,
@@ -724,7 +748,7 @@ const OutRunGame = () => {
                 title: 'OUT RUN',
                 getState: () => [
                     `stage ${gs.depth + 1}/5 col ${gs.col}  ${gs.stage.theme.name}   TIME ${gs.timeLeft.toFixed(1)}s`,
-                    `${KMH(gs.speed)} km/h ${gs.gear === 0 ? 'LOW' : 'HIGH'}  x=${gs.playerX.toFixed(2)}${gs.offroad ? ' OFFROAD' : ''}${gs.spin ? ' SPIN' : ''}  score ${Math.round(gs.score)}`,
+                    `${KMH(gs.speed)} km/h ${gs.gear === 0 ? 'LOW' : 'HIGH'}  x=${gs.playerX.toFixed(2)}${gs.offroad ? ' OFFROAD' : ''}${gs.spin ? ' SPIN' : ''}  score ${Math.round(gs.score)}  rpm ${gs.rpm.toFixed(2)}${gs.launch > 0 ? ' REV-LAUNCH' : ''}`,
                     `cars ${gs.cars.map((c) => `${c.lane}@${Math.round(c.pos / SEG_LEN)}`).join(' ')}  crashes ${gs.crashes}`,
                 ],
                 actions: [
