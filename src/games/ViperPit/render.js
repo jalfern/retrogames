@@ -897,8 +897,15 @@ export function createScene(canvas) {
                 const m = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))
                 const a = Math.random() * Math.PI * 2
                 m.position.set(x, y, 0.3)
+                // #13245 scout gap: at full 0.12 radius on a 14-frame linear
+                // fade these spheres hung in the pit as grey bokeh balls (the
+                // pale hit colours mid-fade read as lens smudge). Stretch each
+                // one into a streak along its own velocity and burn it out in
+                // 10 frames — a flash of impact, not a floating ball.
+                m.scale.set(0.62, 0.16, 0.16)
+                m.rotation.z = a
                 scene.add(m)
-                sparks.push({ mesh: m, t: 14, vx: Math.cos(a) * 0.06, vy: Math.sin(a) * 0.05 + 0.03 })
+                sparks.push({ mesh: m, t: 10, vx: Math.cos(a) * 0.06, vy: Math.sin(a) * 0.05 + 0.03 })
             }
         },
         shield(x, dir, color) {
@@ -1135,7 +1142,7 @@ export function createScene(canvas) {
                 const s = sparks[i]
                 s.t--
                 s.mesh.position.x += s.vx; s.mesh.position.y += s.vy; s.vy -= 0.004
-                s.mesh.material.opacity = s.t / 14
+                s.mesh.material.opacity = s.t / 10
                 if (s.t <= 0) { scene.remove(s.mesh); sparks.splice(i, 1) }
             }
             for (let i = propFx.length - 1; i >= 0; i--) {
