@@ -269,9 +269,9 @@
     "note": "scout (#12340): played as a player — attract, desktop run, landscape phone run, loop apex and boss via the contract. Ring/roll/boss/sky read clean; three new player-visible gaps: no music bed at all (top gap, built same session), kills have no visual feedback (foe vanishes, ART.md rule 5 juice unmet), rider leaves the ribbon at committed strafe. Recorded in the game README scout-round-2 section."
   },
   "CometDriftHD": {
-    "last": "2027-01-01T18:32:01Z",
+    "last": "2027-01-02T02:30:00Z",
     "found": 1,
-    "note": "scout (SCOUT COMET DRIFT HD round 33, #13191, slot b): played as a player — desktop 1280x720 cold attract (demo ticks, selector, WATCH/CUP pills), all four circuits cycled on real keys (GULCH dusk, SANDBANK noon grandstands, CORKSCOMB dawn, DRY LAKE pale heat glare — each reads distinct), phone 390x844 (attract WATCH pill tap seats the prover: screen race + watching true, seat driving, zero pageerrors), then the persistence probe that found the gap: fresh profile, Y only (the WATCH seat), the prover completes one lap, reload — the title advertised BEST 0:26.08 for a player who never drove, the in-race delta chip would chase the ghost, and no reset path existed. Found 1: seated-lap record pollution (the gate keyed off who === 'COMET' + live alone; the seat drives the COMET kart) — BUILT same session: both twins' record gate now asks !st.plan (the seat drives, the player does not; a mid-race takeover resumes the record). Proof: cometdrifthdcheck seat-lap leg (non-vacuous: the lap event exists, the record refuses it) + --mutate-seatlap reddens the gate; the #7894 ledger leg re-pointed off the seat onto the game's own key path (dispatched keydowns — the VirtualControls law). Ruled out by play, not filed: the wall-stuck class (#542 banked slide drags the heading to the tangent, the #8751/#11164 stall lesson + rescue cover the off-road pin), the course selector cycle (four palettes distinct), the attract demo (ticks, rebuilds), the phone WATCH tap (same gate as Y, fixed by the same line). Left open: pre-fix polluted marks persist (no reset path ever existed; adding one is UI scope).",
+    "note": "scout (SCOUT COMET DRIFT HD round 34, #13431, slot a): played as a player — desktop 1280x720 manual run (GULCH dusk, drift feel good), the prover's full-race leg, phone 390x844 CDP touch — zero pageerrors on every leg. Found 1: the wall-pin bury came back — pinning the kart against the Gulch's left wall (lat -219.5, offroad) filled the chase frame with rock: census named wallL/plateauL at 1-3u while sightDiag showed the law ON with all four terrain meshes rides:true — nothing culls. Two dead halves of #10604's fan, BUILT same session: the rides guard tested axis-aligned world bboxes (a curved wall ribbon's bbox spans most of the world, so terrain rode everywhere and the fan never decided) — rides is now surface contact (a down-ray the kart's column hits the mesh; props keep the band test), and the fan primed fanRc for all five FAN_NDC points before the mesh loop so the inner loop re-tested the last point 5x — each ray now set where cast. Kart's standing surface in run-off is the gutter/sand, in no cull list: no float risk; on-course frames byte-identical (offSight gate). Proof: pin frame reads kart + racing line (wallL seg-culled, plateauL fan-culled), sandbank stall/escape seats re-measured, stall gate witness re-pointed to the new law (sightDiag now names the kart's own floor via a scene-wide down-ray), cometdrifthdcheck 936/0. Ruled out by play: drift feel, the four palettes, the phone pad, the demo. Left open: the buried-pose rescue (off-road pin recovery) belongs to the #8751/#11164 class, not this law.",
     "issues": [
       "#10747",
       "#10895",
@@ -287,7 +287,8 @@
       "#12337",
       "#12555",
       "#12690",
-      "#13191"
+      "#13191",
+      "#13431"
     ]
   },
   "ArmorOptional": {

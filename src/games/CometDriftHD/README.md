@@ -307,6 +307,38 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#13431, forge slot a 2027-01-02 — scout round 34's own find
+   and fix): the wall-pin bury came back — the sight law's fan half was
+   dead twice over.** Scout play on the Gulch pinned the kart against the
+   left wall (lat −219.5, offroad) and the chase frame filled with rock:
+   the census named `wallL`/`plateauL` at 1–3u while `sightDiag` showed the
+   law ON (`offSight`, eyeLat 176, kartLat 220 vs clamp 216) with all four
+   terrain meshes `seg:false, fan:false, rides:true` — nothing culls. Two
+   dead halves, both in #10604's fan. **The rides guard read bboxes:** it
+   tested the kart column against each mesh's axis-aligned world bbox, and
+   a curved wall/plateau ribbon's bbox spans most of the world, so every
+   terrain mesh read `rides:true` everywhere and the fan never decided
+   anything for the slab class it exists for. **The fan was one ray:** the
+   old code primed `fanRc` for all five `FAN_NDC` points in a loop BEFORE
+   the mesh loop, so the inner five-iteration loop re-tested the last point
+   five times — the other four directions never cast (hidden at the time
+   because the rides bug disabled the fan for terrain anyway). Fixed: rides
+   is now SURFACE CONTACT — a ray cast down the kart's own column hits the
+   terrain mesh, so the surface the wheels stand on is spared and everything
+   the eye looks through beside or below the kart culls; props keep the band
+   test (their bboxes are tight); the fan sets each NDC ray where it is
+   cast. The kart's standing surface in the run-off is the gutter/sand,
+   which is in no cull list, so it survives either way — no floating kart.
+   The pin frame now reads kart and racing line (`wallL` culled by the
+   segment, `plateauL` by the true fan); on-course frames stay
+   byte-identical (the law is gated off by `offSight`). Gates: the stall
+   gate's rides witness re-pointed to the new law — `sightDiag` now names
+   the kart's own floor from a scene-wide down-ray (`surface`), and the
+   gate asserts the floor is found and never culled — `cometdrifthdcheck`
+   936/0. Re-chase bar met both ways: census-named occluders and two frames
+   from the one reproducible state (buried `leg-drift.png`, clear
+   `census-frame.png`).
+
 - **CLOSED (#13191, forge slot b 2027-01-01 — scout round 33's own find
    and fix): a watcher's lap was banked as the player's best.** The title's
    Y (#9186; the twin's #9192) seats the certified prover into a LIVE race,
