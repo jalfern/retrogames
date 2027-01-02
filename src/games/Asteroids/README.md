@@ -412,6 +412,16 @@ npm run watchcheck -- --only asteroids      # live seat: seat/blips/takeover/re-
 npm run lint:asteroids
 ```
 
+## The silhouette bites and spikes (#13295 art pass)
+The rocks used to jitter their radius uniformly (+/-15-25%), which lands every
+vertex near the mean circle: at play scale the rocks read as convex polygon
+stickers, and the jagged vector rock is the one shape a stranger remembers
+from this game. `makeAsteroid` now resolves each vertex's single draw
+bimodally — a deep bite (concave facet against its neighbours) or a raised
+spike, radius 0.64-1.41× size instead of 0.75-1.25× — with the SAME rand()
+calls per vertex, so the seeded stream's positions and every downstream roll
+stay byte-identical. Draw-side shape only: no rule, no dice, no sim change.
+
 ## Honest gaps
 - **DISCLAIMER**: No rock-vs-rock interaction (the machine had neither).
 - **CLOSED by #3553:** Small saucers ease their aim over time in the original;

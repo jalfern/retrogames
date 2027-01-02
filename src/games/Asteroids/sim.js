@@ -86,13 +86,26 @@ export const scoreForSize = (size) => (size >= 30 ? 20 : size >= 20 ? 50 : 100)
 // jag is per size tier; the dice COUNT per rock is untouched, so the stream's
 // position and every downstream roll stay identical to pre-polish seeds.
 const JAG = (size) => (size >= 30 ? 0.25 : size >= 20 ? 0.2 : 0.15)
+// #13295 art pass — the silhouette BITES and SPIKES. A uniform radius jitter
+// lands every vertex near the mean circle, so rocks read as convex polygon
+// stickers at play scale (the phone frame's big rock was a clean heptagon).
+// Each vertex's single draw now resolves bimodally: a deep BITE (a concave
+// facet between the vertex and its neighbours) or a raised SPIKE — never the
+// average round vertex of the old band. Same rand() calls per vertex, same
+// count and order, so the stream's position and every downstream roll stay
+// byte-identical to the pre-pass seeds; only the mapping of the draw changes.
 export function makeAsteroid(rand, x, y, size, width, height) {
     const vertices = []
     const numVertices = 8 + Math.floor(rand() * 4)
     const jag = JAG(size)
     for (let i = 0; i < numVertices; i++) {
         const angle = (i / numVertices) * Math.PI * 2
-        const r = size * (1 - jag + rand() * jag * 2)
+        const t = rand()
+        // t < .5 bites 1.45→0.60 jag inside the mean circle; t >= .5 spikes
+        // 0.15→1.65 jag outside it. The middle of the old band is gone.
+        const r = size * (t < 0.5
+            ? 1 - jag * (1.45 - 0.85 * (t / 0.5))
+            : 1 + jag * (0.15 + 1.5 * ((t - 0.5) / 0.5)))
         vertices.push({ x: Math.cos(angle) * r, y: Math.sin(angle) * r })
     }
     return {
