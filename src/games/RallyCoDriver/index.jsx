@@ -783,12 +783,29 @@ export default function RallyCoDriver() {
         }
 
         // one road segment between two adjacent samples: a quad between the
-        // named edges of p and q, filled at the given fog alpha. Per-sample
-        // quads (instead of chunked bands) so the ribbon has no periodic seam:
-        // adjacent quads share their edge exactly, so at full alpha they tile
-        // with no AA line, and in the fade zone the residual edge contrast
-        // scales with the alpha and dies with the fog (#7433 critique 1)
-        const quad = (p, q, ka, kb, la, lb, fill, a) => {
+        // named edges of p and q, filled at the fog alphas of its two samples
+        // (a0 at p, a1 at q). Per-sample quads (instead of chunked bands) so
+        // the ribbon has no periodic seam: adjacent quads share their edge
+        // exactly, so at full alpha they tile with no AA line, and in the
+        // fade zone the residual edge contrast scales with the alpha and dies
+        // with the fog (#7433 critique 1). When a0 and a1 differ the fill is
+        // a linear gradient along the segment whose stops sit exactly on each
+        // sample's fog alpha — adjacent quads then meet with the SAME tone at
+        // their shared edge and the fade curve stays continuous. The old flat
+        // midpoint alpha quantised that curve into per-sample steps (~9% of
+        // alpha per segment through the tail fade, ~4% through the fog
+        // fade), which read as a tile lattice stepping across the ribbon at
+        // close range (#13303 gap 3 — #7433's seam cure completed).
+        const rgbCache = new Map()
+        const rgbaOf = (hex, a) => {
+            let rgb = rgbCache.get(hex)
+            if (!rgb) {
+                rgb = `${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)}`
+                rgbCache.set(hex, rgb)
+            }
+            return `rgba(${rgb},${a < 0 ? 0 : a > 1 ? 1 : a})`
+        }
+        const quad = (p, q, ka, kb, la, lb, fill, a0, a1) => {
             const [x0, y0] = worldToScreen(ctx, cam.x, cam.y, p[ka], p[kb])
             const [x1, y1] = worldToScreen(ctx, cam.x, cam.y, p[la], p[lb])
             const [x2, y2] = worldToScreen(ctx, cam.x, cam.y, q[la], q[lb])
@@ -801,8 +818,21 @@ export default function RallyCoDriver() {
             ctx.closePath()
             // seam fade on the topmost edge (#10906 gap 2): a quad reaching
             // into the sky band dissolves into the haze instead of crossing
-            ctx.globalAlpha = a * seamFade(Math.min(y0, y1, y2, y3))
-            ctx.fillStyle = fill
+            const fade = seamFade(Math.min(y0, y1, y2, y3))
+            if (Math.abs(a1 - a0) < 0.004) {
+                // flat stretch (solid near the car, or past the cut): the
+                // old path, byte-identical tone
+                ctx.globalAlpha = a0 * fade
+                ctx.fillStyle = fill
+            } else {
+                // gradient from the p edge midpoint to the q edge midpoint —
+                // the fade runs ALONG the segment, across its whole width
+                ctx.globalAlpha = fade
+                ctx.fillStyle = ctx.createLinearGradient(
+                    (x0 + x1) / 2, (y0 + y1) / 2, (x2 + x3) / 2, (y2 + y3) / 2)
+                ctx.fillStyle.addColorStop(0, rgbaOf(fill, a0))
+                ctx.fillStyle.addColorStop(1, rgbaOf(fill, a1))
+            }
             ctx.fill()
         }
 
@@ -1155,18 +1185,21 @@ export default function RallyCoDriver() {
             ctx.globalAlpha = 1
 
             // shoulders (gravel) and asphalt: stride-1 quads with the smooth
-            // fog alpha. The old chunked bands were per-chunk polygons with a
-            // mid-chunk alpha — adjacent chunks stepped in tone and their AA'd
-            // shared edges double-covered, which read as regular tick seams
-            // across the road (#7433 critique 1). Stride-1 also removes the
-            // old 1-sample chunk overlap behind the car.
+            // fog alpha — per-sample endpoint alphas, so the fade stays one
+            // continuous curve instead of stepping per segment (#13303 gap 3).
+            // The old chunked bands were per-chunk polygons with a mid-chunk
+            // alpha — adjacent chunks stepped in tone and their AA'd shared
+            // edges double-covered, which read as regular tick seams across
+            // the road (#7433 critique 1). Stride-1 also removes the old
+            // 1-sample chunk overlap behind the car.
             for (let i = 0; i < visIdx - 1; i++) {
                 const p = pts[i], q = pts[i + 1]
-                const a = fogAlpha((p.d + q.d) / 2, vis)
-                if (a <= 0.02) continue
-                quad(p, q, 'lx', 'ly', 'cxL', 'cyL', '#1c1811', a)
-                quad(p, q, 'cxR', 'cyR', 'rx', 'ry', '#1c1811', a)
-                quad(p, q, 'cxL', 'cyL', 'cxR', 'cyR', '#252932', a)
+                const a0 = fogAlpha(p.d, vis)
+                const a1 = fogAlpha(q.d, vis)
+                if (Math.max(a0, a1) <= 0.02) continue
+                quad(p, q, 'lx', 'ly', 'cxL', 'cyL', '#1c1811', a0, a1)
+                quad(p, q, 'cxR', 'cyR', 'rx', 'ry', '#1c1811', a0, a1)
+                quad(p, q, 'cxL', 'cyL', 'cxR', 'cyR', '#252932', a0, a1)
             }
             ctx.globalAlpha = 1
             // grain on the asphalt and the gravel (ART.md bar 3 — texture, not
