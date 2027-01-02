@@ -694,6 +694,19 @@ export default function FireCrew() {
                         fired: lastTankRef.current,
                     }
                 },
+                // #13514 — set the seat-1 knock counter (tankForce law): the
+                // pips by the WATER label draw this number, so the browser leg
+                // sees only what happens after the forcing. The clamp is the
+                // pip's own law — three is the drag, the pips never show it.
+                // prevRef reads the forced count back so the next frame does
+                // not replay a phantom thud for the forced knocks.
+                knockForce: (n) => {
+                    const g = gsRef.current
+                    if (!g) return { error: 'no run' }
+                    g.crew[0].knocks = Math.max(0, Math.min(2, n | 0))
+                    if (prevRef.current) prevRef.current = { ...prevRef.current, knocks: g.crew.map((c) => c.knocks) }
+                    return { tick: g.tick, knocks: g.crew[0].knocks, msg: g.message, msgT: g.messageT, human: g.sources[0] === 'human', done: !!g.done }
+                },
                 // #2994 — park the still-lost at a forced carried distance on
                 // seat 1's floor and clear the cry spies, so the gate sees only
                 // what happens after the forcing (tankForce law). The cell must

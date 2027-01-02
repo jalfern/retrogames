@@ -704,6 +704,21 @@ export function drawHud(ctx, g, CLOCK) {
     ctx.fillText('WATER', 8, VH - 12.5)
     ctx.fillStyle = '#b7ff5a'
     ctx.fillText('LIGHT', 74, VH - 12.5)
+    // #13514 — knock pips: three slots riding the strip between the WATER and
+    // LIGHT labels. The lit count is the hose seat's knock count — the seat
+    // this HUD speaks for, the same crew[0] the tank and battery bars read.
+    // Slot one amber, slot two blinking ember↔red on the tank bar's own
+    // cadence: the second knock is the crossing the sim names (ONE HIT LEFT),
+    // and the third knock is the drag itself — so the pips count DOWN to the
+    // drag and never show three. Dark slots at zero knocks: the rule is on
+    // screen before the first hit, the way the card always promised it.
+    const knocked = g.crew[0].knocks
+    for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = i >= knocked ? '#20242e'
+            : i === 0 ? '#ffd24a'
+            : (Math.floor(g.tick / 10) % 2 ? '#ff3b30' : '#ff8a5a')
+        ctx.fillRect(38 + i * 7, VH - 17, 4, 4)
+    }
     if (g.messageT > 0) {
         ctx.font = 'bold 11px monospace'
         const w = ctx.measureText(g.message).width + 14

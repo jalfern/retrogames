@@ -1152,6 +1152,102 @@ console.log('#2994 — voices in the smoke (never-dry polish)')
         ok(f.downT === 0, 'back on their feet at tick +240 — the sim finally agrees with the card')
     }
 
+    // --- #13514: the mid-run tell — the pips count what the third knock does ---
+    // The rule was pinned (#7001) but silent: mid-run the player saw a 0.33 s
+    // blink and heard a thud, and the three-knock law lived only on the card.
+    // This gate pins the tell to the knock counter: the crossing names itself
+    // at the second knock through the real damage path, every knock path drags
+    // at three, and the HUD pips draw the same number the sim counts.
+    {
+        const recTell = () => {
+            const ops = []
+            return {
+                ops,
+                fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, globalAlpha: 1, font: '',
+                fillRect(x, y, w, h) { ops.push({ style: this.fillStyle, x, y, w, h }) },
+                strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+                fillText() {}, measureText() { return { width: 0 } },
+                createLinearGradient() { return { addColorStop() {} } },
+            }
+        }
+        // the fire path: seat 1 on burning loft decking — the #7001 walk
+        const g = setSources(makeRun(7), ['human', 'cpu', 'cpu'])
+        const f = g.crew[0]
+        f.x = 5; f.y = LOFT_Y1; f.fx = 5; f.fy = LOFT_Y1
+        const ci = f.y * W + f.x
+        g.cell[ci].burning = true
+        f.invulnT = 0; step(g, { down: true })
+        ok(f.knocks === 1 && !/ONE HIT LEFT/.test(g.message),
+            'the first knock is silent — the tell starts at the second, when the drag is one hit away')
+        f.invulnT = 0; step(g, { down: true })
+        ok(f.knocks === 2 && /ONE HIT LEFT/.test(g.message) && g.messageT > 100,
+            'the second knock is named — ONE HIT LEFT on the card, the tank alarm\'s own crossing pattern (#2989)')
+        f.invulnT = 0; step(g, { down: true })
+        ok(f.downT === 240 && f.knocks === 0 && /CREW DOWN - SEAT 1 DRAGGED OUT/.test(g.message),
+            'the third knock is the drag — the card names it, so the pips never have to show three')
+
+        // the hole path: the README's promise is unconditional — the floor
+        // opening underfoot counts the same, and drags at three. moveCrew only
+        // runs its damage branches while the seat pushes (the #7001 walk), so
+        // the seat stands on loft decking at the loft's bottom row and steps
+        // down: the loft edge rounds the push back onto the same tile, the one
+        // the fire has eaten — the hole branch runs under its own feet.
+        const h = setSources(makeRun(7), ['human', 'cpu', 'cpu'])
+        const hf = h.crew[0]
+        let hi = -1
+        for (let i = 0; i < h.tile.length; i++) {
+            if (h.tile[i] === FUEL && h.cell[i] && !h.cell[i].burning && !h.cell[i].gone
+                && Math.floor(i / W) === LOFT_Y1) { hi = i; break }
+        }
+        ok(hi >= 0, 'tell setup: an unlit fuel tile exists on the loft\'s bottom row — the hole path has a floor to open')
+        const holeKnock = () => {
+            hf.x = hi % W; hf.y = Math.floor(hi / W); hf.fx = hf.x; hf.fy = hf.y
+            h.cell[hi].gone = true
+            step(h, { down: true })
+        }
+        holeKnock()
+        ok(hf.knocks === 1 && hf.x === ENGINE.x && hf.y === ENGINE.y + 1,
+            'a hole underfoot counts — the fall is a knock, and it lands the seat at the engine')
+        holeKnock()
+        ok(hf.knocks === 2 && /ONE HIT LEFT/.test(h.message),
+            'the hole\'s second knock names the crossing too — the tell follows the count, not the path')
+        holeKnock()
+        ok(hf.downT === 240 && hf.knocks === 0,
+            'three hole-falls drag the seat out — the law does not depend on which door delivered it')
+
+        // the pips: three slots by the WATER label, lit count = crew[0].knocks
+        const pips = (knocks, tick) => {
+            const p = makeRun(7)
+            p.crew[0].knocks = knocks
+            p.tick = tick
+            const r = recTell()
+            drawHud(r, p, CLOCK)
+            return r.ops.filter((o) => o.y === VH - 17 && o.h === 4 && o.x >= 38 && o.x <= 52)
+        }
+        ok(pips(0, 0).length === 3 && pips(0, 0).every((o) => o.style === '#20242e'),
+            'three dark slots ride the strip at zero knocks — the counter is visible before the first hit')
+        ok(pips(1, 0).filter((o) => o.style === '#ffd24a').length === 1,
+            'one knock: the first slot lit amber, the rest dark — the count reads at a glance')
+        const twoA = pips(2, 0)
+        const twoB = pips(2, 10)
+        ok(twoA.filter((o) => o.style === '#ffd24a').length === 1
+            && twoA[1].style === '#ff8a5a' && twoB[1].style === '#ff3b30'
+            && twoA[2].style === '#20242e',
+            'two knocks: the second slot blinks ember↔red on the tank bar\'s cadence — one hit left, visibly — and the third slot stays dark: the pips count DOWN to the drag')
+        ok(twoA.every((o) => o.x === 38 || o.x === 45 || o.x === 52),
+            'the pips sit between the WATER and LIGHT labels — beside the bar they count for')
+
+        // src pins: one law in one place, one seat on the strip
+        const fcSim = readFileSync(path.join(HERE, '../src/games/FireCrew/sim.js'), 'utf8')
+        const fcArt = readFileSync(path.join(HERE, '../src/games/FireCrew/art.js'), 'utf8')
+        ok((fcSim.match(/f\.knocks\+\+/g) || []).length === 1,
+            'src pin: one place counts a knock — the law lives in knockHit, not in three branches')
+        ok(/knockHit\(g, rf\)/.test(fcSim),
+            'src pin: the slipping ladder\'s fall routes through the same law')
+        ok(/g\.crew\[0\]\.knocks/.test(fcArt),
+            'src pin: the pips count the seat the HUD speaks for — crew[0], the tank bar\'s own seat')
+    }
+
     // --- README doctrine: the decided marker, honestly shaped ---
     const fcReadme = readFileSync(path.join(HERE, '../src/games/FireCrew/README.md'), 'utf8')
     ok(/- \*\*DISCLAIMER\*\* —/.test(fcReadme),

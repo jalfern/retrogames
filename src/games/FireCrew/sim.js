@@ -530,6 +530,29 @@ function faceFrom(pad) {
     return null
 }
 
+// #13514 — one law for every knock. Fire, a hole opening underfoot and the
+// slipping ladder all take a knock the same way, and the third is the drag:
+// the README ("three knocks drag a firefighter to the engine for 4 s") and
+// #7001 promise it unconditionally, so the count cannot depend on which path
+// delivered it. The second knock is named here — the way the tank alarm names
+// its stages (#2989) — because the pips by the WATER label (drawHud) count
+// this same number, and the third knock is the drag itself: the pips never
+// show three, they count down to it.
+function knockHit(g, f) {
+    f.knocks++
+    if (f.knocks >= 3) {
+        // #7001: four seconds — the dispatch card and the README both promise it; firecrewcheck pins the count
+        f.downT = 240; f.knocks = 0; f.x = ENGINE.x; f.y = ENGINE.y + 1
+        f.fx = f.x; f.fy = f.y; f.carrying = null; f.invulnT = 120
+        g.message = `CREW DOWN - SEAT ${f.seat} DRAGGED OUT`; g.messageT = 150
+    } else if (f.knocks === 2) {
+        // seat 1 is the seat the HUD speaks for (the tank alarm's seat too);
+        // the other seats name themselves — a 2P/3P floor must not misattribute
+        g.message = f.seat === 1 ? 'ONE HIT LEFT' : `SEAT ${f.seat} - ONE HIT LEFT`
+        g.messageT = 120
+    }
+}
+
 function moveCrew(g, f, pad) {
     if (isDown(g, f)) { f.downT--; return }
     const d = faceFrom(pad)
@@ -565,14 +588,8 @@ function moveCrew(g, f, pad) {
     // fire damage
     if (burningAt(g, f.x, f.y) && f.invulnT <= 0) {
         f.hurtT = 20
-        f.knocks++
         f.invulnT = 60
-        if (f.knocks >= 3) {
-            // #7001: four seconds — the dispatch card and the README both promise it; firecrewcheck pins the count
-            f.downT = 240; f.knocks = 0; f.x = ENGINE.x; f.y = ENGINE.y + 1
-            f.fx = f.x; f.fy = f.y; f.carrying = null; f.invulnT = 120
-            g.message = `CREW DOWN - SEAT ${f.seat} DRAGGED OUT`; g.messageT = 150
-        }
+        knockHit(g, f) // #13514: the third knock drags — the law, not the branch
     } else f.hurtT = Math.max(0, f.hurtT - 1)
     f.invulnT = Math.max(0, f.invulnT - 1)
     // hole underfoot
@@ -580,7 +597,8 @@ function moveCrew(g, f, pad) {
     if (g.tile[ci] === FUEL && g.cell[ci] && g.cell[ci].gone) {
         if (f.carrying) { f.carrying.state = 'lost'; g.lost++; f.carrying = null; g.message = 'VICTIM LOST THROUGH THE FLOOR'; g.messageT = 150 }
         f.x = ENGINE.x; f.y = ENGINE.y + 1; f.fx = f.x; f.fy = f.y
-        f.knocks++; f.invulnT = 90
+        f.invulnT = 90
+        knockHit(g, f) // #13514: the hole counts the same — and at three, it drags
     }
 }
 
@@ -894,7 +912,7 @@ export function step(g, pad, pads) {
             g.message = 'LADDER SLIPPED - BRACE IT!'
             g.messageT = 120
             const rf = g.crew[1]
-            if (inLoft(rf.y)) { rf.y = LOFT_Y1 + 1; rf.fy = rf.y; rf.knocks++ }
+            if (inLoft(rf.y)) { rf.y = LOFT_Y1 + 1; rf.fy = rf.y; knockHit(g, rf) } // #13514: the fall counts too
             const cv = g.victims.find((v) => v.state === 'carried')
             if (cv) { /* carried victim falls with the rescuer — handled by hole/ground logic next tick */ }
         }

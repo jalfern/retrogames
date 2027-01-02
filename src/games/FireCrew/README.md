@@ -56,8 +56,14 @@ see a different slice of the smoke. RETRO bar, 480x320, everything synthesized.
   to "tile kind only" and crews walked over the void (`firecrewcheck` owns it).
 - The hose cone in `lightAt` is capped at 6 tiles — uncapped it saw the loft
   through the ceiling (the check "the hose seat cannot see the loft" owns it).
-- Three knocks drag a firefighter to the engine for 4 s; a carried victim
-  standing on a collapsing tile is lost. The structure clock is 2:00.
+- Three knocks drag a firefighter to the engine for 4 s — fire, a hole opening
+  underfoot and the slipping ladder all count through the same `knockHit()`
+  law, and the third knock is the drag on every path (#13514). The second is
+  named on the message card (`ONE HIT LEFT`; the other seats name themselves —
+  a 2P/3P floor is not misattributed), and three pips ride the HUD strip by
+  the WATER label: amber, then blinking ember, then the drag — the pips count
+  DOWN to the third knock and never show three. A carried victim standing on a
+  collapsing tile is lost. The structure clock is 2:00.
 - Gales slip an unbraced, raised ladder (150 ticks) — seat 3 holds U to raise
   AND brace. This is why the third seat exists.
 - The mobile ladder (#1424): seat 3's x IS the base column (`g.ladderX`)
