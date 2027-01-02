@@ -164,6 +164,7 @@ export function buildSprites() {
     }
     SPR.props.boulderr = SPR.props.boulder
     SPR.goal = goalCanvas(220, 150)
+    SPR.fork = forkCanvas(420, 160)
     return SPR
 }
 
@@ -173,6 +174,47 @@ function goalCanvas(w, h) {
     x.fillStyle = '#101820'; x.fillRect(4, 4, w - 8, h * 0.28)
     x.fillStyle = '#ffd23f'; x.font = 'bold 22px monospace'; x.textAlign = 'center'; x.fillText('GOAL', w / 2, h * 0.24)
     for (let i = 0; i < w; i += 16) { x.fillStyle = (i / 16) % 2 ? '#fff' : '#111'; x.fillRect(4 + i, h * 0.28, 8, 6) }
+    return c
+}
+
+// #13289 the fork signpost gantry — the cabinet's signature fork frame: two
+// posts just outside the tarmac, a dark crossbeam, and two green highway
+// panels (bold LEFT / RIGHT arrows) hanging over the road. Wide and low on
+// purpose: at the cabinet's proportions the beam rides ~2.4 camera-heights up,
+// so the gantry reads ahead from mid-distance and whooshes overhead as you
+// pass under — a taller canvas would leave the top of the screen before the
+// frames that matter. #8494 bold-glyph law: the arrow is the dominant glyph on
+// each panel; the small monospace label is secondary, legible up close only.
+// Render-only prop (seg.gantry) — the sim never sees it, driving through is
+// free.
+function forkCanvas(w, h) {
+    const c = cv(w, h), x = c.getContext('2d')
+    // posts — galvanized gray with a shaded inner edge
+    for (const px of [12, w - 28]) {
+        x.fillStyle = '#c8ccd4'; x.fillRect(px, h * 0.30, 16, h * 0.70)
+        x.fillStyle = '#9aa0ab'; x.fillRect(px + 10, h * 0.30, 6, h * 0.70)
+    }
+    // crossbeam — the dark frame band spanning both posts
+    x.fillStyle = '#101820'; x.fillRect(2, 4, w - 4, h * 0.36)
+    // two green panels, one bold arrow glyph each
+    const py = 10, ph = h * 0.36 - 12
+    const panel = (px, pw, dir, label) => {
+        x.fillStyle = '#0a6e3c'; x.fillRect(px, py, pw, ph)                          // highway green
+        x.fillStyle = 'rgba(255,255,255,0.14)'; x.fillRect(px, py, pw, ph * 0.3)    // sunlit top course
+        x.strokeStyle = '#f4f8ff'; x.lineWidth = 8; x.lineCap = 'round'; x.lineJoin = 'round'
+        const cy = py + ph * 0.42
+        const x0 = px + pw / 2 - dir * pw * 0.20, x1 = px + pw / 2 + dir * pw * 0.16
+        x.beginPath(); x.moveTo(x0, cy); x.lineTo(x1, cy); x.stroke()               // shaft
+        x.beginPath()
+        x.moveTo(x1 - dir * pw * 0.14, cy - ph * 0.26)
+        x.lineTo(x1 + dir * pw * 0.06, cy)
+        x.lineTo(x1 - dir * pw * 0.14, cy + ph * 0.26)
+        x.stroke()                                                                  // head
+        x.fillStyle = '#eef4ff'; x.font = `bold ${Math.round(ph * 0.30)}px monospace`; x.textAlign = 'center'
+        x.fillText(label, px + pw / 2, py + ph * 0.94)
+    }
+    panel(12, w / 2 - 18, -1, 'LEFT')
+    panel(w / 2 + 6, w / 2 - 18, 1, 'RIGHT')
     return c
 }
 

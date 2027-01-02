@@ -106,6 +106,56 @@ function st_allProps() {
     return true
 }
 
+// ------------------------- the fork signpost gantry (#13289 — the cabinet's signature frame) ----
+// The arcade's most recognizable frame: a signpost gantry with LEFT/RIGHT boards
+// over the road at the split. Render-only by law — seg.gantry, never seg.sprites —
+// so this section proves both halves: the flag stands exactly where it should, and
+// driving through it costs nothing.
+{
+    const st = []
+    for (let d = 0; d < 5; d++) for (let c = 0; c <= d; c++) st.push(buildStage(d, c))
+    const shallow = st.filter((s) => s.depth < 4)
+    const deep = st.filter((s) => s.depth === 4)
+    ok('every depth<4 stage carries exactly one fork gantry (#13289)',
+        shallow.every((s) => s.segs.filter((x) => x.gantry).length === 1))
+    ok('the gantry stands on the fork nose, where the split opens (#13289)',
+        shallow.every((s) => {
+            const i = s.segs.findIndex((x) => x.gantry)
+            return i === s.forkFrom && i >= s.forkFrom && i < s.segCount
+        }))
+    ok('depth-4 stages keep the goal gantry — no fork flag (#13289)',
+        deep.every((s) => !s.segs.some((x) => x.gantry)))
+    ok('the gantry segment is render-only: no sprites, no verge overlap (#13289)',
+        shallow.every((s) => {
+            const x = s.segs[s.forkFrom]
+            return x.sprites.length === 0 && x.deco.length === 0
+        }))
+    // drive through it: the sim must not notice. Traffic is cleared so the only
+    // thing that could bite here is the gantry itself — if a future regression
+    // ever pushes it into seg.sprites (offset 0, right over the racing line),
+    // this drive flips to a crash and the check goes red.
+    const g = makeGame(0)                          // depth 0 — a gantry stage
+    const gi = g.stage.forkFrom
+    g.position = (gi - 6) * SEG_LEN
+    g.speed = HIGH_TOP * 0.9
+    g.cars.length = 0
+    let forkSeen = false, hits = 0
+    for (let i = 0; i < 900 && Math.floor(g.position / SEG_LEN) < gi + 2; i++) {
+        step(g, { steer: 0, gas: true, brake: false, gear: 1 })
+        if (g.forkOpen) forkSeen = true
+        for (const e of g.events) if (e.type === 'crash' || e.type === 'flip') hits++
+        g.events.length = 0
+    }
+    ok('the fork is open by the gantry — it stands in the live split (#13289)', forkSeen)
+    ok('driving through the gantry costs nothing — no crash, no spin (#13289)',
+        hits === 0 && g.crashes === 0 && g.spin === 0 && g.flip === 0)
+    // wiring: the renderer must actually draw it
+    const jsx = readFileSync(new URL('../src/games/OutRun/index.jsx', import.meta.url), 'utf8')
+    const art = readFileSync(new URL('../src/games/OutRun/art.js', import.meta.url), 'utf8')
+    ok('the renderer draws seg.gantry from the fork sprite (#13289)',
+        /seg\.gantry && SP\.fork/.test(jsx) && /SPR\.fork = forkCanvas\(/.test(art))
+}
+
 section('THE RULES')
 {
     const g = makeGame(0)
@@ -628,6 +678,12 @@ if (process.argv.includes('--mutate')) {
         const peak = engineVoice(1, HIGH_TOP, 1, 0, false, 1 / (4 * lz)).gain     // sin = +1
         ENGINE_RULES.limiterCut = keep
         return trough < peak                        // normally the trough cuts below the peak; flattened, they level → mutant dies
+    })
+    expectRed('fork gantry flag removed (the signature frame silently disappears — #13289)', () => {
+        const stripped = buildStage(0, 0)         // a fresh, deterministic copy
+        for (const s of stripped.segs) s.gantry = false
+        const holds = stripped.segs.some((s) => s.gantry)
+        return holds                              // normally the flag stands; stripped, it doesn't → mutant dies
     })
     expectRed('flat crash variants (every crash sounds the same — #13289)', () => {
         const keep = CRASH_VARIANTS.map((v) => ({ ...v }))

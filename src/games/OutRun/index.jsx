@@ -435,6 +435,23 @@ const OutRunGame = () => {
                     ctx.drawImage(img, sx, sy, dw, dh)
                     ctx.globalAlpha = 1
                 }
+                // #13289 the fork signpost gantry — the cabinet's signature fork
+                // frame, render-only (seg.gantry, never in seg.sprites: the sim
+                // never collides with it, so the fork law is untouched). The
+                // canvas posts sit at ±0.452 of the draw width, so dw = 2.88·p1.w
+                // lands them just outside the rumble at ±1.3 road half-widths;
+                // the post feet anchor on the tarmac at p1.y. Same crest/horizon
+                // culling as the verge, no distance fade (it is a road structure,
+                // like the goal gantry — #11711 is verge-only).
+                if (seg.gantry && SP.fork) {
+                    const img = SP.fork
+                    const s = Math.max(0.04, Math.min(7, k * 4.4))
+                    const dw = img.width * s, dh = img.height * s
+                    const sy = p1.y - dh
+                    if (!(p1.y > clip + 4 && sy < clip) && !(sy > H || sy + dh < HORIZON)) {
+                        ctx.drawImage(img, p1.x - dw / 2, sy, dw, dh)
+                    }
+                }
                 for (const sp of seg.sprites) {
                     const img = sp.type === 'goal' ? SP.goal : SP.props[sp.type]
                     if (!img) continue

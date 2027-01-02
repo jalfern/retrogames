@@ -141,6 +141,16 @@ export function buildStage(depth, col) {
     // a goal gantry on the last straight of a final-stage depth
     if (depth === 4) segs[segCount - 8].sprites.push({ offset: 0, type: 'goal', big: true })
 
+    // #13289 the cabinet's literal fork signpost gantry: a render-only flag on
+    // the fork NOSE — the first segment of the fork zone, where the island's
+    // zero-width point opens and the road is still one before it divides. The
+    // cabinet stands the signpost there, arrows calling the two ramps ahead.
+    // Never pushed into seg.sprites — the sim never collides with it, so the
+    // fork law, the planner's LEFT-take and the determinism are untouched (the
+    // prop/deco loops stop short of this segment anyway). Depth-4 stages carry
+    // the goal gantry instead; one fork gantry per shallower stage.
+    if (depth < 4) segs[segCount - FORK_SEGS].gantry = true
+
     // traffic: slower cars scattered down the stage, each in a lane at a fixed
     // pace drawn from the stage's band — the band climbs with `diff` (#13283),
     // so the deep coast run fields 140–220 km/h traffic and the early seaside
