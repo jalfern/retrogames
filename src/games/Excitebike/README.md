@@ -176,13 +176,23 @@ faster heat.
   child) and keeps its juice when the engine boils. Proven by
   exciteplay's four scout r2 checks (demo toast lit → seated inside its window
   → countdown clean; hidden cold, visible hot) — 181/181.
-- **OPEN (scout round 3, #13257):** the shared `▶ WATCH` attract pill (wrapper
-  pinned `bottom: 24%`) sits on top of the attract help copy block (anchored
-  `top: 62%`, `attract.js` `COPY_BELOW`) at short stage heights — the pill
-  covers the PRESS / hint / AttractMessage lines. SpaceInvaders (#4454) and
-  RallyCoDriver (#11980) moved or re-anchored their pill; Excitebike's also has
-  to keep the #1656 phone contract window clean, so the move needs care.
-  Not built in the session that found it.
+- **CLOSED by #13329 (2027-01-02):** SCOUT ROUND 3 (slot a)'s open bullet —
+  **the attract WATCH pill sat on the help copy.** The shell-% `bottom: 24%`
+  float put the 44 px pill on the PRESS / hint / AttractMessage block at short
+  stage heights — measured 7.7 px overlap at 1280×720, 24.5 px at 1280×600,
+  38.5 px at 1280×500, 15.1 px at 375×667 (the before shot at 1280×600 shows
+  the pill bisecting the rotating message). Landed: the copy stays on
+  `COPY_BELOW` (the dirt-band law is untouched); the pill finds its own floor
+  instead — `pillBottom` = min(24% of the stage, the measured copy bottom +
+  12 px gap − 44 px pill), re-measured by a ResizeObserver on the copy block
+  (a wrapped rotating message re-anchors it live) and null until the first
+  measurement, so the pill never paints on the copy. 24% still wins wherever
+  it already clears, so tall stages are byte-identical. Same family as
+  SpaceInvaders (#4454) / RallyCoDriver (#11980): the watchphonecheck
+  `ATTRACT_ANCHOR_OVERRIDE` route, and the #1656 window strip reads the block
+  clean. Proven by the five-viewport re-measure (every view −12 px = a 12 px
+  gap), excitecheck's pill-floor legs (+4, fail-proven: `PILL_GAP = 6`
+  reddens the formula leg) and the before/after shots at 1280×600.
 - **CLOSED by #13089 (2027-01-01):** SCOUT ROUND 2 (slot d)'s top gap —
   **the over screen announced FIRST PLACE! on every finish.** The headline
   spoke `end.win` — "the clock was beaten" — not the placing: the desktop

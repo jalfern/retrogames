@@ -62,6 +62,7 @@ const ATTRACT_ANCHOR_OVERRIDE = {
     RallyCoDriver: { re: /bottom: pillBox\.bottom/, note: 'stage-anchored px from the measured canvas box — the 480x270 canvas letterboxes inside the inset-0 shell, so a shell-% bottom rides the poster copy (measured pill-on-start-line at 1280x720) — #6052' },
     CometDrift: { re: /bottom: '21%'/, note: 'the 24% anchor merged the pill with the canvas 0.695H hint into one green band at 16:9 (measured 487..544); 21% separates the bands (hint 487..522, pill 527..566) — #8440' },
     CometDriftHD: { re: /bottom: 'calc\(22% - 50px\)'/, note: 'pill top pinned at 0.78H+6 at every height (offset = 0.22H − 50) — the old 24% anchor bisected the attract msg/blink band the canvas draws full-corridor at short heights (measured pill-on-msg at 440×420) — #5419' },
+    Excitebike: { re: /bottom: pillBottom/, note: 'measured px: min(24% of the stage, the copy block\'s bottom + 12 px gap − 44 px pill) — the shell-% 24% float landed the pill on the PRESS/hint/AttractMessage lines at short stage heights (measured 7.7 px overlap at 1280×720, 38.5 px at 1280×500, 15.1 px at 375×667) — #13329' },
 }
 
 const SKIP_ATTRACT = {

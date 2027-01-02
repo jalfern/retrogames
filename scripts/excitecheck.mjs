@@ -1829,6 +1829,15 @@ section('ATTRACT DESIGN (viewer seats + rotation — the marquee flies your gara
     ok(sx.includes('COPY_BELOW * 100'), 'the attract copy block stopped anchoring to COPY_BELOW — text can crawl back over the jump arc')
     ok(COPY_BELOW > 0.5 && COPY_BELOW < 0.8, 'COPY_BELOW left the dirt band (copy starts under the surface line, above the footer)')
 
+    // #13329 — the pill finds its own floor: the shell-% 24% float landed the
+    // 44 px attract pill on the copy block at short stage heights (measured
+    // 7.7 px overlap at 1280x720, 38.5 px at 1280x500, 15.1 px at 375x667).
+    // The copy stays on COPY_BELOW; the pill is measured below it instead.
+    ok(/bottom: pillBottom/.test(sx), 'the attract WATCH pill stopped anchoring to the measured pillBottom — the copy-covering float can crawl back')
+    ok(!/style=\{\{ bottom: '24%' \}\}/.test(sx), 'the attract pill is back on the shell-% 24% style float — the pill-on-copy anchor is back')
+    ok(/h - c\.bottom - PILL_GAP - PILL_H/.test(sx) && /PILL_GAP = 12/.test(sx) && /PILL_H = 44/.test(sx), 'the pill floor formula or its gap/pill constants moved — the measured clearance is no longer 12 px under the copy')
+    ok(/ro\.observe\(copy\)/.test(sx) && /pillBottom != null && \(/.test(sx), 'the pill stopped tracking the copy (ResizeObserver on the copy block) or paints before the first measurement')
+
     // A design's seat rides REAL terrain: register the reference draft, then
     // the seat's script is the SAME autopilot's honest one-lap — and twice,
     // identically. (One lap is the attract seat: the whole draft in a breath.)

@@ -169,6 +169,40 @@ const ExcitebikeGame = () => {
     const ownRef = useRef(false)
     const [demoTrack, setDemoTrack] = useState('MOTOCROSS') // #2647 attract badge — which seat rides
     const demoTrackRef = useRef('MOTOCROSS')
+    // #13329 THE PILL FINDS ITS OWN FLOOR — the attract WATCH pill floated at
+    // the shell's bottom:'24%': on short stages the 44 px pill landed on the
+    // PRESS/hint/AttractMessage block (measured 7.7 px overlap at 1280x720,
+    // 38.5 px at 1280x500, 15.1 px at 375x667). The copy stays on COPY_BELOW
+    // (excitecheck's pin — the text lives in the dirt band, never over the
+    // race), so the pill is measured instead: bottom = min(24% of the stage,
+    // the measured copy bottom + 12 px gap − 44 px pill). 24% wins wherever
+    // it already clears (tall stages byte-identical); on short stages the
+    // pill drops into the empty dirt below the copy. Same family as
+    // SpaceInvaders #4454 / RallyCoDriver #11980 — the watchphonecheck
+    // ATTRACT_ANCHOR_OVERRIDE route. Null until the first measurement, so
+    // the pill never paints on the copy.
+    const copyRef = useRef(null)
+    const [pillBottom, setPillBottom] = useState(null)
+    useEffect(() => {
+        if (screen !== 'attract') return undefined
+        const copy = copyRef.current
+        const stage = stageRef.current
+        if (!copy || !stage) return undefined
+        const PILL_GAP = 12 // px of air between the copy block's bottom and the pill's top
+        const PILL_H = 44 // WatchButton's PILL height (watchphonecheck pins >= 44)
+        const measure = () => {
+            const c = copy.getBoundingClientRect()
+            const h = stage.getBoundingClientRect().height
+            setPillBottom(Math.max(0, Math.min(0.24 * h, h - c.bottom - PILL_GAP - PILL_H)))
+        }
+        measure()
+        // The copy block's own height moves when the rotating message wraps —
+        // a ResizeObserver on it re-measures on every rotation and resize.
+        const ro = new ResizeObserver(measure)
+        ro.observe(copy)
+        window.addEventListener('resize', measure)
+        return () => { ro.disconnect(); window.removeEventListener('resize', measure) }
+    }, [screen])
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const hudRef = useRef({})
     const setHud = (k) => (el) => { hudRef.current[k] = el }
@@ -1989,7 +2023,7 @@ const ExcitebikeGame = () => {
                     <div className="absolute text-right pointer-events-none" style={{ top: 'calc(5.25rem + var(--sat, 0px))', right: `calc(0.75rem + var(--sar, 0px) + ${rail}px)` }}>
                         <span data-demo-track data-demo-name={demoTrack} className="block font-mono text-[10px] tracking-[0.35em] text-[#ffe23f]/70">DEMO · {demoTrack}</span>
                     </div>
-                    <div className="absolute inset-x-0 text-center pointer-events-none" style={{ top: `${COPY_BELOW * 100}%` }}>
+                    <div ref={copyRef} className="absolute inset-x-0 text-center pointer-events-none" style={{ top: `${COPY_BELOW * 100}%` }}>
                         <p className="text-white font-mono font-bold animate-pulse">{PRESS}</p>
                         <span className="block mt-1 font-mono text-[11px] tracking-widest text-emerald-300/90">{WATCH_ATTRACT_HINT}</span>
                         <AttractMessage className="text-cyan-100/80 mt-1 px-8" messages={MESSAGES} />
@@ -2101,9 +2135,14 @@ const ExcitebikeGame = () => {
                 </>
             )}
 
-            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
-            {screen === 'attract' && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
+            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button.
+                #13329: the anchor is the measured pillBottom — min(24% of the
+                stage, the copy block's bottom + 12 px gap − 44 px pill) — not
+                the shell-% float that sat on the PRESS/hint/message lines at
+                short stage heights. Null until measured: the pill never paints
+                on the copy, and the #1656 window strip reads the block clean. */}
+            {screen === 'attract' && pillBottom != null && (
+                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: pillBottom }}>
                     <AttractWatchButton />
                 </div>
             )}
