@@ -2429,6 +2429,25 @@ if (!NODE_ONLY) {
             !!capPort && Math.abs(capPort.width - 390) < 1 && capPort.y > 0, JSON.stringify(capPort))
         await phone.close()
 
+        // #13507 (scout round 2): the seat/speed strip is edge-pinned, and at
+        // >=1200 px the shell paints the #4688 wood cheek boards, which bury
+        // an edge-pinned HUD (--rail-w, #5160 publishes their width). The
+        // strip now insets by the published law; below the breakpoint the
+        // variable is 0 px and the strip keeps the edge (mutant: revert the
+        // calc -> RAIL-CLEAR red at 1280x720).
+        const desk = await openGame(browser, { url: `${BASE}/pick-rush`, hook: '__pickrushTest', viewport: { width: 1280, height: 720 } })
+        desk.on('pageerror', () => { pageErrors++ })
+        await desk.waitForFunction(() => window.__pickrushTest.state().tick > 5, null, { timeout: 15000 })
+        const railClear = await desk.locator('[data-q="seatspeed"]').boundingBox()
+        rep.check('RAIL-CLEAR: the seat/speed strip clears the wood cheek board at 1280x720 (#13507)',
+            !!railClear && railClear.x >= 124, JSON.stringify(railClear))
+        await desk.setViewportSize({ width: 1100, height: 720 })
+        await desk.waitForTimeout(400)
+        const railOff = await desk.locator('[data-q="seatspeed"]').boundingBox()
+        rep.check('RAIL-RELEASE: below the 1200px breakpoint the strip keeps the edge (--rail-w = 0)',
+            !!railOff && railOff.x < 20, JSON.stringify(railOff))
+        await desk.close()
+
         rep.check('ZERO page errors', pageErrors === 0, String(pageErrors))
     } finally {
         rep.exit(browser)

@@ -2194,7 +2194,14 @@ const PickRushGame = () => {
                 widths (the cap never binds there). */}
             <div ref={stageRef} className="relative aspect-[426/240]" style={{ imageRendering: 'pixelated', width: 'min(100%, 900px, calc(var(--shell-h) * 426 / 240))' }} />
             <div className="absolute top-2 left-1/2 -translate-x-1/2 pointer-events-none font-mono text-[11px] tracking-widest" ref={setHud('toast')} style={{ color: '#ffd23f', textShadow: '0 1px 0 #000' }} />
-            <div className="absolute bottom-1 left-2 font-mono text-[10px] text-cyan-200/60 pointer-events-none">
+            {/* #5160 law: the shell publishes --rail-w — the wood cheek boards'
+                width (124 px at >=1200 px, 0 px elsewhere — #4688 boards,
+                #5160 publish). An
+                edge-pinned HUD must inset by it or it lands on the wood
+                (scout round 2, #13507: at 1280x720 the left board buried this
+                strip down to its ×1.28 tail). data-q is the pickcheck
+                RAIL-CLEAR/RAIL-RELEASE geometry pin. */}
+            <div data-q="seatspeed" className="absolute bottom-1 font-mono text-[10px] text-cyan-200/60 pointer-events-none" style={{ left: 'calc(0.5rem + var(--rail-w, 0px))' }}>
                 <span ref={setHud('seats')}>P1 vs FOREMAN</span> · LINE <span ref={setHud('speedTag')}>×1.00</span>
             </div>
             {screen === 'attract' && (

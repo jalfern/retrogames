@@ -277,6 +277,26 @@ named gates go red. (`vis` reddens the meters AND the #2739 interiors it feeds �
   (see §The card's race read): the card's CPU line mirrors the chip's readout
   — your bank, the rival's, and the verdict the difference says — with
   `cardRaceRead` as its pure source.
+- **FIXED (#13507, scout round 2): the seat/speed strip sat under the
+  cabinet's left wood board on desktop.** The strip (`P1 vs FOREMAN · LINE
+  ×1.28`) is pinned to the viewport's left edge; at >=1200 px the shell
+  paints the #4688 cheek boards and publishes their width as `--rail-w`
+  (#5160) — the board buried the strip down to its `×1.28` tail (measured:
+  board 0–124 px, strip 8–165 px, corner crop shows only the tail). The
+  strip now insets by the published law — `left: calc(0.5rem +
+  var(--rail-w, 0px))`, the QBert/Defender idiom — and below the 1200 px
+  breakpoint the variable is 0 px so nothing moves. `pickcheck` gates it:
+  RAIL-CLEAR/RAIL-RELEASE rect legs (board cleared at 1280×720, edge-pinned
+  again at 1100×720).
+- **OPEN** (scout round 2, #13507): phone landscape (844×390) reads its drop
+  targets through the pad glass. The side pad clusters pin to the margins
+  (#10073 releases the band — `--vcpad-h` is 0 px there by law), so the D-pad
+  face dims the CRATE bin label and the DROP/GRAB faces dim SCRAP and the
+  FOREMAN race chip, and the type chip top-docks over the SHIFT/quota header
+  (#7019 fallback: the 76 px letterbox is under the 120 px side minimum).
+  Corner coverage is the family's accepted trade for the playfield size —
+  recorded, not fixed: a game-side private reserve would violate the shell's
+  band law (#12881), and the chip law is pinned by `padtypecheck`.
 
 ## Wave read & rhythm (#2223 — QA polish pass)
 
