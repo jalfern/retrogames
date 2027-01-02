@@ -84,7 +84,7 @@ export function decide(gs) {
     if (gs.end || gs.phase !== 'player') return {}
     if (gs.units.some((u) => u.civ === 0 && u.alive && u.path && u.path.length)) return {}
     const cap = gs.cities.find((c) => c.civ === 0 && c.alive && c.capital)
-    const s = gs.units.find((u) => u.civ === 0 && u.alive && u.kind === 'SETTLER')
+    const s = gs.units.find((u) => u.civ === 0 && u.alive && !u.captive && u.kind === 'SETTLER')   // #13369: a prisoner settler is not the planner's to found or walk
     if (!cap && s) {
         if (canFound(gs, 0, s.c, s.r, s) === true) return { select: s.id, found: true }
         if (s.moves > 0 && !s.zoc) { const t = bestSiteNeighbor(gs, 0, s.c, s.r); if (t) return { select: s.id, move: t } }   // #11707: a halted settler walks no more
@@ -125,7 +125,7 @@ export function decide(gs) {
             if (pick.length) return { queue: pick[0] }
         }
         // Stage 4 labour: train one worker, then keep it working the heartland
-        const workers = gs.units.filter((u) => u.alive && u.civ === 0 && u.kind === 'WORKER')
+        const workers = gs.units.filter((u) => u.alive && !u.captive && u.civ === 0 && u.kind === 'WORKER')   // #13369: a prisoner worker works for no one
         if (!workers.length && !(cap.queue || []).includes('WORKER') && cap.queue.length < 3) return { queue: 'WORKER' }
         const w = workers.find((x) => x.busy == null && x.moves > 0)
         if (w) {
@@ -150,7 +150,7 @@ export function decide(gs) {
             const o = objective(gs, u, cap)
             if (o && u.moves > 0 && !u.zoc) { const t = stepToward(gs, u, o); if (t) return { select: u.id, move: t } }
         }
-        const extra = gs.units.filter((u) => u.alive && !u.loaded && u.civ === 0 && u.kind === 'SETTLER' && u.moves > 0 && cap.size >= 2)
+        const extra = gs.units.filter((u) => u.alive && !u.loaded && !u.captive && u.civ === 0 && u.kind === 'SETTLER' && u.moves > 0 && cap.size >= 2)   // #13369: a prisoner settler is not the planner's to move
         for (const e of extra) {
             if (canFound(gs, 0, e.c, e.r, e) === true) return { select: e.id, found: true }
             const t = bestSiteNeighbor(gs, 0, e.c, e.r)

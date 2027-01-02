@@ -21,7 +21,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import * as THREE from 'three'
-import { CFG, T, newGame, step, stateHash, canFound, CIVS, findPath, hexDist, UNIT, BARB, atWar, neighbors, reachTiles, TECH, TECH_IDS, ERAS, hasTech, availableTechs, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, connectedResources, resRevealed, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, gpReady, gpThreshold, gpCost, canRecruit, canUseGP, canDeclareWar, canMakePeace, canTrade, canGift, csInfo, applyKneelChoice, declareWar, doAttack, forecastAttack, spawnUnit, CS_IDS, coastalCityOf, canEmbark, canLand, hullSupplied, suppliedSea, workedTileYield, workedYieldMap, canQueue, queueDeny, bldKind, bldDeny, BUILDINGS, BUILDING_IDS, BLD_PREFIX, arkKind, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, vetLevel, grantXp, VET_MAX_LEVEL, VET_XP_PER_LEVEL } from './sim.js'
+import { CFG, T, newGame, step, stateHash, canFound, CIVS, findPath, hexDist, UNIT, BARB, atWar, neighbors, reachTiles, TECH, TECH_IDS, ERAS, hasTech, availableTechs, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, connectedResources, resRevealed, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, gpReady, gpThreshold, gpCost, canRecruit, canUseGP, canDeclareWar, canMakePeace, canTrade, canGift, canRansom, csInfo, applyKneelChoice, declareWar, doAttack, forecastAttack, spawnUnit, CS_IDS, coastalCityOf, canEmbark, canLand, hullSupplied, suppliedSea, workedTileYield, workedYieldMap, canQueue, queueDeny, bldKind, bldDeny, BUILDINGS, BUILDING_IDS, BLD_PREFIX, arkKind, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, vetLevel, grantXp, VET_MAX_LEVEL, VET_XP_PER_LEVEL } from './sim.js'
 import { decide, RESEARCH_ORDER } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -135,6 +135,7 @@ const CivilizationVGame = () => {
         let lastArkToast = 0
         let pending = {}
         let attackPreview = null   // #13343: the armed strike — [c, r] of a target whose forecast was shown but not committed; any other tap cancels it
+        let ransomArm = null   // #13369: the armed ransom — [c, r] of a held prisoner whose price was shown but not committed; any other tap cancels it
         let yardCity = -1   // #2077: the Ark YARD picker — city id the WELD buttons queue at
         const ray = new THREE.Raycaster()
         const ndc = new THREE.Vector2()
@@ -201,6 +202,23 @@ const CivilizationVGame = () => {
                     spawnImpact(view, gs, e.c, e.r, true); shake.v = 6
                     audioController.playNoise(0.18, 0.09); audioController.playSweep(220, 520, 0.25, 'triangle', 0.07)
                     if (e.civ === 0) say('BARBARIAN CAMP RAZED · +12 GOLD')
+                }
+                else if (e.type === 'unitCaptured') {   // #13369: the band takes a civilian prisoner — the blow that would kill chains it instead
+                    if (known(e.at[0], e.at[1])) spawnImpact(view, gs, e.at[0], e.at[1], false)
+                    audioController.playSweep(240, 160, 0.3, 'sawtooth', 0.07)
+                    say(`${e.victimKind} CAPTURED — A BAND MARCHES IT TO CAMP`)
+                }
+                else if (e.type === 'captiveHeld') {   // #13369: the prisoner is lodged at the camp gate — the ransom becomes payable
+                    audioController.playTone(330, 0.06, 'triangle', 0.05)
+                    say(`${e.kind} HELD AT THE CAMP GATE — RANSOM FOR ${CFG.ransomGold} GOLD`)
+                }
+                else if (e.type === 'captiveFreed') {   // #13369: the chain breaks — the guard is slain, or the camp burns
+                    audioController.playSweep(330, 660, 0.35, 'triangle', 0.08)
+                    say(e.how === 'raid' ? `${e.kind} WALKS FREE — THE CAMP IS RAZED` : `${e.kind} WALKS FREE — THE GUARD IS SLAIN`)
+                }
+                else if (e.type === 'ransom') {   // #13369: the treasury buys the prisoner home
+                    audioController.playSweep(392, 784, 0.3, 'triangle', 0.08)
+                    say(`${e.kind} RANSOMED — ${e.gold} GOLD PAID`)
                 }
                 else if (e.type === 'war') {
                     const foe = e.a === 0 ? e.b : e.a
@@ -661,10 +679,24 @@ const CivilizationVGame = () => {
             // #13343: the armed strike is a one-tap memory — any tap other than a
             // second tap on the same target cancels it (the banner reads it each frame).
             const reArm = !!attackPreview && attackPreview[0] === c && attackPreview[1] === r
+            const reArmRansom = !!ransomArm && ransomArm[0] === c && ransomArm[1] === r
             attackPreview = null
+            ransomArm = null
             const own = gs.units.find((u) => u.alive && !u.loaded && u.civ === 0 && u.c === c && u.r === r)
+            if (own && own.captive) {
+                // #13369: a prisoner of the bands — the camp gate answers the coin.
+                // One tap shows the fate and the price; a second tap on the same
+                // tile pays it (the #13343 armed-read idiom). A prisoner still on
+                // the march cannot be bought — the guard holds the leash.
+                if (own.heldAt == null) { say('PRISONER — MARCHING WITH A BAND · SLAY THE GUARD OR WAIT FOR THE CAMP'); audioController.playTone(120, 0.05, 'square', 0.04); return }
+                if (reArmRansom) { pending = { ...pending, ransom: own.id }; audioController.playTone(392, 0.05, 'sine', 0.05); return }
+                const why = canRansom(gs, own)
+                if (why === true) { ransomArm = [c, r]; say(`${own.kind} HELD AT THE CAMP GATE — ${CFG.ransomGold} GOLD · TAP AGAIN TO RANSOM`); audioController.playTone(330, 0.05, 'sine', 0.05) }
+                else { say(`PRISONER — ${String(why).toUpperCase()}`); audioController.playTone(120, 0.05, 'square', 0.04) }
+                return
+            }
             if (own) { gs.selected = own.id; pending = { ...pending, select: own.id }; audioController.playTone(440, 0.03, 'sine', 0.04); return }
-            const sel = gs.units.find((u) => u.id === gs.selected && u.alive && !u.loaded && u.civ === 0)
+            const sel = gs.units.find((u) => u.id === gs.selected && u.alive && !u.loaded && u.civ === 0 && !u.captive)
             const hostile = gs.units.find((u) => u.alive && !u.loaded && u.c === c && u.r === r && atWar(gs, 0, u.civ))
             const tl = gs.tiles[r * CFG.W + c]
             const campHit = tl.camp >= 0 && gs.camps[tl.camp] && gs.camps[tl.camp].alive
@@ -721,7 +753,7 @@ const CivilizationVGame = () => {
             if (open) { pending = { land: [open[0], open[1]] }; audioController.playTone(260, 0.04, 'triangle', 0.05); return }
             say('NO BEACH IN REACH'); audioController.playTone(120, 0.05, 'square', 0.04)
         }
-        const endTurn = () => { attackPreview = null; pending = { ...pending, endTurn: true }; audioController.playTone(200, 0.05, 'sine', 0.04) }   // #13343: the world turns — an armed read is stale
+        const endTurn = () => { attackPreview = null; ransomArm = null; pending = { ...pending, endTurn: true }; audioController.playTone(200, 0.05, 'sine', 0.04) }   // #13343: the world turns — an armed read is stale
 
         const refreshPanel = () => {
             const R = gs.tech[0]
@@ -1177,6 +1209,7 @@ const CivilizationVGame = () => {
             if (s) { gs.selected = s.id; const w = view.hexToWorld(s.c, s.r); cam.tx = w.x; cam.tz = w.z; clampTgt() }
             pending = {}
             attackPreview = null   // #13343: a new empire arms nothing
+            ransomArm = null   // #13369: and ransoms nothing
             watchingRef.current = false; setWatching(false) // #1637 a new empire starts in your hands
             hintFound = false; hintBuilt = false; hintEnded = false; startTurnRef = gs.turn
             setHelpOpen(true)
@@ -1227,7 +1260,8 @@ const CivilizationVGame = () => {
                     capitalSize: capSize(), playerCities: gs.cities.filter((c) => c.civ === 0 && c.alive).length, totalCities: gs.cities.filter((c) => c.alive).length,
                     selected: gs.selected, units0: gs.units.filter((u) => u.civ === 0 && u.alive).map((u) => ({ id: u.id, kind: u.kind, c: u.c, r: u.r, moves: u.moves, hp: u.hp })),
                     barbsVisible: gs.units.filter((u) => u.alive && u.civ === BARB && gs.visible[0][u.r * CFG.W + u.c]).length,
-                    campsAlive: gs.camps.filter((c) => c.alive).length, wars: Object.keys(gs.wars).length,
+                    campsAlive: gs.camps.filter((c) => c.alive).length,
+                    captives: gs.units.filter((u) => u.alive && u.captive).map((u) => ({ id: u.id, kind: u.kind, c: u.c, r: u.r, escorted: u.escorted, heldAt: u.heldAt })),   // #13369: the chains readback wars: Object.keys(gs.wars).length,
                     queue: gs.cities.filter((c) => c.civ === 0 && c.alive).map((c) => ({ id: c.id, name: c.name, queue: [...(c.queue || [])], p: Math.floor(c.buildP || 0), bld: { ...(c.bld || {}) } })),
                     tech: { known: TECH_IDS.filter((id) => hasTech(gs, 0, id)), research: gs.tech[0].research, prog: Math.floor(gs.tech[0].prog),
                         ai: CIVS.filter((c) => !c.barb && c.id !== 0).map((c) => ({ civ: c.id, name: c.name, n: Object.keys(gs.tech[c.id].known).length, researching: gs.tech[c.id].research })) },
@@ -1256,6 +1290,7 @@ const CivilizationVGame = () => {
                     // flat colour; report it as a texture marker rather than a hex.
                     sky: { fog: view.scene.fog ? view.scene.fog.color.getHex() : null, bg: view.scene.background ? (view.scene.background.isTexture ? 'texture' : view.scene.background.getHex()) : null, near: view.scene.fog ? view.scene.fog.near : null } }),
                 start: startPlay, hash: () => stateHash(gs),                 select: (id) => { pending = { select: id } },
+                ransom: (id) => { pending = { ...pending, ransom: id } },   // #13369: the treasury buys a held prisoner home
                 recenter: () => recenter(),
                 move: (c, r) => { pending = { move: [c, r] } }, settle: () => { pending = { found: true } }, endTurn: () => { pending = { endTurn: true } },
                 attack: (c, r) => { pending = { ...pending, attack: [c, r] } }, queue: (k, city) => { pending = { ...pending, queue: k, ...(city != null ? { city } : {}) } },

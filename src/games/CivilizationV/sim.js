@@ -98,6 +98,7 @@ export const CFG = {
     barbPlunder: 20,            // #13232: gold a barb band steals when it plunders a city (+5 per size)
     barbCap: 7, barbSpawn: 6, barbSeek: 6,   // global live-barbarian cap, spawn cadence, roam radius
     campCount: 3, campHp: 60,
+    ransomGold: 40,            // #13369: gold to ransom a prisoner held at a camp's gate
     healHome: 12, healField: 5, healFortify: 8,
     warDeclareTurn: 12,         // rival AI may declare war from here
     warChance: 0.34,            // deterministic pseudo-odds per AI civ per turn
@@ -1377,7 +1378,7 @@ function cityName(civ, n) { return (NAMES[civ] || ['City'])[n % 4] }
 
 // ------------------------------------------------------------------ actions --
 export function orderMove(gs, unit, tc, tr) {
-    if (!unit || !unit.alive || unit.loaded || unit.moves <= 0 || unit.zoc) return false
+    if (!unit || !unit.alive || unit.loaded || unit.captive || unit.moves <= 0 || unit.zoc) return false   // #13369: a prisoner walks on its guard's feet, not its own
     const tl = tileAt(gs, tc, tr)
     if (!tl || !domainOK(unit, tl.terr)) return false
     if (tileBlocked(gs, tc, tr)) return false
@@ -1396,7 +1397,7 @@ export function orderMove(gs, unit, tc, tr) {
 // the AI's steps.
 export function inEnemyZoc(gs, u, c, r) {
     for (const x of gs.units) {
-        if (!x.alive || x.loaded) continue
+        if (!x.alive || x.loaded || x.captive) continue   // #13369: a prisoner holds no ground
         if (!!x.naval !== !!u.naval) continue
         if (!atWar(gs, u.civ, x.civ)) continue
         if (hexDist([x.c, x.r], [c, r]) === 1) return true
@@ -1524,6 +1525,18 @@ export function grantXp(gs, u, n) {
     }
 }
 
+// #13369: can the treasury buy this prisoner home? A prisoner held at a camp's
+// gate can be ransomed; one still on the march cannot — the guard holds the
+// leash until the camp is reached (slay the guard, or wait for the gate).
+export function canRansom(gs, unit) {
+    if (!unit || !unit.alive || !unit.captive || unit.civ !== 0) return 'no prisoner here'
+    if (unit.heldAt == null) return 'the prisoner marches with a band — slay the guard or wait for the camp'
+    const camp = gs.camps[unit.heldAt]
+    if (!camp || !camp.alive) return 'the camp is gone'
+    if (gs.civs[0].gold < CFG.ransomGold) return `the treasury holds ${gs.civs[0].gold} of the ${CFG.ransomGold} gold`
+    return true
+}
+
 export function doAttack(gs, u, tc, tr) {
     if (!u || !u.alive || u.loaded || u.str <= 0 || u.moves <= 0) return false
     const d = hexDist([u.c, u.r], [tc, tr])
@@ -1547,6 +1560,23 @@ export function doAttack(gs, u, tc, tr) {
             const hitTo = Math.max(4, Math.round(34 * atkEff / (atkEff + defEff)))
             target.hp -= hitTo
             if (target.hp <= 0) {
+                // #13369: the original's rule — a band does not slaughter a civilian,
+                // it takes it prisoner. The blow that would kill an unarmed realm unit
+                // instead chains it: the band escorts it to a camp, and there the
+                // treasury can buy it home or the camp can be razed to break the
+                // chain. Barb-only — the bands' law; a realm's sword still ends what
+                // it strikes. The captive keeps 1 hp and the band's march begins.
+                // A chained civilian is baggage, never prey: a second blow changes
+                // nothing — the chain holds whatever the bands throw at it.
+                if (u.civ === BARB && target.civ === 0 && target.str <= 0) {
+                    if (!target.captive) {
+                        target.captive = true; target.escorted = u.id   // the leash: the band holds this prisoner
+                        target.moves = 0; target.acted = true; target.path = []
+                        gs.events.push({ type: 'unitCaptured', victim: target.civ, victimKind: target.kind, kind: u.kind, at: [tc, tr] })
+                    }
+                    target.hp = 1
+                    break
+                }
                 target.hp = 0; target.alive = false; target.moves = 0; target.path = []
                 uKilled = true   // #13312: the kill banks one more XP for the attacker
                 if (target.naval) drownCargo(gs, target)
@@ -1638,6 +1668,14 @@ export function doAttack(gs, u, tc, tr) {
         gs.events.push({ type: 'raid', civ: u.civ, at: [tc, tr] })
         if (camp.hp <= 0) {
             camp.alive = false
+            // #13369: razing the camp breaks every chain held at its gate — the
+            // prisoners walk free the moment the walls fall (and the raiders are paid).
+            for (const cap of gs.units) {
+                if (cap.alive && cap.captive && cap.civ === 0 && cap.heldAt === camp.id) {
+                    cap.captive = false; cap.heldAt = null; cap.escorted = null
+                    gs.events.push({ type: 'captiveFreed', how: 'raid', kind: cap.kind, at: [cap.c, cap.r] })
+                }
+            }
             if (u.civ < BARB) { gs.civs[u.civ].gold += 12; gs.events.push({ type: 'campRazed', civ: u.civ, c: tc, r: tr }) }
         }
         u.moves = 0; u.acted = true
@@ -2001,6 +2039,7 @@ function endPlayerTurn(gs) {
             gs.events.push({ type: 'shipLost', civ: u.civ, kind: u.kind, at: [u.c, u.r], why: 'supply' })
         }
     }
+    sweepCaptives(gs)   // #13369: every phase that can kill has run — orphans walk free before the turn turns
     gs.turn++
     gs.phase = 'player'
     for (const u of gs.units) {
@@ -2017,7 +2056,7 @@ function endPlayerTurn(gs) {
         u.zoc = false   // #11707: the frontier's hold lasts one turn
         if (u.civ !== 0) u.fortified = false
     }
-    gs.selected = gs.units.find((u) => u.civ === 0 && u.alive)?.id ?? -1
+    gs.selected = gs.units.find((u) => u.civ === 0 && u.alive && !u.captive)?.id ?? -1   // #13369: the turn never opens on a prisoner
     for (const civ of gs.civs) { clearVisible(gs, civ.id); const own = gs.units.filter((u) => u.civ === civ.id && u.alive && !u.loaded)
         for (const u of own) reveal(gs, civ.id, u.c, u.r, u.kind === 'WARRIOR' ? CFG.sightWarrior : CFG.sightSettler)
         for (const ct of gs.cities) if (ct.civ === civ.id && ct.alive) reveal(gs, civ.id, ct.c, ct.r, CFG.sightCity) }
@@ -2344,7 +2383,7 @@ function pillageAt(gs, tl) {
 function findTarget(gs, civ, u, radius) {
     let best = null, bs = 1e9
     for (const x of gs.units) {
-        if (!x.alive || x.loaded || !atWar(gs, civ, x.civ)) continue
+        if (!x.alive || x.loaded || x.captive || !atWar(gs, civ, x.civ)) continue   // #13369: a prisoner is baggage, not prey — no band or crown strikes what is already chained
         const d = hexDist([u.c, u.r], [x.c, x.r])
         if (d <= radius && d < bs) { bs = d; best = [x.c, x.r] }
     }
@@ -2558,6 +2597,37 @@ function barbarianTurn(gs) {
         if (!u.alive) continue
         u.moves = u.maxMoves
         u.zoc = false   // #11707: the frontier's hold lasts one turn
+        // #13369: a band holding a prisoner walks it home — no raids, no fresh
+        // fights until the chain is spent. The leash lives on the PRISONER
+        // (cap.escorted = the band's id), so the band finds its charge by asking
+        // the world who walks chained to it. The prisoner LEADS (it has no move
+        // budget of its own; two slow tiles a turn), the band follows its
+        // footprints so the prize is never out of sight. At the camp's gate the
+        // band hands it over (heldAt) and spends the leash — the raiding brain
+        // resumes. If no camp stands, the band keeps the prisoner and roams as
+        // usual — the chain breaks only when the guard falls.
+        const cap = gs.units.find((x) => x.alive && x.captive && x.escorted === u.id)
+        if (cap) {
+            const camp = nearestCamp(gs, u.c, u.r)
+            if (camp) {
+                let guard = 0
+                while (guard++ < 2) {
+                    if (hexDist([cap.c, cap.r], [camp.c, camp.r]) <= 1) {
+                        cap.heldAt = camp.id; cap.path = []; cap.escorted = null
+                        gs.events.push({ type: 'captiveHeld', kind: cap.kind, at: [cap.c, cap.r] })
+                        break
+                    }
+                    const step = stepToward(gs, cap, [camp.c, camp.r])
+                    if (!step) break
+                    const oc = cap.c, or = cap.r
+                    cap.c = step[0]; cap.r = step[1]
+                    if (landFree(gs, oc, or)) { u.c = oc; u.r = or }   // the band follows the footprints
+                }
+                if (cap.escorted === u.id) continue   // still marching — the raiding brain waits
+            }
+            // no camp stands: the band keeps the chain and roams as usual — the
+            // prisoner waits where it was taken, freed when the guard falls
+        }
         const tgt = findTarget(gs, BARB, u, CFG.barbSeek)
         if (!tgt) continue
         let guard = 0
@@ -2576,6 +2646,30 @@ function barbarianTurn(gs) {
     }
 }
 function firstFreeAround(gs, c, r) { for (const [nc, nr] of neighbors(c, r)) if (landFree(gs, nc, nr)) return [nc, nr]; return [c, r] }
+// #13369: the nearest living camp — where a band walks its prisoner home.
+function nearestCamp(gs, c, r) {
+    let best = null, bd = 1e9
+    for (const cp of gs.camps) {
+        if (!cp.alive) continue
+        const d = hexDist([c, r], [cp.c, cp.r])
+        if (d < bd) { bd = d; best = cp }
+    }
+    return best
+}
+// #13369: a prisoner walks free the moment its guard falls — any death of the
+// escorting band (retaliation, a city's guns, a rival's sword) breaks the chain
+// where the prisoner stands. Called after every phase that can kill, so the
+// freedom is spoken in the same batch as the blow.
+function sweepCaptives(gs) {
+    for (const cap of gs.units) {
+        if (!cap.alive || !cap.captive || cap.escorted == null) continue
+        const guard = gs.units.find((x) => x.id === cap.escorted)
+        if (!guard || !guard.alive) {
+            cap.captive = false; cap.escorted = null; cap.heldAt = null
+            gs.events.push({ type: 'captiveFreed', how: 'escort-slain', kind: cap.kind, at: [cap.c, cap.r] })
+        }
+    }
+}
 // #11707: wanderers and settlers route around the frontier — a ZOC tile is
 // chosen only when every open door is an enemy-adjacent one (then the step
 // ends the walk where it lands).
@@ -2600,7 +2694,7 @@ function cityStateTurn(gs, csId) {
     let victim = null, vh = 1e9
     for (const [nc, nr] of neighbors(city.c, city.r)) {
         const en = unitAt(gs, nc, nr)
-        if (en && en.alive && en.civ < CS0 && atWar(gs, csId, en.civ) && en.hp < vh) { vh = en.hp; victim = en }
+        if (en && en.alive && en.civ < CS0 && !en.captive && atWar(gs, csId, en.civ) && en.hp < vh) { vh = en.hp; victim = en }   // #13369: the militia strikes combatants — a prisoner is not one
     }
     if (victim) {
         victim.hp -= Math.max(5, Math.round(CFG.cityStrike * 0.8 * (0.5 + 0.5 * city.hp / (city.wallMax || CFG.cityHp))))
@@ -2618,8 +2712,8 @@ export function step(gs, input = {}) {
     gs.tick++
     if (gs.end) return
     if (gs.phase !== 'player') { endPlayerTurn(gs); return }
-    if (input.select != null) { const u = gs.units.find((x) => x.id === input.select && x.alive && x.civ === 0); if (u) gs.selected = u.id }
-    const sel = gs.units.find((u) => u.id === gs.selected && u.alive && u.civ === 0 && !u.loaded) || null
+    if (input.select != null) { const u = gs.units.find((x) => x.id === input.select && x.alive && x.civ === 0 && !x.captive); if (u) gs.selected = u.id }
+    const sel = gs.units.find((u) => u.id === gs.selected && u.alive && u.civ === 0 && !u.loaded && !u.captive) || null
     if (input.endTurn) { endPlayerTurn(gs); return }
     if (input.research) setResearch(gs, 0, input.research)
     if (input.policy) adoptPolicy(gs, 0, input.policy)
@@ -2633,6 +2727,21 @@ export function step(gs, input = {}) {
     if (input.peace != null) makePeace(gs, 0, input.peace)
     if (input.trade != null) makeTrade(gs, 0, input.trade)
     if (input.gift != null) giftCS(gs, 0, input.gift)
+    // #13369: the treasury buys a prisoner home — the camp gate answers the coin.
+    if (input.ransom != null) {
+        const cap = gs.units.find((x) => x.id === input.ransom && x.alive && x.captive && x.civ === 0)
+        if (!cap) gs.events.push({ type: 'deny', reason: 'no prisoner to buy', c: -1, r: -1 })
+        else {
+            const why = canRansom(gs, cap)
+            if (why !== true) gs.events.push({ type: 'deny', reason: why, c: cap.c, r: cap.r })
+            else {
+                gs.civs[0].gold -= CFG.ransomGold
+                cap.captive = false; cap.escorted = null; cap.heldAt = null
+                cap.path = []; cap.acted = true; cap.moves = 0
+                gs.events.push({ type: 'ransom', kind: cap.kind, at: [cap.c, cap.r], gold: CFG.ransomGold })
+            }
+        }
+    }
     if (input.queue && (UNIT[input.queue] || WONDER[input.queue] || arkKind(input.queue) || bldKind(input.queue))) {
         let deny = queueDeny(gs, 0, input.queue)
         const tCity = input.city != null ? gs.cities[input.city]
@@ -2650,17 +2759,18 @@ export function step(gs, input = {}) {
         if (input.move) orderMove(gs, sel, input.move[0], input.move[1])
         if (input.attack) doAttack(gs, sel, input.attack[0], input.attack[1])
         if (input.improve) startImprove(gs, sel, input.improve)
-        if (input.found) { tryFound(gs, sel); gs.selected = gs.units.find((u) => u.civ === 0 && u.alive && u.kind === 'SETTLER')?.id ?? gs.units.find((u) => u.civ === 0 && u.alive)?.id ?? -1 }
+        if (input.found) { tryFound(gs, sel); gs.selected = gs.units.find((u) => u.civ === 0 && u.alive && !u.captive && u.kind === 'SETTLER')?.id ?? gs.units.find((u) => u.civ === 0 && u.alive && !u.captive)?.id ?? -1 }
         if (input.embark) embark(gs, sel)
         if (input.land) land(gs, sel, input.land[0], input.land[1])
     }
+    sweepCaptives(gs)   // #13369: a guard slain this beat frees its prisoner in the same batch
     animateUnits(gs)
 }
 
 export function stateHash(gs) {
     const KC = { SETTLER: 1, WARRIOR: 2, ARCHER: 3, CATAPULT: 4, WORKER: 5, CHARIOT: 6, LEGION: 7, GALLEY: 8, MUSKET: 9, GALLEON: 10 }
     let h = gs.turn * 31 + gs.units.length
-    for (const u of gs.units) h = (h * 33 + (KC[u.kind] || 99) * 7 + u.c * 3 + u.r + (u.alive ? 1 : 0) * 131 + u.hp * 977 + u.civ * 53 + (u.busy != null ? u.busy + 1 : 0) * 19 + (u.loaded || 0) * 29 + (u.cargo ? u.cargo.length * 71 : 0)) | 0
+    for (const u of gs.units) h = (h * 33 + (KC[u.kind] || 99) * 7 + u.c * 3 + u.r + (u.alive ? 1 : 0) * 131 + u.hp * 977 + u.civ * 53 + (u.busy != null ? u.busy + 1 : 0) * 19 + (u.loaded || 0) * 29 + (u.cargo ? u.cargo.length * 71 : 0) + (u.captive ? 1 : 0) * 251 + (u.escorted != null ? 1 : 0) * 31) | 0
     for (const ct of gs.cities) h = (h * 33 + ct.size * 5 + ct.c + ct.r * 11 + (ct.alive ? 1 : 0) + ct.hp * 31 + ct.civ * 71 + (ct.culture || 0) * 13 + (ct.orig ? 43 : 0)) | 0
     for (const cp of gs.camps) h = (h * 33 + cp.c + cp.r * 13 + (cp.alive ? 1 : 0) * 173) | 0
     let L = 0

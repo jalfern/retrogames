@@ -2,7 +2,7 @@
 // boots, its core rules hold, and it can be won. No browser, no three.
 // Run: npm run civcheck. Proven red-able (mutant) by hand — see README.
 
-import { CFG, T, newGame, step, canFound, cityYield, hexDist, neighbors, stateHash, CIVS, tileAt, unitAt, spawnUnit, doAttack, forecastAttack, BARB, atWar, declareWar, makePeace, UNIT, defenseBonus, cityDefense, TECH, TECH_IDS, ERAS, hasTech, availableTechs, setResearch, canQueue, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, startImprove, connectedResources, resourceNetwork, resRevealed, queueDeny, roadCost, tileOwnedBy, tileYield, cityWorkedTiles, workedTileYield, workedYieldMap, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, adoptPolicy, unitCost, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, hasWonder, gpReady, gpThreshold, gpCost, canRecruit, recruitGP, canUseGP, spendGP, canDeclareWar, canMakePeace, makeTrade, canTrade, cityStates, csInfo, applyKneelChoice, canGift, giftCS, CS_IDS, CS0, isCS, coastalTile, coastalCityOf, isWater, findPath, orderMove, tileBlocked, inEnemyZoc, reachTiles, canEmbark, embark, canLand, land, transportFor, portsOfRealm, suppliedSea, hullSupplied, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, BUILDINGS, BUILDING_IDS, bldKind, bldDeny, hasBuilding, BLD_PREFIX, vetLevel, grantXp, VET_XP_PER_LEVEL, VET_MAX_LEVEL } from '../src/games/CivilizationV/sim.js'
+import { CFG, T, newGame, step, canFound, cityYield, hexDist, neighbors, stateHash, CIVS, tileAt, unitAt, spawnUnit, doAttack, forecastAttack, BARB, atWar, declareWar, makePeace, UNIT, defenseBonus, cityDefense, TECH, TECH_IDS, ERAS, hasTech, availableTechs, setResearch, canQueue, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, startImprove, connectedResources, resourceNetwork, resRevealed, queueDeny, roadCost, tileOwnedBy, tileYield, cityWorkedTiles, workedTileYield, workedYieldMap, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, adoptPolicy, unitCost, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, hasWonder, gpReady, gpThreshold, gpCost, canRecruit, recruitGP, canUseGP, spendGP, canDeclareWar, canMakePeace, makeTrade, canTrade, cityStates, csInfo, applyKneelChoice, canGift, giftCS, CS_IDS, CS0, isCS, coastalTile, coastalCityOf, isWater, findPath, orderMove, tileBlocked, inEnemyZoc, reachTiles, canEmbark, embark, canLand, land, transportFor, portsOfRealm, suppliedSea, hullSupplied, canRansom, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, BUILDINGS, BUILDING_IDS, bldKind, bldDeny, hasBuilding, BLD_PREFIX, vetLevel, grantXp, VET_XP_PER_LEVEL, VET_MAX_LEVEL } from '../src/games/CivilizationV/sim.js'
 import { decide, plan, RESEARCH_ORDER } from '../src/games/CivilizationV/planner.js'
 import { readFileSync } from 'fs'
 
@@ -3337,6 +3337,231 @@ console.log('49. the combat-odds forecast — point at a target and the cabinet 
         ok(/setHud\('forecast'\)/.test(jsxSrc), 'the armed-strike banner exists as a HUD surface')
         ok(/⚔ \$\{forecastLine\(f\)\}/.test(jsxSrc), 'the hover tip carries the forecast line')
         ok(/attack: \(c, r\) => \{ pending = \{ \.\.\.pending, attack: \[c, r\] \} \}/.test(jsxSrc), 'the DEV attack hook stays direct — the harness never sees the confirm beat')
+    }
+}
+
+console.log('50. barb capture — bands chain civilians instead of killing them, and the camp gate answers the coin (#13369)')
+{
+    // (a) capture, not slaughter: a band's killing blow on an unarmed realm unit
+    // chains it — 1 hp, on the leash, no kill event. A chained civilian is
+    // baggage, never prey: a second blow changes nothing. Capture is the bands'
+    // law alone — a realm's sword, at war, still ends what it strikes.
+    {
+        const g = newGame(20, 0)
+        const pair = twoFreeAdjacent(g)
+        ok(!!pair, 'map offers two adjacent free tiles')
+        if (pair) {
+            const [sc, sr] = pair[0]
+            const [bc, br] = pair[1]
+            const settler = spawnUnit(g, 0, 'SETTLER', sc, sr)
+            settler.hp = 30   // one band blow lands
+            const band = spawnUnit(g, BARB, 'WARRIOR', bc, br)
+            band.moves = 2
+            eq(settler.str, 0, 'the settler is unarmed — str 0')
+            doAttack(g, band, sc, sr)
+            ok(settler.alive, 'the captured settler lives')
+            eq(settler.hp, 1, 'the chain leaves 1 hp')
+            ok(settler.captive === true, 'the settler is chained')
+            eq(settler.escorted, band.id, 'the band holds the leash')
+            eq(settler.moves, 0, 'the prisoner has no moves of its own')
+            ok(g.events.some((e) => e.type === 'unitCaptured' && e.victimKind === 'SETTLER'), 'the capture is announced')
+            ok(!g.events.some((e) => e.type === 'kill'), 'no kill — the blow chains instead')
+            band.moves = 2
+            doAttack(g, band, sc, sr)
+            ok(settler.alive && settler.captive && settler.hp === 1, 'a second blow cannot slaughter the chained')
+            // the bands' law is the bands': a realm at war still kills what it strikes
+            const g3 = newGame(27, 0)
+            const aiId = g3.civs.findIndex((c) => c.alive && !c.player && !c.barb && !c.cs)
+            ok(aiId > 0, 'a major realm stands to war with')
+            const p3 = twoFreeAdjacent(g3)
+            if (aiId > 0 && p3) {
+                const foe = spawnUnit(g3, aiId, 'SETTLER', p3[0][0], p3[0][1])
+                foe.hp = 10
+                const own = spawnUnit(g3, 0, 'WARRIOR', p3[1][0], p3[1][1])
+                own.moves = 2
+                declareWar(g3, 0, aiId, 0)
+                doAttack(g3, own, p3[0][0], p3[0][1])
+                ok(!foe.alive && !foe.captive, 'a realm\u2019s sword still ends what it strikes — no chains between realms')
+            }
+        }
+    }
+    // (b) the march home: a band with a prisoner walks it to the nearest camp —
+    // two slow tiles a turn, the band on its footprints — and lodges it at the
+    // GATE (never on the camp tile, which no foot may stand): heldAt is set and
+    // the ransom becomes payable. A band with no camp to walk to keeps the
+    // chain and roams — the prisoner waits where it was taken.
+    {
+        const g = newGame(23, 0)
+        const camp = g.camps.find((c) => c.alive)
+        ok(!!camp, 'a camp stands for the march')
+        if (camp) {
+            // silence the world: this map walks only the test band
+            for (const u of g.units) if (u.alive && u.civ !== 0) u.alive = false
+            let capTile = null, bandTile = null
+            for (let r = 0; r < CFG.H && !capTile; r++) for (let c = 0; c < CFG.W; c++) {
+                if (hexDist([c, r], [camp.c, camp.r]) !== 3) continue
+                if (!walk(g.tiles[idx(c, r)].terr) || unitAt(g, c, r) || tileBlocked(g, c, r)) continue
+                const bt = adjOf(g, [c, r]).find(([bc, br]) => walk(g.tiles[idx(bc, br)].terr) && !unitAt(g, bc, br) && !tileBlocked(g, bc, br))
+                if (bt) { capTile = [c, r]; bandTile = bt; break }
+            }
+            ok(!!capTile, 'the map offers a march lane three tiles from the camp')
+            if (capTile) {
+                const band = spawnUnit(g, BARB, 'WARRIOR', bandTile[0], bandTile[1])
+                const cap = spawnUnit(g, 0, 'SETTLER', capTile[0], capTile[1])
+                cap.hp = 1; cap.captive = true; cap.escorted = band.id; cap.moves = 0; cap.acted = true
+                const d0 = hexDist([cap.c, cap.r], [camp.c, camp.r])
+                step(g, { endTurn: true })
+                const d1 = hexDist([cap.c, cap.r], [camp.c, camp.r])
+                ok(d1 < d0, 'the march closes on the camp')
+                ok(hexDist([band.c, band.r], [cap.c, cap.r]) <= 2, 'the band follows the prisoner\u2019s footprints')
+                ok(cap.heldAt == null && cap.escorted === band.id, 'one turn is a march, not yet a hand-over')
+                let held = null
+                for (let t = 0; t < 4 && !held; t++) { step(g, { endTurn: true }); if (cap.heldAt != null) held = cap }
+                ok(!!held, 'the prisoner is lodged at the camp gate')
+                eq(cap.heldAt, camp.id, 'the camp holds the chain')
+                eq(cap.escorted, null, 'the band\u2019s leash is spent — the raiding brain resumes')
+                ok(g.events.some((e) => e.type === 'captiveHeld' && e.kind === 'SETTLER'), 'the hand-over is announced')
+                ok(!(cap.c === camp.c && cap.r === camp.r) && !tileBlocked(g, cap.c, cap.r), 'the gate stands beside the camp, never on it')
+            }
+        }
+        // no camp stands: the band keeps the chain — the prisoner waits, the band roams
+        const g2 = newGame(28, 0)
+        for (const c of g2.camps) c.alive = false
+        const p2 = twoFreeAdjacent(g2)
+        if (p2) {
+            const band = spawnUnit(g2, BARB, 'WARRIOR', p2[1][0], p2[1][1])
+            const cap = spawnUnit(g2, 0, 'WORKER', p2[0][0], p2[0][1])
+            cap.captive = true; cap.escorted = band.id; cap.hp = 1; cap.moves = 0; cap.acted = true
+            step(g2, { endTurn: true })
+            ok(cap.captive && cap.escorted === band.id, 'with no camp to walk to, the chain holds — the prisoner waits')
+            ok(band.alive, 'the band lives on with its prisoner')
+        }
+    }
+    // (c) the guard falls: slay the band and the chain breaks in place — the
+    // prisoner walks free the same beat, freed by no camp at all.
+    {
+        const g = newGame(22, 0)
+        const pair = twoFreeAdjacent(g)
+        ok(!!pair, 'map offers two adjacent free tiles')
+        if (pair) {
+            const cap = spawnUnit(g, 0, 'WORKER', pair[0][0], pair[0][1])
+            cap.hp = 20
+            const band = spawnUnit(g, BARB, 'WARRIOR', pair[1][0], pair[1][1])
+            band.moves = 2
+            doAttack(g, band, pair[0][0], pair[0][1])
+            ok(cap.captive, 'the worker is chained')
+            band.alive = false; band.hp = 0   // the guard is slain
+            step(g, { endTurn: true })
+            ok(cap.alive && !cap.captive, 'the slaying of the guard frees the prisoner in place')
+            eq(cap.escorted, null, 'the leash is cut')
+            ok(g.events.some((e) => e.type === 'captiveFreed' && e.how === 'escort-slain'), 'the freeing is announced')
+        }
+    }
+    // (d) the camp gate answers the coin: a lodged prisoner can be bought home —
+    // gold leaves the treasury, the chain breaks, the realm walks. Every refusal
+    // is a denial, never a silent no.
+    {
+        const g = newGame(24, 0)
+        const camp = g.camps.find((c) => c.alive)
+        ok(!!camp, 'a camp stands for the ransom')
+        if (camp) {
+            const gate = campLanding(g, camp) || adjOf(g, [camp.c, camp.r]).find(([c, r]) => !unitAt(g, c, r) && !tileBlocked(g, c, r))
+            ok(!!gate, 'the camp has a gate tile')
+            if (gate) {
+                const cap = spawnUnit(g, 0, 'WORKER', gate[0], gate[1])
+                cap.captive = true; cap.heldAt = camp.id; cap.hp = 1
+                g.civs[0].gold = 100
+                eq(canRansom(g, cap), true, 'a lodged prisoner with a full treasury can be bought')
+                eq(canRansom(g, g.units.find((u) => u.civ === 0 && !u.captive)), 'no prisoner here', 'a free unit is no prisoner')
+                // marching: the guard holds the leash — no coin reaches it
+                cap.heldAt = null
+                ok(typeof canRansom(g, cap) === 'string', 'a marching prisoner cannot be bought')
+                const gold0 = g.civs[0].gold
+                step(g, { ransom: cap.id })
+                eq(g.civs[0].gold, gold0, 'a refused ransom costs nothing')
+                ok(g.events.some((e) => e.type === 'deny' && /marches/.test(e.reason)), 'the march denial is spoken')
+                ok(cap.captive, 'the refusal leaves the chain intact')
+                // poor treasury: the denial names the sum
+                cap.heldAt = camp.id
+                g.civs[0].gold = 10
+                ok(/10 of the 40/.test(canRansom(g, cap)), 'the poor denial names the treasury and the price')
+                step(g, { ransom: cap.id })
+                eq(g.civs[0].gold, 10, 'a refused ransom is not taken')
+                // the coin: gold leaves, the chain breaks, the realm walks
+                g.civs[0].gold = 100
+                step(g, { ransom: cap.id })
+                eq(g.civs[0].gold, 100 - CFG.ransomGold, 'the ransom price leaves the treasury')
+                ok(cap.alive && !cap.captive && cap.escorted == null && cap.heldAt == null, 'the bought prisoner walks free')
+                ok(g.events.some((e) => e.type === 'ransom' && e.kind === 'WORKER' && e.gold === CFG.ransomGold), 'the ransom is announced with its price')
+                // and the treasury is not robbed twice
+                step(g, { ransom: cap.id })
+                ok(g.events.some((e) => e.type === 'deny' && /no prisoner/.test(e.reason)), 'a free unit is no prisoner to buy')
+                eq(g.civs[0].gold, 100 - CFG.ransomGold, 'the second ask costs nothing')
+            }
+        }
+    }
+    // (e) razing the camp breaks every chain at its gate — the raiders are paid
+    // and the prisoners walk free the moment the walls fall.
+    {
+        const g = newGame(25, 0)
+        const camp = g.camps.find((c) => c.alive)
+        ok(!!camp, 'a camp stands for the raid')
+        if (camp) {
+            const gate = campLanding(g, camp) || adjOf(g, [camp.c, camp.r]).find(([c, r]) => !unitAt(g, c, r) && !tileBlocked(g, c, r))
+            const sword = adjOf(g, [camp.c, camp.r]).find(([c, r]) => !unitAt(g, c, r) && !tileBlocked(g, c, r) && (!gate || c !== gate[0] || r !== gate[1]))
+            ok(!!gate && !!sword, 'the camp has a gate and a sword tile')
+            if (gate && sword) {
+                const cap = spawnUnit(g, 0, 'SETTLER', gate[0], gate[1])
+                cap.captive = true; cap.heldAt = camp.id; cap.hp = 1
+                const w = spawnUnit(g, 0, 'WARRIOR', sword[0], sword[1])
+                w.moves = 2; w.hp = 100
+                camp.hp = 20   // one full-hp blow razes
+                const gold0 = g.civs[0].gold
+                doAttack(g, w, camp.c, camp.r)
+                ok(!camp.alive, 'the camp falls')
+                ok(cap.alive && !cap.captive && cap.heldAt == null && cap.escorted == null, 'the razing breaks the chain at the gate')
+                ok(g.events.some((e) => e.type === 'captiveFreed' && e.how === 'raid'), 'the freeing is announced as a raid')
+                eq(g.civs[0].gold, gold0 + 12, 'the raider is paid as ever')
+            }
+        }
+    }
+    // (f) the replay hash sees the chains: the captive and escort terms fold into
+    // stateHash — a chained realm and a free one never hash alike.
+    {
+        const g = newGame(26, 0)
+        const u = g.units.find((x) => x.civ === 0 && x.alive)
+        ok(!!u, 'a realm unit stands to be chained')
+        if (u) {
+            const h0 = stateHash(g)
+            u.captive = true
+            const h1 = stateHash(g)
+            ok(h1 !== h0, 'the captive term folds into the replay hash')
+            u.escorted = 12345
+            const h2 = stateHash(g)
+            ok(h2 !== h1, 'the escort term folds too')
+            u.captive = false; u.escorted = null
+            eq(stateHash(g), h0, 'and the chain undone restores the hash')
+        }
+    }
+    // (g) source pins: the capture law, the ransom table and the UI beats are
+    // wired end to end — the sim export, the armed-ransom idiom, the planner's
+    // hands-off, and the DEV hooks the harness drives.
+    {
+        const SRC = (f) => readFileSync(new URL(`../src/games/CivilizationV/${f}`, import.meta.url), 'utf8')
+        const jsxSrc = SRC('index.jsx')
+        const simSrc = SRC('sim.js')
+        const planSrc = SRC('planner.js')
+        ok(/export function canRansom/.test(simSrc), 'the sim exports the ransom law')
+        ok(/import \{[^}]*canRansom[^}]*\} from '\.\/sim\.js'/.test(jsxSrc), 'the UI imports the ransom law')
+        ok(/u\.civ === BARB && target\.civ === 0 && target\.str <= 0/.test(simSrc), 'the capture law is the bands\u2019 against the unarmed')
+        ok(/if \(!x\.alive \|\| x\.loaded \|\| x\.captive/.test(simSrc), 'no band or crown strikes what is already chained')
+        ok(/if \(own && own\.captive\)/.test(jsxSrc), 'the camp-gate tap reads the prisoner, never selects it')
+        ok(/TAP AGAIN TO RANSOM/.test(jsxSrc), 'the arming toast tells the player the ransom is armed')
+        ok(/const endTurn = \(\) => \{ attackPreview = null; ransomArm = null/.test(jsxSrc), 'the turn clears an armed ransom')
+        ok(/ransom: \(id\) => \{ pending = \{ \.\.\.pending, ransom: id \} \}/.test(jsxSrc), 'the DEV ransom hook stays direct')
+        ok(/captives: gs\.units\.filter/.test(jsxSrc), 'the probe reads the chains back')
+        ok((planSrc.match(/!u\.captive/g) || []).length >= 3, 'the planner leaves prisoners to their fate')
+        ok(/input\.ransom != null/.test(simSrc), 'the sim answers the ransom input')
     }
 }
 

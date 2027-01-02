@@ -15,7 +15,7 @@ src/games/CivilizationV/art.js      tilted 3D hex world (three.js): relief, fog,
                                     musketeers, CS beacons, HP bars, arrows, FX
 src/games/CivilizationV/index.jsx   the shell: renderer, camera, input, HUD, research/worker/policy/
                                     wonders/legends/diplomacy/victory panels
-scripts/civcheck.mjs                Node harness (npm run civcheck) — 848 checks
+scripts/civcheck.mjs                Node harness (npm run civcheck) — 974 checks
 scripts/civplay.mjs                 Chrome drive with real keys (npm run civplay) — 121 checks
 scripts/civclock.mjs                frame budget of the late game (npm run civclock)
 ```
@@ -254,7 +254,7 @@ the hold. The Y panel is reachable by touch (on-screen button).
 ## Verify
 
 ```bash
-npm run civcheck          # 848 Node checks: boot, determinism, founding, economy, combat, barbarians,
+npm run civcheck          # 974 Node checks: boot, determinism, founding, economy, combat, barbarians,
                           # cities, production, tech (§16-18, now 21 techs / 6 eras), improvements (§19-20),
                           # resources (§21-22), borders (§23), happiness (§24), policies (§25), wonders
                           # (§26), great people (§27), stage-6 integration + slack (§28), city-states §29,
@@ -297,6 +297,11 @@ npm run civcheck          # 848 Node checks: boot, determinism, founding, econom
                            # holds past 99 XP, bands and the unarmed bank nothing, seed determinism, a
                            # promotion folds nothing new into the replay hash, source pins: the deferred
                            # toast yields to a spoken kill and the beach assault banks the same XP
+                           # BARBARIAN CAPTURE §50 (#13369): the chain law (a band's killing blow on a
+                           # realm civilian chains, never kills), the second-blow mercy, the march home
+                           # (prisoner leads, band follows the footprints), the camp deposit and the
+                           # spent leash, the no-camp roam, the ransom ledger and the raid release, the
+                           # realm-sword still slays, the planner's hands-off, and the hash fold
 npm run civplay           # Chrome, real keys: I opens VICTORY (three tracks + rivals), K/L answer with
                           # Musket and Galleon on a seed-4 COASTAL capital (real keel, no escape clause),
                           # J/E refuse the transport paths by name, the four plates mobilise at the yards
@@ -544,14 +549,27 @@ npm run lint:civ          # eslint gate for the game + its scripts
   for real; forecast and strike must agree, and the replay hash must stand.
   Still owed honestly: nothing — the forecast IS the sim, formula for
   formula.
-- **Barbarians kill civilian units instead of capturing them.** In the
-  original, a barb band that corners a settler or worker *captures* it and
-  escorts it back to a camp — you ransom it or raid the camp to free the
-  captive, and the captive is a live negotiation. Here `findTarget` lets bands
-  target civilian units (`atWar` is always true for BARB) but the unit-vs-unit
-  branch of combat only kills: no capture, no escort, no ransom, no
-  camp-rescue loop. Distinct from the city-capture rule closed above — this is
-  the civilian half of the same barbarian behaviour.
+- **CLOSED by #13369 (2027-01-02):** *Barbarians kill civilian units instead of
+  capturing them* — in the original, a barb band that corners a settler or
+  worker *captures* it and escorts it back to a camp: you ransom it or raid the
+  camp to free the captive, and the captive is a live negotiation. Here
+  `findTarget` let bands hunt civilians but the unit-vs-unit branch of combat
+  only killed. Now a band that would slay a realm civilian chains it instead:
+  the unit survives at 1 hp (`captive`), the band holds the leash, and the
+  band's turns become a march — the prisoner leads (two slow tiles a turn, no
+  move budget of its own), the band follows its footprints — to the nearest
+  camp, where the chain is lodged (`heldAt`) and the leash spent
+  (`captiveHeld`). From the camp gate the ransom is payable (40 gold,
+  `canRansom` + the prisoner tap), or the camp can be razed — every chain
+  inside breaks free (+12 gold each) — and slaying the escorting band frees the
+  prisoner on the march (`captiveFreed`). Prisoners are baggage, not prey: band
+  targeting skips them, city militia spares them, and a second blow on a
+  chained civilian changes nothing. `civcheck` §50 pins the whole law — the
+  chain, the second-blow mercy, the march, the deposit, the no-camp roam, the
+  ransom ledger, the raid release, the realm-sword's independence, and the
+  hash fold. Still owed honestly: AI realms' civilians are not yet captured —
+  the chain is player-only for now, the half of the loop the player can feel;
+  a rival's chained settler would be a second negotiation harness.
 
 These are the arcade's cuts, decided from Stage 1: eight stages, forty turns,
 one phone-sized board — the shape of the whole campaign.
