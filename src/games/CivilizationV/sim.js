@@ -12,7 +12,8 @@
 //   - settlers found cities (>= 3 hex from any city, on passable land).
 //   - cities work `size` tiles (centre always), produce food/production/gold/
 //     science/culture, GROW on stored food surplus, and bombard one adjacent
-//     enemy each turn. Walls at 0 => captured; when a major's ORIGINAL capital
+//     enemy each turn. Walls at 0 => captured (a barb band PLUNDERS instead —
+//     bands never take a city, #13232); when a major's ORIGINAL capital
 //     falls to another major the realm KNEELS (#1777): it keeps its surviving
 //     cities and garrisons as a puppet, the palace relocates, peace is forced
 //     and its gold flows uphill as tribute (capital capture ≠ extinction, and
@@ -94,6 +95,7 @@ export const CFG = {
     cityBaseDef: 10,            // city defence strength 10 + 3*size
     cityHp: 100,
     cityStrike: 16,             // city bombardment damage vs adjacent units
+    barbPlunder: 20,            // #13232: gold a barb band steals when it plunders a city (+5 per size)
     barbCap: 7, barbSpawn: 6, barbSeek: 6,   // global live-barbarian cap, spawn cadence, roam radius
     campCount: 3, campHp: 60,
     healHome: 12, healField: 5, healFortify: 8,
@@ -1561,7 +1563,26 @@ export function doAttack(gs, u, tc, tr) {
             const defEff = cityDefense(gs, city) * (0.5 + 0.5 * city.hp / wallMax)
             city.hp -= Math.max(3, Math.round(26 * atkEff / (atkEff + defEff)))
             gs.events.push({ type: 'siege', civ: u.civ, city: city.id, at: [tc, tr] })
-            if (city.hp <= 0) { captureCity(gs, city, u.civ); break }
+            if (city.hp <= 0) {
+                if (u.civ !== BARB) { captureCity(gs, city, u.civ); break }
+                // #13232 scout round 2 — the original's rule, learned the hard way:
+                // a barb band NEVER takes a city. It plunders it. The treasury bleeds,
+                // the walls hold at 1 hp, and the city's guns still answer — the band
+                // usually dies right here. (atWar(BARB,*) is always true, so without
+                // this gate a band could raze your capital and end the run with no war
+                // ever declared — drive-1: Roma gone at turn 10, playerCities 0.)
+                city.hp = 1
+                const loot = Math.min(Math.max(0, gs.civs[city.civ].gold), CFG.barbPlunder + 5 * city.size)
+                gs.civs[city.civ].gold -= loot
+                gs.events.push({ type: 'plunder', city: city.id, civ: city.civ, gold: loot, at: [tc, tr] })
+                if (!ranged) u.hp -= Math.max(4, Math.round(30 * defEff / (atkEff + defEff)))
+                if (u.hp <= 0) {
+                    u.hp = 0; u.alive = false; u.path = []
+                    if (u.naval) drownCargo(gs, u)
+                    gs.events.push({ type: 'kill', civ: city.civ, kind: 'CITY', victim: u.civ, victimKind: u.kind, at: [u.c, u.r], ranged: false })
+                }
+                break
+            }
             if (!ranged) u.hp -= Math.max(2, Math.round(22 * defEff / (atkEff + defEff)))
             if (u.hp <= 0) {
                 u.hp = 0; u.alive = false; u.path = []
@@ -1967,6 +1988,10 @@ function resolveCiv(gs, civ) {
     let fSur = 0, gold = 0, sci = 0, cult = 0, prod = 0
     for (const city of gs.cities) {
         if (city.civ !== civ || !city.alive) continue
+        // #13232: the garrison repairs the walls — a city heals between wars
+        // (the same +4 rate the city-state militia uses), so one surviving
+        // siege or a barb band's plunder scars it for a few turns, not forever.
+        city.hp = Math.min(city.wallMax || CFG.cityHp, city.hp + 4)
         const y = cityYield(gs, city)   // includes connected strategic bonuses + policy modifiers
         fSur += y.f - city.size * 2            // each citizen eats 2
         gold += y.g; sci += y.sci; cult += y.cult; prod += y.p

@@ -471,6 +471,52 @@ npm run lint:civ          # eslint gate for the game + its scripts
   death is the louder news), and the sim never pairs a graze with the kill of
   its own exchange (civcheck §47 pins the event, the exact-HP identity, the
   kill-suppression and the sound+words+deferral source).
+- **CLOSED by #13232** (scout round 2 build): *Barbarian bands could take a
+  city with no war ever declared* — `atWar(BARB, *)` is always true (the bands
+  are the world's permanent enemy, as in the original) and the siege branch
+  only knew capture, so a band that wandered near Roma at turn 5–10 could raze
+  the capital and end the run unprovoked (scout drive 1: playerCities 0,
+  wars 0). The original's rule is absolute: **barbarians can never capture a
+  city in Civ V — they plunder it.** The walls hold at 1 hp, the realm's
+  treasury pays (`barbPlunder` 20 + 5 × city size, capped at what the purse
+  holds), the city's guns still answer (a melee band eats retaliation scaled
+  by the city's defence), and the band usually dies right there. The siege
+  branch now gates on `BARB`: bands plunder, the walls hold, the treasury
+  bleeds, and the UI speaks it (`BARBARIANS PLUNDER ROMA — 30 GOLD STOLEN ·
+  THE WALLS HOLD` — impact, shake, noise, and a downward sweep when it is your
+  city). A plundered city also had no way back (only city-states repaired
+  their walls), so major-city garrisons now repair +4 hp a turn — the same
+  rate the city-state militia uses — and one surviving siege or band raid
+  scars a city for a few turns, not forever. civcheck §14 pins the whole rule:
+  a band's siege never changes ownership, the walls hold at ≥1, the plunder
+  event carries the stolen gold, the treasury is debited, the run continues,
+  and the garrison repairs.
+- **Unit promotions — the veteran ladder is missing.** In the original, units
+  earn promotions from combat experience (Combat, Strength, Accuracy, Quick
+  Reaction and class-gated branches) and a veteran fights measurably better
+  than a rookie; the promotion card is one of the game's core reward loops.
+  Here unit stats are flat forever — a warrior who has survived a hundred
+  battles is statistically identical to one fresh from the barracks (grep:
+  zero promotion code in sim.js; `u.str` is set at spawn and never changes).
+  The cheapest faithful slice is a veteran threshold granting +1 strength per
+  level with a spoken toast; the full ladder — choice cards, class branches —
+  is a much larger build. The sea-combat bullet above already owes promotions
+  for hulls; this is the land half of the same debt.
+- **No combat-odds forecast before attacking.** In the original, pointing a
+  unit at an enemy opens a forecast — win odds, expected damage to both sides
+  — before you commit. Here you attack blind: hand-compute the strength ratio
+  or learn by taking losses. The sim's combat is deterministic (effective
+  strength `str × (0.5 + 0.5·hp/maxHp)`, damage a scaled ratio of it), so the
+  odds are computable — the game simply never shows them. A forecast on the
+  attack cursor is a small, honest addition.
+- **Barbarians kill civilian units instead of capturing them.** In the
+  original, a barb band that corners a settler or worker *captures* it and
+  escorts it back to a camp — you ransom it or raid the camp to free the
+  captive, and the captive is a live negotiation. Here `findTarget` lets bands
+  target civilian units (`atWar` is always true for BARB) but the unit-vs-unit
+  branch of combat only kills: no capture, no escort, no ransom, no
+  camp-rescue loop. Distinct from the city-capture rule closed above — this is
+  the civilian half of the same barbarian behaviour.
 
 These are the arcade's cuts, decided from Stage 1: eight stages, forty turns,
 one phone-sized board — the shape of the whole campaign.

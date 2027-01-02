@@ -325,6 +325,29 @@ console.log('14. city defense + capture + domination')
         ok(atWar(g2, 0, oldOwner) || g2.civs[oldOwner].vassal === 0, 'the front is either still hot or settled by vassalization — a declared war is never silently forgotten')
         ok(g2.tiles[idx(aiCap.c, aiCap.r)].owner === 0, 'captured centre switches to the conqueror')
     }
+    // #13232 scout round 2 — the original's rule: a barb band can NEVER take a
+    // city. It plunders it: gold bleeds, the walls hold at 1 hp, the band eats
+    // the city's guns. (atWar(BARB,*) is always true — without the gate in the
+    // siege branch a band could raze the capital and end the run unprovoked.)
+    const g3 = newGame(4, 0)
+    step(g3, { select: g3.units.find((u) => u.civ === 0 && u.kind === 'SETTLER').id, found: true })
+    const cap3 = g3.cities.find((c) => c.alive && c.civ === 0)
+    ok(!!cap3, 'the capital stands for the plunder test')
+    if (cap3) {
+        cap3.hp = 6                       // one good band-hit bottoms it out
+        g3.civs[0].gold = 100
+        const spot3 = adjOf(g3, [cap3.c, cap3.r]).find(([c, r]) => !unitAt(g3, c, r))
+        const band = spawnUnit(g3, BARB, 'WARRIOR', spot3[0], spot3[1], { str: 9 })
+        ok(doAttack(g3, band, cap3.c, cap3.r), 'a barb band besieges the city')
+        ok(cap3.alive && cap3.civ === 0, 'the city is NEVER taken by a barb band (#13232)')
+        ok(cap3.hp >= 1, 'the walls hold at 1 hp after the plunder')
+        ok(g3.events.some((e) => e.type === 'plunder' && e.civ === 0 && e.gold > 0), 'the plunder is spoken as an event with gold')
+        ok(g3.civs[0].gold < 100, 'the band steals gold from the treasury')
+        const hpAfter = cap3.hp
+        step(g3, { endTurn: true })
+        ok(cap3.hp > hpAfter, 'the garrison repairs the walls between wars (#13232)')
+        ok(g3.end == null, 'a plundered capital does not end the run')
+    }
     // domination victory: every rival destroyed
     const g5 = newGame(9, 0)
     const s5 = g5.units.find((u) => u.civ === 0 && u.kind === 'SETTLER')
