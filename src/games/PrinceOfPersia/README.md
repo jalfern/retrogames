@@ -75,17 +75,15 @@ the hour is lost.
 
 ```bash
 npm run lint:pop     # scoped lint gate
-npm run popcheck     # 371 checks: the 75 Stage-1 rules + 24 Stage-2 look
-                     # clauses + 67 Stage-3 clauses + 25 Stage-4 sound clauses
-                     # + 14 Stage-5 gate/banner/escort clauses + 15 Stage-6
-                     # light-model clauses + 17 Stage-7 escort clauses + 16
-                     # Stage-8 colour-temperature / floor-bounce / phone-light
-                     # clauses + 26 Stage-9 two-source (moon) clauses + 23
-                     # Stage-10 interacting-source clauses + 31 Stage-11
-                     # breathing-palace clauses (temporal sky, shaft motes,
-                     # arch veil, two-source props, temp-gated tunic, derived
-                     # window key, chase-sound duck) + 5 §23 phone-✋ wiring
-                     # clauses (#2324).
+npm run popcheck     # 426 checks: the Stage-1 rules of 1989, the look, the
+                     # twelve levels and their signatures, the sound spine,
+                     # the gate/banner/escort machinery, the light model
+                     # (Stages 6-11 and the #326 audio pass), the
+                     # first-time-player pass (#421), the phone-✋ wiring
+                     # (#2324), the #2330 polish, the #2461 living night
+                     # sky, the #6664 torch-lit wall, and the #13464 duel
+                     # floor band (a ledge strike whiffs; a jump over the
+                     # lunge dodges).
                      # Champion run pinned: autopilot clears all twelve levels at
                      # 0 deaths, the mirror / mouse-held gate / poisoned phantom
                      # shadow / invisible bridge / sheathed merge all fire in that
@@ -252,6 +250,12 @@ direction, in colour rather than just brightness.
   elected duelist and only it may wind up, and a second lunge never *starts*
   while another is in flight. Escorts stalk, wait, and cut the corridor — they
   don't spear you from two sides in the same breath.
+- **The blade stays in the band.** A strike or a lunge only lands when both
+  feet are inside the duel's floor band (`|dy| < FH` — the same term `dueling`
+  already requires to elect a duel). The UPSIDE-DOWN level's ledge is the
+  proof: a strike from the platform whiffs on the guard walking beneath it
+  instead of reaching through stone, and an early jump over a lunge is a clean
+  dodge (#13464). Same-floor duels are unchanged.
 - **The escort dashes.** Beyond duel range a follower closes at `min(run,
   speed + escortDash)` — it genuinely runs a shuffling prince down instead of
   strolling behind him.

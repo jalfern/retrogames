@@ -249,6 +249,34 @@ const mkGuard = (x, y, room, hp = 3) => ({
     ok('parry stuns the guard longer than the strike takes', CFG.parryStun > CFG.strikeDur)
 }
 {
+    // #13464: the blade lives inside the duel's floor band (|dy| < FH, the same
+    // term `dueling` requires) — a ledge strike must not reach through stone,
+    // and a jump over the lunge must be a dodge
+    const b = makeGame(8) // level 8's r4 PLATFORM sits over a green guard's patrol
+    b.sword = true
+    const bd = mkGuard(15.2 * T, 8 * T, 1)
+    bd.cool = 999
+    b.guards = [bd]
+    setGround(b, 15.2 * T, 4 * T) // feet 128 — on the ledge; the guard's feet are 256
+    clearEv(b)
+    step(b, { atk: true })
+    run(b, CFG.strikeDur)
+    ok('a strike from the ledge swings and whiffs on the guard below', hasEv(b, 'swing') && !hasEv(b, 'hit') && bd.hp === bd.maxHp)
+    const c = makeGame(8)
+    const cd = mkGuard(15.4 * T, 8 * T, 1)
+    cd.cool = 3
+    c.guards = [cd]
+    setGround(c, 14.6 * T, 8 * T)
+    clearEv(c)
+    let cleared = false
+    for (let i = 0; i < 40; i++) {
+        step(c, { jump: i < 14 }) // the jump leaves 3 ticks before the wind clears
+        if (cd.wind > 0 && Math.abs(cd.y - c.p.y) >= FH) cleared = true
+    }
+    ok("the jump clears the lunge's floor band", cleared && hasEv(c, 'guardWind'))
+    ok('a lunge whiffs on a prince above the band', !hasEv(c, 'hitPlayer') && c.p.hp === CFG.startHP)
+}
+{
     // no fight before the sword: swings of empty air
     const g = makeGame(0)
     const gd = mkGuard(3 * T, 8 * T, 0)
