@@ -21,7 +21,7 @@
 
 import { readFileSync } from 'node:fs'
 import { buildStage, stageById, SCENES, SEG_LEN, ROAD_W, CAM_DEPTH, CAM_H, LANES, laneX, projectPoint, TOTAL_STAGES, GOALS, asphaltGrain, TRAFFIC, trafficBand } from '../src/games/OutRun/road.js'
-import { makeGame, step, stateHash, CFG, HIGH_TOP, LOW_TOP, KMH, CENTRIF, STEER, OVERTAKE_BONUS } from '../src/games/OutRun/sim.js'
+import { makeGame, step, stateHash, CFG, HIGH_TOP, LOW_TOP, KMH, CENTRIF, STEER, OVERTAKE_BONUS, TACH } from '../src/games/OutRun/sim.js'
 import { engineVoice, GEAR_LAWS, ENGINE_RULES, ENGINE_MAX_GAIN } from '../src/games/OutRun/engineVoice.js'
 import { squealVoice, SQUEAL_RULES, SQUEAL_MAX_GAIN } from '../src/games/OutRun/squealVoice.js'
 import { crashVoice, CRASH_RULES, CRASH_VARIANTS, CRASH_MAX_GAIN } from '../src/games/OutRun/crashSfx.js'
@@ -385,6 +385,100 @@ section('THE SCORE LEGS (#13341)')
     ok('off the tarmac the tick pays nothing (#13341)', offFlag === true && offScore === 0, `offroad=${offFlag} score=${offScore}`)
     ok('back on the tarmac — and at the edge — the tick pays again (#13341)',
         onScore > 0 && edgeFlag === false && edgeScore > onScore, `on=${onScore} edge=${edgeScore} edgeFlag=${edgeFlag}`)
+}
+
+section('THE TACHOMETER + REV LAUNCH (#13350)')
+{
+    // The cabinet's rev blocks read engine pressure, and the manual's dead-stop
+    // law pays a launch boost to the run that keeps the revs near green until
+    // the car moves. The probes hold the racing line (curve-cancelled steer) and
+    // clear the traffic, so only the pedal law is under test.
+    const holdSteer = (g) => {
+        const seg = g.stage.segs[Math.min(g.stage.segCount - 1, Math.floor(g.position / SEG_LEN))]
+        return Math.max(-1, Math.min(1, seg.curve * CENTRIF / STEER))
+    }
+    const probe = () => { const g = makeGame(0); g.cars = []; return g }
+
+    // leg 1 — the clutch: from rest the pedal winds the ENGINE; the car holds.
+    const g1 = probe()
+    for (let i = 0; i < 10; i++) step(g1, { steer: 0, gas: true, brake: false, gear: 1 })
+    ok('the pedal winds the engine from rest — the clutch holds the car (#13350)',
+        g1.speed === 0 && g1.rpm > TACH.idle && g1.rpm < TACH.breakaway,
+        `speed=${g1.speed} rpm=${g1.rpm.toFixed(3)} breakaway=${TACH.breakaway}`)
+
+    // leg 2 — a flat-floor launch breaks away but banks no boost: the sweep of
+    // the band is ~0.13 s, under the 0.25 s bank.
+    const g2 = probe()
+    let loose2 = -1
+    for (let i = 0; i < 120 && loose2 < 0; i++) {
+        step(g2, { steer: holdSteer(g2), gas: true, brake: false, gear: 1 })
+        if (g2.speed > 0) loose2 = i
+    }
+    ok('a flat-floor launch pays no boost — the band sweep is under the bank (#13350)',
+        loose2 > 0 && g2.launch === 0, `loose@tick ${loose2} launch=${g2.launch}`)
+
+    // leg 3 — hover the green and launch pays: wind to the band top, lift and
+    // let it fall through the band (the bank grows), then pin it.
+    const hover = (g) => {
+        let phase = 0
+        return () => {
+            if (phase === 0 && g.rpm >= 0.62) phase = 1
+            else if (phase === 1 && g.rpm <= 0.5) phase = 2
+            return { steer: holdSteer(g), gas: phase !== 1, brake: false, gear: 1 }
+        }
+    }
+    const g3 = probe()
+    const inp3 = hover(g3)
+    let loose3 = -1
+    for (let i = 0; i < 300 && loose3 < 0; i++) {
+        step(g3, inp3())
+        if (g3.speed > 0) loose3 = i
+    }
+    ok('hovering the green band and launching pays the boost (#13350)',
+        loose3 > 0 && g3.launch > 0, `loose@tick ${loose3} launch=${g3.launch}`)
+
+    // leg 4 — the boost is real: over equal motion ticks off the line the
+    // hovered launch carries more speed than the flat-floor one.
+    const g4 = probe()
+    const drive = (g, gasFn, motionTicks) => {
+        let moved = 0
+        for (let i = 0; i < 2000 && moved < motionTicks; i++) {
+            step(g, gasFn())
+            if (g.speed > 0) moved++
+        }
+        return g
+    }
+    drive(g3, inp3, 60)
+    drive(g4, () => ({ steer: holdSteer(g4), gas: true, brake: false, gear: 1 }), 60)
+    ok('the launch boost is real — the hovered car outruns the floored one 1 s off the line (#13350)',
+        g3.speed > g4.speed + 100, `hovered ${Math.round(g3.speed)} vs floored ${Math.round(g4.speed)}`)
+
+    // leg 5 — the green band brackets the cabinet's ~160 km/h shift cue, and
+    // the rolling tach rides to redline at the face plate's top.
+    ok('the green band brackets the cabinet’s ~160 km/h shift cue (#13350)',
+        KMH((TACH.greenLo - TACH.idle) / 0.9 * HIGH_TOP) < 160 &&
+        160 < KMH((TACH.greenHi - TACH.idle) / 0.9 * HIGH_TOP),
+        `${KMH((TACH.greenLo - TACH.idle) / 0.9 * HIGH_TOP)}–${KMH((TACH.greenHi - TACH.idle) / 0.9 * HIGH_TOP)} km/h`)
+    const g5 = probe()
+    for (let i = 0; i < 600; i++) step(g5, { steer: holdSteer(g5), gas: true, brake: false, gear: 1 })
+    ok('the rolling tach rides to redline at the ceiling (#13350)', g5.rpm > 0.99 && g5.speed >= HIGH_TOP - 1, `rpm=${g5.rpm.toFixed(3)} speed=${Math.round(g5.speed)}`)
+
+    // leg 6 — the gate: with the rule muted the clutch is gone and no boost can
+    // pay (the car moves on the first pedal tick).
+    CFG.revLaunch = false
+    const g6 = probe()
+    step(g6, { steer: 0, gas: true, brake: false, gear: 1 })
+    ok('with the rule muted the clutch is gone — the car moves on the first pedal tick (#13350)',
+        g6.speed > 0 && g6.launch === 0, `speed=${Math.round(g6.speed)} launch=${g6.launch}`)
+    CFG.revLaunch = true
+
+    // leg 7 — the renderer draws the blocks off the sim's rpm, in the cabinet's
+    // white/green/red order, and the launch event toasts.
+    const jsx = readFileSync(new URL('../src/games/OutRun/index.jsx', import.meta.url), 'utf8')
+    ok('the tach draws the cabinet’s white/green/red blocks off the sim’s rpm (#13350)',
+        /const NB = 14, BW = 6, GAP = 2/.test(jsx) && /gs\.rpm >= f/.test(jsx) &&
+        /TACH\.greenLo/.test(jsx) && /TACH\.greenHi/.test(jsx) &&
+        /e\.type === 'launch'/.test(jsx))
 }
 
 // ----------------------------------------- verge blooms (#4824, renderer art) ----
@@ -882,6 +976,18 @@ if (process.argv.includes('--mutate')) {
         const b = squealVoice(1, HIGH_TOP, false, 0, 1.1).freq
         SQUEAL_RULES.churnAmp = keep
         return a !== b                             // normally the centre saws; flattened, it's a pure tone → mutant dies
+    })
+    expectRed('rev-launch muted (the hovered launch stops paying — #13350)', () => {
+        CFG.revLaunch = false
+        const g = makeGame(0); g.cars = []
+        let phase = 0
+        for (let i = 0; i < 200; i++) {
+            if (phase === 0 && g.rpm >= 0.62) phase = 1
+            else if (phase === 1 && g.rpm <= 0.5) phase = 2
+            step(g, { steer: 0, gas: phase !== 1, brake: false, gear: 1 })
+        }
+        CFG.revLaunch = true
+        return g.speed > 0 && g.launch > 0         // normally the hovered launch pays; muted, it cannot → mutant dies
     })
 }
 

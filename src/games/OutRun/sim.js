@@ -11,6 +11,10 @@
 //   HIGH carries the real top end (weak low-end, big ceiling). Downshift to get
 //   out of a corner, upshift on the straights — the gear is a two-state decision
 //   the whole run turns on.
+// - THE TACH AND THE REV-LAUNCH (#13350): the HUD's rev blocks (white/green/red)
+//   read engine pressure — the green band is the cabinet's cue section. From a
+//   dead stop the pedal winds the ENGINE; bank green time and the clutch pays a
+//   launch boost (the manual's dead-stop rev law).
 // - CENTRIFUGAL FORCE. A curve pushes you OUTWARD in proportion to speed; hold
 //   the line or the road leaves you and you land in the grass (where it drags),
 //   and off the tarmac the roadside props flip the car.
@@ -47,6 +51,28 @@ export const KMH = (spd) => Math.round(spd / HIGH_TOP * 305)   // face plate: HI
 // build's ~300/s top-speed tick that is 200. The off-road zero is literal.
 export const OVERTAKE_BONUS = 200
 
+// THE TACHOMETER + THE REV-LAUNCH (#13350). The cabinet's HUD carries a rev
+// counter "measured by a set of blocks which will rise and fall according to
+// your speed generated engine pressure", divided into white, green and red
+// sections — and the green band IS the shift cue (~160 km/h, "three green
+// bars"). The manual's start-line law: "Players can also 'rev' the engine
+// from a dead stop to gain faster acceleration, provided they can keep the
+// RPMs near the green section until the vehicle begins moving." So from rest
+// the pedal winds the ENGINE (the clutch holds the car) until the revs pass
+// the band top; green time banked at rest pays a launch boost, a flat-floor
+// launch — which sweeps the band in ~0.13 s — pays nothing.
+export const TACH = {
+    idle: 0.1,          // revs at rest, pedal off
+    wind: 1.5,          // revs/s the pedal winds the engine from rest
+    decay: 0.55,        // revs/s the engine falls, pedal off at rest
+    greenLo: 0.45,      // the green band — the cabinet's cue section
+    greenHi: 0.65,      //   (brackets ~160 km/h on the HIGH face: 118–186)
+    breakaway: 0.67,    // the clutch lets go the moment the revs pass the band top
+    holdMin: 0.25,      // seconds of banked green time a launch must carry
+    launchTicks: 45,    // the boost window off the line (0.75 s)
+    launchMult: 1.5,    // acceleration multiplier inside the window
+}
+
 export const CFG = {
     START_TIME: 24,
     brake: true,
@@ -56,6 +82,7 @@ export const CFG = {
     flipCrash: true,               // hitting a roadside prop spins the car
     spinLock: true,                // you cannot steer mid-spin
     gearCeil: true,                // LOW genuinely caps your top speed
+    revLaunch: true,               // the clutch winds the engine; banked green time pays (#13350)
     // switches the harness mutates to prove each rule is load-bearing; all true in play
 }
 
@@ -88,6 +115,7 @@ export function makeGame(seed = 0) {
         depth: 0, col: 0, stage: null,
         position: 0, speed: 0, playerX: 0, gear: 1,
         braking: false,
+        rpm: TACH.idle, revHold: 0, launch: 0,
         timeLeft: CFG.START_TIME, score: 0, dist: 0, crashes: 0, distanceKm: 0,
         spin: 0, spinDir: 0, flip: 0, offroad: false,
         forkOpen: false, forkSide: 0, stagesDone: 0,
@@ -103,7 +131,7 @@ export function makeGame(seed = 0) {
 export function stateHash(g) {
     let h = 0x811c9dc5
     const add = (str) => { for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) } }
-    add(`${g.tick}|${g.depth}|${g.col}|${g.position.toFixed(2)}|${g.speed.toFixed(2)}|${g.playerX.toFixed(3)}|${g.gear}|${g.timeLeft.toFixed(2)}|${g.score}|${g.crashes}|${g.spin}|${g.flip}|${g.offroad ? 1 : 0}|${g.forkSide}|${g.stagesDone}|${g._rs}|${g.end}`)
+    add(`${g.tick}|${g.depth}|${g.col}|${g.position.toFixed(2)}|${g.speed.toFixed(2)}|${g.playerX.toFixed(3)}|${g.gear}|${g.timeLeft.toFixed(2)}|${g.score}|${g.crashes}|${g.spin}|${g.flip}|${g.offroad ? 1 : 0}|${g.forkSide}|${g.stagesDone}|${g._rs}|${g.end}|t${g.rpm.toFixed(3)}|${g.revHold.toFixed(2)}|${g.launch}`)
     for (const c of g.cars) add(`|c${c.pos.toFixed(1)},${c.lane},${c.spd.toFixed(1)},${c.hit ? 1 : 0}`)
     return (h >>> 0).toString(16)
 }
@@ -146,9 +174,11 @@ export function step(g, inp = {}) {
     g.timeLeft -= dt
 
     // ---- longitudinal ----
+    const wasRest = g.speed <= 0
     const top = (CFG.gearCeil && g.gear === 0) ? LOW_TOP : HIGH_TOP
-    const accel = g.gear === 0 ? ACCEL_LOW : ACCEL_HIGH
+    const accel = (g.gear === 0 ? ACCEL_LOW : ACCEL_HIGH) * (CFG.revLaunch && g.launch > 0 ? TACH.launchMult : 1)
     const locked = CFG.spinLock && g.spin > 0
+    let gas = 0
     if (locked) {
         g.speed -= COAST * 3 * dt
         g.spin--
@@ -158,17 +188,49 @@ export function step(g, inp = {}) {
         g.gear = inp.gear === 0 ? 0 : 1
         // Gas/brake accept 0..1 (the trigger values, #290 step 4); booleans
         // are exactly 1, so the digital path is unchanged.
-        const gas = typeof inp.gas === 'number' ? inp.gas : (inp.gas ? 1 : 0)
+        gas = typeof inp.gas === 'number' ? inp.gas : (inp.gas ? 1 : 0)
         const brake = typeof inp.brake === 'number' ? inp.brake : (inp.brake ? 1 : 0)
         // #283 item 6: the brake light follows the PHYSICAL rule — lit while the
         // brake is applied to a moving car, out at rest and with the rule muted.
         // The renderer blits the glowing cluster off this flag.
         g.braking = brake > 0 && CFG.brake && g.speed > 0
-        if (gas > 0) g.speed += accel * dt * gas
-        else g.speed -= COAST * dt
+        // #13350: from rest the pedal winds the ENGINE, not the wheels — the
+        // clutch holds the car until the revs pass the top of the green band.
+        const winding = CFG.revLaunch && g.speed <= 0 && gas > 0 && g.rpm < TACH.breakaway
+        if (gas > 0 && !winding) g.speed += accel * dt * gas
+        else if (gas <= 0) g.speed -= COAST * dt
         if (brake > 0 && CFG.brake) g.speed -= BRAKE * dt * brake
     }
     g.speed = Math.max(0, Math.min(top, g.speed))
+
+    // ---- the tachometer (#13350 item 1): engine pressure, the cabinet's blocks ----
+    // The bank must be captured BEFORE the rpm block: on the breakaway tick the
+    // car is already moving, so the rolling branch below would zero the bank
+    // before the breakaway check reads it.
+    const banked = g.revHold
+    if (!wasRest && g.speed <= 0) g.revHold = 0            // braked to a stop: the bank is gone
+    if (locked) {
+        g.rpm = Math.max(TACH.idle, g.rpm - 2 * dt)       // the engine bogs mid-spin
+        g.revHold = 0
+    } else if (g.speed <= 0) {
+        if (gas > 0) g.rpm = Math.min(1, g.rpm + TACH.wind * gas * dt)
+        else g.rpm = Math.max(TACH.idle, g.rpm - TACH.decay * dt)
+        // green time at rest is the bank the manual's rev-launch law spends
+        if (g.rpm >= TACH.greenLo && g.rpm <= TACH.greenHi) g.revHold += dt
+    } else {
+        // rolling: pressure tracks the road — redline at the face plate's top
+        g.rpm = Math.min(1, TACH.idle + 0.9 * (g.speed / HIGH_TOP))
+        g.revHold = 0
+    }
+    // the breakaway tick: the banked green time pays — or it paid for nothing
+    if (wasRest && g.speed > 0) {
+        if (CFG.revLaunch && banked >= TACH.holdMin) {
+            g.launch = TACH.launchTicks
+            push(g, { type: 'launch', t: g.tick })
+        }
+        g.revHold = 0
+    }
+    if (g.launch > 0) g.launch--
 
     // ---- lateral: steer against the centrifugal push of the curve ----
     const seg = g.stage.segs[Math.min(g.stage.segCount - 1, Math.floor(g.position / SEG_LEN))]
