@@ -863,12 +863,17 @@ const OutpostGame = () => {
                     the rail paints over the overlay, so the depth counter never showed
                     in play. Inset past the rails with the published --rail-w (#5160)
                     and wear the legend's shadow so the ledger reads on the rock. */}
-                <div className="absolute left-3 right-3 top-[calc(6.5rem+var(--sat,0px))] portrait:top-[calc(8rem+var(--sat,0px))] flex flex-wrap items-center gap-x-3 gap-y-1 text-white font-mono text-xs" style={{ left: 'calc(0.75rem + var(--rail-w, 0px))', right: 'calc(0.75rem + var(--rail-w, 0px))', textShadow: '0 1px 0 #000, 0 0 6px #000' }}>
-                    <span ref={setHud('depth')} className="border border-yellow-300/60 text-yellow-200 px-2 py-0.5 rounded bg-black/40">DEPTH 1/3</span>
-                    <span ref={setHud('dwarves')} className="text-blue-200">@4/4</span>
-                    <span ref={setHud('food')} className="text-green-300">FOOD 6</span>
-                    <span ref={setHud('ore')} className="text-amber-300">ORE 0</span>
-                    <span ref={setHud('queue')} className="text-red-300/90">JOBS 0</span>
+                {/* #13495 round 4, bullet 2: the chip row was last in the hierarchy —
+                    only DEPTH wore a plate, the other four were small tinted text on
+                    the dark field. Every stat now wears the same plate (bg-black/60,
+                    1px accent border, bold 13px) so the ledger reads at a glance over
+                    the lit colony; DEPTH keeps its brighter yellow as the lead chip. */}
+                <div className="absolute left-3 right-3 top-[calc(6.5rem+var(--sat,0px))] portrait:top-[calc(8rem+var(--sat,0px))] flex flex-wrap items-center gap-x-3 gap-y-1.5 text-white font-mono text-[13px]" style={{ left: 'calc(0.75rem + var(--rail-w, 0px))', right: 'calc(0.75rem + var(--rail-w, 0px))', textShadow: '0 1px 0 #000, 0 0 6px #000' }}>
+                    <span ref={setHud('depth')} className="border border-yellow-300/70 text-yellow-200 font-bold px-2 py-0.5 rounded bg-black/60">DEPTH 1/3</span>
+                    <span ref={setHud('dwarves')} className="border border-sky-300/50 text-sky-100 font-bold px-2 py-0.5 rounded bg-black/60">@4/4</span>
+                    <span ref={setHud('food')} className="border border-green-300/50 text-green-200 font-bold px-2 py-0.5 rounded bg-black/60">FOOD 6</span>
+                    <span ref={setHud('ore')} className="border border-amber-300/50 text-amber-200 font-bold px-2 py-0.5 rounded bg-black/60">ORE 0</span>
+                    <span ref={setHud('queue')} className="border border-red-300/50 text-red-200 font-bold px-2 py-0.5 rounded bg-black/60">JOBS 0</span>
                 </div>
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/4 text-center text-amber-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #f60' }} />
                 {/* #10494 gap 2: the legend carries the play-scale tints, so a
