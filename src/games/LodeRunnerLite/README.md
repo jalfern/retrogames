@@ -139,7 +139,14 @@ to clear, it is unclassic and lodecheck's winnability gate fails it.
   run verb has no visible well/anchor on a game whose steering is a held
   direction. MomentumRunner closed the identical observation with the shared
   stick-well opt-in (#11144, disc floors at the thumb's rest anchor); Lode
-  Runner never took it. OPEN.
+  Runner never took it. — **SHIPPED (#13321, same session)**: the game's
+  `VirtualControls` opts into the shared stick well (`stickWell`), the exact
+  opt-in MomentumRunner took — the float-stick left-half zone now floors with
+  the always-visible dark radial disc at the thumb's rest anchor (left-half
+  centre, 76% height, 128px), under the active ring; the cyan rim sits in the
+  runner's own teal family, so no `stickWellStyle` override was needed.
+  Default-off everywhere else — byte-identical for every other game. Verified
+  at 390x844 with touch: the well paints at rest, before any thumb lands.
 - **No slow-motion fall (#11255 gap 1).** The original's signature beat — drop
   from a great height and time slows so the player can steer the landing — was
   missing: `sim.js` had no slow-fall state and every fall was instant at any
