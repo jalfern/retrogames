@@ -31,11 +31,13 @@ export function makeSky(pal) {
             // #8380 gap 1: the void below the horizon was a single uLow fill —
             // a flat wall under the ribbon, so "hung in the sky" never read.
             // uDeep is the depth colour the void sinks to (derived from the
-            // palette, never a second table): low pulled toward the fog hue
-            // and down in value, so each sky keeps its own family. Probe #8380
-            // measured the old sink too shallow to read at play distance —
-            // 0.6 toward fog at 0.62 value darkens the void band visibly.
-            uDeep: { value: new THREE.Color(pal.low).lerp(new THREE.Color(pal.fog), 0.6).multiplyScalar(0.62) },
+            // palette, never a second table). 2027-01 #13285 gap 2: the old
+            // low→fog 0.6 × 0.62 still landed in the pale family (day void
+            // measured rgb(131,163,189) at frame bottom — a 26% sink, reads
+            // as haze, not depth). Pull toward the sky's OWN top hue instead
+            // and halve the value: each sky keeps its family (day→deep blue,
+            // dawn→ember, dusk→purple-black, storm→near-black) but now sinks.
+            uDeep: { value: new THREE.Color(pal.low).lerp(new THREE.Color(pal.top), 0.6).multiplyScalar(0.45) },
         },
         vertexShader: `
             varying vec3 vP;
@@ -55,14 +57,16 @@ export function makeSky(pal) {
                 // (forward smoothsteps only — inverted edges are undefined
                 // in GLSL and read as zero on some drivers)
                 // depth: the further below the horizon, the darker the air.
-                // Probe #8380 (h as 1/16 grey bands, chased-cam view): the
-                // void the frame actually shows spans h 0.5 down to 0.19 —
-                // bands 0.4375/0.375/0.3125/0.25/0.1875. A ramp parked below
-                // 0.25 lands off-frame and the field reads flat, so the ramp
-                // is centred on the measured band. Linear, not smoothstep:
-                // an S-curve puts ~all its strength in the last two bands and
-                // the middle void (the big one) stays flat — measured twice.
-                float below = clamp((0.50 - h) / 0.30, 0.0, 1.0) * (1.0 - smoothstep(0.46, 0.50, h));
+                // Probe #8380 (h as 1/16 grey bands, chase-cam view): the
+                // void the frame shows spans h 0.5 down to ~0.19. 2027-01
+                // #13285 gap 2 re-measured at 16:9: the frame bottom sits at
+                // h ≈ 0.29, so a ramp that only reaches full strength at 0.20
+                // is still ~70% mixed down there and the void reads flat.
+                // Span 0.24 puts full strength at h 0.26 — inside the visible
+                // band at any play camera. Linear, not smoothstep: an S-curve
+                // puts ~all its strength in the last two bands and the middle
+                // void (the big one) stays flat — measured twice.
+                float below = clamp((0.50 - h) / 0.24, 0.0, 1.0) * (1.0 - smoothstep(0.46, 0.50, h));
                 col = mix(col, uDeep, below * 0.85);
                 // horizon haze: a thin warm band straddling the line where the
                 // shelf hangs, so the edge reads as distance, not a seam.
