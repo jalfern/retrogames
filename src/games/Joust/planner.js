@@ -253,7 +253,8 @@ export function planRider(gs, rd, id = 0, idlePad = false) {
     }
 
     // 3. threat: a rider that will arrive AT or ABOVE our lance. Geometry:
-    // dropping in on us from above (losing), or level with us (mutual).
+    // dropping in on us from above (losing), or level with us (a draw —
+    // #13317: survivable, but it banks nothing).
     // A rider below us is not a threat — it is a point on the scoreboard,
     // and dodging away from it is what kept the first builds off the eggs.
     if (!dodging) {
@@ -273,13 +274,14 @@ export function planRider(gs, rd, id = 0, idlePad = false) {
             // ceiling), level and CLOSING, negotiate the lane from far enough
             // out that the yielder sinks below the band before the columns
             // meet, so the meeting prices as a WON joust for the claimer
-            // instead of a mutual kill. The higher seat claims the lane; a
-            // dead heat (inside the pair pass's own joustTol) breaks on seat
-            // parity. The yielder holds the column and sinks — the claimer
-            // banks the 2000. This is a deliberate lane decision, so it is a
-            // hard reflex: the look-ahead's clone flies the rival passively,
-            // and two passive mounts sink together into a phantom dead-even
-            // death that would reject the very drop that wins the clash.
+            // instead of a draw bump that banks nothing. The higher seat
+            // claims the lane; a dead heat (inside the pair pass's own
+            // joustTol) breaks on seat parity. The yielder holds the column
+            // and sinks — the claimer banks the 2000. This is a deliberate
+            // lane decision, so it is a hard reflex: the look-ahead's clone
+            // flies the rival passively, and two passive mounts sink together
+            // into a phantom dead-even meeting that would reject the very
+            // drop that wins the clash.
             //
             // Gated on the trap's own signature — both mounts rising
             // (vy < -0.5). That fires with ~40 ticks of margin, enough for

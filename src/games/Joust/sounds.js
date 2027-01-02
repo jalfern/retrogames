@@ -16,6 +16,13 @@ export const SFX = {
         { k: 'tone', f: 180, d: 0.05, w: 'square', v: 0.09 },
         { k: 'sweep', f0: 320, f1: 760, d: 0.13, w: 'sawtooth', v: 0.07 },
     ],
+    // two mounts meet dead-even and bounce off each other (#13317): a dull
+    // double thock — the joust's wooden thock with the rising growl taken
+    // out, both notes low (the clash resolved into nothing)
+    joustdraw: [
+        { k: 'tone', f: 150, d: 0.05, w: 'square', v: 0.08 },
+        { k: 'tone', f: 112, d: 0.07, w: 'square', v: 0.06 },
+    ],
     // a foe smitten by lava / hand / crumble (+50): a sharper, shorter crack
     smite: [
         { k: 'tone', f: 520, d: 0.04, w: 'square', v: 0.07 },
