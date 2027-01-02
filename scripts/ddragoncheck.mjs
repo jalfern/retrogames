@@ -7725,6 +7725,47 @@ const defuseConsent = async (page) => {
     }
 }
 
+// ------------------------- #13518 browser leg: the mark yields to the canvas HUD ----
+// Scout r51 measured the collision on the phone: at 844x390 the pad-band
+// footer (#885/#11499 moves it to the TOP band) printed both of its lines at
+// y 6-52 over the canvas's own y 0-46 HUD row — grey "DOUBLE DRAGON" glyphs
+// through "1-1 TIME 99". The registry now declares the band (#4715, the
+// Mario/#6264 precedent): footerYields fades the mark on pad-band phones, and
+// the desktop bottom band keeps its ghost. Both ends pinned here.
+{
+    const footOpacity = (page) => page.evaluate(() => {
+        const el = document.querySelector('[data-footer="1"]')
+        return el ? parseFloat(getComputedStyle(el).opacity) : -1
+    })
+    {
+        const page = await openGame(browser, { url: `${BASE}/double-dragon`, hook: '__ddTest', viewport: { width: 844, height: 390 }, touch: true, wait: 600 })
+        const errs = []
+        page.on('pageerror', (e) => errs.push(e.stack || e.message))
+        const cdp = await page.context().newCDPSession(page)
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 422, y: 195, id: 9 }] })
+        await page.waitForTimeout(80)
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        await page.waitForFunction(() => window.__ddTest.probe().screen === 'play', { timeout: 8000 })
+        await page.waitForTimeout(800) // the footer's own 500ms fade
+        const o = await footOpacity(page)
+        r.check('#13518 landscape: the JALFERN.COM mark yields to the canvas HUD band', o === 0, `footer opacity ${o}`)
+        r.check('#13518 landscape leg clean: zero page errors', errs.length === 0, errs.join(' | ') || 'clean')
+        await page.close()
+    }
+    {
+        const page = await openGame(browser, { url: `${BASE}/double-dragon`, hook: '__ddTest', viewport: { width: 1280, height: 720 }, wait: 600 })
+        const errs = []
+        page.on('pageerror', (e) => errs.push(e.stack || e.message))
+        await page.keyboard.press('Space')
+        await page.waitForFunction(() => window.__ddTest.probe().screen === 'play', { timeout: 8000 })
+        await page.waitForTimeout(800)
+        const o = await footOpacity(page)
+        r.check('#13518 desktop: the bottom band keeps its ghost — byte-identical fit', Math.abs(o - 0.4) < 0.01, `footer opacity ${o}`)
+        r.check('#13518 desktop leg clean: zero page errors', errs.length === 0, errs.join(' | ') || 'clean')
+        await page.close()
+    }
+}
+
 // ------------------------- #9299 browser legs: the ending, seen on the cabinet ---
 // The card run on the real cabinet: the cheer pays, the card opens, a hand
 // skips it whole and the street reopens with the lap on the pill — solo on
