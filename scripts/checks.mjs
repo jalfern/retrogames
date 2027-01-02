@@ -406,6 +406,9 @@ export const MANUAL_CHECKS = [
   "scripts/defuselinkcheck.mjs",
   "scripts/doscheck.mjs",
   "scripts/emberwoodcheck.mjs",
+  // #13537: ESCAPEMENT — browser-driven demo gate (Chrome via CDP over file://,
+  // no dev server); advisory from the lane: npm run escapementcheck.
+  "scripts/escapementcheck.mjs",
   "scripts/evocheck.mjs",
   "scripts/filmstripcheck.mjs",
   "scripts/floorbosscheck.mjs",

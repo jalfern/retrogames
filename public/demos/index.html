@@ -559,7 +559,7 @@
   </a>
 
   <p class="themegroup">WALKERS &amp; MACHINES
-    <span class="gl-sub">FIVE STUDIES — PROCEDURAL GAITS &amp; HOROLOGY</span></p>
+    <span class="gl-sub">SIX STUDIES — PROCEDURAL GAITS &amp; HOROLOGY</span></p>
 
 
   <a class="card" id="stickwalk">
@@ -621,6 +621,20 @@
     </div>
     <p class="desc">Qwen4's first build of the watch, frozen exactly as it shipped from one session on 2026-12-05 (#4955). The live WATCH MOVEMENT above keeps growing into a flagship; this one stays as the one-shot to compare against.</p>
     <div class="meta"><span>WEBGL2 · HOROLOGICAL 3D · SYNTH AUDIO</span><span>2026-12-05</span></div>
+  </a>
+
+  <a class="card" id="escapement" style="margin-top:18px">
+    <div class="row">
+      <span class="name">ESCAPEMENT</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A Swiss lever escapement simulated tooth by tooth in Canvas 2D: fifteen brass escape-wheel teeth,
+      two ruby pallets on a steel fork and a breathing blued hairspring, coupled only by contact forces — no scripted
+      handoff, every lock and impulse resolved by a small sequential-impulse solver. The balance keeps 18,000 beats
+      an hour (2.5 Hz, 12° of wheel per beat); the live HUD reports the measured rate and its seconds-per-day
+      deviation, amplitude and contact overlap. Slow the mechanism to 0.02× to watch a tooth land on a pallet,
+      toggle callout labels, and hear the tick-tock synthesized on each relock.</p>
+    <div class="meta"><span>CANVAS 2D · CONTACT-DYNAMICS HOROLOGY · SYNTH AUDIO</span><span>2027-01-02</span></div>
   </a>
 
   <p class="themegroup">PAPER &amp; GARDEN
@@ -1023,6 +1037,7 @@
   document.getElementById('planet-qwen4').href = base + 'planet-qwen4.html'
   document.getElementById('watchmovement').href = base + 'watchmovement.html'
   document.getElementById('watchmovement-oneshot').href = base + 'watchmovement-oneshot.html'
+  document.getElementById('escapement').href = base + 'escapement.html'
   document.getElementById('lanternriver').href = base + 'lanternriver.html'
   document.getElementById('orrery').href = base + 'orrery.html'
   document.getElementById('snowglobe').href = base + 'snowglobe.html'
@@ -1093,6 +1108,7 @@ window.DEMO_INDEX = { demos: [
   { el: 'tidepool-qwen4', issues: [4855], span: '~2 h', assist: 'solo' },
   { el: 'watchmovement', builder: { tag: 'QWEN', model: 'Qwen4-35B-A3B-oQ4e-mtp', where: 'via opencode' }, issues: [4955, 5103, 5156], span: '~2 h', assist: 'guided' },
   { el: 'watchmovement-oneshot', builder: { tag: 'QWEN', model: 'Qwen4-35B-A3B-oQ4e-mtp', where: 'via opencode' }, issues: [4955], span: '~1 h', assist: 'guided' },
+  { el: 'escapement', builder: { tag: 'DEEPSEEK', model: 'DeepSeek V4.1 Flash oQ2.5h', where: 'via opencode on sfm5studio256' }, issues: [13537], span: '~1 h', assist: 'guided' },
   { el: 'lanternriver', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [3646], span: '~1 h', assist: 'solo' },
   { el: 'fireflymeadow', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [3650], span: '~1 h', assist: 'guided' },
   { el: 'murmuration', issues: [4854], span: '~4 h', assist: 'guided' },

@@ -45,6 +45,41 @@ loaded by relative `<script src>` — never absolute URLs (the per-demo `*check`
    consistent credit cards (and opens one card in headless Chrome).
 5. `scripts/<name>check.mjs` + npm alias — the demo's own pixel gate.
 
+## escapement.html — ESCAPEMENT (#13537, DeepSeek V4.1 Flash build)
+
+A Swiss lever escapement simulated tooth by tooth on Canvas 2D — no scripted handoff:
+fifteen brass escape-wheel teeth, a steel fork with two ruby pallets and a blued balance
+hairspring, coupled only by contact forces. Every step (dt = 1/16000 s) collects the
+vertex/vertex-or-circle contacts between the wheel teeth and the two pallet stones and
+between the impulse jewel and the fork's slot jaws, then runs a 16-iteration
+sequential-impulse solver with Baumgarte bias, Coulomb friction and unilateral banking
+stops at ±5.25°. The wheel torque drives the train clockwise (12° per beat, 15 teeth →
+24 beats per revolution) and the balance spring k = 12.3475 gives 18,000 A/h (2.5 Hz)
+to within 0.5 s/day measured over 30 simulated seconds.
+
+Geometry is in the fork-local frame: pallet pivots P = (0,0), escape-wheel centre
+E = (−295,0), balance centre B = (342.53,0); the upper/lower pallet stones are built from
+lock/impulse/body/toe points, and the fork slot jaws engage the ruby impulse jewel
+(r = 56 orbit) only near the balance's zero crossing. The movement is drawn with a 0.9×
+display transform (12 world units left) so the balance clears the bezel; physics
+coordinates are untouched. HUD readouts come from rolling windows: beat rate over up to
+60 beats (shown to 0.1 A/h), signed rate deviation in s/day, amplitude from turning
+points, wheel advance over up to 10 beats, and max contact overlap (px).
+
+The tick-tock is synthesized with Web Audio (band-passed noise click + decaying sine
+partial; odd relocks tick, even relocks tock), unlocked on the first click/tap/key; the
+Sound button mutes it. A fork relock is a fork flip from one banking to the other,
+counted one per beat. `window.__escapementTest` exposes ready, frames, audio(),
+setMuted, advance(seconds), stepOnce, metrics, reset, setPlaying, setTimeScale,
+setLabels; `window.escapement` keeps the full debug API (sim, state, par, geometry,
+stones, view). Verified by `npm run escapementcheck` (demo law — self-contained,
+credits.js + feedback.js, honest guest credit, not registered in games.js, inventoried
+in README + index card + DEMO_INDEX; boots clean; rAF frames; 30 s physics — 150 beats,
+18,000 A/h measured, ±287° amplitude, 12.00°/beat, 0.54 px max overlap, 150 relocks;
+HUD readouts; audio unlock + tick per relock + mute; reset / pause / resume / slider /
+labels; pixel luma + gold + ruby; phone 390×844 clean). Credits card `assist: 'guided'`,
+builder DeepSeek V4.1 Flash via opencode on sfm5studio256.
+
 ## deeptime.html — DEEP TIME (#9865, Claude Opus 5.6 build)
 
 One planet across about 14 billion years. Zero libraries, one file. Open `deeptime.html?seed=2026&u=.71&land=1`
@@ -219,6 +254,7 @@ dusk range, peck → fly on tap, bell rings, 390×844 phone boot with the walker
 - `credits.js` — shared credits injector (#674), configured via
   `window.DEMO_CREDITS` (demos) / `window.DEMO_INDEX` (the index page).
 - `deeptime.html` — DEEP TIME, a planet's whole life on one slider, orbit to ground (Claude Opus 5.6 build, #9865), above.
+- `escapement.html` — ESCAPEMENT, Swiss lever escapement contact-physics sim on Canvas 2D, 18,000 BPH (DeepSeek V4.1 Flash build, #13537), above.
 - `ocean.stars.js` — Yale BSC star data for OCEAN/MOUNTAINS skies
   (`node scripts/build-ocean-stars.mjs` regenerates).
 - `physicswalk.core.js` — PHYSICS WALK engine (#1204), below.
