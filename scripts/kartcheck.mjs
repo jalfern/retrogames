@@ -2469,6 +2469,100 @@ console.log('— the driver\'s seat (#11384) —')
         'count-phase grid card + fade gating (draw-only, streams untouched)')
 }
 
+console.log('— the purse\'s shield half (#13420) —')
+{
+    // The manual's "if you don't have any coins and an enemy hits you, you
+    // will spin out" — the spend half shipped in #13249; the spin half rides
+    // behind a BOUNCE gate (coinBumpSpinV = 12). Our contacts are continuous
+    // rubs, the original's were bounces, and the scout measured what an
+    // ungated spin does to the eight-kart pack: the rubs never stop and every
+    // course's certified win flips. The grid search (#13420, in the session
+    // scratch) found the line: the hardest contact the certified field
+    // measures rides below 11 — one at 10.5 flips MARIO's knife-edge win —
+    // so 12 sits just above it. Only a true head-on bounce reaches; the
+    // pack's welds and rear-end taps stay below, and the spin never
+    // cascades: a spun kart decelerates to a crawl (the pair's next contact
+    // is soft, the gate shut), spin()'s own guard holds the line, and the
+    // coinBumpCd window cools each enemy.
+    // The six win proofs at the top of this file ARE the law's certification:
+    // MARIO/DONUT/GHOST/BOWSER × GP + slack all still win, byte-identical
+    // streams — the gate rides the sim without touching the proven paces.
+    const duel = (va, vb, coinsA, opts = {}) => {
+        // A head-on duel on the straight: the victim (PLAYER, the purse
+        // `coinsA`) rides at `va`; the rammer meets it nose-to-nose at `vb`
+        // — the original's bounce shape. Hazards off, two karts on the field,
+        // one tick of contact is the whole law (kartBump reads the tick's
+        // velocities).
+        const g = makeGame(1, TRACK, 0)
+        g.phase = 'race'
+        g.trk = { ...g.trk, SLICKS: [], THWOMPS: [], GOPHERS: [] }
+        g.coins = []; g.boxes = []; g.shells = []; g.bananas = []; g.gophers = []
+        g.karts = g.karts.slice(0, 2)
+        const [victim, rammer] = g.karts
+        victim.coins = coinsA
+        victim.slickCd = 1e9; rammer.slickCd = 1e9
+        if (opts.starVictim) victim.starT = 300
+        const p = TRACK.pts[200]
+        victim.x = p.x; victim.y = p.y; victim.a = p.a; victim.v = va; victim.idx = 200; victim.hint = 200
+        const bx = p.x + Math.cos(p.a) * (CFG.kartR * 2 - 14)
+        const by = p.y + Math.sin(p.a) * (CFG.kartR * 2 - 14)
+        rammer.x = bx; rammer.y = by; rammer.a = p.a + Math.PI; rammer.v = vb; rammer.idx = 200; rammer.hint = 200
+        step(g, {})
+        return g
+    }
+    const bumpSpun = (g, who) => g.events.some((e) => e.e === 'spin' && e.who === who && e.why === 'bump')
+    // (1) the law fires: an empty purse + a head-on bounce-hard hit = spin.
+    const hard = duel(6, 6.5, 0)   // closing 12.5 >= 12
+    check('a zero-purse kart SPINS OUT when an enemy hits it hard (the manual\'s shield half)',
+        hard.karts[0].spinT > 0 && bumpSpun(hard, 'PLAYER') &&
+        hard.events.find((e) => e.e === 'spin' && e.why === 'bump').by === hard.karts[1].name,
+        `spinT ${hard.karts[0].spinT} by ${hard.karts[1].name}`)
+    // (2) the gate holds — the pack's own band: a rear-end tap at closing 10
+    // (the hardest the certified field measures) and a soft head-on at
+    // closing 2 pay NOTHING. PROVE-RED: drop coinBumpSpinV to 0.01 and this
+    // goes red — the rub spins, the field drowns (the scout's measurement).
+    const tap = duel(0, 10, 0)     // rear-end: closing 10 < 12
+    const soft = duel(1, 1, 0)     // head-on soft: closing 2 < 12
+    check('the bounce gate: the pack\'s rear-end band and a soft rub never spin the purse',
+        tap.karts[0].spinT === 0 && !bumpSpun(tap, 'PLAYER')
+        && soft.karts[0].spinT === 0 && !bumpSpun(soft, 'PLAYER'),
+        `tap spinT ${tap.karts[0].spinT} · soft spinT ${soft.karts[0].spinT}`)
+    // (3) a full purse pays the SPEND, not the spin (#13249's law stands).
+    const rich = duel(6, 6.5, 3)
+    check('a full purse pays the bump\'s coin, not the spin',
+        rich.karts[0].coins === 2 && rich.karts[0].spinT === 0,
+        `coins ${rich.karts[0].coins} spinT ${rich.karts[0].spinT}`)
+    // (4) the star pays nothing and is never spun by the purse law (the club
+    // law's own spirit — #11179 owns the star's contacts).
+    const starred = duel(6, 6.5, 0, { starVictim: true })
+    check('a star-powered kart is never spun by the purse law',
+        starred.karts[0].spinT === 0 && !bumpSpun(starred, 'PLAYER'),
+        `spinT ${starred.karts[0].spinT}`)
+    // (5) the cascade stays dead: EVERY purse forced empty for a full race —
+    // every hard contact a spin candidate — the spins stay BOUNDED (the
+    // scout's ungated build drowned the field: the rubs never stop, every win
+    // flips) and the race still ends. The bound is the certified field's own
+    // measurement times headroom: the gate + spin()'s guard + the window hold
+    // the pack under it.
+    const drown = makeGame(1, TRACK, 0)
+    drown.phase = 'race'
+    drown.trk = { ...drown.trk, SLICKS: [], THWOMPS: [], GOPHERS: [] }
+    const perKart = Object.fromEntries(drown.karts.map((k) => [k.name, 0]))
+    let drownSpins = 0
+    let dt = 0
+    while (!drown.end && dt < 60 * 150) {
+        drown.karts.forEach((k) => { k.coins = 0 })
+        step(drown, decide(drown))
+        for (const e of drown.events) if (e.e === 'spin' && e.why === 'bump') { drownSpins++; perKart[e.who]++ }
+        drown.events.length = 0
+        dt++
+    }
+    const worstKart = Object.entries(perKart).sort((a, b) => b[1] - a[1])[0]
+    check('the empty-purse cascade stays bounded: every purse empty for a full race, the spins stay a handful and the race ends',
+        drown.end && drownSpins <= 60 && worstKart[1] <= 12,
+        `${drownSpins} spins, worst ${worstKart[0]} ${worstKart[1]}, end ${drown.end}`)
+}
+
 console.log('— BALLOON BATTLE (#11411 round 4) —')
 {
     const bg = makeGame(1, TRACK, 0, false, false, true)
