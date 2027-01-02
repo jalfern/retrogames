@@ -219,8 +219,8 @@ const REACT_TITLES = [
         slot: '<AttractMessage className="text-amber-100/80 mt-2 px-8" messages={MESSAGES} />',
         blinkFrom: `animate-pulse">{PRESS}</p>`,
         // #5873: the scrim is a top-anchored gradient since #5683 — pin the gradient itself
-        dimFrom: 'linear-gradient(180deg, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.55) 22%, rgba(0,0,0,0.18) 46%, transparent 66%)',
-        dimZero: 'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 46%, transparent 66%)',
+        dimFrom: 'linear-gradient(180deg, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.84) 14%, rgba(0,0,0,0.55) 30%, rgba(0,0,0,0.2) 48%, transparent 68%)',
+        dimZero: 'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 14%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 48%, transparent 68%)',
         wrap: `    'X MARKS DIGS · THE SEAM LEADS TO THE BEACON',\n`,
         leak: `    '1 · 2 · 3 · 4 PICK A DEPTH SEED',\n`,
     },
