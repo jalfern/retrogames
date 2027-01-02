@@ -396,6 +396,39 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #45, #13549, slot d, 2027-01-02): found: 1
+
+Played as a player on desktop (1280×720, real keys) and phone (390×844,
+real touch): the cold attract and the book act on both form factors, a
+29-pose tour of every node (desktop, real key-start), and the cave's
+star-panel leg with real trusted input — focus-walk (ArrowDown), activate
+(ArrowUp), the card key law on the dials. Zero pageerrors on every leg.
+The tour held: every node framed, every palette coherent with the look
+page, and the two oddities the tour noticed are named devices, not orphans
+(the library's tilted planks are the red and blue books on their stands;
+the cave's floating board is the labelled `starPanel` spot).
+
+1. **The star panel parked its own clue behind its own card — on both
+   form factors.** The panel's text sends the player to the dome ("the dome
+   over the panel holds this save's four true stars — set each dial to its
+   star's size"), and the dome's four true stars frame dead centre of the
+   cave pose — exactly where the centred panel card sits (measured: card
+   y 193..347 against stars 192..222 at 960×540; phone card y 377..551
+   against stars ≈390..400 at 390×844). With the card up, the clue the
+   panel asks for is behind the card and under a 75% scrim: the player's
+   loop was close → squint at the dome → remember → reopen → turn. The star
+   panel gates the Channelwood door, so this is a required progression
+   puzzle, not a side one. **BUILT same session (#13549):** the star panel's
+   card now seats in the top band (`low`) — below the phone chrome band and
+   clear of the pad zone — and the scrim lightens to 45% (`dim`) while it is
+   open, so the dome's four stars read under the card on desktop AND phone
+   while the dials turn. `mystviewcheck`'s new star-panel leg pins it:
+   `starClue()` projects the dome's true stars to page px and the check
+   fails if any star lands inside the card rect or the scrim dims past 0.5 —
+   proven red by removing the props (card y 193..347 on stars 192..222,
+   dim 0.75). Every other panel keeps the centred 75% scrim it has always
+   had.
+
 Scout notes (SCOUT MYST rotation #44, #13380, slot d, 2027-01-02): found: 0
 
 Played as a player on desktop (1280×720, real mouse + keys) and phone

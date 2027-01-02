@@ -1242,6 +1242,26 @@ const MystGame = () => {
         script: () => solveScript(gs.codes),
         codes: () => ({ seed: gs.seed, ...gs.codes }),
         stars: () => { const out = []; root.traverse((o) => { if (o.userData && o.userData.trueStar != null) out[o.userData.trueStar] = +o.scale.x.toFixed(3) }); return out },
+        // #13549 scout r45 — the star panel's clue IS the dome, so while the
+        // panel is open the card must never sit on the four true stars and the
+        // scrim must stay legible enough to read them through. starClue()
+        // projects the true stars to page px and reports the card rect + the
+        // scrim's live alpha; mystviewcheck pins the three against each other.
+        starClue: () => {
+          const card = document.querySelector('.myst-panel')
+          const r = card ? card.getBoundingClientRect() : null
+          const cv = renderer.domElement.getBoundingClientRect()
+          const stars = []
+          root.traverse((o) => {
+            if (o.userData && o.userData.trueStar != null) {
+              const p = o.getWorldPosition(new THREE.Vector3()).project(camera)
+              stars.push({ t: o.userData.trueStar, x: Math.round((p.x * 0.5 + 0.5) * cv.width + cv.x), y: Math.round((-p.y * 0.5 + 0.5) * cv.height + cv.y) })
+            }
+          })
+          const scrimEl = document.querySelector('[data-mystscrim]')
+          const m = scrimEl ? /rgba?\([^)]*,\s*([\d.]+)\s*\)/.exec(getComputedStyle(scrimEl).backgroundColor) : null
+          return { card: r ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } : null, stars, dim: m ? +m[1] : null }
+        },
         fresh: (seed) => { gs = freshState(seed); storeSeed(gs.seed); storeExpedition(gs); lastSaved = gs; syncStars(); clearFocus(); gotoNode('dock'); aim(); sing = null; singRingRef.current = -1; setSingRing(-1); return gs.seed },
         goto: (id) => { gs.node = id; gs.turn = 0; gs.link = null; gs.linkT = 0; lookYaw = 0; clearFocus(); gotoNode(id); aim(); hudStamp = -1; return gs.node }, // #9028 — lookYaw=0: a real arrival resets the attract drift (doAction), so the hook's pose is the canonical one
         // #8593 — the seam audit's A/B arm: hide every mesh whose plane width
@@ -2187,7 +2207,7 @@ const MystGame = () => {
         </Panel>
       )}
       {hud.panel === 'star' && screen === 'play' && (
-        <Panel title="STAR PANEL — points of light" onClose={() => closeHud(false)} skin="stone" ink="#7dd3fc">
+        <Panel title="STAR PANEL — points of light" onClose={() => closeHud(false)} skin="stone" ink="#7dd3fc" low dim={0.45}>
           <div className="flex flex-wrap gap-4 justify-center my-2">
             {(hud.star || []).map((v, i) => (
               <button key={i} className="px-3 py-2 border border-sky-400 text-sky-200 text-xl" onClick={() => ctl.current?.action({ t: 'dial', pad: 'star', i })}>
@@ -2448,7 +2468,7 @@ const PANEL_CSS = `
 `
 const tintHex = (age) => `#${(LINK_PALETTE[age] || LINK_PALETTE.myst).tint.map((v) => v.toString(16).padStart(2, '0')).join('')}`
 
-function Panel({ title, children, onClose, skin = 'stone', ink = '#f59e0b', seam, inkText }) {
+function Panel({ title, children, onClose, skin = 'stone', ink = '#f59e0b', seam, inkText, low = false, dim = 0.75 }) {
   const tex = useMemo(() => panelSkin(skin, skin === 'page' ? ink : ''), [skin, ink])
   const f = PANEL_FRAME[skin] || PANEL_FRAME.stone
   const light = seam || ink
@@ -2466,8 +2486,21 @@ function Panel({ title, children, onClose, skin = 'stone', ink = '#f59e0b', seam
   // of the card. The card now starts below the chrome band below sm; desktop
   // letterboxes the stage clear of the corners anyway, so sm: keeps the old
   // centring pixel-identical.
+  // #13549 scout r45 — panels whose clue lives in the SAME view they cover
+  // (the STAR PANEL: "the dome over the panel holds this save's four true
+  // stars") asked the player to read the dome through a card parked on it.
+  // `low` seats the card in the top band instead — below the phone chrome
+  // band (9rem clears the WATCH pill) and clear of the pad zone, so the dome
+  // stays in frame under the card on both form factors — and `dim` lightens
+  // the scrim so the clue reads through it. The default stays the centred
+  // 75% scrim every other panel has always had.
   return (
-    <div className="absolute inset-0 bg-black/75 flex items-center justify-center z-50 p-3 pt-[calc(6rem+var(--sat,0px))] sm:pt-3" onPointerDown={onClose}>
+    <div
+      data-mystscrim={dim}
+      className={`absolute inset-0 flex justify-center z-50 p-3 sm:pt-3 ${low ? 'items-start pt-[calc(9rem+var(--sat,0px))]' : 'items-center pt-[calc(6rem+var(--sat,0px))]'}`}
+      style={{ backgroundColor: `rgba(0,0,0,${dim})` }}
+      onPointerDown={onClose}
+    >
       <style>{PANEL_CSS}</style>
       <div
         className="myst-panel relative rounded-md px-5 py-4 sm:px-6 w-full sm:w-auto max-w-md max-h-full overflow-y-auto text-center"

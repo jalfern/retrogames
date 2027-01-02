@@ -234,9 +234,9 @@
     ]
   },
   "Myst": {
-    "last": "2027-01-02T07:58:00Z",
-    "found": 0,
-    "note": "Round 44 (#13380, slot d): played the whole route as a player on desktop (1280x720 real mouse+keys) and phone (390x844 real touch) — book act + cursor contract, markers + count panel, four Ages and their pages, cabin safe + Stoneship, the pedestal flight, the trap, the rocket, and the new walkable D'ni on both form factors. Found 0 new player-visible gaps: every recorded anomaly triaged by hand to a driver artifact — three spots walked from the wrong node (sound book, note shelf, ship's deck), the rocket seam's reveal->open->enter pull count, an open panel owning the keyboard while the driver kept walking (#13229's law, not a gap), and the safe's dials taking input that never landed twice inside the full-route driver (a middle dial on mouse, then an outer dial on mouse and on trusted key) while six isolated probes answered every click and the pure dial law stays pinned by mystcheck — unresolved watch item for the next rotation, not a player-visible gap; the route's last leg (safe, Stoneship, pedestal) was walked by a targeted desktop probe at the phone leg's standard and by the phone touch walk, not by one unbroken driver route. Built same session: round 39's unshipped follow-up — the good flight now lands on dniDocks (black water, ring of carved stone, the city gold-green in the rock) and the meeting with Atrus is the last step the player takes.",
+    "last": "2027-01-02T17:51:55Z",
+    "found": 1,
+    "note": "Round 45 (#13549, slot d): played as a player on desktop (1280x720 real keys) and phone (390x844 real touch) - cold attract, book act on both form factors, a 29-pose tour of every node, and the cave star-panel leg with real trusted input (focus-walk, activate, card key law on the dials), 0 pageerrors. Found 1 and built it: the star panel parked its own clue (the dome's four true stars, framed dead centre of the cave pose) behind its own centred card under a 75% scrim on both form factors - the panel gates the Channelwood door, so a required puzzle's clue hid behind the card it is read from. The card now seats in the top band and the scrim lightens to 45% while open; mystviewcheck pins it via a new starClue() projection (proven red by removing the props).",
     "issues": [
       "#10011",
       "#10012",
@@ -265,7 +265,8 @@
       "#12855",
       "#12986",
       "#13229",
-      "#13380"
+      "#13380",
+      "#13549"
     ]
   },
   "BigLoop": {
