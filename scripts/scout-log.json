@@ -276,9 +276,9 @@
     "note": "scout (#12340): played as a player — attract, desktop run, landscape phone run, loop apex and boss via the contract. Ring/roll/boss/sky read clean; three new player-visible gaps: no music bed at all (top gap, built same session), kills have no visual feedback (foe vanishes, ART.md rule 5 juice unmet), rider leaves the ribbon at committed strafe. Recorded in the game README scout-round-2 section."
   },
   "CometDriftHD": {
-    "last": "2027-01-01T06:54:19Z",
-    "found": 0,
-    "note": "scout round 32 (slot e): the first full MANUAL race ride of this title — rounds 30/31 rode attract/selector/WATCH-seat wins/pause/phone but never a driven race. Desktop 1280x720, real window KeyboardEvents on the game own kd/ku path (the VirtualControls dispatch law), line = the sim certified brain(): distance-scaled look (#542), inside-biased carrot, aheadK bend window, corner-speed brake, driftSmart v>5&&bend. Three full 4-lap manual races won (gulch 1:34.15 P7->P1, corkscomb 3:36.30 P7->P1, drylake 2:05.05 P7->P1; lap plate, splits, end tables, AHEAD/BEHIND readout and the field-voice callouts all read) and one full manual COMET CUP (#1737): legs gulch->sandbank->corkscomb won for 30 pts, cupbreak standings at the [10,8,6,4,3,2,1] spacing between legs, cupfinal YOU 1ST THE CUP IS YOURS, dismiss back to attract. The drift ladder is fully live on keys: 74 turbo payouts over the three races (tier-2 golds at v 9.9-11.6), 59 LINK seats incl x3 chains, 39 defend callouts, 0 spins, 0 pageerrors on every leg. Ruled out by play and code: the TAP OR ANY KEY dismiss prompt (present on end/cupbreak/cupfinal and blinking — the shots caught the off phase); the 40 corkscomb edge-clips (digital-key hairpin exits, the win survived them); one lost-GL-context heal mid-cup (fresh-canvas retry, the cup completed through it). found: 0 — the manual surface is clean end to end.",
+    "last": "2027-01-01T18:32:01Z",
+    "found": 1,
+    "note": "scout (SCOUT COMET DRIFT HD round 33, #13191, slot b): played as a player — desktop 1280x720 cold attract (demo ticks, selector, WATCH/CUP pills), all four circuits cycled on real keys (GULCH dusk, SANDBANK noon grandstands, CORKSCOMB dawn, DRY LAKE pale heat glare — each reads distinct), phone 390x844 (attract WATCH pill tap seats the prover: screen race + watching true, seat driving, zero pageerrors), then the persistence probe that found the gap: fresh profile, Y only (the WATCH seat), the prover completes one lap, reload — the title advertised BEST 0:26.08 for a player who never drove, the in-race delta chip would chase the ghost, and no reset path existed. Found 1: seated-lap record pollution (the gate keyed off who === 'COMET' + live alone; the seat drives the COMET kart) — BUILT same session: both twins' record gate now asks !st.plan (the seat drives, the player does not; a mid-race takeover resumes the record). Proof: cometdrifthdcheck seat-lap leg (non-vacuous: the lap event exists, the record refuses it) + --mutate-seatlap reddens the gate; the #7894 ledger leg re-pointed off the seat onto the game's own key path (dispatched keydowns — the VirtualControls law). Ruled out by play, not filed: the wall-stuck class (#542 banked slide drags the heading to the tangent, the #8751/#11164 stall lesson + rescue cover the off-road pin), the course selector cycle (four palettes distinct), the attract demo (ticks, rebuilds), the phone WATCH tap (same gate as Y, fixed by the same line). Left open: pre-fix polluted marks persist (no reset path ever existed; adding one is UI scope).",
     "issues": [
       "#10747",
       "#10895",
@@ -293,7 +293,8 @@
       "#11937",
       "#12337",
       "#12555",
-      "#12690"
+      "#12690",
+      "#13191"
     ]
   },
   "ArmorOptional": {

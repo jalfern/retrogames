@@ -48,6 +48,7 @@ const MUTATE_DEFENDGO = args.includes('--mutate-defendgo')
 const MUTATE_FINAL = args.includes('--mutate-final')
 const MUTATE_SEAT = args.includes('--mutate-seat')
 const MUTATE_SEATAIM = args.includes('--mutate-seataim')
+const MUTATE_SEATLAP = args.includes('--mutate-seatlap')
 const MUTATE_RUNOFF = args.includes('--mutate-runoff')
 const SKIP_BROWSER = args.includes('--skip-browser')
 // #12920: --throttle N — CDP CPU throttling on every page (harness.mjs's
@@ -469,6 +470,18 @@ if (MUTATE_SEATAIM) {
 // browser will be handed the mutated module (the first seat-aim proof ran
 // against a stale dev-server cache — the gates measured the unmutated code
 // and the mutation looked like a no-op).
+// #13191 scout round 33: the seat-lap record gate. A WATCH-seat lap must
+// never bank as the player's BEST/top-3; the mutant drops the !st.plan half
+// and the browser leg below must redden.
+const SEATLAP_L = 'if (live && !st.plan) {'
+let seatlapmutat = false
+if (MUTATE_SEATLAP) {
+    const ssrc = readFileSync(SHARD, 'utf8')
+    if (!ssrc.includes(SEATLAP_L)) { console.error('MUTATE_SEATLAP: seat-lap gate line not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, ssrc.replace(SEATLAP_L, 'if (live) {'))
+    seatlapmutat = true
+}
+
 if (MUTATE_SEATAIM && !SKIP_BROWSER) {
     const modUrl = modUrlFor(SHARD)
     if (seataimPrev == null) {
@@ -3673,6 +3686,32 @@ if (!SKIP_BROWSER) {
         ok(yV > 2, `the seated prover drives itself off the grid (v ${yV.toFixed(2)})`)
         await yPage.close()
 
+        // #13191 scout round 33: a seated lap is not the player's lap. The
+        // record gate used to key off who === 'COMET' + live alone, so a
+        // player who only ever watched banked the seat's lap as their BEST and
+        // top-3, it survived reload, and the title advertised a time they
+        // never drove (no reset path existed). This leg sits in the seat, lets
+        // the prover complete a lap, and demands the record stay empty — with
+        // the non-vacuous half proving the seat really did lap (the event
+        // exists; the record simply refuses it). --mutate-seatlap drops the
+        // !st.plan half and reddens the second gate.
+        const sPage = await openGame(browser, { url: URL, viewport: { width: 840, height: 420 }, hook: '__cometHDTest', wait: 500 })
+        await sPage.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        await sPage.evaluate(() => {
+            try { localStorage.removeItem('arcade.cometHD.bestLap'); localStorage.removeItem('arcade.cometHD.topLaps') } catch { /* private mode */ }
+        })
+        await sPage.keyboard.press('KeyY')
+        let sLapped = true
+        await sPage.waitForFunction(() => window.__game.state().lap >= 1, null, { timeout: 60000 }).catch(() => { sLapped = false })
+        const sRec = await sPage.evaluate(() => ({
+            lapEv: (window.__cometHDLog || []).some((e) => e.e === 'lap' && e.who === 'COMET'),
+            best: localStorage.getItem('arcade.cometHD.bestLap'),
+            top: localStorage.getItem('arcade.cometHD.topLaps'),
+        }))
+        ok(sLapped && sRec.lapEv, `the seated prover really completed a lap — the non-vacuous half (lapped ${sLapped}, lap event ${sRec.lapEv})`)
+        ok(sRec.best === null && sRec.top === null, `a WATCH-seat lap never banks as the player's record (best ${sRec.best}, top ${sRec.top})`)
+        await sPage.close()
+
         // #478 item 1: the legacy refuge must run WITHOUT the post chain, but
         // #1016: it must carry the 2D additive bloom fallback in its place.
         const chainPinned = await page.evaluate(() => window.__cometHDTest.fxChain())
@@ -4720,9 +4759,14 @@ if (!SKIP_BROWSER) {
     }
 
     // #7894: the player's race feedback actually fires. The best-lap ledger
-    // must bank a lap from a real autopilot race — its gate listened for
-    // 'PLAYER' while the sim names the player 'COMET', so BEST sat at "--"
-    // through every real race (the attract board was dead code).
+    // must bank a lap from a real race — its gate listened for 'PLAYER' while
+    // the sim names the player 'COMET', so BEST sat at "--" through every
+    // real race (the attract board was dead code). #13191: the seat no longer
+    // banks a lap, so this leg cannot ride setPlan any more — it drives the
+    // certified brain through the game's OWN key path instead (dispatched
+    // keydowns on the kd listener: the VirtualControls law), with st.plan
+    // false throughout — a hand-driven race, which is what the ledger must
+    // bank. The pre-#7894 'PLAYER' gate still never fires on it.
     await new Promise((r) => setTimeout(r, 1500))
     const b7 = await launch()
     try {
@@ -4731,10 +4775,30 @@ if (!SKIP_BROWSER) {
         await page7.keyboard.press('KeyX')
         await page7.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
         await page7.evaluate(() => { window.__cometHDTest.game().count = 1 })
-        await page7.evaluate(() => window.__cometHDTest.setPlan(true)) // the drive flag — the same brain the Node ladder wins with
+        await page7.evaluate(() => {
+            const CODES = { u: 'ArrowUp', d: 'ArrowDown', l: 'ArrowLeft', r: 'ArrowRight', drift: 'Space' }
+            const held = {}
+            window.__drivePump = true
+            const tick = () => {
+                if (!window.__drivePump) return
+                const inp = window.__cometHDTest.decide()
+                for (const k of Object.keys(CODES)) {
+                    const on = !!inp[k]
+                    if (on === held[k]) continue
+                    held[k] = on
+                    window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: CODES[k] }))
+                }
+                requestAnimationFrame(tick)
+            }
+            requestAnimationFrame(tick)
+        })
         const bested = await page7.waitForFunction(() => window.__cometHDTest.best() > 0, null, { timeout: 150000 }).then(() => true, () => false)
         const best = await page7.evaluate(() => window.__cometHDTest.best())
-        ok(bested, `the autopilot's first lap banks into the best-lap ledger (best=${best} ticks; pre-#7894 this stayed 0 — the gate listened for 'PLAYER')`)
+        await page7.evaluate(() => {
+            window.__drivePump = false
+            for (const code of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']) window.dispatchEvent(new KeyboardEvent('keyup', { code }))
+        })
+        ok(bested, `the hand-driven first lap banks into the best-lap ledger (best=${best} ticks; the brain leaves the page as real keydowns — pre-#7894 this stayed 0, the gate listened for 'PLAYER')`)
     } finally {
         await b7.close()
     }
@@ -5416,5 +5480,5 @@ console.log('floor vs elevation (#718 — nothing drives under the sand):')
 }
 
 console.log(`\ncometdrifthdcheck: ${pass} pass, ${fail} fail`)
-if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || MUTATE_WHO || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat || attracthudmutat || coursemutat || seataimmutat || sightmutat || segmutat || eyemutat) process.exit(fail > 0 ? 0 : 1)
+if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || MUTATE_WHO || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat || attracthudmutat || coursemutat || seataimmutat || seatlapmutat || sightmutat || segmutat || eyemutat) process.exit(fail > 0 ? 0 : 1)
 process.exit(fail > 0 ? 1 : 0)

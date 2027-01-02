@@ -2949,7 +2949,14 @@ export default function CometDriftHD() {
             const rose = live && g.karts[0].place < prevPlace
             prevPlace = g.karts[0].place
             if (rose) audioController.playTone(990, 0.06, 'square', 0.08)
-            if (live) {
+            // #13191 scout round 33: a seated lap is not the player's lap. The
+            // title's Y (#9186) seats the prover into a LIVE race, and this gate
+            // keyed off who === 'COMET' + live alone — so a player who only
+            // ever watched banked the seat's lap as their BEST and top-3, it
+            // survived reload, and the title advertised a time they never
+            // drove (no reset path existed). Ask !st.plan as well: the seat
+            // drives, the player does not, the record stays theirs.
+            if (live && !st.plan) {
                 for (const ev of evs) {
                     if (ev.e === 'lap' && ev.who === 'COMET' && ev.t > 60) {
                         if (!st.best || ev.t < st.best) {
@@ -3771,6 +3778,13 @@ export default function CometDriftHD() {
             courseIds: () => COURSES.map((c) => c.id),
             press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 150) },
             setPlan: (v) => { st.plan = !!v },
+            // #13191: the certified brain's per-tick decision, exposed so the
+            // check can drive through the game's OWN key path — the brain's
+            // output leaves the page as dispatched keydowns (the
+            // VirtualControls law) with st.plan false: a hand-driven race is
+            // what the best-lap ledger must bank, and the seat no longer
+            // drives it for the check.
+            decide: () => decide(g),
             // #8535: the chain-readout surface — the census (who paid), the
             // readout state AS DRAWN (the one-geometry law: drawHud seats the
             // pops and this answers from the same skyBase), and a test seat

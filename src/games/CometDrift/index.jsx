@@ -1404,7 +1404,13 @@ export default function CometDrift() {
             chainFx(evs)
             engine(live)
             if (PplaceRose(evs, live)) audioController.playTone(990, 0.06, 'square', 0.08)
-            if (live) {
+            // #13191 scout round 33 (twin mirror): a seated lap is not the
+            // player's lap — the title's Y (#9192) seats the prover into a LIVE
+            // race, and the record gate keyed off who === 'COMET' + live alone,
+            // so a watcher banked the seat's lap as their BEST/top-3 forever
+            // (no reset path). Ask !st.plan as well: the seat drives, the
+            // player does not, the record stays theirs.
+            if (live && !st.plan) {
                 for (const ev of evs) {
                     if (ev.e === 'lap' && ev.who === 'COMET' && ev.t > 60) {
                         if (!st.best || ev.t < st.best) {
