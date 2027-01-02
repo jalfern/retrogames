@@ -21,7 +21,7 @@
 
 import { readFileSync } from 'node:fs'
 import { buildStage, stageById, SCENES, SEG_LEN, ROAD_W, CAM_DEPTH, CAM_H, LANES, laneX, projectPoint, TOTAL_STAGES, GOALS, asphaltGrain, TRAFFIC, trafficBand } from '../src/games/OutRun/road.js'
-import { makeGame, step, stateHash, CFG, HIGH_TOP, LOW_TOP, KMH } from '../src/games/OutRun/sim.js'
+import { makeGame, step, stateHash, CFG, HIGH_TOP, LOW_TOP, KMH, CENTRIF, STEER, OVERTAKE_BONUS } from '../src/games/OutRun/sim.js'
 import { engineVoice, GEAR_LAWS, ENGINE_RULES, ENGINE_MAX_GAIN } from '../src/games/OutRun/engineVoice.js'
 import { squealVoice, SQUEAL_RULES, SQUEAL_MAX_GAIN } from '../src/games/OutRun/squealVoice.js'
 import { crashVoice, CRASH_RULES, CRASH_VARIANTS, CRASH_MAX_GAIN } from '../src/games/OutRun/crashSfx.js'
@@ -298,6 +298,93 @@ section('SCORE SANITY')
 {
     ok('score accumulates with distance travelled', RUN.score > 1000, `${RUN.score}`)
     ok('final score books the remaining-time bonus', RUN.score > 0 && Number.isFinite(RUN.score))
+}
+
+section('THE SCORE LEGS (#13341)')
+{
+    // The cabinet pays a fixed bonus per car cleanly overtaken, and pays
+    // nothing at all while a wheel is off the tarmac. The probes hold the
+    // player on the racing line: every sprite in stage 1 sits at
+    // |offset| >= 1.31, so a line-holder cannot meet a prop, and the probe
+    // cars ride a side lane (laneX ±0.667, hit window 0.42) where they
+    // cannot become a traffic collision either. The steer term cancels the
+    // curve's centrifugal push exactly, so |playerX| never drifts.
+    const hold = (g, extra = {}) => {
+        const seg = g.stage.segs[Math.min(g.stage.segCount - 1, Math.floor(g.position / SEG_LEN))]
+        step(g, { steer: Math.max(-1, Math.min(1, seg.curve * CENTRIF / STEER)), gas: true, brake: false, gear: 1, ...extra })
+    }
+    // the tick's own income, recomputed from the post-tick state — on the
+    // tarmac, uncashed and uncrashed, speedFrac and move are exact.
+    const incomeOf = (before, g) => (g.speed / HIGH_TOP) * (g.position - before.position) * 0.05
+
+    // leg 1 — the amount is exact: the tick that completes the pass adds the
+    // tick's income and OVERTAKE_BONUS, and nothing else.
+    const g1 = makeGame(0)
+    g1.cars = [{ pos: g1.position + 1200, lane: 2, spd: 0, hue: 0, hit: false }]
+    let paid1 = false, b1 = null, s1 = null, i1 = null
+    for (let i = 0; i < 400 && !paid1; i++) {
+        b1 = { score: g1.score, position: g1.position }
+        hold(g1)
+        if (g1.cars[0].passed) { paid1 = true; s1 = g1.score; i1 = incomeOf(b1, g1) }
+    }
+    ok('a cleanly overtaken car pays the cabinet bonus, to the point (#13341)',
+        paid1 && Math.abs((s1 - b1.score) - i1 - OVERTAKE_BONUS) < 1e-6,
+        `paid=${paid1} delta=${paid1 ? (s1 - b1.score).toFixed(4) : '-'} income=${i1 === null ? '-' : i1.toFixed(4)} bonus=${OVERTAKE_BONUS}`)
+    // the scale itself, pinned: the arcade's 20,000 per car rescaled to this
+    // build's face — a silent rescale is a visible, deliberate change here.
+    ok('the bonus carries the cabinet rescaled 20,000 (#13341)', OVERTAKE_BONUS === 200, `${OVERTAKE_BONUS}`)
+
+    // leg 2 — the car you HIT pays nothing: a bog is not an overtake.
+    const g2 = makeGame(0)
+    g2.cars = [{ pos: g2.position + 600, lane: 1, spd: 0, hue: 0, hit: false }]   // lane 1 = laneX 0, the player's line
+    let hit = false
+    for (let i = 0; i < 400 && !hit; i++) { hold(g2); if (g2.cars[0].hit) hit = true }
+    ok('the car you hit pays nothing — a bog is not an overtake (#13341)',
+        hit && g2.cars[0].hit === true && !g2.cars[0].passed && g2.crashes === 1,
+        `hit=${g2.cars[0].hit} passed=${g2.cars[0].passed} crashes=${g2.crashes}`)
+
+    // leg 3 — the sim's own recycle resets the payable flag, and the car
+    // pays again on its next approach, to the point.
+    const g3 = makeGame(0)
+    g3.cars = [{ pos: g3.position + 1200, lane: 2, spd: 0, hue: 0, hit: false }]
+    let first = false
+    for (let i = 0; i < 400 && !first; i++) { hold(g3); if (g3.cars[0].passed) first = true }
+    let recycled = false
+    for (let i = 0; i < 60 && !recycled; i++) {
+        hold(g3)
+        if (g3.cars[0].pos > g3.position + 5000 && g3.cars[0].passed === false) recycled = true
+    }
+    // the recycle draws a random lane; pin the respawned probe to the side
+    // lane and pull the approach in — the reset law is the sim's, the
+    // approach length is the probe's.
+    g3.cars[0].lane = 2
+    g3.cars[0].pos = g3.position + 3000
+    let second = false, b3 = null, s3 = null, i3 = null
+    for (let i = 0; i < 1000 && !second; i++) {
+        b3 = { score: g3.score, position: g3.position }
+        hold(g3)
+        if (g3.cars[0].passed) { second = true; s3 = g3.score; i3 = incomeOf(b3, g3) }
+    }
+    ok('a recycled car is payable again and pays to the point (#13341)',
+        first && recycled && second && Math.abs((s3 - b3.score) - i3 - OVERTAKE_BONUS) < 1e-6,
+        `first=${first} recycled=${recycled} delta=${second ? (s3 - b3.score).toFixed(4) : '-'} income=${i3 === null ? '-' : i3.toFixed(4)}`)
+
+    // leg 4 — off the tarmac the tick pays nothing; the boundary is the
+    // tarmac's edge, and the line pays again the moment it is back on it.
+    const g4 = makeGame(0)
+    g4.cars = []
+    g4.playerX = 1.1                                    // a wheel off the white line
+    for (let i = 0; i < 60; i++) hold(g4)
+    const offScore = g4.score, offFlag = g4.offroad
+    g4.playerX = 0                                      // back on the racing line
+    for (let i = 0; i < 60; i++) hold(g4)
+    const onScore = g4.score
+    g4.playerX = 1.0                                    // exactly on the edge
+    for (let i = 0; i < 30; i++) hold(g4)
+    const edgeFlag = g4.offroad, edgeScore = g4.score
+    ok('off the tarmac the tick pays nothing (#13341)', offFlag === true && offScore === 0, `offroad=${offFlag} score=${offScore}`)
+    ok('back on the tarmac — and at the edge — the tick pays again (#13341)',
+        onScore > 0 && edgeFlag === false && edgeScore > onScore, `on=${onScore} edge=${edgeScore} edgeFlag=${edgeFlag}`)
 }
 
 // ----------------------------------------- verge blooms (#4824, renderer art) ----
