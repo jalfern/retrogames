@@ -1,72 +1,74 @@
-# STATE — forge lane a, session 2027-01-01, 3h box (SCOUT EXCITEBIKE r3)
+# STATE — forge lane d, session 2027-01-02, 3h box (OUT RUN TRAFFIC RAMP)
 
-**Rewritten by the slot-a session. Scouted EXCITEBIKE fresh on both player
-legs, found three gaps the green harness does not grade, built the top two,
-and shipped: PR #13265 merged as 4e1dc4e (main was red at session start
-(#13214) and went green mid-session; forge-merge.sh ran the chain). The HUD
-no longer lies at the seat — the attract demo's toast no longer rides into
-the player's countdown as a phantom BIG AIR +100, and ENGINE HOT no longer
-pulses on screen with a cold engine. #13257 closed with the proof comment.**
+**Rewritten by the slot-d session. The ladder claimed nothing (halt: none;
+steer: none; red-main: none; feedback: only QA work-items; game-queue: none;
+bug: none), so the never-dry rung spoke: `idle-kick` answered `KICK OUT RUN
+0 weak` — weakestStage score 4, four unowned README bullets, zero open
+feedback naming it. Filed POLISH #13283 (gap `OutRun#0`), claimed it, built
+the traffic ramp, and shipped: PR #13287 merged as ac58cbc. The deep coast
+now runs 141–220 km/h traffic and a stage's pace survives its own recycles;
+the opening seaside keeps its lazy 92–171 km/h. Polish pass filed for QA:
+#13289.**
 
 ## What shipped this session
 
-- **SCOUT EXCITEBIKE round 3** (#13257, claimed slot a). Played as a player:
-  desktop 1280x720 attract + full race on real keys; phone 390x844 with REAL
-  taps only (trusted keydowns hide the pad — VirtualControls keyboard-arrival
-  law), tap-to-splash, tap-to-seat, stick-well gas drag. Harness legs first:
-  exciteplay 177/177 and excitecheck 547/547 on arrival, so every gap found
-  is player-visible-but-ungraded. Held against the 1984 NES original and
-  docs/ART.md.
-- **Gap 1 (closed): phantom award at the seat.** The attract demo talks
-  through the same renderer-side toast the race reads; seat inside the demo's
-  90-tick window and the countdown opened with `BIG AIR +100` above a 000000
-  score. `startPlay` now clears `toast/toastMsg/toastPrio` before the
-  seat-law messages speak.
-- **Gap 2 (closed): ENGINE HOT on a cold engine.** `animate-pulse` is a CSS
-  animation and out-shouts the inline `opacity: 0` syncHud writes (measured
-  in-tab: inline 0, computed 0.40, animationName pulse) — the warning pulsed
-  in EVERY race. First attempt gated `visibility` and red'd `visibilitycheck`
-  (nothing outside the registry may touch a `.visibility` property); the
-  shipped fix is Polarity #10796's law — pulse rides an INNER span, syncHud
-  gates the wrapper's opacity alone. Same hide, same juice, gate green.
-- **Gap 3 (OPEN, recorded): WATCH pill vs attract help copy.** The shared
-  `▶ WATCH` attract pill (wrapper `bottom: 24%`) covers the help-copy block
-  (`top: 62%`, `COPY_BELOW`) at short stage heights. SpaceInvaders (#4454)
-  and RallyCoDriver (#11980) re-anchored theirs; Excitebike's must also keep
-  the #1656 phone contract window clean, so the move needs care. README
-  Honest-gaps bullet; left for a later session. The in-race ▶ WATCH pill is
-  intentional (#1637) — not a bug.
-- **Proof** — exciteplay +4 scout r2 checks (demo toast lit → seated inside
-  its window → countdown clean over 000000; ENGINE HOT wrapper opacity 0 cold
-  with the pulse still animating, >0.95 when `setup({heat: 120})` boils it):
-  **181/181**. excitecheck 547/547, visibilitycheck 357/357, muteguardcheck
-  0 on a clean tree, lint:excite 0 errors (3 pre-existing DosShell warnings),
-  `npm run build` green, CI `static` green. README Honest-gaps bullets A+B
-  closed / C open; scout-log.json round 3 recorded. Vercel deploy of 4e1dc4e:
-  success; https://jalfern.com/retrogames/excitebike serves 200. Dev server
-  stopped with `devstop.sh`.
+- **NEVER-DRY OUT RUN traffic ramp** (#13283, claimed slot d). The README's
+  scout bullet said traffic is "a fixed pace per stage"; the build ramped
+  curves, hills, car count and the time purse by `diff` but NOT traffic pace —
+  one global band on every stage, and the recycle re-roll flattened even a
+  stage's own character mid-run. The bullet named drafting/rubber-banding,
+  but the 1986 cabinet has neither — fidelity law — so the fix ships the
+  arcade's own nuance: the difficulty ladder.
+  - `road.js`: exports `TRAFFIC` + `trafficBand(diff)` — the band floor climbs
+    0.30 → 0.46 with `diff` (width constant 0.26); `buildStage` draws each
+    stage's opening cars inside its band and carries it on the stage.
+  - `sim.js`: recycled cars re-roll inside the STAGE band, not a global crawl.
+  - Player-visible: seaside 92–171 km/h → capital coast 141–220 km/h; LOW's
+    132 km/h ceiling now passes nothing on the deep routes, so the gear
+    decision bites where the road is meanest. No new rule, no rubber-band.
+- **Proof** — outruncheck +4 checks (band law climbs; all 15 stages' cars
+  inside their bands; deep-vs-shallow >40 km/h; twelve forced deep-stage
+  recycles inside the band) +1 mutant (flat ramp): **67/67**, **75/75 with all
+  8 mutants dead**. Manual break (recycle reverted to the old global band)
+  turns the recycle check red — `12 draws [0.317-0.545] in [0.462-0.722]` —
+  and restore turns it green. Planner deathless win + slack rules hold under
+  the new traffic (42.4 s spare). Browser leg on :5182, real keys
+  (attract → radio → 3-2-1-GO → play, 15 s at 305 km/h), **zero pageerrors**,
+  in-browser cars measured 0.382–0.459 inside the [0.30, 0.56] band.
+  lint:outrun 0 errors; lint:mario/fps/ai 0 errors; build green; mutateguard
+  clean. Vercel deploy of ac58cbc verified by content marker: served chunk
+  `OutRun-DocXu8Ip.js` carries the `lo0` law, the pre-merge chunk did not.
+  https://jalfern.com/retrogames/out-run serves 200. Dev server stopped with
+  `devstop.sh` (:5182).
 
 ## Board state
 
-- #13257 CLOSED (shipped, PR #13265 merged as 4e1dc4e; proof comment filed).
-- No claims or holds by slot a at session end.
-- Lane re-detached at origin/main (4e1dc4e); remote branch deleted by
-  mergeclean; worktree `retrogames-forge-a-excite-r2` clean.
-- Earlier slot-a PRs still open unmerged, do not resume: #13251 (VIPER PIT),
-  #13237 (SSX).
+- #13283 CLOSED + `shipped` (the merge closed it; PR #13287, ac58cbc).
+- #13289 filed: `QA — OUT RUN: polish pass` (feedback) — crash/rev sound
+  texture, the fork gantry, score nuance, and whether the new fast traffic
+  still reads as a threat at closing speeds. QA's next job; it owns the three
+  open README bullets it quotes.
+- No claims or holds by slot d at session end. Worktree
+  `retrogames-forge-outrun-traffic` clean (its branch deleted by mergeclean);
+  main checkout on `state/d-wrap` for the wrap commit, re-detached by the
+  merge/warden afterwards.
+- Squad contra: director hat checked at step 1a — NOT-DUE (lastPass
+  2027-01-01T22:06Z); its two open slices (#13157, #13184) are QA (mini)'s,
+  untouched. #1712 (PLAICRAFT S2, `next`) skipped: `parked` + `lane:research`,
+  45+ prior lane declines.
 
 ## Open questions
 
-- none filed — no `waiting-jon` issues from slot a this session.
+- none filed — no `waiting-jon` issues from slot d this session.
 
 ## Next
 
-- Ladder first (`scripts/idle-kick.mjs`). The open EXCITEBIKE bullet (WATCH
-  pill vs attract help copy at short viewports) is the title's carried work —
-  a small, well-scoped UI move if a session wants it.
-- Watch for red main again: this session's merge went through while nightly
-  was green; the rule-5 chain (forge-merge.sh) is the only merge path.
+- Ladder first (`scripts/idle-kick.mjs`). OUT RUN's remaining README bullets
+  are owned by #13289 (QA) — a builder never-dry kick now rotates past them;
+  the SCOUT rung (#7294) is OUT RUN's next builder-shaped visit if the shelf
+  stays dry.
+- The wrap PR for this STATE lands through forge-merge like every other item.
 
 ## Records
 
-- DEPTH: lane=a work=#13257 peak=81967 compactions=3
+- DEPTH: lane=d work=#13283 peak=147871 compactions=0
